@@ -1,0 +1,4203 @@
+{
+  "engine": "split",
+  "sha256": "30014950a20cc0c3671e51f0be9ca8e4684b3cb21745a31e642100c1287a9f53",
+  "browser": "160.0.8195.19",
+  "workers": 8,
+  "intervalUs": 1500,
+  "note": "Leaf hits from all dedicated workers, including background work and waits. Boot covers a short window. Unnamed Wasm functions may include generated code. Percentages are shares of samples.",
+  "groups": {
+    "boot": {
+      "actions": [
+        "boot"
+      ],
+      "workerMs": 134675,
+      "hits": 60971,
+      "leaves": [
+        {
+          "name": "WASM dynamic",
+          "hits": 19689,
+          "percent": 32.29
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 15285,
+          "percent": 25.07
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 6698,
+          "percent": 10.99
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 3603,
+          "percent": 5.91
+        },
+        {
+          "name": "WASM secondary entry",
+          "hits": 3166,
+          "percent": 5.19
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 2393,
+          "percent": 3.92
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 2246,
+          "percent": 3.68
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 1015,
+          "percent": 1.66
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 940,
+          "percent": 1.54
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 786,
+          "percent": 1.29
+        },
+        {
+          "name": "JS and browser",
+          "hits": 697,
+          "percent": 1.14
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 604,
+          "percent": 0.99
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 598,
+          "percent": 0.98
+        },
+        {
+          "name": "JS compile",
+          "hits": 591,
+          "percent": 0.97
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 531,
+          "percent": 0.87
+        },
+        {
+          "name": "(idle)",
+          "hits": 507,
+          "percent": 0.83
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 223,
+          "percent": 0.37
+        },
+        {
+          "name": "a64.tier.epochCatchUp",
+          "hits": 191,
+          "percent": 0.31
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 183,
+          "percent": 0.3
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 167,
+          "percent": 0.27
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 89,
+          "percent": 0.15
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 74,
+          "percent": 0.12
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 68,
+          "percent": 0.11
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 62,
+          "percent": 0.1
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 48,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 47,
+          "percent": 0.08
+        },
+        {
+          "name": "(program)",
+          "hits": 44,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 40,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 28,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 28,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 27,
+          "percent": 0.04
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 27,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 21,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 21,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24873",
+          "hits": 17,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 15,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 14,
+          "percent": 0.02
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 13,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.opexec.jitGeneric",
+          "hits": 12,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_shift.shiftImm",
+          "hits": 11,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24794",
+          "hits": 9,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.emit",
+          "hits": 9,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.materialise",
+          "hits": 8,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23730",
+          "hits": 7,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24790",
+          "hits": 7,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.ops.mk",
+          "hits": 7,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24797",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.beginMember",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24882",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.pushB",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.vaImm",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.common.get",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.supported",
+          "hits": 3,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.branch.taken",
+          "hits": 3,
+          "percent": 0
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23735",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_arith.narrowS",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22287",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.crypto.sbox",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.poll",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.decode",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_fp.miscFp",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.jitcore.dropMember",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.codeStore",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.load",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.cond",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.generic.inRange",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.atomic.decode",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.mem.usage",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.ldst.storeN",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.toFixed__anon_22353",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.op2",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.div__anon_21155",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24783",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.dp_imm.addSub",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24872",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundInt__anon_22351",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.sync",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.generic.fpFast",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.k128",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20877",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.set",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.generic.decode",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.common.store128",
+          "hits": 1,
+          "percent": 0
+        }
+      ]
+    },
+    "firstClock": {
+      "actions": [
+        "firstClock"
+      ],
+      "workerMs": 87327,
+      "hits": 40403,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 21427,
+          "percent": 53.03
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 4604,
+          "percent": 11.4
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 3495,
+          "percent": 8.65
+        },
+        {
+          "name": "(idle)",
+          "hits": 3122,
+          "percent": 7.73
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 1405,
+          "percent": 3.48
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 881,
+          "percent": 2.18
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 780,
+          "percent": 1.93
+        },
+        {
+          "name": "a64.fparith.convert__anon_22277",
+          "hits": 726,
+          "percent": 1.8
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 523,
+          "percent": 1.29
+        },
+        {
+          "name": "JS and browser",
+          "hits": 481,
+          "percent": 1.19
+        },
+        {
+          "name": "a64.opexec.jitFp",
+          "hits": 431,
+          "percent": 1.07
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 388,
+          "percent": 0.96
+        },
+        {
+          "name": "a64.simd_fp.twoRegMisc",
+          "hits": 328,
+          "percent": 0.81
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 265,
+          "percent": 0.66
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 187,
+          "percent": 0.46
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 159,
+          "percent": 0.39
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 145,
+          "percent": 0.36
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 128,
+          "percent": 0.32
+        },
+        {
+          "name": "JS compile",
+          "hits": 120,
+          "percent": 0.3
+        },
+        {
+          "name": "a64.fparith.convert__anon_22222",
+          "hits": 97,
+          "percent": 0.24
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22252",
+          "hits": 80,
+          "percent": 0.2
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 76,
+          "percent": 0.19
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 54,
+          "percent": 0.13
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 40,
+          "percent": 0.1
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 35,
+          "percent": 0.09
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 33,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 33,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 31,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 30,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.simd_fp.mapBin__anon_21105",
+          "hits": 26,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 20,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21120",
+          "hits": 20,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.tier.epochCatchUp",
+          "hits": 17,
+          "percent": 0.04
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 17,
+          "percent": 0.04
+        },
+        {
+          "name": "(program)",
+          "hits": 17,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.add__anon_21146",
+          "hits": 16,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 13,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 12,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21839",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 7,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 7,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 7,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_long.indexed",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21215",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.emit",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.materialise",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24794",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.load",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24873",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22287",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_arith.narrowS",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.cond",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.sync",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.generic.fastIxc",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21877",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.crypto.fromPlanes",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23735",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23828",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22726",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24783",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24882",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.jitcore.dropMember",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.generic.decode",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23730",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21122",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.convert__anon_22224",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.decode",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.overflow",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.isZeroMask",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.set",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_long.longOpS",
+          "hits": 1,
+          "percent": 0
+        }
+      ]
+    },
+    "stopwatch": {
+      "actions": [
+        "stopwatch"
+      ],
+      "workerMs": 17425,
+      "hits": 8043,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 4165,
+          "percent": 51.78
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 1194,
+          "percent": 14.85
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 759,
+          "percent": 9.44
+        },
+        {
+          "name": "(idle)",
+          "hits": 461,
+          "percent": 5.73
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 384,
+          "percent": 4.77
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 316,
+          "percent": 3.93
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 185,
+          "percent": 2.3
+        },
+        {
+          "name": "JS and browser",
+          "hits": 104,
+          "percent": 1.29
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 80,
+          "percent": 0.99
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 53,
+          "percent": 0.66
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 43,
+          "percent": 0.53
+        },
+        {
+          "name": "JS compile",
+          "hits": 40,
+          "percent": 0.5
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 36,
+          "percent": 0.45
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 28,
+          "percent": 0.35
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 27,
+          "percent": 0.34
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 20,
+          "percent": 0.25
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 14,
+          "percent": 0.17
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 13,
+          "percent": 0.16
+        },
+        {
+          "name": "a64.opexec.jitFp",
+          "hits": 12,
+          "percent": 0.15
+        },
+        {
+          "name": "a64.fparith.convert__anon_22277",
+          "hits": 10,
+          "percent": 0.12
+        },
+        {
+          "name": "a64.simd_fp.twoRegMisc",
+          "hits": 8,
+          "percent": 0.1
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 6,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 5,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 5,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21839",
+          "hits": 4,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 4,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21215",
+          "hits": 4,
+          "percent": 0.05
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 4,
+          "percent": 0.05
+        },
+        {
+          "name": "(program)",
+          "hits": 4,
+          "percent": 0.05
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 3,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 3,
+          "percent": 0.04
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 3,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_long.indexed",
+          "hits": 3,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 3,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.div__anon_21222",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.convert__anon_22224",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.convert__anon_22222",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21120",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22287",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21247",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.mapBin__anon_21105",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24783",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_shift.shiftImm",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21122",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.generic.fzOk__anon_27221",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.miscFp",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.prologue",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22252",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.vaImm",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.supported",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.crypto.fromPlanes",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.stSlow__anon_24837",
+          "hits": 1,
+          "percent": 0.01
+        }
+      ]
+    },
+    "stopwatchToHome": {
+      "actions": [
+        "return",
+        "warmReturn1",
+        "warmReturn2",
+        "warmReturn3",
+        "clockHome1"
+      ],
+      "workerMs": 88087,
+      "hits": 40371,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 16693,
+          "percent": 41.35
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 6333,
+          "percent": 15.69
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 5584,
+          "percent": 13.83
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 2736,
+          "percent": 6.78
+        },
+        {
+          "name": "(idle)",
+          "hits": 2510,
+          "percent": 6.22
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 1459,
+          "percent": 3.61
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 1089,
+          "percent": 2.7
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 855,
+          "percent": 2.12
+        },
+        {
+          "name": "JS and browser",
+          "hits": 855,
+          "percent": 2.12
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 396,
+          "percent": 0.98
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 253,
+          "percent": 0.63
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 240,
+          "percent": 0.59
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 229,
+          "percent": 0.57
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 195,
+          "percent": 0.48
+        },
+        {
+          "name": "JS compile",
+          "hits": 138,
+          "percent": 0.34
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 86,
+          "percent": 0.21
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 77,
+          "percent": 0.19
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 53,
+          "percent": 0.13
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 41,
+          "percent": 0.1
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 39,
+          "percent": 0.1
+        },
+        {
+          "name": "(program)",
+          "hits": 37,
+          "percent": 0.09
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 35,
+          "percent": 0.09
+        },
+        {
+          "name": "a64.fparith.convert__anon_22277",
+          "hits": 30,
+          "percent": 0.07
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 29,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 24,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.opexec.jitFp",
+          "hits": 23,
+          "percent": 0.06
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 22,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_fp.twoRegMisc",
+          "hits": 21,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 16,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 15,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 15,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 15,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22252",
+          "hits": 11,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.fparith.convert__anon_22222",
+          "hits": 11,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 8,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 8,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21215",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24797",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24794",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21120",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.add__anon_21146",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_long.indexed",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21247",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.beginMember",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.tier.epochCatchUp",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapBin__anon_21105",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.materialise",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20877",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_shift.shiftImm",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.jitGeneric",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21149",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23820",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.miscFp",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21839",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.div__anon_21222",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.cond",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24882",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21877",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22726",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stSlow__anon_24834",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21122",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.toFixed__anon_22353",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_long.longOpS",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.mem.emit",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.max__anon_21236",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22725",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.get",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.ops.mk",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.mem.vaImm",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24873",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.convert__anon_22279",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24872",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22287",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23735",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.dp_imm.addSub",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_arith.narrowS",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.sqrt__anon_22349",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23824",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.jitcore.dropMember",
+          "hits": 1,
+          "percent": 0
+        }
+      ]
+    },
+    "reopenClock": {
+      "actions": [
+        "warmClock1",
+        "warmClock2",
+        "warmClock3",
+        "warmClock4"
+      ],
+      "workerMs": 74643,
+      "hits": 34174,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 14749,
+          "percent": 43.16
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 4888,
+          "percent": 14.3
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 4729,
+          "percent": 13.84
+        },
+        {
+          "name": "(idle)",
+          "hits": 2471,
+          "percent": 7.23
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 2104,
+          "percent": 6.16
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 1009,
+          "percent": 2.95
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 628,
+          "percent": 1.84
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 600,
+          "percent": 1.76
+        },
+        {
+          "name": "JS and browser",
+          "hits": 487,
+          "percent": 1.43
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 340,
+          "percent": 0.99
+        },
+        {
+          "name": "a64.fparith.convert__anon_22277",
+          "hits": 208,
+          "percent": 0.61
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 203,
+          "percent": 0.59
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 196,
+          "percent": 0.57
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 166,
+          "percent": 0.49
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 159,
+          "percent": 0.47
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 152,
+          "percent": 0.44
+        },
+        {
+          "name": "a64.opexec.jitFp",
+          "hits": 115,
+          "percent": 0.34
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 108,
+          "percent": 0.32
+        },
+        {
+          "name": "JS compile",
+          "hits": 101,
+          "percent": 0.3
+        },
+        {
+          "name": "a64.simd_fp.twoRegMisc",
+          "hits": 87,
+          "percent": 0.25
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 84,
+          "percent": 0.25
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 63,
+          "percent": 0.18
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 47,
+          "percent": 0.14
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 33,
+          "percent": 0.1
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22252",
+          "hits": 30,
+          "percent": 0.09
+        },
+        {
+          "name": "a64.fparith.convert__anon_22222",
+          "hits": 29,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 29,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 27,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21120",
+          "hits": 23,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 22,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 21,
+          "percent": 0.06
+        },
+        {
+          "name": "(program)",
+          "hits": 19,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.fparith.add__anon_21146",
+          "hits": 18,
+          "percent": 0.05
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 15,
+          "percent": 0.04
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 14,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 12,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 12,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 12,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 11,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21215",
+          "hits": 10,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_fp.mapBin__anon_21105",
+          "hits": 10,
+          "percent": 0.03
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 10,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21839",
+          "hits": 7,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 6,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_long.indexed",
+          "hits": 6,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 6,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.tier.epochCatchUp",
+          "hits": 6,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.opexec.jitGeneric",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23730",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22726",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21122",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21149",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22725",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24794",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24797",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21247",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23735",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.common.set",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23820",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20874",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.div__anon_21222",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.vec.k128",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.miscFp",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21877",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.cond",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_shift.shiftImm",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.setFpRes",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24873",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.max__anon_21182",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_long.longOpS",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundInt__anon_22351",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.emitFpSingle",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_arith.map1s",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.beginMember",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.atomic.decode",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22287",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.isZeroMask",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.generic.fzOk__anon_27163",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.generic.orIxcIf",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.op2",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.ops.mk",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.decode",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.get",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.addsFlags",
+          "hits": 1,
+          "percent": 0
+        }
+      ]
+    },
+    "settings": {
+      "actions": [
+        "settings"
+      ],
+      "workerMs": 87573,
+      "hits": 40405,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 23132,
+          "percent": 57.25
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 4119,
+          "percent": 10.19
+        },
+        {
+          "name": "(idle)",
+          "hits": 3636,
+          "percent": 9
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 3423,
+          "percent": 8.47
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 1686,
+          "percent": 4.17
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 931,
+          "percent": 2.3
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 669,
+          "percent": 1.66
+        },
+        {
+          "name": "JS and browser",
+          "hits": 604,
+          "percent": 1.49
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 458,
+          "percent": 1.13
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 240,
+          "percent": 0.59
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 194,
+          "percent": 0.48
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 177,
+          "percent": 0.44
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 156,
+          "percent": 0.39
+        },
+        {
+          "name": "JS compile",
+          "hits": 127,
+          "percent": 0.31
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 120,
+          "percent": 0.3
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 108,
+          "percent": 0.27
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 53,
+          "percent": 0.13
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 49,
+          "percent": 0.12
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 37,
+          "percent": 0.09
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 34,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 31,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.simd_fp.twoRegMisc",
+          "hits": 24,
+          "percent": 0.06
+        },
+        {
+          "name": "(program)",
+          "hits": 24,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 19,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 18,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.opexec.jitFp",
+          "hits": 18,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 16,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.convert__anon_22277",
+          "hits": 16,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 15,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21120",
+          "hits": 14,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_long.indexed",
+          "hits": 13,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21215",
+          "hits": 13,
+          "percent": 0.03
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 13,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.fparith.convert__anon_22222",
+          "hits": 12,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 10,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.add__anon_21146",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 9,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.mapBin__anon_21105",
+          "hits": 8,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 7,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.sub__anon_21149",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22252",
+          "hits": 6,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22726",
+          "hits": 5,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.miscFp",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.cond",
+          "hits": 4,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21247",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21122",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24794",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.emit",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21839",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23820",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.k128",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.storeV",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24873",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.tier.epochCatchUp",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23828",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.beginMember",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24790",
+          "hits": 2,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.max__anon_21182",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24882",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.jitGeneric",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.setScalar",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundInt__anon_21943",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23824",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23730",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.sync",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.jitcore.dropMember",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.supported",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.mem.vaImm",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.ops.mk",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.toFixed__anon_21950",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.decode",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.mem.writeback",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.roundInt__anon_22351",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23735",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22725",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.convert__anon_22224",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.load",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.ixcSet",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.store",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20877",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_shift.shiftImm",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.branch.taken",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.materialise",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.get",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stSlow__anon_24834",
+          "hits": 1,
+          "percent": 0
+        }
+      ]
+    },
+    "panel": {
+      "actions": [
+        "panel"
+      ],
+      "workerMs": 54966,
+      "hits": 25266,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 8627,
+          "percent": 34.14
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 4621,
+          "percent": 18.29
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 4338,
+          "percent": 17.17
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 1904,
+          "percent": 7.54
+        },
+        {
+          "name": "(idle)",
+          "hits": 1345,
+          "percent": 5.32
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 910,
+          "percent": 3.6
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 756,
+          "percent": 2.99
+        },
+        {
+          "name": "JS and browser",
+          "hits": 459,
+          "percent": 1.82
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 458,
+          "percent": 1.81
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 232,
+          "percent": 0.92
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 230,
+          "percent": 0.91
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 222,
+          "percent": 0.88
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 178,
+          "percent": 0.7
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 177,
+          "percent": 0.7
+        },
+        {
+          "name": "JS compile",
+          "hits": 167,
+          "percent": 0.66
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 154,
+          "percent": 0.61
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 50,
+          "percent": 0.2
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 46,
+          "percent": 0.18
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 44,
+          "percent": 0.17
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 33,
+          "percent": 0.13
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 30,
+          "percent": 0.12
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 27,
+          "percent": 0.11
+        },
+        {
+          "name": "a64.tier.epochCatchUp",
+          "hits": 26,
+          "percent": 0.1
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 19,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 18,
+          "percent": 0.07
+        },
+        {
+          "name": "(program)",
+          "hits": 18,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 18,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 15,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 11,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 11,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 6,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 6,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 5,
+          "percent": 0.02
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 5,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.vec.sync",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.alu.overflow",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22287",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20877",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.div__anon_21222",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24873",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.stSlow__anon_24827",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.jitGeneric",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.materialise",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_shift.shiftImm",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24797",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_long.longOpS",
+          "hits": 3,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20874",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.toFixed__anon_22353",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24794",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.max__anon_21236",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23730",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21122",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.usage",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.supported",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.jitcore.dropMember",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21839",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21877",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_long.indexed",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.crypto.sbox",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.sub__anon_21149",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.store",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24872",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23828",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.common.set",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.ldst.storeN",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23735",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24790",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.alu.addsFlags",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.emit.beginMember",
+          "hits": 1,
+          "percent": 0
+        },
+        {
+          "name": "a64.jit.vec.decode",
+          "hits": 1,
+          "percent": 0
+        }
+      ]
+    },
+    "dismiss": {
+      "actions": [
+        "dismiss"
+      ],
+      "workerMs": 11953,
+      "hits": 5518,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 1625,
+          "percent": 29.45
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 1074,
+          "percent": 19.46
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 1040,
+          "percent": 18.85
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 509,
+          "percent": 9.22
+        },
+        {
+          "name": "(idle)",
+          "hits": 281,
+          "percent": 5.09
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 233,
+          "percent": 4.22
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 134,
+          "percent": 2.43
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 117,
+          "percent": 2.12
+        },
+        {
+          "name": "JS and browser",
+          "hits": 110,
+          "percent": 1.99
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 56,
+          "percent": 1.01
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 55,
+          "percent": 1
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 45,
+          "percent": 0.82
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 33,
+          "percent": 0.6
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 32,
+          "percent": 0.58
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 28,
+          "percent": 0.51
+        },
+        {
+          "name": "JS compile",
+          "hits": 27,
+          "percent": 0.49
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 13,
+          "percent": 0.24
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 11,
+          "percent": 0.2
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 10,
+          "percent": 0.18
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 9,
+          "percent": 0.16
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 9,
+          "percent": 0.16
+        },
+        {
+          "name": "(program)",
+          "hits": 7,
+          "percent": 0.13
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 6,
+          "percent": 0.11
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 5,
+          "percent": 0.09
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 4,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 3,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 3,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 3,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 3,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 3,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 2,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 2,
+          "percent": 0.04
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 2,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 2,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 2,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 2,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 2,
+          "percent": 0.04
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23730",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24882",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.emit.beginMember",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.convert__anon_22277",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.convert__anon_22279",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.mem.usage",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22726",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23828",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.div__anon_21222",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.roundInt__anon_22351",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.alu.cond",
+          "hits": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24783",
+          "hits": 1,
+          "percent": 0.02
+        }
+      ]
+    },
+    "settingsToHome": {
+      "actions": [
+        "settingsHome",
+        "backHome1"
+      ],
+      "workerMs": 43738,
+      "hits": 19807,
+      "leaves": [
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 4593,
+          "percent": 23.19
+        },
+        {
+          "name": "WASM secondary entry",
+          "hits": 4330,
+          "percent": 21.86
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 4020,
+          "percent": 20.3
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 2094,
+          "percent": 10.57
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 1022,
+          "percent": 5.16
+        },
+        {
+          "name": "(idle)",
+          "hits": 700,
+          "percent": 3.53
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 590,
+          "percent": 2.98
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 573,
+          "percent": 2.89
+        },
+        {
+          "name": "JS and browser",
+          "hits": 389,
+          "percent": 1.96
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 290,
+          "percent": 1.46
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 196,
+          "percent": 0.99
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 159,
+          "percent": 0.8
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 143,
+          "percent": 0.72
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 140,
+          "percent": 0.71
+        },
+        {
+          "name": "JS compile",
+          "hits": 122,
+          "percent": 0.62
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 68,
+          "percent": 0.34
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 45,
+          "percent": 0.23
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 32,
+          "percent": 0.16
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 31,
+          "percent": 0.16
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 27,
+          "percent": 0.14
+        },
+        {
+          "name": "a64.tier.epochCatchUp",
+          "hits": 18,
+          "percent": 0.09
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 17,
+          "percent": 0.09
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 15,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 15,
+          "percent": 0.08
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 15,
+          "percent": 0.08
+        },
+        {
+          "name": "(program)",
+          "hits": 14,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 9,
+          "percent": 0.05
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 9,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 8,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 8,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 8,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 7,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.opexec.jitGeneric",
+          "hits": 6,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 6,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 5,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20875",
+          "hits": 5,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 5,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 5,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 5,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 5,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 5,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24794",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.alu.materialise",
+          "hits": 4,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21247",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.ops.mk",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22287",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20877",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24783",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.poll",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_long.indexed",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.div__anon_21222",
+          "hits": 2,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21839",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.vaReg",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.stNSlow__anon_24882",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.dp_imm.addSub",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.atomic.decode",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21122",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24797",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21215",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.twoRegMisc",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.vec.sync",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.stSlow__anon_24831",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.jitcore.dropMember",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.vaImm",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.usage",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.ldSlow__anon_24790",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_fp.miscFp",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.common.setScalar",
+          "hits": 1,
+          "percent": 0.01
+        }
+      ]
+    },
+    "warmSettings1": {
+      "actions": [
+        "warmSettings1"
+      ],
+      "workerMs": 22900,
+      "hits": 10347,
+      "leaves": [
+        {
+          "name": "WASM secondary entry",
+          "hits": 2578,
+          "percent": 24.92
+        },
+        {
+          "name": "WASM dynamic",
+          "hits": 2337,
+          "percent": 22.59
+        },
+        {
+          "name": "a64.opexec.runOps",
+          "hits": 2143,
+          "percent": 20.71
+        },
+        {
+          "name": "WASM execution loop",
+          "hits": 846,
+          "percent": 8.18
+        },
+        {
+          "name": "(idle)",
+          "hits": 493,
+          "percent": 4.76
+        },
+        {
+          "name": "a64.tier.Blocks.decode",
+          "hits": 411,
+          "percent": 3.97
+        },
+        {
+          "name": "a64.tier.Blocks.validate",
+          "hits": 309,
+          "percent": 2.99
+        },
+        {
+          "name": "WASM kernel",
+          "hits": 245,
+          "percent": 2.37
+        },
+        {
+          "name": "JS and browser",
+          "hits": 164,
+          "percent": 1.59
+        },
+        {
+          "name": "emu.kwemu.Cpu.lookupSlow__anon_24472",
+          "hits": 133,
+          "percent": 1.29
+        },
+        {
+          "name": "emu.kwemu.Cpu.markChunks",
+          "hits": 90,
+          "percent": 0.87
+        },
+        {
+          "name": "a64.decode.exec",
+          "hits": 89,
+          "percent": 0.86
+        },
+        {
+          "name": "emu.jitcore.enter",
+          "hits": 87,
+          "percent": 0.84
+        },
+        {
+          "name": "WASM boundary",
+          "hits": 68,
+          "percent": 0.66
+        },
+        {
+          "name": "JS compile",
+          "hits": 46,
+          "percent": 0.44
+        },
+        {
+          "name": "emu.kwemu.Cpu.resetNursery",
+          "hits": 33,
+          "percent": 0.32
+        },
+        {
+          "name": "emu.kwemu.Cpu.translate",
+          "hits": 26,
+          "percent": 0.25
+        },
+        {
+          "name": "a64.simd_arith.exec",
+          "hits": 24,
+          "percent": 0.23
+        },
+        {
+          "name": "emu.jitcore.Jit",
+          "hits": 16,
+          "percent": 0.15
+        },
+        {
+          "name": "a64.simd_fp.twoRegMisc",
+          "hits": 14,
+          "percent": 0.14
+        },
+        {
+          "name": "a64.lse.compareSwap",
+          "hits": 13,
+          "percent": 0.13
+        },
+        {
+          "name": "a64.fparith.convert__anon_22277",
+          "hits": 13,
+          "percent": 0.13
+        },
+        {
+          "name": "a64.simd_arith.threeSame",
+          "hits": 12,
+          "percent": 0.12
+        },
+        {
+          "name": "a64.opexec.jitFp",
+          "hits": 12,
+          "percent": 0.12
+        },
+        {
+          "name": "a64.fparith.convert__anon_22222",
+          "hits": 10,
+          "percent": 0.1
+        },
+        {
+          "name": "a64.fparith.mul__anon_21152",
+          "hits": 8,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.excl.loadAtomic",
+          "hits": 8,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.fp.exec",
+          "hits": 8,
+          "percent": 0.08
+        },
+        {
+          "name": "a64.simd_fp.bin__anon_21120",
+          "hits": 7,
+          "percent": 0.07
+        },
+        {
+          "name": "a64.common.decodeBitMasks",
+          "hits": 6,
+          "percent": 0.06
+        },
+        {
+          "name": "a64.simd_int.map2__anon_20873",
+          "hits": 5,
+          "percent": 0.05
+        },
+        {
+          "name": "(program)",
+          "hits": 5,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.jit.emit.emitOp",
+          "hits": 5,
+          "percent": 0.05
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21215",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_move.permuteOp__anon_22726",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23618",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.jit.emit.blockUse",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.add__anon_21146",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.add__anon_21219",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.simd_fp.mapBin__anon_21105",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22252",
+          "hits": 4,
+          "percent": 0.04
+        },
+        {
+          "name": "(garbage collector)",
+          "hits": 3,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.fparith.sub__anon_21149",
+          "hits": 3,
+          "percent": 0.03
+        },
+        {
+          "name": "FileReaderSync",
+          "hits": 3,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_move.expandImm",
+          "hits": 3,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.fparith.roundArm__anon_22006",
+          "hits": 3,
+          "percent": 0.03
+        },
+        {
+          "name": "a64.simd_arith.map1__anon_21863",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fp.fromInt",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.ldst.loadN",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.threeSameAny",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.mul__anon_21221",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.simd_fp.mapUn__anon_21838",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.jit.common.get",
+          "hits": 2,
+          "percent": 0.02
+        },
+        {
+          "name": "a64.fparith.toFixed__anon_22353",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.sub__anon_21220",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.roundInt__anon_21943",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.simd_long.longOpS",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.cond",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.div__anon_21222",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.ops.mk",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.overflow",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.jitcore.dropMember",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.tier.pcAt",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.mulAdd__anon_21247",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.crypto.sbox",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.loadSlow__anon_23737",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.emit.poll",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.min__anon_21185",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.fparith.min__anon_21237",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.common.loadV",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.opexec.execGeneric",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.vaImm",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.mem.usage",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "emu.kwemu.Cpu.storeSlow__anon_23664",
+          "hits": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "a64.jit.alu.low32",
+          "hits": 1,
+          "percent": 0.01
+        }
+      ]
+    }
+  }
+}

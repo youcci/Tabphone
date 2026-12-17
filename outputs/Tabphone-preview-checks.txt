@@ -1,0 +1,35 @@
+{
+  browser: '160.0.8195.19',
+  caps: { shared: true, hardware: true, astc: true, jspi: 'function' },
+  renderers: [ 53547, 53545, 53542 ]
+}
+Panel opened and 18 guest glass readbacks verified [
+  'index.html',       'ui.js',
+  'unkernel',         'ikernel-system',
+  'kit',              'record',
+  'kwbox',            'compiler',
+  'astc',             'probe',
+  'worker.js',        'web-cpu-entry.js',
+  'web-cpu-entry.js', 'web-cpu-entry.js',
+  'web-cpu-entry.js', 'web-cpu-entry.js',
+  'web-cpu-entry.js', 'web-cpu-entry.js'
+]
+No external requests or modified inputs.
+
+{
+  browser: '159.0.8154.59',
+  caps: { shared: true, hardware: true, astc: true, jspi: 'function' },
+  renderers: [ 54189, 54173, 54167 ]
+}
+Panel opened and 18 guest glass readbacks verified [
+  'index.html',       'ui.js',
+  'unkernel',         'ikernel-system',
+  'kit',              'record',
+  'compiler',         'kwbox',
+  'probe',            'astc',
+  'worker.js',        'web-cpu-entry.js',
+  'web-cpu-entry.js', 'web-cpu-entry.js',
+  'web-cpu-entry.js', 'web-cpu-entry.js',
+  'web-cpu-entry.js', 'web-cpu-entry.js'
+]
+No external requests or modified inputs.

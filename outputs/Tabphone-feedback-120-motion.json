@@ -1,0 +1,1087 @@
+{
+  "note": "Rate 0 preserves incoming moves. Each measurement covers the middle 8 seconds of a 9 second single-contact drag. Changes compare icon-row samples. Display counters cover complete worker sampling intervals only. Gaps include both window edges.",
+  "travelNote": "Display releases a pending move on a guest frame, a corner, a large movement or an 80 ms deadline. Travel covers the full contact. Found counts unambiguous horizontal matches. Steps count changes of at least 0.8% of screen width. First shift uses 2.4% leftward displacement. Outward and returned count observed crossings of 30% and back to 8%. Unknown samples are skipped. After release, the last displacement of at least 2.4% in each direction is recorded for 3.9 seconds. This includes settling animations.",
+  "browser": "160.0.8195.19",
+  "groups": [
+    {
+      "rate": 0,
+      "trials": 4,
+      "seconds": 32,
+      "writesPerSecond": 59.40625,
+      "travel": {
+        "pictures": 189,
+        "found": 175,
+        "steps": 147,
+        "outward": 14,
+        "returned": 14,
+        "firstShiftMs": [
+          488.96,
+          259.1,
+          309.61,
+          296.07
+        ]
+      },
+      "changesPerSecond": 4.21875,
+      "canvasPerSecond": 4.75,
+      "largestGapMs": 1590.61,
+      "returned": 4,
+      "totalDisplay": {
+        "measuredMs": 31191,
+        "presents": 345,
+        "staged": 136,
+        "hardware": 135,
+        "unstaged": 210,
+        "sameSurface": 0,
+        "panelFrames": 8,
+        "overwritten": 0,
+        "release": 0,
+        "removed": 0
+      }
+    },
+    {
+      "rate": "display",
+      "trials": 4,
+      "seconds": 32,
+      "writesPerSecond": 14.40625,
+      "travel": {
+        "pictures": 201,
+        "found": 183,
+        "steps": 107,
+        "outward": 14,
+        "returned": 12,
+        "firstShiftMs": [
+          760.23,
+          455.83,
+          545.45,
+          1179.51
+        ]
+      },
+      "changesPerSecond": 3.5625,
+      "canvasPerSecond": 5.5,
+      "largestGapMs": 1904.73,
+      "returned": 4,
+      "totalDisplay": {
+        "measuredMs": 31165,
+        "presents": 201,
+        "staged": 166,
+        "hardware": 166,
+        "unstaged": 35,
+        "sameSurface": 0,
+        "panelFrames": 5,
+        "overwritten": 0,
+        "release": 0,
+        "removed": 0
+      }
+    }
+  ],
+  "runs": [
+    {
+      "index": 0,
+      "rate": 0,
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 523,
+      "writes": 465,
+      "display": {
+        "measuredMs": 7797,
+        "longestSampleGapMs": 245,
+        "presents": 239,
+        "clears": 0,
+        "staged": 30,
+        "hardware": 30,
+        "unstaged": 209,
+        "sameSurface": 0,
+        "panelFrames": 7,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9014,
+      "windowMs": 8000,
+      "updates": 37,
+      "offGrid": 18,
+      "changed": 28,
+      "perSecond": [
+        7,
+        6,
+        0,
+        4,
+        9,
+        0,
+        2,
+        0
+      ],
+      "average": 3.5,
+      "largestGapMs": 1590.61,
+      "intervals": {
+        "count": 27,
+        "coveredMs": 6694.52,
+        "packets": 2782,
+        "submissions": 41,
+        "commandMs": 1046.19,
+        "longest": [
+          {
+            "gapMs": 1590.61,
+            "updates": 1,
+            "packets": 1401,
+            "submissions": 1,
+            "commandMs": 36.16,
+            "encodeMs": 2.96,
+            "uploadMs": 6.42,
+            "waitMs": 23.46,
+            "writebackMs": 3.32
+          },
+          {
+            "gapMs": 1374.63,
+            "updates": 1,
+            "packets": 40,
+            "submissions": 1,
+            "commandMs": 47.33,
+            "encodeMs": 2.43,
+            "uploadMs": 7.28,
+            "waitMs": 31.85,
+            "writebackMs": 5.77
+          },
+          {
+            "gapMs": 553.03,
+            "updates": 6,
+            "packets": 282,
+            "submissions": 1,
+            "commandMs": 56.87,
+            "encodeMs": 6.85,
+            "uploadMs": 21.91,
+            "waitMs": 18.66,
+            "writebackMs": 9.45
+          },
+          {
+            "gapMs": 481.55,
+            "updates": 2,
+            "packets": 76,
+            "submissions": 2,
+            "commandMs": 66.45,
+            "encodeMs": 3.92,
+            "uploadMs": 18.89,
+            "waitMs": 32.03,
+            "writebackMs": 11.6
+          },
+          {
+            "gapMs": 351.1,
+            "updates": 1,
+            "packets": 54,
+            "submissions": 3,
+            "commandMs": 181.1,
+            "encodeMs": 2.86,
+            "uploadMs": 38.26,
+            "waitMs": 136.08,
+            "writebackMs": 3.9
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 42,
+        "found": 39,
+        "steps": 26,
+        "firstShiftMs": 488.96,
+        "outward": 2,
+        "returned": 2,
+        "maxPermille": 508,
+        "lastPermille": -36,
+        "afterRelease": {
+          "pictures": 32,
+          "found": 32,
+          "lastLeftMs": 117.2,
+          "lastRightMs": 2202.19,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 465,
+      "dispatchAgeP95Ms": 103.52,
+      "transferP95Ms": 0.92
+    },
+    {
+      "index": 1,
+      "rate": "display",
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 533,
+      "writes": 118,
+      "display": {
+        "measuredMs": 7800,
+        "longestSampleGapMs": 262,
+        "presents": 82,
+        "clears": 0,
+        "staged": 48,
+        "hardware": 48,
+        "unstaged": 34,
+        "sameSurface": 0,
+        "panelFrames": 4,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9018,
+      "windowMs": 8000,
+      "updates": 53,
+      "offGrid": 36,
+      "changed": 35,
+      "perSecond": [
+        7,
+        7,
+        8,
+        4,
+        3,
+        0,
+        1,
+        5
+      ],
+      "average": 4.375,
+      "largestGapMs": 1503.03,
+      "intervals": {
+        "count": 34,
+        "coveredMs": 7654.33,
+        "packets": 1779,
+        "submissions": 48,
+        "commandMs": 1479.12,
+        "longest": [
+          {
+            "gapMs": 1503.03,
+            "updates": 2,
+            "packets": 70,
+            "submissions": 2,
+            "commandMs": 59.49,
+            "encodeMs": 7.62,
+            "uploadMs": 10.48,
+            "waitMs": 35.11,
+            "writebackMs": 6.29
+          },
+          {
+            "gapMs": 942.05,
+            "updates": 2,
+            "packets": 70,
+            "submissions": 2,
+            "commandMs": 92.56,
+            "encodeMs": 3.77,
+            "uploadMs": 12.13,
+            "waitMs": 63.55,
+            "writebackMs": 13.11
+          },
+          {
+            "gapMs": 798.04,
+            "updates": 2,
+            "packets": 66,
+            "submissions": 2,
+            "commandMs": 54.41,
+            "encodeMs": 3.74,
+            "uploadMs": 15.77,
+            "waitMs": 28.79,
+            "writebackMs": 6.12
+          },
+          {
+            "gapMs": 765.1,
+            "updates": 1,
+            "packets": 41,
+            "submissions": 1,
+            "commandMs": 41.38,
+            "encodeMs": 1.99,
+            "uploadMs": 4.68,
+            "waitMs": 29.95,
+            "writebackMs": 4.77
+          },
+          {
+            "gapMs": 289.29,
+            "updates": 2,
+            "packets": 51,
+            "submissions": 2,
+            "commandMs": 92.35,
+            "encodeMs": 3.76,
+            "uploadMs": 11.93,
+            "waitMs": 68.62,
+            "writebackMs": 8.04
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 62,
+        "found": 54,
+        "steps": 32,
+        "firstShiftMs": 760.23,
+        "outward": 4,
+        "returned": 4,
+        "maxPermille": 524,
+        "lastPermille": 64,
+        "afterRelease": {
+          "pictures": 33,
+          "found": 33,
+          "lastLeftMs": 48.54,
+          "lastRightMs": 1683.05,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 118,
+      "dispatchAgeP95Ms": 29.19,
+      "transferP95Ms": 0.52
+    },
+    {
+      "index": 2,
+      "rate": "display",
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 540,
+      "writes": 116,
+      "display": {
+        "measuredMs": 7801,
+        "longestSampleGapMs": 203,
+        "presents": 40,
+        "clears": 0,
+        "staged": 40,
+        "hardware": 40,
+        "unstaged": 0,
+        "sameSurface": 0,
+        "panelFrames": 0,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9015,
+      "windowMs": 8000,
+      "updates": 43,
+      "offGrid": 34,
+      "changed": 26,
+      "perSecond": [
+        8,
+        1,
+        1,
+        2,
+        1,
+        7,
+        5,
+        1
+      ],
+      "average": 3.25,
+      "largestGapMs": 1249.94,
+      "intervals": {
+        "count": 25,
+        "coveredMs": 7520.45,
+        "packets": 1280,
+        "submissions": 41,
+        "commandMs": 992.16,
+        "longest": [
+          {
+            "gapMs": 1249.94,
+            "updates": 1,
+            "packets": 37,
+            "submissions": 1,
+            "commandMs": 28.54,
+            "encodeMs": 1.63,
+            "uploadMs": 4.36,
+            "waitMs": 20.19,
+            "writebackMs": 2.37
+          },
+          {
+            "gapMs": 1184.63,
+            "updates": 2,
+            "packets": 68,
+            "submissions": 2,
+            "commandMs": 53.94,
+            "encodeMs": 3.3,
+            "uploadMs": 11.82,
+            "waitMs": 34.33,
+            "writebackMs": 4.49
+          },
+          {
+            "gapMs": 978.99,
+            "updates": 2,
+            "packets": 67,
+            "submissions": 2,
+            "commandMs": 57.02,
+            "encodeMs": 3.15,
+            "uploadMs": 10.1,
+            "waitMs": 39.17,
+            "writebackMs": 4.6
+          },
+          {
+            "gapMs": 783.69,
+            "updates": 2,
+            "packets": 72,
+            "submissions": 2,
+            "commandMs": 46.3,
+            "encodeMs": 3.42,
+            "uploadMs": 11.24,
+            "waitMs": 26.9,
+            "writebackMs": 4.74
+          },
+          {
+            "gapMs": 721.14,
+            "updates": 2,
+            "packets": 63,
+            "submissions": 2,
+            "commandMs": 47.68,
+            "encodeMs": 3.48,
+            "uploadMs": 9.05,
+            "waitMs": 30.37,
+            "writebackMs": 4.78
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 50,
+        "found": 47,
+        "steps": 27,
+        "firstShiftMs": 455.83,
+        "outward": 4,
+        "returned": 3,
+        "maxPermille": 464,
+        "lastPermille": 108,
+        "afterRelease": {
+          "pictures": 38,
+          "found": 38,
+          "lastLeftMs": null,
+          "lastRightMs": 1563.83,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 116,
+      "dispatchAgeP95Ms": 19.08,
+      "transferP95Ms": 0.19
+    },
+    {
+      "index": 3,
+      "rate": 0,
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 539,
+      "writes": 478,
+      "display": {
+        "measuredMs": 7795,
+        "longestSampleGapMs": 213,
+        "presents": 35,
+        "clears": 0,
+        "staged": 35,
+        "hardware": 35,
+        "unstaged": 0,
+        "sameSurface": 0,
+        "panelFrames": 0,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9016,
+      "windowMs": 8000,
+      "updates": 37,
+      "offGrid": 22,
+      "changed": 35,
+      "perSecond": [
+        15,
+        7,
+        1,
+        3,
+        4,
+        0,
+        4,
+        1
+      ],
+      "average": 4.375,
+      "largestGapMs": 1227.77,
+      "intervals": {
+        "count": 34,
+        "coveredMs": 7889.75,
+        "packets": 1171,
+        "submissions": 37,
+        "commandMs": 906.2,
+        "longest": [
+          {
+            "gapMs": 1227.77,
+            "updates": 1,
+            "packets": 39,
+            "submissions": 1,
+            "commandMs": 52.38,
+            "encodeMs": 1.61,
+            "uploadMs": 9.91,
+            "waitMs": 38.67,
+            "writebackMs": 2.19
+          },
+          {
+            "gapMs": 1156.58,
+            "updates": 1,
+            "packets": 37,
+            "submissions": 1,
+            "commandMs": 49.96,
+            "encodeMs": 1.59,
+            "uploadMs": 4.88,
+            "waitMs": 37.87,
+            "writebackMs": 5.63
+          },
+          {
+            "gapMs": 1132.56,
+            "updates": 1,
+            "packets": 38,
+            "submissions": 1,
+            "commandMs": 27.19,
+            "encodeMs": 1.6,
+            "uploadMs": 4.6,
+            "waitMs": 18.72,
+            "writebackMs": 2.27
+          },
+          {
+            "gapMs": 1065.46,
+            "updates": 1,
+            "packets": 37,
+            "submissions": 1,
+            "commandMs": 28.82,
+            "encodeMs": 1.91,
+            "uploadMs": 4.44,
+            "waitMs": 20.18,
+            "writebackMs": 2.29
+          },
+          {
+            "gapMs": 593.39,
+            "updates": 1,
+            "packets": 31,
+            "submissions": 1,
+            "commandMs": 26.07,
+            "encodeMs": 2.02,
+            "uploadMs": 5.51,
+            "waitMs": 16.13,
+            "writebackMs": 2.4
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 46,
+        "found": 42,
+        "steps": 38,
+        "firstShiftMs": 259.1,
+        "outward": 5,
+        "returned": 5,
+        "maxPermille": 480,
+        "lastPermille": 76,
+        "afterRelease": {
+          "pictures": 42,
+          "found": 42,
+          "lastLeftMs": 45.41,
+          "lastRightMs": 1429.51,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 478,
+      "dispatchAgeP95Ms": 4.66,
+      "transferP95Ms": 0.61
+    },
+    {
+      "index": 4,
+      "rate": "display",
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 538,
+      "writes": 114,
+      "display": {
+        "measuredMs": 7800,
+        "longestSampleGapMs": 205,
+        "presents": 43,
+        "clears": 0,
+        "staged": 42,
+        "hardware": 42,
+        "unstaged": 1,
+        "sameSurface": 0,
+        "panelFrames": 1,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9017,
+      "windowMs": 8000,
+      "updates": 44,
+      "offGrid": 33,
+      "changed": 29,
+      "perSecond": [
+        9,
+        1,
+        1,
+        2,
+        1,
+        8,
+        6,
+        1
+      ],
+      "average": 3.625,
+      "largestGapMs": 1212.23,
+      "intervals": {
+        "count": 28,
+        "coveredMs": 7716.55,
+        "packets": 1343,
+        "submissions": 41,
+        "commandMs": 1013.13,
+        "longest": [
+          {
+            "gapMs": 1212.23,
+            "updates": 2,
+            "packets": 76,
+            "submissions": 2,
+            "commandMs": 63.63,
+            "encodeMs": 3.82,
+            "uploadMs": 8.15,
+            "waitMs": 47.13,
+            "writebackMs": 4.54
+          },
+          {
+            "gapMs": 1145.9,
+            "updates": 2,
+            "packets": 67,
+            "submissions": 2,
+            "commandMs": 55.86,
+            "encodeMs": 3.72,
+            "uploadMs": 10.13,
+            "waitMs": 37.51,
+            "writebackMs": 4.5
+          },
+          {
+            "gapMs": 1097.62,
+            "updates": 2,
+            "packets": 75,
+            "submissions": 2,
+            "commandMs": 57.13,
+            "encodeMs": 3.62,
+            "uploadMs": 9.45,
+            "waitMs": 39.28,
+            "writebackMs": 4.77
+          },
+          {
+            "gapMs": 808.8,
+            "updates": 1,
+            "packets": 32,
+            "submissions": 1,
+            "commandMs": 33.16,
+            "encodeMs": 2.01,
+            "uploadMs": 9.96,
+            "waitMs": 19.08,
+            "writebackMs": 2.11
+          },
+          {
+            "gapMs": 726.74,
+            "updates": 2,
+            "packets": 72,
+            "submissions": 2,
+            "commandMs": 52.98,
+            "encodeMs": 3.72,
+            "uploadMs": 9.26,
+            "waitMs": 35.2,
+            "writebackMs": 4.81
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 49,
+        "found": 47,
+        "steps": 27,
+        "firstShiftMs": 545.45,
+        "outward": 3,
+        "returned": 2,
+        "maxPermille": 520,
+        "lastPermille": 468,
+        "afterRelease": {
+          "pictures": 40,
+          "found": 40,
+          "lastLeftMs": null,
+          "lastRightMs": 1997.45,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 114,
+      "dispatchAgeP95Ms": 18.99,
+      "transferP95Ms": 0.18
+    },
+    {
+      "index": 5,
+      "rate": 0,
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 540,
+      "writes": 479,
+      "display": {
+        "measuredMs": 7800,
+        "longestSampleGapMs": 206,
+        "presents": 30,
+        "clears": 0,
+        "staged": 30,
+        "hardware": 30,
+        "unstaged": 0,
+        "sameSurface": 0,
+        "panelFrames": 0,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9016,
+      "windowMs": 8000,
+      "updates": 33,
+      "offGrid": 19,
+      "changed": 29,
+      "perSecond": [
+        14,
+        5,
+        1,
+        2,
+        3,
+        0,
+        3,
+        1
+      ],
+      "average": 3.625,
+      "largestGapMs": 1196.49,
+      "intervals": {
+        "count": 28,
+        "coveredMs": 7827.39,
+        "packets": 1021,
+        "submissions": 31,
+        "commandMs": 851.91,
+        "longest": [
+          {
+            "gapMs": 1196.49,
+            "updates": 1,
+            "packets": 34,
+            "submissions": 1,
+            "commandMs": 26,
+            "encodeMs": 1.59,
+            "uploadMs": 4.36,
+            "waitMs": 17.92,
+            "writebackMs": 2.13
+          },
+          {
+            "gapMs": 1171.63,
+            "updates": 1,
+            "packets": 35,
+            "submissions": 1,
+            "commandMs": 28.61,
+            "encodeMs": 1.59,
+            "uploadMs": 4.51,
+            "waitMs": 20.38,
+            "writebackMs": 2.14
+          },
+          {
+            "gapMs": 1156.76,
+            "updates": 1,
+            "packets": 37,
+            "submissions": 1,
+            "commandMs": 30.17,
+            "encodeMs": 1.76,
+            "uploadMs": 5.19,
+            "waitMs": 21.04,
+            "writebackMs": 2.18
+          },
+          {
+            "gapMs": 1151.27,
+            "updates": 1,
+            "packets": 37,
+            "submissions": 1,
+            "commandMs": 25.08,
+            "encodeMs": 1.96,
+            "uploadMs": 4.62,
+            "waitMs": 16.26,
+            "writebackMs": 2.25
+          },
+          {
+            "gapMs": 606.7,
+            "updates": 2,
+            "packets": 64,
+            "submissions": 2,
+            "commandMs": 132.13,
+            "encodeMs": 3.44,
+            "uploadMs": 88.94,
+            "waitMs": 34.82,
+            "writebackMs": 4.94
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 40,
+        "found": 37,
+        "steps": 31,
+        "firstShiftMs": 309.61,
+        "outward": 3,
+        "returned": 3,
+        "maxPermille": 468,
+        "lastPermille": -28,
+        "afterRelease": {
+          "pictures": 33,
+          "found": 33,
+          "lastLeftMs": 507.08,
+          "lastRightMs": 2384.98,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 479,
+      "dispatchAgeP95Ms": 4.44,
+      "transferP95Ms": 0.89
+    },
+    {
+      "index": 6,
+      "rate": 0,
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 540,
+      "writes": 479,
+      "display": {
+        "measuredMs": 7799,
+        "longestSampleGapMs": 205,
+        "presents": 41,
+        "clears": 0,
+        "staged": 41,
+        "hardware": 40,
+        "unstaged": 1,
+        "sameSurface": 0,
+        "panelFrames": 1,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9016,
+      "windowMs": 8000,
+      "updates": 45,
+      "offGrid": 33,
+      "changed": 43,
+      "perSecond": [
+        16,
+        6,
+        1,
+        3,
+        2,
+        0,
+        2,
+        13
+      ],
+      "average": 5.375,
+      "largestGapMs": 1143.63,
+      "intervals": {
+        "count": 42,
+        "coveredMs": 7922.45,
+        "packets": 1369,
+        "submissions": 43,
+        "commandMs": 1050.06,
+        "longest": [
+          {
+            "gapMs": 1143.63,
+            "updates": 1,
+            "packets": 38,
+            "submissions": 1,
+            "commandMs": 29.11,
+            "encodeMs": 1.55,
+            "uploadMs": 5.3,
+            "waitMs": 19.86,
+            "writebackMs": 2.4
+          },
+          {
+            "gapMs": 1112.3,
+            "updates": 1,
+            "packets": 38,
+            "submissions": 1,
+            "commandMs": 28.68,
+            "encodeMs": 1.63,
+            "uploadMs": 4.46,
+            "waitMs": 19.21,
+            "writebackMs": 3.38
+          },
+          {
+            "gapMs": 1089.05,
+            "updates": 1,
+            "packets": 35,
+            "submissions": 1,
+            "commandMs": 28.95,
+            "encodeMs": 1.63,
+            "uploadMs": 4.13,
+            "waitMs": 20.96,
+            "writebackMs": 2.23
+          },
+          {
+            "gapMs": 696.13,
+            "updates": 1,
+            "packets": 25,
+            "submissions": 1,
+            "commandMs": 28.98,
+            "encodeMs": 1.68,
+            "uploadMs": 5.19,
+            "waitMs": 19.78,
+            "writebackMs": 2.33
+          },
+          {
+            "gapMs": 654.89,
+            "updates": 2,
+            "packets": 68,
+            "submissions": 2,
+            "commandMs": 55.3,
+            "encodeMs": 3.35,
+            "uploadMs": 12.85,
+            "waitMs": 34.45,
+            "writebackMs": 4.65
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 61,
+        "found": 57,
+        "steps": 52,
+        "firstShiftMs": 296.07,
+        "outward": 4,
+        "returned": 4,
+        "maxPermille": 480,
+        "lastPermille": 8,
+        "afterRelease": {
+          "pictures": 40,
+          "found": 40,
+          "lastLeftMs": null,
+          "lastRightMs": 1377.38,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 479,
+      "dispatchAgeP95Ms": 6.61,
+      "transferP95Ms": 0.75
+    },
+    {
+      "index": 7,
+      "rate": "display",
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 540,
+      "writes": 113,
+      "display": {
+        "measuredMs": 7764,
+        "longestSampleGapMs": 231,
+        "presents": 36,
+        "clears": 0,
+        "staged": 36,
+        "hardware": 36,
+        "unstaged": 0,
+        "sameSurface": 0,
+        "panelFrames": 0,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9016,
+      "windowMs": 8000,
+      "updates": 36,
+      "offGrid": 24,
+      "changed": 24,
+      "perSecond": [
+        4,
+        3,
+        1,
+        1,
+        1,
+        7,
+        6,
+        1
+      ],
+      "average": 3,
+      "largestGapMs": 1904.73,
+      "intervals": {
+        "count": 23,
+        "coveredMs": 6950.92,
+        "packets": 1124,
+        "submissions": 34,
+        "commandMs": 1050.44,
+        "longest": [
+          {
+            "gapMs": 1904.73,
+            "updates": 1,
+            "packets": 45,
+            "submissions": 1,
+            "commandMs": 180.55,
+            "encodeMs": 30.76,
+            "uploadMs": 46.62,
+            "waitMs": 72.18,
+            "writebackMs": 30.99
+          },
+          {
+            "gapMs": 1032.84,
+            "updates": 1,
+            "packets": 37,
+            "submissions": 1,
+            "commandMs": 47.01,
+            "encodeMs": 1.91,
+            "uploadMs": 4.62,
+            "waitMs": 38.03,
+            "writebackMs": 2.46
+          },
+          {
+            "gapMs": 999.79,
+            "updates": 2,
+            "packets": 80,
+            "submissions": 2,
+            "commandMs": 58.2,
+            "encodeMs": 3.35,
+            "uploadMs": 8.81,
+            "waitMs": 41.5,
+            "writebackMs": 4.54
+          },
+          {
+            "gapMs": 778.13,
+            "updates": 2,
+            "packets": 64,
+            "submissions": 2,
+            "commandMs": 55.8,
+            "encodeMs": 3.52,
+            "uploadMs": 9.33,
+            "waitMs": 31.08,
+            "writebackMs": 11.87
+          },
+          {
+            "gapMs": 190.7,
+            "updates": 2,
+            "packets": 69,
+            "submissions": 2,
+            "commandMs": 43.96,
+            "encodeMs": 2.99,
+            "uploadMs": 9.35,
+            "waitMs": 27.31,
+            "writebackMs": 4.3
+          }
+        ]
+      },
+      "travel": {
+        "pictures": 40,
+        "found": 35,
+        "steps": 21,
+        "firstShiftMs": 1179.51,
+        "outward": 3,
+        "returned": 3,
+        "maxPermille": 480,
+        "lastPermille": 52,
+        "afterRelease": {
+          "pictures": 42,
+          "found": 42,
+          "lastLeftMs": 19.13,
+          "lastRightMs": 1571.86,
+          "lastPermille": 0
+        }
+      },
+      "stamped": 113,
+      "dispatchAgeP95Ms": 20.94,
+      "transferP95Ms": 0.2
+    }
+  ]
+}

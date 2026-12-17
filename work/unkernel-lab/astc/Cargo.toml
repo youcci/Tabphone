@@ -1,0 +1,20 @@
+[package]
+name = "tabphone-astc"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+publish = false
+edition = "2024"
+
+[lib]
+path = "decode.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+astc-decode = "=0.3.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = "symbols"

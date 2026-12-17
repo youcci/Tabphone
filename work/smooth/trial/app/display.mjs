@@ -1,0 +1,210 @@
+import {computeWorker} from './compute-client.mjs';
+import {Layers} from './layers.mjs';
+import {BlendQueue} from './blend.mjs';
+// Translate IOSurface swaps and packed RGBA panel frames. Keep one
+// source texture resident so resizing the view never needs a guest redraw.
+const shader = `
+struct Vertex {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
+}
+@vertex fn vertex(@builtin(vertex_index) n: u32) -> Vertex {
+  let uv = vec2f(f32((n << 1u) & 2u), f32(n & 2u));
+  return Vertex(vec4f(uv * vec2f(2, -2) + vec2f(-1, 1), 0, 1), uv);
+}
+@group(0) @binding(0) var source: texture_2d<f32>;
+@group(0) @binding(1) var linearSampler: sampler;
+@fragment fn fragment(in: Vertex) -> @location(0) vec4f {
+  // A wider footprint on small screens keeps thin text strokes visible.
+  // Leave native-size pixels and magnified pixels on a single bilinear tap.
+  let texel = 1.0 / vec2f(textureDimensions(source));
+  let span = fwidth(in.uv);
+  if (all(span <= texel * 1.01)) {
+    return vec4f(textureSampleLevel(source, linearSampler, in.uv, 0).rgb, 1);
+  }
+  let d = 0.25 * span;
+  let e = vec2f(d.x, -d.y);
+  let sum = textureSampleLevel(source, linearSampler, in.uv - d, 0)
+          + textureSampleLevel(source, linearSampler, in.uv + d, 0)
+          + textureSampleLevel(source, linearSampler, in.uv - e, 0)
+          + textureSampleLevel(source, linearSampler, in.uv + e, 0);
+  return vec4f(sum.rgb * 0.25, 1);
+}`;
+
+export class Display {
+  constructor(canvas, changed) {
+    this.canvas = canvas;
+    this.changed = changed;
+    this.ready = this.prepare();
+  }
+  async prepare() {
+    try {
+      const adapter = await navigator.gpu?.requestAdapter();
+      if (!adapter || adapter.info?.isFallbackAdapter || this.closed || this.software) return;
+      const device = await adapter.requestDevice();
+      if (this.closed || this.software) { device.destroy(); return; }
+      this.device = device;
+      device.lost.then(() => this.fallback());
+      device.addEventListener('uncapturederror', () => this.fallback());
+      const format = navigator.gpu.getPreferredCanvasFormat();
+      const module = device.createShaderModule({code:shader});
+      const pipeline = await device.createRenderPipelineAsync({
+        layout:'auto', vertex:{module,entryPoint:'vertex'},
+        fragment:{module,entryPoint:'fragment',targets:[{format}]}
+      });
+      if (this.closed || this.software) return;
+      this.pipeline = pipeline;
+      this.layers = new Layers(this,format);
+      this.sampler = device.createSampler({magFilter:'linear', minFilter:'linear'});
+      this.ctx = this.canvas.getContext('webgpu');
+      this.ctx.configure({device,format,alphaMode:'opaque'});
+      this.observer = new ResizeObserver(() => {
+        if (this.texture && this.resize()) this.draw();
+      });
+      this.observer.observe(this.canvas);
+    } catch { this.fallback(); }
+  }
+  async attachBlends(slots) {
+    await this.ready;
+    if(this.closed||!this.ctx)return;
+    const c=this.canvas;
+    const counters=['blends','expansions','resamples','packs','masks','matrices','tints','halfSpans','mergeTables'];
+    const report=(counts,pixels)=>{
+      counts.forEach((value,i)=>{if(value)c.dataset[counters[i]]=value;});
+      c.dataset.processedPixels=pixels;
+    };
+    const fallback=()=>{
+      const totals=counters.map(()=>0);
+      let pixels=0;
+      const queue=new BlendQueue(this.device,slots,(n,ms,op)=>{
+        c.dataset[counters[op]]=++totals[op];
+        if(counters[op]!=='mergeTables')c.dataset.processedPixels=pixels+=op===3?n*2:n;
+      });
+      queue.start();
+      this.blends=queue;
+      return queue;
+    };
+    this.blends=computeWorker(slots,report,fallback);
+  }
+  resize() {
+    const c = this.canvas;
+    const rect = c.getBoundingClientRect();
+    const {w,h} = this.last;
+    const scale = Math.min(devicePixelRatio * Math.min(rect.width/w,rect.height/h),
+                           this.device.limits.maxTextureDimension2D / Math.max(w,h));
+    const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale));
+    if (c.width === width && c.height === height) return false;
+    c.width = width; c.height = height;
+    return true;
+  }
+  draw() {
+    try {
+      this.pendingSurface=false;
+      const encoder = this.device.createCommandEncoder();
+      if(this.layers?.current)this.layers.prepare(encoder);
+      const pass = encoder.beginRenderPass({colorAttachments:[{
+        view:this.ctx.getCurrentTexture().createView(), loadOp:'clear', storeOp:'store',
+        clearValue:[0,0,0,1]
+      }]});
+      if(this.layers?.current)this.layers.encode(pass);
+      else {
+        pass.setPipeline(this.pipeline);
+        pass.setBindGroup(0,this.bind);
+      }
+      pass.draw(3);
+      pass.end();
+      this.device.queue.submit([encoder.finish()]);
+    } catch { this.fallback(); }
+  }
+  show(frame) {
+    const {w,h} = frame;
+    const previous = this.last;
+    const changed = !previous || w!==previous.w || h!==previous.h ||
+                    frame.format!==previous.format;
+    if(changed||!this.layers?.rebase(frame.rebase,frame))this.layers?.cancel();
+    this.last = frame;
+    if (!this.ctx) {
+      this.fallback();
+    } else {
+      try {
+        if (changed) {
+          this.texture?.destroy();
+          this.texture = this.device.createTexture({size:[w,h],format:frame.format||'rgba8unorm',
+            usage:GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING});
+          this.bind = this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),
+            entries:[{binding:0,resource:this.texture.createView()},{binding:1,resource:this.sampler}]});
+          this.resize();
+          this.changed('WebGPU',w,h);
+        }
+        // Stage the new surface before the next animation callback.
+        // writeTexture snapshots its input, so the prior pixel buffer
+        // can return to the worker before the render pass is submitted.
+        this.device.queue.writeTexture({texture:this.texture},frame.pixels,
+          {bytesPerRow:frame.stride||4*w},[w,h]);
+        this.pendingSurface=true;
+        if(!this.layers?.raf)this.draw();
+      } catch { this.fallback(); }
+    }
+    // Retain the newest CPU buffer for device loss and plane matching.
+    return previous?.pixels;
+  }
+  fallback() {
+    if (this.closed) return;
+    if (!this.software) {
+      this.software = true;
+      this.release();
+    }
+    if (!this.last) return;
+    const {w,h} = this.last;
+    if (!this.paint || this.canvas.width!==w || this.canvas.height!==h) {
+      this.canvas.width=w; this.canvas.height=h;
+      this.paint=this.canvas.getContext('2d',{alpha:false});
+      this.changed('Canvas',w,h);
+    }
+    this.paint.putImageData(new ImageData(recover(this.last),w,h),0,0);
+  }
+  release() {
+    this.layers?.cancel();
+    this.layers=null;
+    this.blends?.close();
+    this.observer?.disconnect();
+    this.texture?.destroy();
+    this.texture = null;
+    this.device?.destroy();
+    if (this.ctx || this.paint) {
+      // Canvas context type is permanent. Keep the parent and its input handlers.
+      const fresh = this.canvas.cloneNode(false);
+      this.canvas.replaceWith(fresh);
+      this.canvas = fresh;
+      this.ctx = this.paint = null;
+    }
+  }
+  close() {
+    this.closed = true;
+    this.release();
+    this.last = null;
+  }
+}
+
+// Device loss can race a SwapEnd already in transit. Draw that last surface
+// once in software while the worker returns to the guest's panel service.
+export function recover({pixels,format,w,h,stride}){
+  if(!format)return new Uint8ClampedArray(pixels);
+  const out=new Uint8ClampedArray(w*h*4);
+  const half=format==='rgba16float';
+  const src=new DataView(pixels);
+  for(let y=0,d=0;y<h;y++){
+    for(let x=0,i=y*stride;x<w;x++,i+=half?8:4){
+      if(half){
+        for(let j=0;j<3;j++){
+          const bits=src.getUint16(i+2*j,true),e=(bits>>10)&31,m=bits&1023;
+          out[d++]=bits>>15||e===31&&m?0:e>=15?255:Math.round(255*(e?1024+m:m)*2**((e||1)-25));
+        }
+      }else{
+        out[d++]=src.getUint8(i+2);out[d++]=src.getUint8(i+1);out[d++]=src.getUint8(i);
+      }
+      out[d++]=255;
+    }
+  }
+  return out;
+}

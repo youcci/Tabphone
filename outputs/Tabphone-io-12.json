@@ -1,0 +1,1567 @@
+{
+  "note": "Cumulative synchronous read time is not total guest latency. Parallel times overlap. No file names, offsets or data included.",
+  "regular": [
+    {
+      "ms": 2035,
+      "io": {
+        "reads": 1062,
+        "ms": 279.47000193595886,
+        "prefetched": 627
+      },
+      "submissions": 23
+    },
+    {
+      "ms": 4003,
+      "io": {
+        "reads": 1635,
+        "ms": 430.2200016975403,
+        "prefetched": 984
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 6004,
+      "io": {
+        "reads": 1792,
+        "ms": 470.2700011730194,
+        "prefetched": 1050
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 8002,
+      "io": {
+        "reads": 1946,
+        "ms": 518.2750010490417,
+        "prefetched": 1116
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 10023,
+      "io": {
+        "reads": 7430,
+        "ms": 1947.0150043964386,
+        "prefetched": 3765
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 12013,
+      "io": {
+        "reads": 10384,
+        "ms": 3120.22501039505,
+        "prefetched": 5274
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 14022,
+      "io": {
+        "reads": 11901,
+        "ms": 3966.8650147914886,
+        "prefetched": 5922
+      },
+      "submissions": 32
+    },
+    {
+      "ms": 16003,
+      "io": {
+        "reads": 13672,
+        "ms": 5489.210014343262,
+        "prefetched": 6618
+      },
+      "submissions": 37
+    },
+    {
+      "ms": 18007,
+      "io": {
+        "reads": 15209,
+        "ms": 6562.215016365051,
+        "prefetched": 7252
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 20001,
+      "io": {
+        "reads": 15910,
+        "ms": 6998.5400178432465,
+        "prefetched": 7495
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 22002,
+      "io": {
+        "reads": 16456,
+        "ms": 7186.460018396378,
+        "prefetched": 7707
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 24003,
+      "io": {
+        "reads": 17410,
+        "ms": 7485.495016813278,
+        "prefetched": 8126
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 26025,
+      "io": {
+        "reads": 18408,
+        "ms": 8023.065017461777,
+        "prefetched": 8461
+      },
+      "submissions": 41
+    },
+    {
+      "ms": 28025,
+      "io": {
+        "reads": 19915,
+        "ms": 9065.045017242432,
+        "prefetched": 9035
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 30004,
+      "io": {
+        "reads": 20828,
+        "ms": 9743.025017023087,
+        "prefetched": 9268
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 32008,
+      "io": {
+        "reads": 21592,
+        "ms": 10290.615018606186,
+        "prefetched": 9598
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 34006,
+      "io": {
+        "reads": 22383,
+        "ms": 10733.185022830963,
+        "prefetched": 9865
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 36001,
+      "io": {
+        "reads": 22992,
+        "ms": 11117.695026636124,
+        "prefetched": 10108
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 38035,
+      "io": {
+        "reads": 23344,
+        "ms": 11361.440026044846,
+        "prefetched": 10216
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 40022,
+      "io": {
+        "reads": 23734,
+        "ms": 11708.09002327919,
+        "prefetched": 10387
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 42000,
+      "io": {
+        "reads": 24757,
+        "ms": 12377.315024137497,
+        "prefetched": 10831
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 44004,
+      "io": {
+        "reads": 25229,
+        "ms": 12651.335025310516,
+        "prefetched": 10968
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 46031,
+      "io": {
+        "reads": 25815,
+        "ms": 13106.990025520325,
+        "prefetched": 11130
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 48023,
+      "io": {
+        "reads": 26538,
+        "ms": 13547.905023097992,
+        "prefetched": 11347
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 50030,
+      "io": {
+        "reads": 26982,
+        "ms": 13778.090020418167,
+        "prefetched": 11486
+      },
+      "submissions": 74
+    },
+    {
+      "ms": 52048,
+      "io": {
+        "reads": 27307,
+        "ms": 14030.58002114296,
+        "prefetched": 11577
+      },
+      "submissions": 74
+    },
+    {
+      "ms": 54028,
+      "io": {
+        "reads": 27856,
+        "ms": 14384.240020990372,
+        "prefetched": 11777
+      },
+      "submissions": 74
+    },
+    {
+      "ms": 56023,
+      "io": {
+        "reads": 28095,
+        "ms": 14558.715022087097,
+        "prefetched": 11866
+      },
+      "submissions": 83
+    },
+    {
+      "ms": 58000,
+      "io": {
+        "reads": 28347,
+        "ms": 14753.340023040771,
+        "prefetched": 11961
+      },
+      "submissions": 115
+    },
+    {
+      "ms": 60001,
+      "io": {
+        "reads": 28588,
+        "ms": 14894.105023145676,
+        "prefetched": 12057
+      },
+      "submissions": 115
+    },
+    {
+      "ms": 62001,
+      "io": {
+        "reads": 28645,
+        "ms": 14928.1500248909,
+        "prefetched": 12072
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 64001,
+      "io": {
+        "reads": 28887,
+        "ms": 15059.38502407074,
+        "prefetched": 12193
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 66001,
+      "io": {
+        "reads": 28908,
+        "ms": 15080.795024394989,
+        "prefetched": 12195
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 68001,
+      "io": {
+        "reads": 28993,
+        "ms": 15117.245024681091,
+        "prefetched": 12229
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 70001,
+      "io": {
+        "reads": 29074,
+        "ms": 15142.300023794174,
+        "prefetched": 12253
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 72001,
+      "io": {
+        "reads": 29108,
+        "ms": 15155.140024662018,
+        "prefetched": 12261
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 74024,
+      "io": {
+        "reads": 29170,
+        "ms": 15175.295024394989,
+        "prefetched": 12282
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 76001,
+      "io": {
+        "reads": 29177,
+        "ms": 15177.51502418518,
+        "prefetched": 12284
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 78001,
+      "io": {
+        "reads": 29228,
+        "ms": 15196.105024337769,
+        "prefetched": 12295
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 80021,
+      "io": {
+        "reads": 29471,
+        "ms": 15306.310022354126,
+        "prefetched": 12394
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 82023,
+      "io": {
+        "reads": 29782,
+        "ms": 15484.175022363663,
+        "prefetched": 12494
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 84001,
+      "io": {
+        "reads": 30030,
+        "ms": 15628.370021104813,
+        "prefetched": 12612
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 86033,
+      "io": {
+        "reads": 30081,
+        "ms": 15650.115020513535,
+        "prefetched": 12639
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 88001,
+      "io": {
+        "reads": 30094,
+        "ms": 15655.485020399094,
+        "prefetched": 12642
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 90002,
+      "io": {
+        "reads": 30122,
+        "ms": 15665.190019607544,
+        "prefetched": 12672
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 92001,
+      "io": {
+        "reads": 30166,
+        "ms": 15684.820019483566,
+        "prefetched": 12686
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 94000,
+      "io": {
+        "reads": 30193,
+        "ms": 15701.720019102097,
+        "prefetched": 12710
+      },
+      "submissions": 136
+    },
+    {
+      "ms": 96003,
+      "io": {
+        "reads": 30249,
+        "ms": 15723.350020170212,
+        "prefetched": 12721
+      },
+      "submissions": 172
+    },
+    {
+      "ms": 98005,
+      "io": {
+        "reads": 30372,
+        "ms": 15778.985019922256,
+        "prefetched": 12830
+      },
+      "submissions": 205
+    },
+    {
+      "ms": 100001,
+      "io": {
+        "reads": 30489,
+        "ms": 15826.910018444061,
+        "prefetched": 12860
+      },
+      "submissions": 243
+    },
+    {
+      "ms": 102000,
+      "io": {
+        "reads": 30494,
+        "ms": 15829.425018787384,
+        "prefetched": 12861
+      },
+      "submissions": 265
+    },
+    {
+      "ms": 104004,
+      "io": {
+        "reads": 30495,
+        "ms": 15829.830018758774,
+        "prefetched": 12861
+      },
+      "submissions": 285
+    },
+    {
+      "ms": 106002,
+      "io": {
+        "reads": 30495,
+        "ms": 15829.830018758774,
+        "prefetched": 12861
+      },
+      "submissions": 305
+    },
+    {
+      "ms": 108002,
+      "io": {
+        "reads": 30495,
+        "ms": 15829.830018758774,
+        "prefetched": 12861
+      },
+      "submissions": 325
+    },
+    {
+      "ms": 110002,
+      "io": {
+        "reads": 30561,
+        "ms": 15853.300018787384,
+        "prefetched": 12892
+      },
+      "submissions": 332
+    },
+    {
+      "ms": 112001,
+      "io": {
+        "reads": 30658,
+        "ms": 15884.130017995834,
+        "prefetched": 12922
+      },
+      "submissions": 368
+    },
+    {
+      "ms": 114001,
+      "io": {
+        "reads": 30688,
+        "ms": 15894.505018472672,
+        "prefetched": 12928
+      },
+      "submissions": 388
+    },
+    {
+      "ms": 116002,
+      "io": {
+        "reads": 30688,
+        "ms": 15894.505018472672,
+        "prefetched": 12928
+      },
+      "submissions": 392
+    },
+    {
+      "ms": 118001,
+      "io": {
+        "reads": 30694,
+        "ms": 15896.9650182724,
+        "prefetched": 12929
+      },
+      "submissions": 410
+    },
+    {
+      "ms": 120000,
+      "io": {
+        "reads": 30696,
+        "ms": 15897.72001838684,
+        "prefetched": 12929
+      },
+      "submissions": 430
+    }
+  ],
+  "grouped": [
+    {
+      "ms": 2036,
+      "io": {
+        "reads": 721,
+        "ms": 261.66999769210815,
+        "parallelReads": 1056,
+        "concurrentMax": 8,
+        "groups": 721,
+        "groupedSlices": 1056,
+        "maxGroupBytes": 1048576,
+        "maxGroupSlices": 8,
+        "parallelPrefetch": 618,
+        "parallelMs": 529.0449910163879,
+        "joined": 59
+      },
+      "submissions": 23
+    },
+    {
+      "ms": 4001,
+      "io": {
+        "reads": 1110,
+        "ms": 395.14499616622925,
+        "parallelReads": 1628,
+        "concurrentMax": 8,
+        "groups": 1110,
+        "groupedSlices": 1628,
+        "maxGroupBytes": 1048576,
+        "maxGroupSlices": 8,
+        "parallelPrefetch": 975,
+        "parallelMs": 777.7149908542633,
+        "joined": 105
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 6003,
+      "io": {
+        "reads": 1217,
+        "ms": 439.74999499320984,
+        "parallelReads": 1786,
+        "concurrentMax": 8,
+        "groups": 1217,
+        "groupedSlices": 1786,
+        "maxGroupBytes": 1048576,
+        "maxGroupSlices": 8,
+        "parallelPrefetch": 1041,
+        "parallelMs": 858.9549918174744,
+        "joined": 107
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 8001,
+      "io": {
+        "reads": 1326,
+        "ms": 482.73999404907227,
+        "parallelReads": 1946,
+        "concurrentMax": 8,
+        "groups": 1326,
+        "groupedSlices": 1946,
+        "maxGroupBytes": 1048576,
+        "maxGroupSlices": 8,
+        "parallelPrefetch": 1108,
+        "parallelMs": 940.5699937343597,
+        "joined": 108
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 10019,
+      "io": {
+        "reads": 2885,
+        "ms": 1551.7699871063232,
+        "parallelReads": 6884,
+        "concurrentMax": 29,
+        "groups": 2885,
+        "groupedSlices": 6884,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 3453,
+        "parallelMs": 14404.474987983704,
+        "joined": 198
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 12013,
+      "io": {
+        "reads": 3889,
+        "ms": 2278.2249851226807,
+        "parallelReads": 9419,
+        "concurrentMax": 29,
+        "groups": 3889,
+        "groupedSlices": 9419,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 4759,
+        "parallelMs": 23726.004986763,
+        "joined": 300
+      },
+      "submissions": 29
+    },
+    {
+      "ms": 14005,
+      "io": {
+        "reads": 4582,
+        "ms": 2860.1549882888794,
+        "parallelReads": 11189,
+        "concurrentMax": 29,
+        "groups": 4582,
+        "groupedSlices": 11189,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 5543,
+        "parallelMs": 33471.36998796463,
+        "joined": 395
+      },
+      "submissions": 32
+    },
+    {
+      "ms": 16038,
+      "io": {
+        "reads": 5233,
+        "ms": 3427.0849895477295,
+        "parallelReads": 12567,
+        "concurrentMax": 29,
+        "groups": 5233,
+        "groupedSlices": 12567,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 6111,
+        "parallelMs": 39328.139981508255,
+        "joined": 441
+      },
+      "submissions": 35
+    },
+    {
+      "ms": 18024,
+      "io": {
+        "reads": 5777,
+        "ms": 4053.5349888801575,
+        "parallelReads": 13891,
+        "concurrentMax": 29,
+        "groups": 5777,
+        "groupedSlices": 13891,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 6596,
+        "parallelMs": 48011.39998912811,
+        "joined": 462
+      },
+      "submissions": 37
+    },
+    {
+      "ms": 20040,
+      "io": {
+        "reads": 6528,
+        "ms": 4666.394988298416,
+        "parallelReads": 15607,
+        "concurrentMax": 29,
+        "groups": 6528,
+        "groupedSlices": 15607,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 7262,
+        "parallelMs": 56775.7299952507,
+        "joined": 485
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 22084,
+      "io": {
+        "reads": 7021,
+        "ms": 4996.83499288559,
+        "parallelReads": 16411,
+        "concurrentMax": 29,
+        "groups": 7021,
+        "groupedSlices": 16411,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 7554,
+        "parallelMs": 59081.490001916885,
+        "joined": 503
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 24040,
+      "io": {
+        "reads": 7111,
+        "ms": 5061.144992351532,
+        "parallelReads": 16630,
+        "concurrentMax": 29,
+        "groups": 7111,
+        "groupedSlices": 16630,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 7629,
+        "parallelMs": 62787.39500570297,
+        "joined": 503
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 26040,
+      "io": {
+        "reads": 7530,
+        "ms": 5246.619992733002,
+        "parallelReads": 17258,
+        "concurrentMax": 29,
+        "groups": 7530,
+        "groupedSlices": 17258,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 7931,
+        "parallelMs": 65222.3600063324,
+        "joined": 525
+      },
+      "submissions": 38
+    },
+    {
+      "ms": 28039,
+      "io": {
+        "reads": 8121,
+        "ms": 5567.809996128082,
+        "parallelReads": 18208,
+        "concurrentMax": 29,
+        "groups": 8121,
+        "groupedSlices": 18208,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 8236,
+        "parallelMs": 68394.97001218796,
+        "joined": 557
+      },
+      "submissions": 40
+    },
+    {
+      "ms": 30038,
+      "io": {
+        "reads": 8709,
+        "ms": 6119.449999094009,
+        "parallelReads": 19539,
+        "concurrentMax": 29,
+        "groups": 8709,
+        "groupedSlices": 19539,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 8750,
+        "parallelMs": 75867.47001600266,
+        "joined": 619
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 32036,
+      "io": {
+        "reads": 9156,
+        "ms": 6759.839999198914,
+        "parallelReads": 20480,
+        "concurrentMax": 29,
+        "groups": 9156,
+        "groupedSlices": 20480,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 9043,
+        "parallelMs": 82307.91001081467,
+        "joined": 640
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 34036,
+      "io": {
+        "reads": 9736,
+        "ms": 7422.760001420975,
+        "parallelReads": 21459,
+        "concurrentMax": 29,
+        "groups": 9736,
+        "groupedSlices": 21459,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 9300,
+        "parallelMs": 87367.82000184059,
+        "joined": 659
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 36037,
+      "io": {
+        "reads": 10204,
+        "ms": 8024.1150007247925,
+        "parallelReads": 22392,
+        "concurrentMax": 29,
+        "groups": 10204,
+        "groupedSlices": 22392,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 9721,
+        "parallelMs": 93865.70500206947,
+        "joined": 725
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 38037,
+      "io": {
+        "reads": 10528,
+        "ms": 8370.220001459122,
+        "parallelReads": 22895,
+        "concurrentMax": 29,
+        "groups": 10528,
+        "groupedSlices": 22895,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 9862,
+        "parallelMs": 96402.48000311852,
+        "joined": 739
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 40039,
+      "io": {
+        "reads": 10742,
+        "ms": 8668.630001306534,
+        "parallelReads": 23324,
+        "concurrentMax": 29,
+        "groups": 10742,
+        "groupedSlices": 23324,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 10017,
+        "parallelMs": 100457.53500413895,
+        "joined": 744
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 42025,
+      "io": {
+        "reads": 11017,
+        "ms": 9026.535000562668,
+        "parallelReads": 23871,
+        "concurrentMax": 29,
+        "groups": 11017,
+        "groupedSlices": 23871,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 10211,
+        "parallelMs": 104936.87000226974,
+        "joined": 759
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 44001,
+      "io": {
+        "reads": 11423,
+        "ms": 9435.794997930527,
+        "parallelReads": 24725,
+        "concurrentMax": 29,
+        "groups": 11423,
+        "groupedSlices": 24725,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 10529,
+        "parallelMs": 110966.8799996376,
+        "joined": 776
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 46039,
+      "io": {
+        "reads": 11813,
+        "ms": 9869.084995031357,
+        "parallelReads": 25489,
+        "concurrentMax": 29,
+        "groups": 11813,
+        "groupedSlices": 25489,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 10779,
+        "parallelMs": 115687.04000544548,
+        "joined": 786
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 48021,
+      "io": {
+        "reads": 12175,
+        "ms": 10230.094992637634,
+        "parallelReads": 26126,
+        "concurrentMax": 29,
+        "groups": 12175,
+        "groupedSlices": 26126,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 10981,
+        "parallelMs": 118931.39000082016,
+        "joined": 802
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 50013,
+      "io": {
+        "reads": 12463,
+        "ms": 10523.79998922348,
+        "parallelReads": 26662,
+        "concurrentMax": 29,
+        "groups": 12463,
+        "groupedSlices": 26662,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11154,
+        "parallelMs": 122253.06499958038,
+        "joined": 811
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 52020,
+      "io": {
+        "reads": 12802,
+        "ms": 10789.984989404678,
+        "parallelReads": 27099,
+        "concurrentMax": 29,
+        "groups": 12802,
+        "groupedSlices": 27099,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11242,
+        "parallelMs": 124298.55499887466,
+        "joined": 815
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 54019,
+      "io": {
+        "reads": 13001,
+        "ms": 10944.674987792969,
+        "parallelReads": 27408,
+        "concurrentMax": 29,
+        "groups": 13001,
+        "groupedSlices": 27408,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11340,
+        "parallelMs": 126260.54499697685,
+        "joined": 833
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 56043,
+      "io": {
+        "reads": 13227,
+        "ms": 11196.024988412857,
+        "parallelReads": 27826,
+        "concurrentMax": 29,
+        "groups": 13227,
+        "groupedSlices": 27826,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11477,
+        "parallelMs": 129244.92499899864,
+        "joined": 840
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 58000,
+      "io": {
+        "reads": 13514,
+        "ms": 11364.949988365173,
+        "parallelReads": 28267,
+        "concurrentMax": 29,
+        "groups": 13514,
+        "groupedSlices": 28267,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11664,
+        "parallelMs": 130528.82499814034,
+        "joined": 862
+      },
+      "submissions": 42
+    },
+    {
+      "ms": 60001,
+      "io": {
+        "reads": 13627,
+        "ms": 11428.699987411499,
+        "parallelReads": 28425,
+        "concurrentMax": 29,
+        "groups": 13627,
+        "groupedSlices": 28425,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11714,
+        "parallelMs": 130984.8149971962,
+        "joined": 869
+      },
+      "submissions": 74
+    },
+    {
+      "ms": 62001,
+      "io": {
+        "reads": 13842,
+        "ms": 11538.224990606308,
+        "parallelReads": 28710,
+        "concurrentMax": 29,
+        "groups": 13842,
+        "groupedSlices": 28710,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11816,
+        "parallelMs": 131829.81999707222,
+        "joined": 886
+      },
+      "submissions": 83
+    },
+    {
+      "ms": 64012,
+      "io": {
+        "reads": 13953,
+        "ms": 11590.219990730286,
+        "parallelReads": 28856,
+        "concurrentMax": 29,
+        "groups": 13953,
+        "groupedSlices": 28856,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11871,
+        "parallelMs": 131987.71499800682,
+        "joined": 891
+      },
+      "submissions": 115
+    },
+    {
+      "ms": 66001,
+      "io": {
+        "reads": 14056,
+        "ms": 11646.864993095398,
+        "parallelReads": 29013,
+        "concurrentMax": 29,
+        "groups": 14056,
+        "groupedSlices": 29013,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11947,
+        "parallelMs": 132333.38499879837,
+        "joined": 900
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 68001,
+      "io": {
+        "reads": 14099,
+        "ms": 11665.144993066788,
+        "parallelReads": 29063,
+        "concurrentMax": 29,
+        "groups": 14099,
+        "groupedSlices": 29063,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 11961,
+        "parallelMs": 132388.05999827385,
+        "joined": 902
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 70001,
+      "io": {
+        "reads": 14187,
+        "ms": 11707.309992551804,
+        "parallelReads": 29180,
+        "concurrentMax": 29,
+        "groups": 14187,
+        "groupedSlices": 29180,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12004,
+        "parallelMs": 132602.73499774933,
+        "joined": 906
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 72000,
+      "io": {
+        "reads": 14211,
+        "ms": 11719.149992465973,
+        "parallelReads": 29208,
+        "concurrentMax": 29,
+        "groups": 14211,
+        "groupedSlices": 29208,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12011,
+        "parallelMs": 132655.86999726295,
+        "joined": 908
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 74001,
+      "io": {
+        "reads": 14271,
+        "ms": 11743.339992046356,
+        "parallelReads": 29279,
+        "concurrentMax": 29,
+        "groups": 14271,
+        "groupedSlices": 29279,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12033,
+        "parallelMs": 132693.719997406,
+        "joined": 909
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 76004,
+      "io": {
+        "reads": 14281,
+        "ms": 11747.839992284775,
+        "parallelReads": 29293,
+        "concurrentMax": 29,
+        "groups": 14281,
+        "groupedSlices": 29293,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12038,
+        "parallelMs": 132701.9999976158,
+        "joined": 909
+      },
+      "submissions": 124
+    },
+    {
+      "ms": 78002,
+      "io": {
+        "reads": 14325,
+        "ms": 11766.744992733002,
+        "parallelReads": 29344,
+        "concurrentMax": 29,
+        "groups": 14325,
+        "groupedSlices": 29344,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12046,
+        "parallelMs": 132799.47999620438,
+        "joined": 913
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 80009,
+      "io": {
+        "reads": 14475,
+        "ms": 11840.164991855621,
+        "parallelReads": 29548,
+        "concurrentMax": 29,
+        "groups": 14475,
+        "groupedSlices": 29548,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12132,
+        "parallelMs": 133039.09999632835,
+        "joined": 926
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 82012,
+      "io": {
+        "reads": 14693,
+        "ms": 12005.109993457794,
+        "parallelReads": 29836,
+        "concurrentMax": 29,
+        "groups": 14693,
+        "groupedSlices": 29836,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12232,
+        "parallelMs": 133923.64999580383,
+        "joined": 937
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 84011,
+      "io": {
+        "reads": 14860,
+        "ms": 12162.224993228912,
+        "parallelReads": 30087,
+        "concurrentMax": 29,
+        "groups": 14860,
+        "groupedSlices": 30087,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12327,
+        "parallelMs": 134724.59499502182,
+        "joined": 958
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 86001,
+      "io": {
+        "reads": 14931,
+        "ms": 12201.27999329567,
+        "parallelReads": 30174,
+        "concurrentMax": 29,
+        "groups": 14931,
+        "groupedSlices": 30174,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12380,
+        "parallelMs": 134919.6249961853,
+        "joined": 968
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 88002,
+      "io": {
+        "reads": 14947,
+        "ms": 12208.214993476868,
+        "parallelReads": 30194,
+        "concurrentMax": 29,
+        "groups": 14947,
+        "groupedSlices": 30194,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12389,
+        "parallelMs": 134983.47499656677,
+        "joined": 969
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 90000,
+      "io": {
+        "reads": 14974,
+        "ms": 12220.474993944168,
+        "parallelReads": 30230,
+        "concurrentMax": 29,
+        "groups": 14974,
+        "groupedSlices": 30230,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12421,
+        "parallelMs": 135004.33999681473,
+        "joined": 973
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 92000,
+      "io": {
+        "reads": 15003,
+        "ms": 12234.139992952347,
+        "parallelReads": 30262,
+        "concurrentMax": 29,
+        "groups": 15003,
+        "groupedSlices": 30262,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12434,
+        "parallelMs": 135058.02499723434,
+        "joined": 978
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 94000,
+      "io": {
+        "reads": 15040,
+        "ms": 12254.629992723465,
+        "parallelReads": 30301,
+        "concurrentMax": 29,
+        "groups": 15040,
+        "groupedSlices": 30301,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12465,
+        "parallelMs": 135083.70499753952,
+        "joined": 981
+      },
+      "submissions": 125
+    },
+    {
+      "ms": 96004,
+      "io": {
+        "reads": 15057,
+        "ms": 12262.1899933815,
+        "parallelReads": 30321,
+        "concurrentMax": 29,
+        "groups": 15057,
+        "groupedSlices": 30321,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12470,
+        "parallelMs": 135257.68499684334,
+        "joined": 981
+      },
+      "submissions": 131
+    },
+    {
+      "ms": 98006,
+      "io": {
+        "reads": 15088,
+        "ms": 12287.959993600845,
+        "parallelReads": 30359,
+        "concurrentMax": 29,
+        "groups": 15088,
+        "groupedSlices": 30359,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12552,
+        "parallelMs": 135328.56999707222,
+        "joined": 985
+      },
+      "submissions": 148
+    },
+    {
+      "ms": 100001,
+      "io": {
+        "reads": 15179,
+        "ms": 12433.384994506836,
+        "parallelReads": 30480,
+        "concurrentMax": 29,
+        "groups": 15179,
+        "groupedSlices": 30480,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12590,
+        "parallelMs": 135753.15999674797,
+        "joined": 1002
+      },
+      "submissions": 180
+    },
+    {
+      "ms": 102018,
+      "io": {
+        "reads": 15229,
+        "ms": 12460.134994745255,
+        "parallelReads": 30548,
+        "concurrentMax": 29,
+        "groups": 15229,
+        "groupedSlices": 30548,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12616,
+        "parallelMs": 135958.36999583244,
+        "joined": 1011
+      },
+      "submissions": 227
+    },
+    {
+      "ms": 104011,
+      "io": {
+        "reads": 15278,
+        "ms": 12484.449994564056,
+        "parallelReads": 30610,
+        "concurrentMax": 29,
+        "groups": 15278,
+        "groupedSlices": 30610,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12629,
+        "parallelMs": 136056.72999548912,
+        "joined": 1022
+      },
+      "submissions": 247
+    },
+    {
+      "ms": 106001,
+      "io": {
+        "reads": 15279,
+        "ms": 12484.944994449615,
+        "parallelReads": 30611,
+        "concurrentMax": 29,
+        "groups": 15279,
+        "groupedSlices": 30611,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12629,
+        "parallelMs": 136057.3049952984,
+        "joined": 1022
+      },
+      "submissions": 267
+    },
+    {
+      "ms": 108000,
+      "io": {
+        "reads": 15279,
+        "ms": 12484.944994449615,
+        "parallelReads": 30611,
+        "concurrentMax": 29,
+        "groups": 15279,
+        "groupedSlices": 30611,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12629,
+        "parallelMs": 136057.3049952984,
+        "joined": 1022
+      },
+      "submissions": 287
+    },
+    {
+      "ms": 110004,
+      "io": {
+        "reads": 15279,
+        "ms": 12484.944994449615,
+        "parallelReads": 30611,
+        "concurrentMax": 29,
+        "groups": 15279,
+        "groupedSlices": 30611,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12629,
+        "parallelMs": 136057.3049952984,
+        "joined": 1022
+      },
+      "submissions": 307
+    },
+    {
+      "ms": 112007,
+      "io": {
+        "reads": 15323,
+        "ms": 12503.12999510765,
+        "parallelReads": 30663,
+        "concurrentMax": 29,
+        "groups": 15323,
+        "groupedSlices": 30663,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12651,
+        "parallelMs": 136103.67499494553,
+        "joined": 1028
+      },
+      "submissions": 321
+    },
+    {
+      "ms": 114001,
+      "io": {
+        "reads": 15372,
+        "ms": 12524.50499510765,
+        "parallelReads": 30741,
+        "concurrentMax": 29,
+        "groups": 15372,
+        "groupedSlices": 30741,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12678,
+        "parallelMs": 136200.73499560356,
+        "joined": 1048
+      },
+      "submissions": 326
+    },
+    {
+      "ms": 116003,
+      "io": {
+        "reads": 15403,
+        "ms": 12537.374995231628,
+        "parallelReads": 30779,
+        "concurrentMax": 29,
+        "groups": 15403,
+        "groupedSlices": 30779,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12686,
+        "parallelMs": 136285.5549952984,
+        "joined": 1051
+      },
+      "submissions": 355
+    },
+    {
+      "ms": 118001,
+      "io": {
+        "reads": 15413,
+        "ms": 12542.63499546051,
+        "parallelReads": 30793,
+        "concurrentMax": 29,
+        "groups": 15413,
+        "groupedSlices": 30793,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12690,
+        "parallelMs": 136323.1299946308,
+        "joined": 1059
+      },
+      "submissions": 367
+    },
+    {
+      "ms": 120012,
+      "io": {
+        "reads": 15416,
+        "ms": 12544.62999534607,
+        "parallelReads": 30796,
+        "concurrentMax": 29,
+        "groups": 15416,
+        "groupedSlices": 30796,
+        "maxGroupBytes": 4194304,
+        "maxGroupSlices": 23,
+        "parallelPrefetch": 12690,
+        "parallelMs": 136332.974994421,
+        "joined": 1059
+      },
+      "submissions": 368
+    }
+  ]
+}

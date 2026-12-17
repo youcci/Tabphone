@@ -1,0 +1,9 @@
+*.zip binary
+*.ipa binary
+*.png binary
+*.igdv binary
+outputs/Tabphone.html binary
+outputs/Tabphone-*/browser/* -text
+outputs/Tabphone-*/start.cjs -text
+*.sh text eol=lf
+*.command text eol=lf

@@ -1,0 +1,3 @@
+from hook import *
+items=dict(QC_RGB_ROW=0x18459b73c,QC_RGB_AFFINE=0x18459b7f0,QC_MASK_ROW=0x1845a0620,QC_MASK_AFFINE=0x1845a06f8,QC_RGB_EDGE=0x18459b8a8,QC_MASK_EDGE=0x1845a07d4,VIMAGE_PACK=0x247a7e48c)
+if __name__=='__main__':hook(items)

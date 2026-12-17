@@ -1,0 +1,112 @@
+{
+  "completed": false,
+  "engine": "slidestats",
+  "hash": "0a214e223a655c0427b211de59e314577aa989009ab0e7d63287af2b39e1fe7f",
+  "browser": "160.0.8195.19",
+  "cpus": 8,
+  "reason": "Settings remained visible after the final swipe. The 90 second test timed out before the drag.",
+  "finalSwipe": {
+    "packets": 14,
+    "releaseMs": 176.83,
+    "canvasUpdatesMs": [
+      2003.9,
+      2433.69,
+      2476.88,
+      2523.6,
+      29323.8,
+      89334.27
+    ]
+  },
+  "boot": {
+    "windows": 1,
+    "elapsedMs": 138030,
+    "retired": 141434970002,
+    "compiledInsns": 105950379678,
+    "decoded": 228285428,
+    "gone": 71774956,
+    "changed": 412,
+    "host": 160659,
+    "evict": 156314516,
+    "empty": 34885,
+    "nurseryResets": 0,
+    "tenEvicted": 175471,
+    "compiles": 70263,
+    "perMillion": {
+      "decoded": 1614.07,
+      "gone": 507.48,
+      "evict": 1105.2,
+      "compiles": 0.5
+    },
+    "jitPercent": 74.91,
+    "gonePercent": 31.44
+  },
+  "cold": {
+    "windows": 1,
+    "elapsedMs": 12640,
+    "retired": 7886003194,
+    "compiledInsns": 6703856290,
+    "decoded": 8070379,
+    "gone": 1886030,
+    "changed": 8,
+    "host": 735,
+    "evict": 6183606,
+    "empty": 0,
+    "nurseryResets": 0,
+    "tenEvicted": 4418,
+    "compiles": 2310,
+    "perMillion": {
+      "decoded": 1023.38,
+      "gone": 239.16,
+      "evict": 784.12,
+      "compiles": 0.29
+    },
+    "jitPercent": 85.01,
+    "gonePercent": 23.37
+  },
+  "reopen": {
+    "windows": 4,
+    "elapsedMs": 8176,
+    "retired": 5750616014,
+    "compiledInsns": 4259082359,
+    "decoded": 10335711,
+    "gone": 2293728,
+    "changed": 4,
+    "host": 554,
+    "evict": 8041425,
+    "empty": 0,
+    "nurseryResets": 0,
+    "tenEvicted": 4723,
+    "compiles": 1772,
+    "perMillion": {
+      "decoded": 1797.32,
+      "gone": 398.87,
+      "evict": 1398.36,
+      "compiles": 0.31
+    },
+    "jitPercent": 74.06,
+    "gonePercent": 22.19
+  },
+  "swipe": {
+    "windows": 5,
+    "elapsedMs": 9728,
+    "retired": 5122780073,
+    "compiledInsns": 3353081388,
+    "decoded": 12192263,
+    "gone": 2952630,
+    "changed": 0,
+    "host": 717,
+    "evict": 9238917,
+    "empty": 0,
+    "nurseryResets": 0,
+    "tenEvicted": 5963,
+    "compiles": 1980,
+    "perMillion": {
+      "decoded": 2380.01,
+      "gone": 576.37,
+      "evict": 1803.5,
+      "compiles": 0.39
+    },
+    "jitPercent": 65.45,
+    "gonePercent": 24.22
+  }
+}

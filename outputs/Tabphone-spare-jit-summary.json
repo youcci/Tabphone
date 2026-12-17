@@ -1,0 +1,307 @@
+{
+  "browser": "160.0.8195.19",
+  "guestJIT": true,
+  "base": "705b87e6b71534709b3732afcf9d95d626d1cb890152bad827f5887a37a11d74",
+  "trial": "115afbb301c57f464af908b0f50562672802e393f041199c9731625df610dfbb",
+  "results": [
+    {
+      "args": [
+        "bench",
+        "1000000",
+        "2",
+        "25"
+      ],
+      "instructions": 33104671,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 5,
+          "medianBytes": 6027
+        },
+        {
+          "engine": "trial",
+          "medianModules": 5,
+          "medianBytes": 6027
+        }
+      ],
+      "forwardPercent": -0.09,
+      "reversePercent": -0.56,
+      "combinedPercent": -0.19
+    },
+    {
+      "args": [
+        "kbench",
+        "mem",
+        "3"
+      ],
+      "instructions": 34756502,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 4,
+          "medianBytes": 4073
+        },
+        {
+          "engine": "trial",
+          "medianModules": 4,
+          "medianBytes": 4073
+        }
+      ],
+      "forwardPercent": 0.1,
+      "reversePercent": -0.19,
+      "combinedPercent": -0.09
+    },
+    {
+      "args": [
+        "kbench",
+        "fib",
+        "29"
+      ],
+      "instructions": 15811811,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 7,
+          "medianBytes": 14156
+        },
+        {
+          "engine": "trial",
+          "medianModules": 7,
+          "medianBytes": 14156
+        }
+      ],
+      "forwardPercent": -1.19,
+      "reversePercent": 0.42,
+      "combinedPercent": -0.61
+    },
+    {
+      "args": [
+        "kbench",
+        "fp",
+        "4"
+      ],
+      "instructions": 27323415,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 5,
+          "medianBytes": 57073
+        },
+        {
+          "engine": "trial",
+          "medianModules": 5,
+          "medianBytes": 57073
+        }
+      ],
+      "forwardPercent": -0.84,
+      "reversePercent": -0.41,
+      "combinedPercent": -0.47
+    },
+    {
+      "args": [
+        "kbench",
+        "sha",
+        "1"
+      ],
+      "instructions": 61492688,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 5,
+          "medianBytes": 11893
+        },
+        {
+          "engine": "trial",
+          "medianModules": 5,
+          "medianBytes": 11893
+        }
+      ],
+      "forwardPercent": 0.09,
+      "reversePercent": 0.22,
+      "combinedPercent": 0.22
+    },
+    {
+      "args": [
+        "kbench",
+        "interp",
+        "3"
+      ],
+      "instructions": 65703339,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 1,
+          "medianBytes": 8577
+        },
+        {
+          "engine": "trial",
+          "medianModules": 1,
+          "medianBytes": 8577
+        }
+      ],
+      "forwardPercent": -0.03,
+      "reversePercent": -0.22,
+      "combinedPercent": -0.19
+    },
+    {
+      "args": [
+        "stack"
+      ],
+      "instructions": 45088843,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 1,
+          "medianBytes": 2986
+        },
+        {
+          "engine": "trial",
+          "medianModules": 1,
+          "medianBytes": 2986
+        }
+      ],
+      "forwardPercent": -0.91,
+      "reversePercent": 0.17,
+      "combinedPercent": 0
+    },
+    {
+      "args": [
+        "compare"
+      ],
+      "instructions": 29360199,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 3,
+          "medianBytes": 4215
+        },
+        {
+          "engine": "trial",
+          "medianModules": 3,
+          "medianBytes": 4215
+        }
+      ],
+      "forwardPercent": -0.52,
+      "reversePercent": -0.28,
+      "combinedPercent": -0.28
+    },
+    {
+      "args": [
+        "dispatch8"
+      ],
+      "instructions": 16777282,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 5,
+          "medianBytes": 22227
+        },
+        {
+          "engine": "trial",
+          "medianModules": 5,
+          "medianBytes": 22227
+        }
+      ],
+      "forwardPercent": -0.1,
+      "reversePercent": -1.02,
+      "combinedPercent": -0.58
+    },
+    {
+      "args": [
+        "dispatch64"
+      ],
+      "instructions": 16777282,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 1,
+          "medianBytes": 2052
+        },
+        {
+          "engine": "trial",
+          "medianModules": 1,
+          "medianBytes": 2052
+        }
+      ],
+      "forwardPercent": -1.74,
+      "reversePercent": -0.01,
+      "combinedPercent": -0.75
+    },
+    {
+      "args": [
+        "dispatch1024"
+      ],
+      "instructions": 16777288,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 1,
+          "medianBytes": 2055
+        },
+        {
+          "engine": "trial",
+          "medianModules": 1,
+          "medianBytes": 2055
+        }
+      ],
+      "forwardPercent": 0.8,
+      "reversePercent": -5.09,
+      "combinedPercent": -1.07
+    },
+    {
+      "args": [
+        "colliding"
+      ],
+      "instructions": 19992642,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 2,
+          "medianBytes": 2394
+        },
+        {
+          "engine": "trial",
+          "medianModules": 2,
+          "medianBytes": 2394
+        }
+      ],
+      "forwardPercent": -0.09,
+      "reversePercent": 1.67,
+      "combinedPercent": 0.49
+    },
+    {
+      "args": [
+        "separate"
+      ],
+      "instructions": 19992642,
+      "pairs": 12,
+      "code": [
+        {
+          "engine": "base",
+          "medianModules": 11,
+          "medianBytes": 21395
+        },
+        {
+          "engine": "trial",
+          "medianModules": 11,
+          "medianBytes": 21395
+        }
+      ],
+      "forwardPercent": -1.14,
+      "reversePercent": -1.3,
+      "combinedPercent": -1.3
+    }
+  ]
+}

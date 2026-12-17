@@ -1,0 +1,78 @@
+{
+  "result": "incomplete",
+  "engine": "base",
+  "combinedCompletions": true,
+  "reduced": false,
+  "wallpaper": true,
+  "homeAt": 127.131,
+  "fullAt": 127.131,
+  "clockMs": 6354,
+  "settingsMs": 8970,
+  "warmSettings1Ms": 4331,
+  "panelMs": 4628,
+  "dismissMs": 1760,
+  "returnMs": 1929,
+  "clockHome1Ms": 4132,
+  "settingsHomeMs": 3604,
+  "lastStatus": {
+    "checkpoint": "running",
+    "power": "on",
+    "backend": "WebGPU",
+    "frames": "669",
+    "liveGlass": "QuartzCore glass executed: glass_background_cr_lph"
+  },
+  "reason": "backHome1 did not appear",
+  "browser": "160.0.8195.19",
+  "kernel": "a2141f3450e483e14fbb241f410cce7d59c34e1b856fc73d2b7ae8a5ad460589",
+  "kit": "f53a5392e3448afd5e26e9ce1613d2da37bd4759c70614e6b52a5ca9327df3e0",
+  "reopensMs": [
+    1645,
+    1571,
+    1605,
+    3194
+  ],
+  "returnsMs": [
+    1536,
+    1649,
+    1600
+  ],
+  "lastSwipe": {
+    "packets": 14,
+    "releaseMs": 184.02,
+    "followingFrames": 12,
+    "homeMatches": 0,
+    "followingUpdateMs": [
+      959,
+      1096,
+      1279,
+      1408,
+      1972,
+      2067,
+      2503,
+      2557,
+      2606,
+      2686,
+      2715,
+      45246
+    ]
+  },
+  "finalSample": {
+    "sampleMs": 308001,
+    "frames": 656,
+    "submissions": 1019,
+    "combined": 1758,
+    "wakes": 1715,
+    "relay": {
+      "serial": 21300,
+      "active": false,
+      "op": 0,
+      "clients": 6,
+      "queues": 5,
+      "buffers": 0,
+      "fences": 0,
+      "waiters": 6,
+      "displayWaits": 0,
+      "staged": 0
+    }
+  }
+}

@@ -1,0 +1,365 @@
+{
+  "browser": "160.0.8195.19",
+  "result": [
+    {
+      "mode": "forward",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "reverse",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "sentinel",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "short",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "horizontal",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "occluded",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "double",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "curve",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "multi",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "bad-header",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "accumulate",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "folded",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "folded8",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "nonzero",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "color-mask",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "reuse",
+      "compared": 1024,
+      "maxError": 0
+    },
+    {
+      "mode": "seed",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 120
+    },
+    {
+      "mode": "step",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 30
+    },
+    {
+      "mode": "finish",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 33
+    },
+    {
+      "mode": "signed",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 1024
+    },
+    {
+      "mode": "normals",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 672
+    },
+    {
+      "mode": "blur",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 1024
+    },
+    {
+      "mode": "blur4",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 768
+    },
+    {
+      "mode": "stretch",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 1024
+    },
+    {
+      "mode": "pixel-stretch",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 1024
+    },
+    {
+      "mode": "multiply",
+      "compared": 1024,
+      "maxError": 0.00392156862745098,
+      "nonzeroInRange": 1024
+    },
+    {
+      "mode": "matrix",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 1024
+    },
+    {
+      "mode": "transparent",
+      "compared": 1024,
+      "maxError": 0,
+      "nonzeroInRange": 1024
+    }
+  ],
+  "variants": {
+    "plane_color_fragment": [
+      {
+        "selector": [
+          2,
+          0,
+          64038,
+          4
+        ],
+        "format": 550
+      },
+      {
+        "selector": [
+          2,
+          0,
+          63603,
+          12
+        ],
+        "format": 115
+      },
+      {
+        "selector": [
+          2,
+          0,
+          63568,
+          0
+        ],
+        "format": 80
+      }
+    ],
+    "path_exterior_fragment": [
+      {
+        "selector": [
+          25,
+          720896,
+          63603,
+          12
+        ],
+        "format": 115
+      },
+      {
+        "selector": [
+          25,
+          720896,
+          64038,
+          4
+        ],
+        "format": 550
+      },
+      {
+        "selector": [
+          25,
+          720896,
+          63568,
+          0
+        ],
+        "format": 80
+      }
+    ],
+    "accumulator_coverage_fragment_depth": [
+      {
+        "selector": [
+          1105,
+          1245184,
+          63603,
+          204
+        ],
+        "format": 115
+      },
+      {
+        "selector": [
+          1105,
+          1245184,
+          64038,
+          196
+        ],
+        "format": 550
+      },
+      {
+        "selector": [
+          81,
+          1245184,
+          64038,
+          196
+        ],
+        "format": 550
+      },
+      {
+        "selector": [
+          1105,
+          1245184,
+          63568,
+          192
+        ],
+        "format": 80
+      }
+    ],
+    "filter_distance_fragment": [
+      {
+        "selector": [
+          131103,
+          0,
+          63553,
+          12
+        ],
+        "format": 65
+      },
+      {
+        "selector": [
+          196639,
+          0,
+          63553,
+          12
+        ],
+        "format": 65
+      },
+      {
+        "selector": [
+          262175,
+          0,
+          63553,
+          12
+        ],
+        "format": 65
+      },
+      {
+        "selector": [
+          393247,
+          0,
+          63553,
+          44
+        ],
+        "format": 65
+      },
+      {
+        "selector": [
+          589855,
+          0,
+          64038,
+          4
+        ],
+        "format": 550
+      }
+    ],
+    "filter_blur_fragment": [
+      {
+        "selector": [
+          33816606,
+          0,
+          63553,
+          12
+        ],
+        "format": 65
+      },
+      {
+        "selector": [
+          63242270,
+          0,
+          63568,
+          0
+        ],
+        "format": 80
+      }
+    ],
+    "accumulator_color_fragment": [
+      {
+        "selector": [
+          82,
+          131072,
+          63603,
+          76
+        ],
+        "format": 115
+      }
+    ],
+    "plane_image_stretch_fragment": [
+      {
+        "selector": [
+          1048643,
+          131072,
+          63568,
+          0
+        ],
+        "format": 80
+      }
+    ],
+    "filter_color_fragment": [
+      {
+        "selector": [
+          28,
+          0,
+          63568,
+          32
+        ],
+        "format": 80
+      },
+      {
+        "selector": [
+          8912924,
+          0,
+          63568,
+          32
+        ],
+        "format": 80
+      }
+    ]
+  },
+  "rejectedDescriptors": 168
+}

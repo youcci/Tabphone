@@ -1,0 +1,32 @@
+#!/bin/zsh
+set -eu
+out=../outputs
+git -C Vetro diff --check
+(cd Vetro; rustfmt +stable --edition 2024 --check --config skip_children=true crates/vetro-jit/src/{sys,state,translate}.rs tests/isa/tests/system_probe.rs)
+cmp Tabphone.html "$out/Tabphone.html"
+cmp "Open Tabphone.command" "$out/Open Tabphone.command"
+cmp perf/release-backhome.png "$out/Tabphone-Home.png"
+unzip -tq "$out/Tabphone-source.zip"
+python3 - <<'PY'
+from pathlib import Path
+import zipfile
+z=zipfile.ZipFile('../outputs/Tabphone-source.zip')
+for info in z.infolist():
+ p=Path(info.filename)
+ assert p.parts[0]=='Tabphone' and '..' not in p.parts
+ assert not set(['node_modules','target','checkpoints','.git']) & set(p.parts)
+ assert p.suffix.lower() not in ('.tps','.img','.wasm','.ipsw','.log')
+ if p.name in ['README.md','changes.patch']:assert b'/Users/youcci' not in z.read(info)
+ assert not (info.external_attr>>16)&0o170000==0o120000
+for rel in ['README.md','build.sh','Open Tabphone.command','Vetro/docs/specs/jit.md','Vetro/crates/vetro-jit/src/sys.rs','Vetro/crates/vetro-machine/src/panel.rs','Vetro/crates/vetro-machine/src/blend.rs','Vetro/web/node/blend.mjs','Vetro/crates/vetro-jit/src/translate.rs','Vetro/crates/vetro-jit/src/state.rs','Vetro/tests/isa/tests/system_probe.rs']+[str(s) for s in Path('app').iterdir() if s.is_file()]:
+ assert z.read('Tabphone/'+rel)==Path(rel).read_bytes(),rel
+assert b'TIMINGS' not in z.read('Tabphone/README.md')
+print(len(z.infolist()),'entries checked. Source matches.')
+PY
+stage=$(mktemp -d "$PWD/next/unpack.XXXXXX")
+unzip -q "$out/Tabphone-source.zip" -d "$stage"
+ln -s "$PWD/Vetro/target" "$stage/Tabphone/Vetro/target"
+node "$stage/Tabphone/app/build.mjs" "$stage/rebuilt.html"
+cmp "$stage/rebuilt.html" "$out/Tabphone.html"
+echo 'Extracted app bundled identically using release Wasm binaries.'
+shasum -a 256 "$out"/Tabphone.html "$out"/Tabphone-source.zip

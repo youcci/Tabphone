@@ -1,0 +1,68 @@
+{
+  "note": "Last periodic measurements of interrupted browser tests. Each remained in early startup without a guest display service until the test was stopped.",
+  "rows": [
+    {
+      "build": "linear instruction checks",
+      "durationLoggedMs": 132005,
+      "frames": 0,
+      "metalSubmissions": 29,
+      "queue": {
+        "serial": 503,
+        "active": false,
+        "op": 0,
+        "clients": 0,
+        "queues": 0,
+        "buffers": 0,
+        "fences": 0,
+        "waiters": 0,
+        "displayWaits": 0,
+        "staged": 0
+      },
+      "successfulEarlyBoot": true,
+      "panelStarted": false,
+      "jitAttempts": 8534
+    },
+    {
+      "build": "timestamped with catch-up",
+      "durationLoggedMs": 120009,
+      "frames": 0,
+      "metalSubmissions": 29,
+      "queue": {
+        "serial": 504,
+        "active": false,
+        "op": 0,
+        "clients": 0,
+        "queues": 0,
+        "buffers": 0,
+        "fences": 0,
+        "waiters": 0,
+        "displayWaits": 0,
+        "staged": 0
+      },
+      "successfulEarlyBoot": true,
+      "panelStarted": false,
+      "jitAttempts": 8033
+    },
+    {
+      "build": "foreground",
+      "durationLoggedMs": 122006,
+      "frames": 0,
+      "metalSubmissions": 29,
+      "queue": {
+        "serial": 504,
+        "active": false,
+        "op": 0,
+        "clients": 0,
+        "queues": 0,
+        "buffers": 0,
+        "fences": 0,
+        "waiters": 0,
+        "displayWaits": 0,
+        "staged": 0
+      },
+      "successfulEarlyBoot": true,
+      "panelStarted": false,
+      "jitAttempts": 8291
+    }
+  ]
+}

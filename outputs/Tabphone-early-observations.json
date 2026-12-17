@@ -1,0 +1,554 @@
+{
+  "notes": [
+    "Worker-side quiet period only. The live guard also requires the guest handshake, no display, no input, and minimal growth in disk bytes and JIT counters since a regular status update.",
+    "Retrospective selection, including development trials. No recorded frame can include user cancellation or another error. First frame times are the first positive telemetry polls.",
+    "Excluded counts directories without the required counters or duration, late starts and clock resets including repeated launches."
+  ],
+  "groups": {
+    "presented": {
+      "records": 95,
+      "quiet": 0
+    },
+    "noRecordedFrame": {
+      "records": 4,
+      "quiet": 4
+    },
+    "displayTimeout": {
+      "records": 7,
+      "quiet": 7
+    }
+  },
+  "excluded": 19,
+  "records": [
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16038,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16027,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16027,
+      "quietMs": null
+    },
+    {
+      "outcome": "noRecordedFrame",
+      "firstFramePollMs": null,
+      "quietMs": 28006
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18027,
+      "quietMs": null
+    },
+    {
+      "outcome": "noRecordedFrame",
+      "firstFramePollMs": null,
+      "quietMs": 28002
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16022,
+      "quietMs": null
+    },
+    {
+      "outcome": "noRecordedFrame",
+      "firstFramePollMs": null,
+      "quietMs": 28003
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18022,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18018,
+      "quietMs": null
+    },
+    {
+      "outcome": "displayTimeout",
+      "firstFramePollMs": null,
+      "quietMs": 28002
+    },
+    {
+      "outcome": "displayTimeout",
+      "firstFramePollMs": null,
+      "quietMs": 28004
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16024,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16028,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18032,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18005,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16008,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16025,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16030,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20030,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18001,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18023,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18004,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20053,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18027,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20034,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20028,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20009,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 22008,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 24029,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16004,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16003,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16038,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18026,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18040,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20032,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20099,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18012,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18022,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18041,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20022,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16019,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18000,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18053,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16082,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16358,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18004,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16008,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16022,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16028,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18012,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16025,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16025,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 28029,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18025,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16041,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16013,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 26004,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20025,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18021,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 26023,
+      "quietMs": null
+    },
+    {
+      "outcome": "displayTimeout",
+      "firstFramePollMs": null,
+      "quietMs": 28002
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 48050,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 34063,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 26008,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18031,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 22041,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 22001,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18031,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18046,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 22012,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16030,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20031,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16021,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 24023,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 26022,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 22012,
+      "quietMs": null
+    },
+    {
+      "outcome": "displayTimeout",
+      "firstFramePollMs": null,
+      "quietMs": 28007
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18001,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20364,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 28039,
+      "quietMs": null
+    },
+    {
+      "outcome": "displayTimeout",
+      "firstFramePollMs": null,
+      "quietMs": 28002
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18002,
+      "quietMs": null
+    },
+    {
+      "outcome": "displayTimeout",
+      "firstFramePollMs": null,
+      "quietMs": 28002
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16001,
+      "quietMs": null
+    },
+    {
+      "outcome": "displayTimeout",
+      "firstFramePollMs": null,
+      "quietMs": 28000
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18027,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20005,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 22034,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20042,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16031,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18037,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18036,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16006,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18041,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18012,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 22059,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 20004,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16023,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18023,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16036,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18036,
+      "quietMs": null
+    },
+    {
+      "outcome": "noRecordedFrame",
+      "firstFramePollMs": null,
+      "quietMs": 28007
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16030,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 16027,
+      "quietMs": null
+    },
+    {
+      "outcome": "presented",
+      "firstFramePollMs": 18031,
+      "quietMs": null
+    }
+  ]
+}

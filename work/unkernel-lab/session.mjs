@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import {Panel, inputPacket} from '../app/panel.mjs';
+import {stampSwipe,touchPacket,nowMs} from './touch-clock.mjs';
+import {inputStream} from './input.mjs';
+import {MetalDisplay} from '../app/metal-display.mjs';
+import {firstContact} from './modules.mjs';
+
+// The host connection is to the emulated Linux loopback via kwbox + vsock.
+// Display-sized Metal presents travel directly to the browser. The panel
+// connection also carries early software frames, power state, and HID input.
+export async function connect(vm, gpu, emit, onInput, sync=null) {
+  const socket=await vm.connect(27042);
+  const writer=socket.writable.getWriter();
+  const width=LAB_REDUCED?780:1170,height=LAB_REDUCED?1688:2532;
+  function show(frame,transfer) {
+    if(frame.type==='frame'){
+      // The panel fallback can also forward the last offscreen IOSurface
+      // (for example the small Maps preview in a location permission sheet).
+      // Only a full phone framebuffer may replace the displayed frame.
+      if(frame.w!==width||frame.h!==height)return;
+      if(LAB_TIMELINE){
+        const {submissions,encodeMs,uploadMs,waitMs,writebackMs}=gpu.profile;
+        frame.trace={sent:performance.timeOrigin+performance.now(),serial:gpu.link.serial,
+          submissions,encodeMs,uploadMs,waitMs,writebackMs};
+      }
+      postMessage(frame,transfer);
+    }
+    else emit('power',frame.on);
+  }
+  const panel=new Panel(show);
+  gpu.display??=new MetalDisplay(width,height,show);
+  // Count completed transport writes separately from posted input. This
+  // does not imply that SpringBoard has already processed the gesture.
+  const stats={posted:0,sent:0,lastWriteMs:0};
+  gpu.inputStats=stats;
+  const send=async event=>{
+    if(LAB_PHASE&&event.phase===0&&firstContact())
+      emit('tty','[ARM64] First contact restored normal compilation feedback\n');
+    const bytes=LAB_STAMPS?touchPacket(event,sync):inputPacket(event);
+    if(event.hostPictures!==undefined)return writer.write(bytes);
+    stats.posted++;
+    const t=performance.now();
+    await writer.write(bytes);
+    stats.sent++;
+    stats.lastWriteMs=Math.round(performance.now()-t);
+    if(LAB_TIMELINE)postMessage({type:'panel-timing',phase:event.phase,
+      ...(LAB_STAMPS?{stamped:bytes.length===40&&new DataView(bytes.buffer).getBigUint64(4,true)!==0n,
+        ageMs:Number.isFinite(event.at)?performance.timeOrigin+t-event.at:null}:{}),
+      began:performance.timeOrigin+t,ended:performance.timeOrigin+performance.now()});
+  };
+  await send({hostPictures:false});
+  const push=inputStream(send,seconds=>new Promise(r=>setTimeout(r,seconds*1000*LAB_INPUT_SCALE)),
+    err=>emit('error','Panel input failed: '+err),
+    LAB_PACE?()=>performance.now()/(1000*LAB_INPUT_SCALE):null,
+    LAB_CATCHUP&&sync?nowMs:null);
+  if(LAB_STAMPS&&sync){
+    const timed=data=>data.swipe?stampSwipe(push,data.at):push(data);
+    timed.idle=push.idle;
+    onInput(timed);
+  }else onInput(push);
+  emit('panel',true);
+  for await (const bytes of socket.readable)panel.feed(bytes);
+  throw Error('Panel connection closed');
+}

@@ -1,0 +1,6 @@
+Linked system JIT regions pass X0, X1, the instruction count and the next block index as Wasm tail-call arguments. Exits write back the architectural state. Two banks within the original kernel translation cache remember separate upper page-table roots. An index groups data translations by virtual range so a partial invalidation can visit just the affected bucket and compare full range tags. The cold interpreter caches decoded words and still fetches and checks the instruction on every step.
+
+When the kernel unmasks interrupts, the parallel dispatcher can keep the live register file if the interrupt line is known to be low, no system error or machine request is pending and there is room before the timer deadline. The deadline check includes deferred steps and the maximum remaining budget. The normal device check handles uncertain cases.
+
+Groups of three or more consecutive fixed-offset ARM64 paired loads or stores can share a page lookup. The generated code checks alignment, a translation valid for the access and the complete byte range before issuing individual transfers in order. The base must stay unchanged. A page crossing, write watch or cache miss uses the original instruction paths with precise fault addresses and step counts.
+

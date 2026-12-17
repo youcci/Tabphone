@@ -1,0 +1,565 @@
+{
+  "description": "User and kernel sample counts for selected guest services in whole sampling intervals, alongside scheduler events for the leaders of SpringBoard and backboardd. Measurements use the scheduler epoch. Missing samples cannot establish that a process is absent.",
+  "results": [
+    {
+      "session": "Control profile",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7732,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 2
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 1937,
+          "samples": {
+            "runningboardd": 61,
+            "SpringBoard": 42,
+            "backboardd": 17,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2583,
+          "displayLeaderEvents": 683
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 5662,
+          "samples": {
+            "runningboardd": 149,
+            "SpringBoard": 28,
+            "backboardd": 370,
+            "metal-link": 4
+          },
+          "homeLeaderEvents": 530,
+          "displayLeaderEvents": 3776
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 13318,
+          "samples": {
+            "runningboardd": 239,
+            "SpringBoard": 1719,
+            "backboardd": 372,
+            "metal-link": 14
+          },
+          "homeLeaderEvents": 14568,
+          "displayLeaderEvents": 2374
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 24690,
+          "samples": {
+            "runningboardd": 1124,
+            "SpringBoard": 3727,
+            "backboardd": 76,
+            "metal-link": 3
+          },
+          "homeLeaderEvents": 8547,
+          "displayLeaderEvents": 70
+        }
+      ]
+    },
+    {
+      "session": "Region profile, Settings missed swipe",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7851,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 2
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 739,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 2,
+            "backboardd": 0,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 625,
+          "displayLeaderEvents": 463
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 5374,
+          "samples": {
+            "runningboardd": 168,
+            "SpringBoard": 49,
+            "backboardd": 241,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2070,
+          "displayLeaderEvents": 2096
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 13761,
+          "samples": {
+            "runningboardd": 199,
+            "SpringBoard": 1437,
+            "backboardd": 330,
+            "metal-link": 5
+          },
+          "homeLeaderEvents": 17395,
+          "displayLeaderEvents": 3522
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 24379,
+          "samples": {
+            "runningboardd": 921,
+            "SpringBoard": 4767,
+            "backboardd": 37,
+            "metal-link": 1
+          },
+          "homeLeaderEvents": 10070,
+          "displayLeaderEvents": 34
+        }
+      ]
+    },
+    {
+      "session": "Control timeout",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7844,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 3
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 1974,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 32,
+            "backboardd": 15,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2869,
+          "displayLeaderEvents": 691
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 5801,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 1,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 13563,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 23549,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 1,
+            "backboardd": 0,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        }
+      ]
+    },
+    {
+      "session": "Region profile, unsupported texture",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7820,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 2
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 1841,
+          "samples": {
+            "runningboardd": 52,
+            "SpringBoard": 39,
+            "backboardd": 14,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2741,
+          "displayLeaderEvents": 679
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 5759,
+          "samples": {
+            "runningboardd": 154,
+            "SpringBoard": 35,
+            "backboardd": 270,
+            "metal-link": 3
+          },
+          "homeLeaderEvents": 502,
+          "displayLeaderEvents": 3659
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 13434,
+          "samples": {
+            "runningboardd": 251,
+            "SpringBoard": 1643,
+            "backboardd": 216,
+            "metal-link": 4
+          },
+          "homeLeaderEvents": 17972,
+          "displayLeaderEvents": 1917
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 24666,
+          "samples": {
+            "runningboardd": 1058,
+            "SpringBoard": 5384,
+            "backboardd": 72,
+            "metal-link": 6
+          },
+          "homeLeaderEvents": 14997,
+          "displayLeaderEvents": 30
+        }
+      ]
+    },
+    {
+      "session": "CPU placement timeout",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7801,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 1
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 1900,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 39,
+            "backboardd": 17,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2593,
+          "displayLeaderEvents": 677
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 5739,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 1,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 13619,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 1,
+            "backboardd": 0,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 23931,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 1,
+            "backboardd": 0,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        }
+      ]
+    },
+    {
+      "session": "Region profile with two-plane support",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7826,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 2
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 1858,
+          "samples": {
+            "runningboardd": 45,
+            "SpringBoard": 42,
+            "backboardd": 50,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2767,
+          "displayLeaderEvents": 645
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 5364,
+          "samples": {
+            "runningboardd": 161,
+            "SpringBoard": 64,
+            "backboardd": 262,
+            "metal-link": 1
+          },
+          "homeLeaderEvents": 1064,
+          "displayLeaderEvents": 4078
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 12987,
+          "samples": {
+            "runningboardd": 235,
+            "SpringBoard": 1834,
+            "backboardd": 198,
+            "metal-link": 3
+          },
+          "homeLeaderEvents": 18801,
+          "displayLeaderEvents": 1352
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 24795,
+          "samples": {
+            "runningboardd": 971,
+            "SpringBoard": 4985,
+            "backboardd": 61,
+            "metal-link": 3
+          },
+          "homeLeaderEvents": 12264,
+          "displayLeaderEvents": 36
+        }
+      ]
+    },
+    {
+      "session": "Second CPU placement timeout",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7843,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 1
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 1833,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 31,
+            "backboardd": 15,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2209,
+          "displayLeaderEvents": 687
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 4954,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 11734,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 1,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 21514,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 1,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        }
+      ]
+    },
+    {
+      "session": "Third CPU placement trial",
+      "intervals": [
+        {
+          "fromMs": 0,
+          "toMs": 8000,
+          "sampledMs": 7812,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 0,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 8000,
+          "toMs": 10000,
+          "sampledMs": 1806,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 42,
+            "backboardd": 12,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 2639,
+          "displayLeaderEvents": 687
+        },
+        {
+          "fromMs": 10000,
+          "toMs": 16000,
+          "sampledMs": 5785,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 0,
+            "backboardd": 1,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 16000,
+          "toMs": 30000,
+          "sampledMs": 13229,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 2,
+            "backboardd": 1,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        },
+        {
+          "fromMs": 30000,
+          "toMs": 55000,
+          "sampledMs": 23035,
+          "samples": {
+            "runningboardd": 0,
+            "SpringBoard": 1,
+            "backboardd": 3,
+            "metal-link": 0
+          },
+          "homeLeaderEvents": 0,
+          "displayLeaderEvents": 0
+        }
+      ]
+    }
+  ]
+}

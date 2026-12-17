@@ -1,0 +1,12 @@
+import {chromium} from 'playwright-core';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+const browser=await chromium.launch();
+const p=await browser.newPage();
+p.on('pageerror',console.error);
+p.on('console',e=>process.stdout.write(e.text()+'\n'));
+p.on('request',r=>console.log('URL',r.url().slice(0,100)));
+await p.goto(pathToFileURL(path.resolve('Tabphone.html')).href+'#'+process.argv[2]);
+await p.setInputFiles('#picker',['Image','rootfs.img','data.img'].map(f=>path.resolve('inputs',f)));
+await p.waitForFunction(()=>['ended','frame'].includes(document.title),{},{timeout:1_300_000});
+await browser.close();

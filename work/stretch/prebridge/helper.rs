@@ -1,0 +1,732 @@
+//! `env.simd` (ADR 0026): the SIMD/FP instructions without memory accesses
+//! that the regions do not translate inline normally use the interpreter
+//! itself (`vetro_cpu::simd::exec_dp`) on the V registers, FPCR and FPSR of
+//! `JitState`, without leaving the region. The semantics are therefore those
+//! of the interpreter by construction (NaN, rounding, cumulative flags,
+//! denormals, FZ, DN). Selected finite FP16 operations have an exact
+//! fast path here with differential tests against that interpreter.
+//!
+//! General registers and NZCV stay in the region's variables: the caller
+//! passes the general register read by the instruction (`x`) and NZCV
+//! (`nzcv`), and receives the written general register or the new NZCV, as
+//! [`io`] says.
+
+use std::cell::RefCell;
+
+use vetro_cpu::simd::{CopyOp, FpInsn, IntInsn, SimdInsn};
+use vetro_cpu::{Cpu, Insn};
+
+use crate::state::off;
+
+/// What an instruction writes besides the V registers and FPSR.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// Nothing.
+    None,
+    /// The general register (31 = XZR, discarded): `env.simd` returns
+    /// its value.
+    X(u8),
+    /// NZCV: `env.simd` returns it in bits 31:28.
+    Nzcv,
+}
+
+/// General registers and NZCV of a SIMD/FP instruction without memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Io {
+    /// General register read (31 = XZR).
+    pub x_in: Option<u8>,
+    /// Reads NZCV (condition of FCCMP/FCSEL).
+    pub nzcv_in: bool,
+    pub out: Out,
+}
+
+/// General registers and NZCV read and written by `i`.
+pub fn io(i: &SimdInsn) -> Io {
+    let none = Io { x_in: None, nzcv_in: false, out: Out::None };
+    match *i {
+        SimdInsn::Fp(f) => match f {
+            FpInsn::FromInt { rn, .. } | FpInsn::MovFromGp { rn, .. } => Io { x_in: Some(rn), ..none },
+            FpInsn::ToInt { rd, .. } | FpInsn::MovToGp { rd, .. } => Io { out: Out::X(rd), ..none },
+            FpInsn::Cmp { .. } => Io { out: Out::Nzcv, ..none },
+            FpInsn::CondCmp { .. } => Io { nzcv_in: true, out: Out::Nzcv, ..none },
+            FpInsn::CondSel { .. } => Io { nzcv_in: true, ..none },
+            _ => none,
+        },
+        SimdInsn::Int(IntInsn::Copy { op, rn, rd, .. }) => match op {
+            CopyOp::DupGen | CopyOp::InsGen => Io { x_in: Some(rn), ..none },
+            CopyOp::Umov | CopyOp::Smov => Io { out: Out::X(rd), ..none },
+            _ => none,
+        },
+        _ => none,
+    }
+}
+
+/// V0..V31 from the `JitState` format (little-endian, 16 bytes each).
+#[inline]
+fn copy_v_in(v: &mut [u128; 32], b: &[u8]) {
+    assert_eq!(b.len(), 512);
+    if cfg!(target_endian = "little") {
+        // SAFETY: `v` is 512 bytes; on a little-endian host a u128 has in
+        // memory the same bytes as the `JitState` format.
+        unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), v.as_mut_ptr().cast::<u8>(), 512) };
+    } else {
+        for (r, d) in v.iter_mut().enumerate() {
+            *d = u128::from_le_bytes(b[16 * r..16 * r + 16].try_into().unwrap());
+        }
+    }
+}
+
+/// V0..V31 in the `JitState` format.
+#[inline]
+fn copy_v_out(b: &mut [u8], v: &[u128; 32]) {
+    assert_eq!(b.len(), 512);
+    if cfg!(target_endian = "little") {
+        // SAFETY: as in `copy_v_in`.
+        unsafe { core::ptr::copy_nonoverlapping(v.as_ptr().cast::<u8>(), b.as_mut_ptr(), 512) };
+    } else {
+        for (r, s) in v.iter().enumerate() {
+            b[16 * r..16 * r + 16].copy_from_slice(&s.to_le_bytes());
+        }
+    }
+}
+
+thread_local! {
+    /// Scratch CPU: only the V registers, FPCR, FPSR, NZCV and the general
+    /// register read are copied in and out.
+    static SCRATCH: RefCell<Cpu> = RefCell::new(Cpu::new());
+    /// Calls to [`exec`] from this thread.
+    static CALLS: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
+}
+
+/// Calls to `env.simd` made so far by this thread: the tests use it to
+/// check that the fast inline and runtime paths really work.
+pub fn calls() -> u64 {
+    CALLS.get()
+}
+
+thread_local! {
+    /// With [`profile`] active: calls per instruction class.
+    static PROFILE: RefCell<Option<crate::profile::Profile>> = const { RefCell::new(None) };
+}
+
+/// Counts per class the instructions executed by `env.simd` (for
+/// measurements, `VETRO_JIT_PROFILE=1`).
+pub fn profile(on: bool) {
+    PROFILE.with_borrow_mut(|p| *p = on.then(crate::profile::Profile::default));
+}
+
+/// Report of the most frequent classes executed by `env.simd`.
+pub fn profile_report(n: usize) -> Option<String> {
+    PROFILE.with_borrow(|p| p.as_ref().map(|p| p.report(n)))
+}
+
+// QuartzCore's mask gradients use FP16 multiply and reciprocal refinement
+// on short vectors. A finite half is a multiple of 2^-24, so its product
+// is a multiple of 2^-48, with <=22 significant bits. Adding 2 or 3 to
+// that product also fits exactly in f64 (at most 51 significant bits).
+// Round once from that exact value, including subnormal and FPSR cases.
+fn expand16(h: u16) -> f64 {
+    let mag = h & 0x7fff;
+    let value = if mag < 1024 {
+        f64::from(mag) * (1.0 / 16777216.0)
+    } else {
+        f64::from_bits((u64::from(mag) << 42) + (1008u64 << 52))
+    };
+    if h >> 15 != 0 { -value } else { value }
+}
+
+fn narrow16(v: f64, flags: &mut u32) -> u16 {
+    use vetro_cpu::simd::fp::{IXC, OFC, UFC};
+    let bits = v.to_bits();
+    let sign = ((bits >> 48) & 32768) as u16;
+    if v == 0.0 {
+        return sign;
+    }
+    let exp = ((bits >> 52) & 2047) as i32 - 1023;
+    if exp < -25 {
+        *flags |= IXC | UFC;
+        return sign;
+    }
+    let distance = 42.max(28 - exp);
+    let value = (bits & ((1u64 << 52) - 1)) | (1u64 << 52);
+    let rem = value & ((1u64 << distance) - 1);
+    let midpoint = 1u64 << (distance - 1);
+    let mut mantissa = value >> distance;
+    if rem != 0 {
+        *flags |= IXC;
+        if exp < -14 {
+            *flags |= UFC;
+        }
+        if rem > midpoint || rem == midpoint && mantissa & 1 == 1 {
+            mantissa += 1;
+        }
+    }
+    let magnitude = (((exp + 14).max(0) as u32) << 10) + mantissa as u32;
+    if magnitude >= 0x7c00 {
+        *flags |= IXC | OFC;
+        return sign | 0x7c00;
+    }
+    sign | magnitude as u16
+}
+
+// Read only the input lanes, staging the whole result before writing
+// anything. An unsupported mode or a single exceptional lane sends the
+// unmodified instruction to the normal interpreter.
+fn half_vector(st: &mut [u8], i: FpInsn) -> bool {
+    enum Op {
+        Multiply,
+        Add(bool),
+        Accumulate(bool),
+        Step(bool),
+        Maximum(bool),
+    }
+    let reg = |r: u8| off::V as usize + 16 * r as usize;
+    let mut result = [0u8; 16];
+    let mut flags = 0;
+    let (rd, rn, rm, lanes, broadcast, op) = match i {
+        FpInsn::VThreeSame { half: true, scalar: false, u, a, opcode, rd, rn, rm, q, .. } => {
+            let op = match (u, a, opcode) {
+                (true, false, 0b11011) => Op::Multiply,
+                (false, _, 0b11010) => Op::Add(a),
+                (false, _, 0b11001) => Op::Accumulate(a),
+                (false, _, 0b11111) => Op::Step(a),
+                (false, _, 0b11000 | 0b11110) => Op::Maximum(!a),
+                _ => return false,
+            };
+            (rd, rn, rm, if q { 8 } else { 4 }, None, op)
+        }
+        FpInsn::VIndexed { half: true, scalar: false, u: false, opcode, index, rd, rn, rm, q, .. } => {
+            let op = match opcode {
+                1 | 5 => Op::Accumulate(opcode == 5),
+                9 => Op::Multiply,
+                _ => return false,
+            };
+            (rd, rn, rm, if q { 8 } else { 4 }, Some(index as usize), op)
+        }
+        FpInsn::VPairScalar { half: true, a: false, opcode: 13, rn, rd, .. } => {
+            (rd, rn, rn, 1, Some(1), Op::Add(false))
+        }
+        FpInsn::Dp2 { ty: 3, opcode, rm, rn, rd } => {
+            let op = match opcode {
+                0 => Op::Multiply,
+                2 | 3 => Op::Add(opcode == 3),
+                4..=7 => Op::Maximum(opcode & 1 == 0),
+                _ => return false,
+            };
+            (rd, rn, rm, 1, None, op)
+        }
+        _ => return convert_half(st, i),
+    };
+    let word = |i: usize| u16::from_le_bytes([st[i], st[i + 1]]);
+    for j in 0..lanes {
+        let x = word(reg(rn) + j * 2);
+        let y = word(reg(rm) + broadcast.unwrap_or(j) * 2);
+        if x & 0x7c00 == 0x7c00 || y & 0x7c00 == 0x7c00 {
+            use vetro_cpu::simd::fp;
+            let mut ctx = fp::Ctx::new(0);
+            let bits = match op {
+                Op::Multiply => fp::mul(fp::H, x as u64, y as u64, &mut ctx),
+                Op::Step(sqrt) => fp::step_fused(fp::H, x as u64, y as u64, sqrt, &mut ctx),
+                _ => return false,
+            };
+            flags |= ctx.flags;
+            result[2 * j..2 * j + 2].copy_from_slice(&(bits as u16).to_le_bytes());
+            continue;
+        }
+        let v = match op {
+            Op::Multiply => narrow16(expand16(x) * expand16(y), &mut flags),
+            // The sum or difference of two halves is exact in f64.
+            Op::Add(subtract) => {
+                let b = expand16(y);
+                narrow16(expand16(x) + if subtract { -b } else { b }, &mut flags)
+            }
+            Op::Accumulate(subtract) => {
+                let acc = word(reg(rd) + 2 * j);
+                if acc & 0x7c00 == 0x7c00 {
+                    return false;
+                }
+                let p = expand16(x) * expand16(y);
+                let p = if subtract { -p } else { p };
+                let a = expand16(acc);
+                let sum = a + p;
+                // FastTwoSum. Subtraction of the larger term is exact.
+                // A lost low bit can change a halfway result or FPSR.
+                let exact = if a.abs() >= p.abs() { sum - a == p } else { sum - p == a };
+                if !exact {
+                    return false;
+                }
+                narrow16(sum, &mut flags)
+            }
+            Op::Step(sqrt) => {
+                let product = expand16(x) * expand16(y);
+                narrow16(if sqrt { (3.0 - product) * 0.5 } else { 2.0 - product }, &mut flags)
+            }
+            Op::Maximum(max) => {
+                // Sorting -0 below +0 also gives the correct signed tie.
+                let key = |z: u16| if z & 0x8000 == 0 { z ^ 0x8000 } else { !z };
+                if (key(x) > key(y)) == max { x } else { y }
+            }
+        };
+        result[2 * j..2 * j + 2].copy_from_slice(&v.to_le_bytes());
+    }
+    commit_vector(st, reg(rd), result, flags)
+}
+
+// FCVT, FCVTL[2] and FCVTN[2]. Stage the output in case the source and
+// destination alias. The upper narrowing form preserves the low half.
+fn convert_half(st: &mut [u8], i: FpInsn) -> bool {
+    let (rd, rn, narrow, high, n) = match i {
+        FpInsn::Dp1 { ty: 0, opcode: 7, rn, rd } => (rd, rn, true, false, 1),
+        FpInsn::Dp1 { ty: 3, opcode: 4, rn, rd } => (rd, rn, false, false, 1),
+        FpInsn::VTwoMisc {
+            u: false, sz: false, scalar: false, opcode: op @ (22 | 23), rn, rd, q, ..
+        } => (rd, rn, op == 22, q, 4),
+        _ => return false,
+    };
+    let dest = off::V as usize + 16 * rd as usize;
+    let src = off::V as usize + 16 * rn as usize;
+    let mut flags = 0;
+    let mut result = [0; 16];
+    let offset = if high { 8 } else { 0 };
+    if narrow && high {
+        result[..8].copy_from_slice(&st[dest..dest + 8]);
+    }
+    for j in 0..n {
+        let half = 2 * j + offset;
+        let single = 4 * j;
+        if narrow {
+            let pos = src + single;
+            let value = f32::from_le_bytes(st[pos..pos + 4].try_into().unwrap());
+            if !value.is_finite() {
+                return false;
+            }
+            let h = narrow16(f64::from(value), &mut flags);
+            result[half..half + 2].copy_from_slice(&h.to_le_bytes());
+        } else {
+            let pos = src + half;
+            let h = u16::from_le_bytes(st[pos..pos + 2].try_into().unwrap());
+            if h & 0x7c00 == 0x7c00 {
+                return false;
+            }
+            let value = expand16(h) as f32;
+            result[single..single + 4].copy_from_slice(&value.to_le_bytes());
+        }
+    }
+    commit_vector(st, dest, result, flags)
+}
+
+fn commit_vector(st: &mut [u8], dest: usize, result: [u8; 16], flags: u32) -> bool {
+    st[dest..dest + 16].copy_from_slice(&result);
+    add_flags(st, flags);
+    true
+}
+
+fn add_flags(st: &mut [u8], flags: u32) {
+    if flags != 0 {
+        let at = off::FPSR as usize;
+        let old = u32::from_le_bytes(st[at..at + 4].try_into().unwrap());
+        st[at..at + 4].copy_from_slice(&(old | flags).to_le_bytes());
+    }
+}
+
+// Scalar comparisons and signed truncation in the QuartzCore mask
+// loop return NZCV or a GPR. Normal FP mode only. Every finite half
+// fits in i32 and widens exactly, including both signed zeros.
+fn half_scalar(st: &mut [u8], op: FpInsn) -> Option<u64> {
+    use vetro_cpu::simd::fp::{IXC, Rounding};
+    let finite = |rn: u8| {
+        let i = off::V as usize + 16 * rn as usize;
+        let h = u16::from_le_bytes([st[i], st[i + 1]]);
+        (h & 0x7c00 != 0x7c00).then(|| expand16(h))
+    };
+    match op {
+        FpInsn::Cmp { ty: 3, rn, rm, zero, .. } => {
+            let a = finite(rn)?;
+            let b = if zero { 0.0 } else { finite(rm)? };
+            Some(
+                if a == b {
+                    6
+                } else if a < b {
+                    8
+                } else {
+                    2
+                } << 28,
+            )
+        }
+        FpInsn::ToInt { ty: 3, sf, unsigned: false, rounding: Rounding::Zero, fbits: 0, rn, rd } => {
+            let a = finite(rn)?;
+            let truncated = a as i32;
+            if f64::from(truncated) != a {
+                add_flags(st, IXC);
+            }
+            Some(if rd == 31 {
+                0
+            } else if sf {
+                truncated as u64
+            } else {
+                truncated as u32 as u64
+            })
+        }
+        _ => None,
+    }
+}
+
+// The QuartzCore mask path uses FRSQRTE on short vectors. Read the
+// source before writing any lane (Rd can be Rn). The ordinary FP routines
+// handle all modes and exceptions without staging all 32 vector registers.
+fn estimate(st: &mut [u8], op: FpInsn, fpcr: u32) -> bool {
+    use vetro_cpu::simd::fp;
+    let FpInsn::VTwoMisc { half, scalar, q, u, a: true, sz, opcode: 0b11101, rn, rd } = op else {
+        return false;
+    };
+    let f = if half {
+        fp::H
+    } else if sz {
+        fp::D
+    } else {
+        fp::S
+    };
+    let width = if scalar {
+        f.n
+    } else if q {
+        128
+    } else {
+        64
+    };
+    let pos = off::V as usize + 16 * rn as usize;
+    let v = u128::from_le_bytes(st[pos..pos + 16].try_into().unwrap());
+    let mut result = 0u128;
+    let mut ctx = fp::Ctx::new(fpcr);
+    let mask = ((1u128 << f.n) - 1) as u64;
+    let mut bit = 0;
+    while bit < width {
+        let x = (v >> bit) as u64 & mask;
+        let y = if u { fp::rsqrt_estimate(f, x, &mut ctx) } else { fp::recip_estimate(f, x, &mut ctx) };
+        result |= (y as u128) << bit;
+        bit += f.n;
+    }
+    commit_vector(st, off::V as usize + 16 * rd as usize, result.to_le_bytes(), ctx.flags)
+}
+
+// Single precision reciprocal refinement. A product needs at most 48
+// significant bits. Only use the double sum if FastTwoSum confirms it
+// is exact, to avoid a second rounding near a half-way point. On
+// cancellation the least possible nonzero magnitude is well above the
+// smallest normal float. Handle unusual inputs per lane, since unused
+// lanes of a graphics vector often hold infinity or NaN.
+fn refinement(st: &mut [u8], op: FpInsn) -> bool {
+    use vetro_cpu::simd::fp;
+    let FpInsn::VThreeSame { half: false, sz: false, scalar, q, u: false, a: sqrt, opcode: 31, rn, rm, rd } =
+        op
+    else {
+        return false;
+    };
+    let reg = |r: u8| off::V as usize + 16 * r as usize;
+    let mut result = [0; 16];
+    let mut ctx = fp::Ctx::new(0);
+    for j in 0..if scalar {
+        1
+    } else if q {
+        4
+    } else {
+        2
+    } {
+        let lane = |r| {
+            let at = reg(r) + j * 4;
+            u32::from_le_bytes(st[at..at + 4].try_into().unwrap())
+        };
+        let (x, y) = (lane(rn), lane(rm));
+        let product = f64::from(f32::from_bits(x)) * f64::from(f32::from_bits(y));
+        let base: f64 = if sqrt { 3.0 } else { 2.0 };
+        let delta = base - product;
+        let exact = if product.abs() >= base { delta + product == base } else { base - delta == product };
+        let value = if sqrt { delta * 0.5 } else { delta };
+        let rounded = value as f32;
+        let bits = if exact && rounded.is_finite() {
+            if f64::from(rounded) != value {
+                ctx.flags |= fp::IXC;
+            }
+            rounded.to_bits()
+        } else {
+            fp::step_fused(fp::S, x as u64, y as u64, sqrt, &mut ctx) as u32
+        };
+        result[4 * j..4 * j + 4].copy_from_slice(&bits.to_le_bytes());
+    }
+    commit_vector(st, reg(rd), result, ctx.flags)
+}
+
+// The FP interpreter touches at most three vector inputs and one
+// destination, including the accumulator or preserved lanes of Vd.
+// Keep the full register snapshot only for profiling and non-FP helpers.
+fn fp_inputs(cpu: &mut Cpu, st: &[u8], i: FpInsn) -> Option<u8> {
+    use FpInsn::*;
+    let mut load = |r: u8| {
+        let o = off::V as usize + 16 * r as usize;
+        cpu.v[r as usize] = u128::from_le_bytes(st[o..o + 16].try_into().unwrap());
+    };
+    match i {
+        Dp1 { rn, rd, .. } | VPairScalar { rn, rd, .. } | VAcross { rn, rd, .. } => {
+            load(rn);
+            Some(rd)
+        }
+        Dp2 { rn, rm, rd, .. } | CondSel { rn, rm, rd, .. } => {
+            load(rn);
+            load(rm);
+            Some(rd)
+        }
+        Dp3 { rn, rm, ra, rd, .. } => {
+            load(rn);
+            load(rm);
+            load(ra);
+            Some(rd)
+        }
+        Cmp { rn, rm, .. } | CondCmp { rn, rm, .. } => {
+            load(rn);
+            load(rm);
+            None
+        }
+        ToInt { rn, .. } | MovToGp { rn, .. } => {
+            load(rn);
+            None
+        }
+        Imm { rd, .. } | FromInt { rd, .. } => Some(rd),
+        MovFromGp { rd, .. } => {
+            load(rd);
+            Some(rd)
+        }
+        VThreeSame { rn, rm, rd, .. } | VIndexed { rn, rm, rd, .. } => {
+            load(rn);
+            load(rm);
+            load(rd);
+            Some(rd)
+        }
+        VTwoMisc { rn, rd, .. } | VFixed { rn, rd, .. } => {
+            load(rn);
+            load(rd);
+            Some(rd)
+        }
+    }
+}
+
+/// `env.simd(state, word, x, nzcv) -> value`: executes instruction `word`
+/// (SIMD/FP without memory) on the `JitState` at `mem[at..]`, whose V
+/// registers must be valid (`v_valid`). Returns the written general register
+/// or NZCV ([`Out`]), otherwise 0.
+pub fn exec(mem: &mut [u8], at: usize, word: u32, x: u64, nzcv: u32) -> u64 {
+    let Insn::Simd(i) = vetro_cpu::decode(word) else {
+        panic!("env.simd with a non-SIMD instruction: {word:#010x}");
+    };
+    CALLS.set(CALLS.get() + 1);
+    let profiling = PROFILE.with_borrow_mut(|p| {
+        if let Some(p) = p {
+            p.note(word, None);
+        }
+        p.is_some()
+    });
+    let io = io(&i);
+    let st = &mut mem[at..at + off::SIZE];
+    let rd32 = |st: &[u8], o: u32| u32::from_le_bytes(st[o as usize..o as usize + 4].try_into().unwrap());
+    if !profiling && let SimdInsn::Fp(op) = i {
+        let mode = rd32(st, off::FPCR);
+        if mode == 0 {
+            if half_vector(st, op) || refinement(st, op) {
+                return 0;
+            }
+            if let Some(value) = half_scalar(st, op) {
+                return value;
+            }
+        }
+        if estimate(st, op, mode) {
+            return 0;
+        }
+    }
+    SCRATCH.with_borrow_mut(|cpu| {
+        let v = off::V as usize;
+        let partial = match i {
+            SimdInsn::Fp(op) if !profiling => Some(fp_inputs(cpu, st, op)),
+            _ => {
+                copy_v_in(&mut cpu.v, &st[v..v + 512]);
+                None
+            }
+        };
+        cpu.fpcr = rd32(st, off::FPCR);
+        cpu.fpsr = rd32(st, off::FPSR);
+        cpu.nzcv = nzcv;
+        if let Some(rn) = io.x_in {
+            cpu.set_x(rn, x);
+        }
+        if profiling {
+            let before = cpu.clone();
+            vetro_cpu::simd::exec_dp(cpu, i);
+            if let Some(r) = crate::profile::fp_reason(word, &before, Some(cpu.fpsr)) {
+                PROFILE.with_borrow_mut(|p| p.as_mut().map(|p| p.note_fp(word, r)));
+            }
+        } else {
+            vetro_cpu::simd::exec_dp(cpu, i);
+        }
+        match partial {
+            Some(Some(rd)) => {
+                let o = v + 16 * rd as usize;
+                st[o..o + 16].copy_from_slice(&cpu.v[rd as usize].to_le_bytes());
+            }
+            Some(None) => {}
+            None => copy_v_out(&mut st[v..v + 512], &cpu.v),
+        }
+        let f = off::FPSR as usize;
+        st[f..f + 4].copy_from_slice(&cpu.fpsr.to_le_bytes());
+        match io.out {
+            Out::None => 0,
+            Out::X(rd) => cpu.xr(rd),
+            Out::Nzcv => cpu.nzcv as u64,
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::JitState;
+
+    fn run(cpu: &Cpu, word: u32, x: u64) -> (JitState, u64) {
+        let mut s = JitState::from_cpu(cpu);
+        for (d, v) in s.v.iter_mut().zip(&cpu.v) {
+            *d = [*v as u64, (*v >> 64) as u64];
+        }
+        let mut mem = vec![0u8; 16 + off::SIZE];
+        s.store(&mut mem, 16);
+        let r = exec(&mut mem, 16, word, x, cpu.nzcv);
+        (JitState::load(&mem, 16), r)
+    }
+
+    /// Same registers and flags as the interpreter (encodings from tools/a64asm.sh).
+    #[test]
+    fn same_as_interpreter() {
+        let mut cpu = Cpu::new();
+        cpu.v[1] = 0x3ff0_0000_0000_0000; // 1.0
+        cpu.v[2] = 0x3fb9_9999_9999_999a; // 0.1
+        cpu.x[3] = 7;
+        // fadd d0, d1, d2 (inexact: IXC); fcmp d1, d2; scvtf d4, x3;
+        // fcvtzs x5, d1
+        for (w, x) in [(0x1e622820u32, 0), (0x1e622020, 0), (0x9e620064, 7), (0x9e780025, 0)] {
+            let (s, r) = run(&cpu, w, x);
+            let mut want = cpu.clone();
+            let Insn::Simd(i) = vetro_cpu::decode(w) else { unreachable!() };
+            vetro_cpu::simd::exec_dp(&mut want, i);
+            for (a, b) in s.v.iter().zip(&want.v) {
+                assert_eq!(a[0] as u128 | (a[1] as u128) << 64, *b, "{w:#x}");
+            }
+            assert_eq!(s.fpsr, want.fpsr, "{w:#x}");
+            match io(&i).out {
+                Out::None => assert_eq!(r, 0),
+                Out::X(rd) => assert_eq!(r, want.xr(rd)),
+                Out::Nzcv => assert_eq!(r as u32, want.nzcv),
+            }
+        }
+    }
+
+    #[test]
+    fn fp_scalar_results_flags_and_register_inputs_match() {
+        let mut cpu = Cpu::new();
+        let mut seed = 0x5ba9_4a02_b648_c125u64;
+        for n in 0..2048 {
+            let mut next = || {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                seed
+            };
+            for v in &mut cpu.v {
+                *v = (u128::from(next()) << 64) | u128::from(next());
+            }
+            cpu.x[3] = next();
+            cpu.nzcv = (n & 15) << 28;
+            cpu.fpsr = (n & 31) | 0x0800_0000;
+            cpu.fpcr = [0, 0, 0, 1 << 19, 1 << 22, 2 << 22, 1 << 24, 1 << 25][n as usize % 8];
+            // Compare, compare-to-zero, conditional compare/select,
+            // signed conversion, min/max, GP inputs and upper lane moves.
+            for word in [
+                0x1ee720a0, 0x1ee022c8, 0x1ee42300, 0x1ee724a4, 0x1ee54ce0, 0x1ef8000b, 0x9ef8000b,
+                0x1ef8001f, 0x1ef07800, 0x1ee568a5, 0x9e620064, 0x9e780025, 0x9eaf0064, 0x9eae0085,
+            ] {
+                let Insn::Simd(i) = vetro_cpu::decode(word) else { panic!("{word:x}") };
+                let mut expected = cpu.clone();
+                vetro_cpu::simd::exec_dp(&mut expected, i);
+                let (s, r) = run(&cpu, word, cpu.x[3]);
+                assert_eq!(s.fpsr, expected.fpsr, "{word:x} {n}");
+                let result = match io(&i).out {
+                    Out::None => 0,
+                    Out::X(rd) => expected.xr(rd),
+                    Out::Nzcv => expected.nzcv as u64,
+                };
+                assert_eq!(r, result, "{word:x} {n}");
+                for (s, &v) in s.v.iter().zip(&expected.v) {
+                    assert_eq!(s[0] as u128 | (s[1] as u128) << 64, v, "{word:x} {n}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn half_results_and_cumulative_flags_match_arm() {
+        use vetro_cpu::simd::fp::{Ctx, H, mul, step_fused};
+        for x in 0..=u16::MAX {
+            if x & 0x7c00 == 0x7c00 {
+                continue;
+            }
+            let mut flags = 0;
+            assert_eq!(narrow16(expand16(x), &mut flags), x);
+            assert_eq!(flags, 0);
+            let mixed = (x.wrapping_mul(24593) ^ 0x749d).rotate_right(5);
+            for y in [mixed, 0x8000, 0x3800, 0x0001, 0x7bff, 0xbc00] {
+                if y & 0x7c00 == 0x7c00 {
+                    continue;
+                }
+                let p = expand16(x) * expand16(y);
+                for (idx, v) in [p, 2.0 - p, (3.0 - p) * 0.5].into_iter().enumerate() {
+                    let mut reference = Ctx::new(0);
+                    let want = if idx == 0 {
+                        mul(H, x as u64, y as u64, &mut reference)
+                    } else {
+                        step_fused(H, x as u64, y as u64, idx == 2, &mut reference)
+                    };
+                    let mut flags = 0;
+                    let got = narrow16(v, &mut flags);
+                    assert_eq!((got, flags), (want as u16, reference.flags), "{x:#x} {y:#x} {idx}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn half_vectors_cover_aliases_and_fallback() {
+        let mut cpu = Cpu::new();
+        let mut seed = 0x32353277cdef3729u64;
+        for n in 0..1024 {
+            for v in &mut cpu.v {
+                let mut next = || {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    seed
+                };
+                *v = (next() as u128) << 64 | next() as u128;
+            }
+            cpu.fpcr = if n % 4 == 0 { 1 << 22 } else { 0 };
+            cpu.fpsr = 0x0800_0001;
+            for word in [
+                0x2e451ca7, 0x0ec73e07, 0x0e473e07, 0x2e451ce5, 0x0f0590c5, 0x0e4d0400, 0x0ecf0400,
+                0x0e461484, 0x0ec614e7, 0x0f0810e6, 0x0f1850e6, 0x0e2168e7, 0x0e2178a5, 0x0e480ce0,
+                0x5e30d8e7, 0x1ee52800, 0x1e23c0a5, 0x1ee240a5, 0x2ea1d8f0, 0x2ef9d8e7, 0x6ee1d8f0,
+                0x0ea1d8f0, 0x7ea1d8e7, 0x0eb3fed3, 0x0e33fed3, 0x5eb3fed3, 0x5e33fed3, 0x1fc30b18,
+                0x1f410800, 0x1ef07800, 0x1ee54ce0, 0x5e79dab5,
+            ] {
+                for w in [word, if word & 0x10000000 == 0 { word | (1 << 30) } else { word }] {
+                    let Insn::Simd(i) = vetro_cpu::decode(w) else { panic!("{w:x}") };
+                    let mut expected = cpu.clone();
+                    vetro_cpu::simd::exec_dp(&mut expected, i);
+                    let (s, _) = run(&cpu, w, 0);
+                    assert_eq!(s.fpsr, expected.fpsr, "{w:x}");
+                    for (s, &v) in s.v.iter().zip(&expected.v) {
+                        assert_eq!(s[0] as u128 | (s[1] as u128) << 64, v, "{w:x}");
+                    }
+                }
+            }
+        }
+    }
+}

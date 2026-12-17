@@ -1,0 +1,50 @@
+{
+  "engine": "near",
+  "browser": "160.0.8195.19",
+  "systemCPUs": 16,
+  "guestVersion": "0.3.1",
+  "clockDivisor": 1,
+  "reason": "Timed out waiting for the guest display service",
+  "sha256": "e4c2061326405975a1d97b38ba26bea5d540f43cc1a388050fc1f0eaafc7783a",
+  "displayTimeoutMs": 115000,
+  "launches": 1,
+  "frames": 0,
+  "input": 0,
+  "panels": [
+    {
+      "seconds": 17,
+      "packets": 501,
+      "presents": 0
+    },
+    {
+      "seconds": 32,
+      "packets": 501,
+      "presents": 0
+    },
+    {
+      "seconds": 47,
+      "packets": 501,
+      "presents": 0
+    },
+    {
+      "seconds": 62,
+      "packets": 501,
+      "presents": 0
+    },
+    {
+      "seconds": 77,
+      "packets": 501,
+      "presents": 0
+    },
+    {
+      "seconds": 92,
+      "packets": 501,
+      "presents": 0
+    },
+    {
+      "seconds": 107,
+      "packets": 501,
+      "presents": 0
+    }
+  ]
+}

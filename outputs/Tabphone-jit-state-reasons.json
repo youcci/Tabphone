@@ -1,0 +1,3946 @@
+{
+  "engine": "reasons",
+  "sha256": "387043f0e7bdf500fbcef52ed198257a1e14b37b754aedea3bde1ce1fafe4ac1",
+  "cpus": 16,
+  "browser": "160.0.8195.19",
+  "notes": [
+    "Time samples at decoded interrupt exits on the SpringBoard leader. Only complete bins within the scheduler report windows are counted.",
+    "Countdown means the compiler has not promoted this instance yet. Dynamic and static returns are compiled passes handed to a supported or unsupported interpreter operation respectively.",
+    "Progress uses the current threshold minus remaining credits, clamped to zero. Side exits, conflict aging and threshold changes affect it. Counts are observations, not retired instructions.",
+    "Loss uses 8192 entries per CPU for the last release at that block PC. Unknown includes cold or overwritten history. Different backing indicates a changed physical code location. A sample is not a unique eviction.",
+    "Prior compiled means an earlier time sample at that file and offset. A matching offset in a different process or on a different CPU does not imply reusable code."
+  ],
+  "coldClock": {
+    "samples": 351,
+    "compiled": 77,
+    "coveredMs": 8645,
+    "all": {
+      "decoded": 270,
+      "causes": {
+        "countdown": 262,
+        "dynamicReturn": 8
+      },
+      "countdownProgress": {
+        "256-4095": 93,
+        "under256": 93,
+        "4096-16383": 41,
+        "16384-65535": 19,
+        "131072+": 5,
+        "65536-131071": 11
+      },
+      "countdownLoss": {
+        "unknown": 214,
+        "ring": 21,
+        "replaced": 18,
+        "differentBacking": 9
+      },
+      "countdownHistory": {
+        "unseenCompiled": 177,
+        "otherProcess": 23,
+        "sameProcessElsewhere": 49,
+        "local": 13
+      },
+      "countdownLength": {
+        "9-16": 55,
+        "33-64": 42,
+        "17-32": 65,
+        "1-4": 59,
+        "5-8": 41
+      },
+      "thresholds": {
+        "262144": 270
+      },
+      "priorCompiled": 92,
+      "priorCauses": {
+        "countdown": 85,
+        "dynamicReturn": 7
+      },
+      "priorLoss": {
+        "unknown": 41,
+        "ring": 19,
+        "replaced": 18,
+        "differentBacking": 7
+      },
+      "handedOps": {
+        "ldr64_r": 1,
+        "ldr64_i": 4,
+        "ldr32_i": 1,
+        "ldp64": 1,
+        "str64_i": 1
+      }
+    },
+    "components": [
+      {
+        "name": "CoreFoundation",
+        "compiled": 16,
+        "decoded": 49,
+        "causes": {
+          "countdown": 49
+        },
+        "countdownProgress": {
+          "under256": 11,
+          "256-4095": 18,
+          "4096-16383": 11,
+          "65536-131071": 3,
+          "16384-65535": 4,
+          "131072+": 2
+        },
+        "countdownLoss": {
+          "unknown": 31,
+          "ring": 14,
+          "replaced": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 28,
+          "sameProcessElsewhere": 15,
+          "otherProcess": 4,
+          "local": 2
+        },
+        "countdownLength": {
+          "1-4": 5,
+          "9-16": 7,
+          "5-8": 5,
+          "17-32": 17,
+          "33-64": 15
+        },
+        "thresholds": {
+          "262144": 49
+        },
+        "priorCompiled": 21,
+        "priorCauses": {
+          "countdown": 21
+        },
+        "priorLoss": {
+          "ring": 12,
+          "unknown": 5,
+          "replaced": 4
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "ObjC runtime",
+        "compiled": 18,
+        "decoded": 35,
+        "causes": {
+          "countdown": 34,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "16384-65535": 4,
+          "under256": 6,
+          "256-4095": 14,
+          "4096-16383": 6,
+          "65536-131071": 3,
+          "131072+": 1
+        },
+        "countdownLoss": {
+          "unknown": 24,
+          "replaced": 3,
+          "differentBacking": 7
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 15,
+          "unseenCompiled": 11,
+          "otherProcess": 4,
+          "local": 4
+        },
+        "countdownLength": {
+          "17-32": 13,
+          "5-8": 7,
+          "1-4": 4,
+          "9-16": 6,
+          "33-64": 4
+        },
+        "thresholds": {
+          "262144": 35
+        },
+        "priorCompiled": 24,
+        "priorCauses": {
+          "countdown": 23,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "unknown": 13,
+          "replaced": 3,
+          "differentBacking": 7
+        },
+        "handedOps": {
+          "ldr32_i": 1
+        }
+      },
+      {
+        "name": "other shared code",
+        "compiled": 10,
+        "decoded": 34,
+        "causes": {
+          "countdown": 34
+        },
+        "countdownProgress": {
+          "4096-16383": 1,
+          "under256": 13,
+          "256-4095": 18,
+          "65536-131071": 1,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 34
+        },
+        "countdownHistory": {
+          "unseenCompiled": 30,
+          "sameProcessElsewhere": 3,
+          "otherProcess": 1
+        },
+        "countdownLength": {
+          "17-32": 2,
+          "1-4": 21,
+          "9-16": 6,
+          "33-64": 4,
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 34
+        },
+        "priorCompiled": 4,
+        "priorCauses": {
+          "countdown": 4
+        },
+        "priorLoss": {
+          "unknown": 4
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "Swift runtime",
+        "compiled": 8,
+        "decoded": 19,
+        "causes": {
+          "countdown": 18,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "256-4095": 5,
+          "4096-16383": 4,
+          "under256": 7,
+          "65536-131071": 1,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 16,
+          "ring": 2
+        },
+        "countdownHistory": {
+          "unseenCompiled": 12,
+          "otherProcess": 5,
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "9-16": 5,
+          "17-32": 5,
+          "1-4": 4,
+          "5-8": 2,
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 19
+        },
+        "priorCompiled": 7,
+        "priorCauses": {
+          "countdown": 6,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "unknown": 4,
+          "ring": 2
+        },
+        "handedOps": {
+          "ldr64_r": 1
+        }
+      },
+      {
+        "name": "ObjC messaging",
+        "compiled": 10,
+        "decoded": 16,
+        "causes": {
+          "countdown": 16
+        },
+        "countdownProgress": {
+          "256-4095": 6,
+          "4096-16383": 4,
+          "131072+": 1,
+          "under256": 4,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 6,
+          "replaced": 9,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 8,
+          "local": 5,
+          "unseenCompiled": 3
+        },
+        "countdownLength": {
+          "17-32": 10,
+          "5-8": 4,
+          "9-16": 2
+        },
+        "thresholds": {
+          "262144": 16
+        },
+        "priorCompiled": 13,
+        "priorCauses": {
+          "countdown": 13
+        },
+        "priorLoss": {
+          "unknown": 4,
+          "replaced": 9
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "UIKit",
+        "compiled": 0,
+        "decoded": 25,
+        "causes": {
+          "countdown": 25
+        },
+        "countdownProgress": {
+          "256-4095": 5,
+          "under256": 20
+        },
+        "countdownLoss": {
+          "unknown": 25
+        },
+        "countdownHistory": {
+          "unseenCompiled": 25
+        },
+        "countdownLength": {
+          "1-4": 10,
+          "9-16": 5,
+          "5-8": 6,
+          "17-32": 4
+        },
+        "thresholds": {
+          "262144": 25
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "Foundation",
+        "compiled": 1,
+        "decoded": 19,
+        "causes": {
+          "countdown": 19
+        },
+        "countdownProgress": {
+          "under256": 5,
+          "16384-65535": 3,
+          "256-4095": 8,
+          "65536-131071": 1,
+          "4096-16383": 2
+        },
+        "countdownLoss": {
+          "unknown": 19
+        },
+        "countdownHistory": {
+          "unseenCompiled": 16,
+          "otherProcess": 2,
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "9-16": 4,
+          "17-32": 6,
+          "33-64": 3,
+          "5-8": 3,
+          "1-4": 3
+        },
+        "thresholds": {
+          "262144": 19
+        },
+        "priorCompiled": 3,
+        "priorCauses": {
+          "countdown": 3
+        },
+        "priorLoss": {
+          "unknown": 3
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "QuartzCore",
+        "compiled": 0,
+        "decoded": 17,
+        "causes": {
+          "countdown": 17
+        },
+        "countdownProgress": {
+          "under256": 9,
+          "4096-16383": 4,
+          "256-4095": 3,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 17
+        },
+        "countdownHistory": {
+          "unseenCompiled": 17
+        },
+        "countdownLength": {
+          "9-16": 7,
+          "17-32": 4,
+          "33-64": 3,
+          "1-4": 1,
+          "5-8": 2
+        },
+        "thresholds": {
+          "262144": 17
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "allocation",
+        "compiled": 5,
+        "decoded": 6,
+        "causes": {
+          "countdown": 4,
+          "dynamicReturn": 2
+        },
+        "countdownProgress": {
+          "256-4095": 3,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "ring": 2,
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "otherProcess": 2,
+          "sameProcessElsewhere": 2
+        },
+        "countdownLength": {
+          "33-64": 3,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 6
+        },
+        "priorCompiled": 6,
+        "priorCauses": {
+          "countdown": 4,
+          "dynamicReturn": 2
+        },
+        "priorLoss": {
+          "ring": 2,
+          "unknown": 2
+        },
+        "handedOps": {
+          "ldr64_i": 1,
+          "str64_i": 1
+        }
+      },
+      {
+        "name": "Carryseed",
+        "compiled": 6,
+        "decoded": 6,
+        "causes": {
+          "countdown": 5,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1,
+          "16384-65535": 2,
+          "4096-16383": 1,
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 4,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 5
+        },
+        "countdownLength": {
+          "9-16": 2,
+          "5-8": 2,
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 6
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {
+          "ldp64": 1
+        }
+      },
+      {
+        "name": "dispatch",
+        "compiled": 0,
+        "decoded": 9,
+        "causes": {
+          "countdown": 6,
+          "dynamicReturn": 3
+        },
+        "countdownProgress": {
+          "under256": 2,
+          "16384-65535": 1,
+          "256-4095": 2,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 4,
+          "ring": 1,
+          "replaced": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 4,
+          "local": 2
+        },
+        "countdownLength": {
+          "33-64": 2,
+          "5-8": 2,
+          "9-16": 2
+        },
+        "thresholds": {
+          "262144": 9
+        },
+        "priorCompiled": 5,
+        "priorCauses": {
+          "countdown": 2,
+          "dynamicReturn": 3
+        },
+        "priorLoss": {
+          "ring": 1,
+          "replaced": 1
+        },
+        "handedOps": {
+          "ldr64_i": 3
+        }
+      },
+      {
+        "name": "platform",
+        "compiled": 2,
+        "decoded": 3,
+        "causes": {
+          "countdown": 3
+        },
+        "countdownProgress": {
+          "4096-16383": 1,
+          "65536-131071": 1,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 2,
+          "ring": 1
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 3
+        },
+        "countdownLength": {
+          "5-8": 2,
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 3
+        },
+        "priorCompiled": 3,
+        "priorCauses": {
+          "countdown": 3
+        },
+        "priorLoss": {
+          "unknown": 2,
+          "ring": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "SpringBoard",
+        "compiled": 0,
+        "decoded": 5,
+        "causes": {
+          "countdown": 5
+        },
+        "countdownProgress": {
+          "4096-16383": 1,
+          "under256": 4
+        },
+        "countdownLoss": {
+          "unknown": 5
+        },
+        "countdownHistory": {
+          "unseenCompiled": 5
+        },
+        "countdownLength": {
+          "9-16": 2,
+          "1-4": 2,
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 5
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "FrontBoard",
+        "compiled": 0,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "under256": 4
+        },
+        "countdownLoss": {
+          "unknown": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 4
+        },
+        "countdownLength": {
+          "9-16": 2,
+          "1-4": 2
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "loader",
+        "compiled": 0,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "256-4095": 3,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 3,
+          "replaced": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2,
+          "otherProcess": 1,
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "5-8": 1,
+          "33-64": 2,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 1,
+          "replaced": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "blocks",
+        "compiled": 0,
+        "decoded": 3,
+        "causes": {
+          "countdown": 3
+        },
+        "countdownProgress": {
+          "4096-16383": 1,
+          "under256": 1,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 3
+        },
+        "countdownHistory": {
+          "otherProcess": 2,
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "17-32": 1,
+          "1-4": 1,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 3
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "BaseBoard",
+        "compiled": 0,
+        "decoded": 3,
+        "causes": {
+          "countdown": 3
+        },
+        "countdownProgress": {
+          "256-4095": 2,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 3
+        },
+        "countdownHistory": {
+          "unseenCompiled": 3
+        },
+        "countdownLength": {
+          "5-8": 2,
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 3
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "C library",
+        "compiled": 0,
+        "decoded": 3,
+        "causes": {
+          "countdown": 3
+        },
+        "countdownProgress": {
+          "under256": 1,
+          "256-4095": 1,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 2,
+          "ring": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1,
+          "otherProcess": 2
+        },
+        "countdownLength": {
+          "9-16": 1,
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 3
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 1,
+          "ring": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "pthread",
+        "compiled": 1,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "CoreGraphics",
+        "compiled": 0,
+        "decoded": 2,
+        "causes": {
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "4096-16383": 1,
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2
+        },
+        "countdownLength": {
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 2
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "ImageIO",
+        "compiled": 0,
+        "decoded": 2,
+        "causes": {
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "256-4095": 1,
+          "131072+": 1
+        },
+        "countdownLoss": {
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2
+        },
+        "countdownLength": {
+          "17-32": 2
+        },
+        "thresholds": {
+          "262144": 2
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "XPC",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "Swift concurrency",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "system calls",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "other",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "SwiftUI",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      }
+    ]
+  },
+  "reopen": {
+    "samples": 628,
+    "compiled": 151,
+    "coveredMs": 7013,
+    "all": {
+      "decoded": 475,
+      "causes": {
+        "countdown": 461,
+        "dynamicReturn": 14
+      },
+      "countdownProgress": {
+        "under256": 195,
+        "256-4095": 154,
+        "4096-16383": 58,
+        "16384-65535": 41,
+        "65536-131071": 7,
+        "131072+": 6
+      },
+      "countdownLoss": {
+        "unknown": 378,
+        "ring": 32,
+        "replaced": 33,
+        "differentBacking": 18
+      },
+      "countdownHistory": {
+        "unseenCompiled": 309,
+        "sameProcessElsewhere": 77,
+        "local": 37,
+        "otherProcess": 38
+      },
+      "countdownLength": {
+        "9-16": 92,
+        "5-8": 78,
+        "1-4": 105,
+        "17-32": 123,
+        "33-64": 63
+      },
+      "thresholds": {
+        "262144": 475
+      },
+      "priorCompiled": 165,
+      "priorCauses": {
+        "countdown": 152,
+        "dynamicReturn": 13
+      },
+      "priorLoss": {
+        "unknown": 74,
+        "ring": 30,
+        "replaced": 32,
+        "differentBacking": 16
+      },
+      "handedOps": {
+        "ldr8_i": 3,
+        "generic": 3,
+        "ldr64_i": 5,
+        "ldr_q_i": 1,
+        "ldr64_r": 2
+      }
+    },
+    "components": [
+      {
+        "name": "ObjC runtime",
+        "compiled": 44,
+        "decoded": 52,
+        "causes": {
+          "countdown": 49,
+          "dynamicReturn": 3
+        },
+        "countdownProgress": {
+          "4096-16383": 9,
+          "256-4095": 19,
+          "16384-65535": 13,
+          "under256": 7,
+          "131072+": 1
+        },
+        "countdownLoss": {
+          "unknown": 32,
+          "replaced": 4,
+          "differentBacking": 13
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 14,
+          "otherProcess": 8,
+          "local": 9,
+          "unseenCompiled": 18
+        },
+        "countdownLength": {
+          "17-32": 21,
+          "9-16": 9,
+          "33-64": 6,
+          "1-4": 6,
+          "5-8": 7
+        },
+        "thresholds": {
+          "262144": 52
+        },
+        "priorCompiled": 34,
+        "priorCauses": {
+          "countdown": 31,
+          "dynamicReturn": 3
+        },
+        "priorLoss": {
+          "unknown": 15,
+          "replaced": 4,
+          "differentBacking": 12
+        },
+        "handedOps": {
+          "ldr64_i": 2,
+          "generic": 1
+        }
+      },
+      {
+        "name": "other shared code",
+        "compiled": 6,
+        "decoded": 89,
+        "causes": {
+          "countdown": 87,
+          "dynamicReturn": 2
+        },
+        "countdownProgress": {
+          "under256": 46,
+          "256-4095": 29,
+          "4096-16383": 7,
+          "16384-65535": 2,
+          "131072+": 1,
+          "65536-131071": 2
+        },
+        "countdownLoss": {
+          "unknown": 82,
+          "ring": 4,
+          "replaced": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 76,
+          "local": 4,
+          "otherProcess": 3,
+          "sameProcessElsewhere": 4
+        },
+        "countdownLength": {
+          "9-16": 9,
+          "5-8": 7,
+          "1-4": 52,
+          "17-32": 12,
+          "33-64": 7
+        },
+        "thresholds": {
+          "262144": 89
+        },
+        "priorCompiled": 12,
+        "priorCauses": {
+          "countdown": 11,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "ring": 4,
+          "unknown": 6,
+          "replaced": 1
+        },
+        "handedOps": {
+          "ldr64_i": 1,
+          "ldr64_r": 1
+        }
+      },
+      {
+        "name": "CoreFoundation",
+        "compiled": 16,
+        "decoded": 69,
+        "causes": {
+          "countdown": 68,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "under256": 17,
+          "4096-16383": 11,
+          "256-4095": 37,
+          "16384-65535": 2,
+          "131072+": 1
+        },
+        "countdownLoss": {
+          "unknown": 50,
+          "ring": 13,
+          "replaced": 4,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 32,
+          "sameProcessElsewhere": 22,
+          "otherProcess": 11,
+          "local": 3
+        },
+        "countdownLength": {
+          "5-8": 11,
+          "33-64": 18,
+          "1-4": 4,
+          "17-32": 21,
+          "9-16": 14
+        },
+        "thresholds": {
+          "262144": 69
+        },
+        "priorCompiled": 37,
+        "priorCauses": {
+          "countdown": 36,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "ring": 13,
+          "unknown": 18,
+          "replaced": 4,
+          "differentBacking": 1
+        },
+        "handedOps": {
+          "generic": 1
+        }
+      },
+      {
+        "name": "ObjC messaging",
+        "compiled": 30,
+        "decoded": 29,
+        "causes": {
+          "countdown": 28,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "256-4095": 6,
+          "under256": 8,
+          "4096-16383": 6,
+          "65536-131071": 2,
+          "131072+": 2,
+          "16384-65535": 4
+        },
+        "countdownLoss": {
+          "replaced": 20,
+          "unknown": 7,
+          "ring": 1
+        },
+        "countdownHistory": {
+          "local": 15,
+          "sameProcessElsewhere": 9,
+          "unseenCompiled": 4
+        },
+        "countdownLength": {
+          "17-32": 26,
+          "9-16": 1,
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 29
+        },
+        "priorCompiled": 25,
+        "priorCauses": {
+          "countdown": 24,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "replaced": 20,
+          "unknown": 3,
+          "ring": 1
+        },
+        "handedOps": {
+          "ldr64_i": 1
+        }
+      },
+      {
+        "name": "UIKit",
+        "compiled": 0,
+        "decoded": 50,
+        "causes": {
+          "countdown": 50
+        },
+        "countdownProgress": {
+          "under256": 37,
+          "256-4095": 10,
+          "4096-16383": 2,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 50
+        },
+        "countdownHistory": {
+          "unseenCompiled": 50
+        },
+        "countdownLength": {
+          "5-8": 17,
+          "9-16": 17,
+          "1-4": 12,
+          "17-32": 2,
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 50
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "Swift runtime",
+        "compiled": 7,
+        "decoded": 41,
+        "causes": {
+          "countdown": 40,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "256-4095": 14,
+          "16384-65535": 5,
+          "under256": 13,
+          "4096-16383": 7,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "unknown": 32,
+          "ring": 7,
+          "replaced": 1
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 8,
+          "unseenCompiled": 26,
+          "otherProcess": 6
+        },
+        "countdownLength": {
+          "1-4": 5,
+          "9-16": 11,
+          "5-8": 3,
+          "17-32": 16,
+          "33-64": 5
+        },
+        "thresholds": {
+          "262144": 41
+        },
+        "priorCompiled": 15,
+        "priorCauses": {
+          "countdown": 14,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "unknown": 7,
+          "ring": 6,
+          "replaced": 1
+        },
+        "handedOps": {
+          "ldr64_r": 1
+        }
+      },
+      {
+        "name": "Foundation",
+        "compiled": 1,
+        "decoded": 35,
+        "causes": {
+          "countdown": 35
+        },
+        "countdownProgress": {
+          "under256": 8,
+          "256-4095": 10,
+          "16384-65535": 8,
+          "65536-131071": 1,
+          "4096-16383": 8
+        },
+        "countdownLoss": {
+          "unknown": 30,
+          "ring": 1,
+          "differentBacking": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 22,
+          "sameProcessElsewhere": 11,
+          "local": 2
+        },
+        "countdownLength": {
+          "1-4": 6,
+          "17-32": 4,
+          "33-64": 4,
+          "9-16": 8,
+          "5-8": 13
+        },
+        "thresholds": {
+          "262144": 35
+        },
+        "priorCompiled": 13,
+        "priorCauses": {
+          "countdown": 13
+        },
+        "priorLoss": {
+          "ring": 1,
+          "unknown": 9,
+          "differentBacking": 3
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "allocation",
+        "compiled": 16,
+        "decoded": 16,
+        "causes": {
+          "countdown": 12,
+          "dynamicReturn": 4
+        },
+        "countdownProgress": {
+          "4096-16383": 2,
+          "16384-65535": 1,
+          "under256": 3,
+          "256-4095": 6
+        },
+        "countdownLoss": {
+          "unknown": 10,
+          "ring": 2
+        },
+        "countdownHistory": {
+          "otherProcess": 5,
+          "sameProcessElsewhere": 4,
+          "unseenCompiled": 3
+        },
+        "countdownLength": {
+          "33-64": 5,
+          "17-32": 2,
+          "1-4": 3,
+          "5-8": 2
+        },
+        "thresholds": {
+          "262144": 16
+        },
+        "priorCompiled": 13,
+        "priorCauses": {
+          "countdown": 9,
+          "dynamicReturn": 4
+        },
+        "priorLoss": {
+          "unknown": 7,
+          "ring": 2
+        },
+        "handedOps": {
+          "ldr8_i": 3,
+          "generic": 1
+        }
+      },
+      {
+        "name": "Carryseed",
+        "compiled": 15,
+        "decoded": 9,
+        "causes": {
+          "countdown": 9
+        },
+        "countdownProgress": {
+          "under256": 4,
+          "256-4095": 2,
+          "131072+": 1,
+          "4096-16383": 2
+        },
+        "countdownLoss": {
+          "unknown": 7,
+          "replaced": 1,
+          "ring": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 9
+        },
+        "countdownLength": {
+          "9-16": 4,
+          "17-32": 2,
+          "33-64": 2,
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 9
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "QuartzCore",
+        "compiled": 1,
+        "decoded": 19,
+        "causes": {
+          "countdown": 19
+        },
+        "countdownProgress": {
+          "under256": 8,
+          "256-4095": 8,
+          "4096-16383": 1,
+          "16384-65535": 1,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "unknown": 19
+        },
+        "countdownHistory": {
+          "unseenCompiled": 17,
+          "sameProcessElsewhere": 2
+        },
+        "countdownLength": {
+          "33-64": 4,
+          "9-16": 5,
+          "1-4": 3,
+          "5-8": 2,
+          "17-32": 5
+        },
+        "thresholds": {
+          "262144": 19
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "SpringBoard",
+        "compiled": 0,
+        "decoded": 17,
+        "causes": {
+          "countdown": 17
+        },
+        "countdownProgress": {
+          "under256": 16,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 17
+        },
+        "countdownHistory": {
+          "unseenCompiled": 17
+        },
+        "countdownLength": {
+          "5-8": 5,
+          "9-16": 5,
+          "33-64": 1,
+          "1-4": 4,
+          "17-32": 2
+        },
+        "thresholds": {
+          "262144": 17
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "BaseBoard",
+        "compiled": 0,
+        "decoded": 10,
+        "causes": {
+          "countdown": 10
+        },
+        "countdownProgress": {
+          "under256": 6,
+          "256-4095": 3,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 10
+        },
+        "countdownHistory": {
+          "unseenCompiled": 10
+        },
+        "countdownLength": {
+          "1-4": 4,
+          "9-16": 3,
+          "5-8": 2,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 10
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "FrontBoard",
+        "compiled": 0,
+        "decoded": 10,
+        "causes": {
+          "countdown": 10
+        },
+        "countdownProgress": {
+          "under256": 9,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 10
+        },
+        "countdownHistory": {
+          "unseenCompiled": 10
+        },
+        "countdownLength": {
+          "1-4": 2,
+          "9-16": 3,
+          "17-32": 2,
+          "5-8": 3
+        },
+        "thresholds": {
+          "262144": 10
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "platform",
+        "compiled": 5,
+        "decoded": 3,
+        "causes": {
+          "dynamicReturn": 1,
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "16384-65535": 1,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "replaced": 1,
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "local": 2
+        },
+        "countdownLength": {
+          "17-32": 1,
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 3
+        },
+        "priorCompiled": 3,
+        "priorCauses": {
+          "dynamicReturn": 1,
+          "countdown": 2
+        },
+        "priorLoss": {
+          "replaced": 1,
+          "unknown": 1
+        },
+        "handedOps": {
+          "ldr_q_i": 1
+        }
+      },
+      {
+        "name": "loader",
+        "compiled": 1,
+        "decoded": 5,
+        "causes": {
+          "countdown": 5
+        },
+        "countdownProgress": {
+          "under256": 2,
+          "256-4095": 2,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 4,
+          "ring": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 3,
+          "otherProcess": 1,
+          "local": 1
+        },
+        "countdownLength": {
+          "5-8": 2,
+          "33-64": 1,
+          "17-32": 1,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 5
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 1,
+          "ring": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "dispatch",
+        "compiled": 2,
+        "decoded": 4,
+        "causes": {
+          "countdown": 3,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "under256": 2,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 2,
+          "ring": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2,
+          "local": 1
+        },
+        "countdownLength": {
+          "17-32": 1,
+          "5-8": 1,
+          "33-64": 1
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 1,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "ring": 1
+        },
+        "handedOps": {
+          "ldr64_i": 1
+        }
+      },
+      {
+        "name": "ImageIO",
+        "compiled": 0,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "under256": 4
+        },
+        "countdownLoss": {
+          "unknown": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 4
+        },
+        "countdownLength": {
+          "1-4": 2,
+          "5-8": 1,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "pthread",
+        "compiled": 3,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "ring": 1
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "33-64": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 1,
+        "priorCauses": {
+          "countdown": 1
+        },
+        "priorLoss": {
+          "ring": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "XPC",
+        "compiled": 0,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "under256": 2,
+          "256-4095": 2
+        },
+        "countdownLoss": {
+          "unknown": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2,
+          "otherProcess": 2
+        },
+        "countdownLength": {
+          "1-4": 1,
+          "17-32": 1,
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "C library",
+        "compiled": 1,
+        "decoded": 2,
+        "causes": {
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "under256": 1,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "replaced": 1,
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "otherProcess": 1,
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 2
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "replaced": 1,
+          "unknown": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "ICU",
+        "compiled": 1,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "blocks",
+        "compiled": 0,
+        "decoded": 2,
+        "causes": {
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "4096-16383": 1,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "otherProcess": 1,
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "33-64": 1,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 2
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "system calls",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "33-64": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "SwiftUI",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "CoreGraphics",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      }
+    ]
+  },
+  "returnHome": {
+    "samples": 699,
+    "compiled": 171,
+    "coveredMs": 7276,
+    "all": {
+      "decoded": 521,
+      "causes": {
+        "countdown": 514,
+        "dynamicReturn": 7
+      },
+      "countdownProgress": {
+        "under256": 190,
+        "256-4095": 172,
+        "16384-65535": 61,
+        "4096-16383": 81,
+        "65536-131071": 7,
+        "131072+": 3
+      },
+      "countdownLoss": {
+        "unknown": 427,
+        "replaced": 26,
+        "differentBacking": 21,
+        "ring": 40
+      },
+      "countdownHistory": {
+        "unseenCompiled": 365,
+        "local": 29,
+        "otherProcess": 57,
+        "sameProcessElsewhere": 63
+      },
+      "countdownLength": {
+        "33-64": 81,
+        "17-32": 114,
+        "1-4": 113,
+        "5-8": 81,
+        "9-16": 125
+      },
+      "thresholds": {
+        "262144": 521
+      },
+      "priorCompiled": 156,
+      "priorCauses": {
+        "countdown": 149,
+        "dynamicReturn": 7
+      },
+      "priorLoss": {
+        "replaced": 23,
+        "unknown": 73,
+        "differentBacking": 18,
+        "ring": 35
+      },
+      "handedOps": {
+        "ldr_q_i": 1,
+        "ldr64_i": 2,
+        "stp64_w": 1,
+        "ldp64_w": 1,
+        "stp_q": 1,
+        "ldr64_r": 1
+      }
+    },
+    "components": [
+      {
+        "name": "other shared code",
+        "compiled": 8,
+        "decoded": 99,
+        "causes": {
+          "countdown": 99
+        },
+        "countdownProgress": {
+          "under256": 48,
+          "4096-16383": 13,
+          "256-4095": 35,
+          "16384-65535": 2,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "unknown": 95,
+          "differentBacking": 2,
+          "ring": 2
+        },
+        "countdownHistory": {
+          "unseenCompiled": 94,
+          "otherProcess": 3,
+          "local": 1,
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "33-64": 10,
+          "1-4": 51,
+          "17-32": 15,
+          "9-16": 15,
+          "5-8": 8
+        },
+        "thresholds": {
+          "262144": 99
+        },
+        "priorCompiled": 5,
+        "priorCauses": {
+          "countdown": 5
+        },
+        "priorLoss": {
+          "unknown": 2,
+          "ring": 2,
+          "differentBacking": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "CoreFoundation",
+        "compiled": 25,
+        "decoded": 78,
+        "causes": {
+          "countdown": 77,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "256-4095": 29,
+          "4096-16383": 15,
+          "under256": 21,
+          "16384-65535": 11,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "unknown": 50,
+          "ring": 19,
+          "replaced": 7,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 36,
+          "otherProcess": 19,
+          "local": 6,
+          "sameProcessElsewhere": 16
+        },
+        "countdownLength": {
+          "17-32": 18,
+          "33-64": 25,
+          "9-16": 17,
+          "1-4": 11,
+          "5-8": 6
+        },
+        "thresholds": {
+          "262144": 78
+        },
+        "priorCompiled": 42,
+        "priorCauses": {
+          "countdown": 41,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "unknown": 17,
+          "ring": 18,
+          "replaced": 5,
+          "differentBacking": 1
+        },
+        "handedOps": {
+          "stp_q": 1
+        }
+      },
+      {
+        "name": "ObjC runtime",
+        "compiled": 36,
+        "decoded": 46,
+        "causes": {
+          "countdown": 45,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "under256": 4,
+          "4096-16383": 12,
+          "256-4095": 14,
+          "16384-65535": 14,
+          "131072+": 1
+        },
+        "countdownLoss": {
+          "differentBacking": 13,
+          "unknown": 28,
+          "replaced": 4
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 14,
+          "unseenCompiled": 16,
+          "otherProcess": 10,
+          "local": 5
+        },
+        "countdownLength": {
+          "1-4": 1,
+          "17-32": 17,
+          "33-64": 11,
+          "9-16": 14,
+          "5-8": 2
+        },
+        "thresholds": {
+          "262144": 46
+        },
+        "priorCompiled": 30,
+        "priorCauses": {
+          "countdown": 29,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "differentBacking": 12,
+          "unknown": 13,
+          "replaced": 4
+        },
+        "handedOps": {
+          "ldr64_i": 1
+        }
+      },
+      {
+        "name": "Swift runtime",
+        "compiled": 14,
+        "decoded": 49,
+        "causes": {
+          "countdown": 49
+        },
+        "countdownProgress": {
+          "4096-16383": 10,
+          "under256": 16,
+          "256-4095": 16,
+          "16384-65535": 5,
+          "131072+": 1,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "unknown": 41,
+          "replaced": 3,
+          "ring": 5
+        },
+        "countdownHistory": {
+          "unseenCompiled": 32,
+          "sameProcessElsewhere": 4,
+          "otherProcess": 9,
+          "local": 4
+        },
+        "countdownLength": {
+          "17-32": 14,
+          "9-16": 19,
+          "5-8": 6,
+          "33-64": 6,
+          "1-4": 4
+        },
+        "thresholds": {
+          "262144": 49
+        },
+        "priorCompiled": 17,
+        "priorCauses": {
+          "countdown": 17
+        },
+        "priorLoss": {
+          "unknown": 11,
+          "replaced": 3,
+          "ring": 3
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "UIKit",
+        "compiled": 0,
+        "decoded": 59,
+        "causes": {
+          "countdown": 59
+        },
+        "countdownProgress": {
+          "under256": 32,
+          "256-4095": 23,
+          "16384-65535": 2,
+          "4096-16383": 2
+        },
+        "countdownLoss": {
+          "unknown": 59
+        },
+        "countdownHistory": {
+          "unseenCompiled": 59
+        },
+        "countdownLength": {
+          "17-32": 4,
+          "1-4": 12,
+          "5-8": 20,
+          "9-16": 21,
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 59
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "ObjC messaging",
+        "compiled": 34,
+        "decoded": 21,
+        "causes": {
+          "countdown": 18,
+          "dynamicReturn": 3
+        },
+        "countdownProgress": {
+          "16384-65535": 6,
+          "256-4095": 5,
+          "under256": 3,
+          "4096-16383": 2,
+          "131072+": 1,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "replaced": 6,
+          "unknown": 7,
+          "differentBacking": 3,
+          "ring": 2
+        },
+        "countdownHistory": {
+          "local": 7,
+          "sameProcessElsewhere": 5,
+          "otherProcess": 3,
+          "unseenCompiled": 3
+        },
+        "countdownLength": {
+          "17-32": 14,
+          "9-16": 2,
+          "1-4": 2
+        },
+        "thresholds": {
+          "262144": 21
+        },
+        "priorCompiled": 18,
+        "priorCauses": {
+          "countdown": 15,
+          "dynamicReturn": 3
+        },
+        "priorLoss": {
+          "replaced": 6,
+          "unknown": 5,
+          "differentBacking": 3,
+          "ring": 1
+        },
+        "handedOps": {
+          "ldp64_w": 1,
+          "ldr64_i": 1,
+          "ldr64_r": 1
+        }
+      },
+      {
+        "name": "Foundation",
+        "compiled": 7,
+        "decoded": 36,
+        "causes": {
+          "countdown": 36
+        },
+        "countdownProgress": {
+          "16384-65535": 5,
+          "4096-16383": 12,
+          "256-4095": 8,
+          "65536-131071": 2,
+          "under256": 9
+        },
+        "countdownLoss": {
+          "unknown": 34,
+          "replaced": 1,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 27,
+          "sameProcessElsewhere": 6,
+          "otherProcess": 3
+        },
+        "countdownLength": {
+          "33-64": 5,
+          "17-32": 2,
+          "9-16": 8,
+          "5-8": 12,
+          "1-4": 9
+        },
+        "thresholds": {
+          "262144": 36
+        },
+        "priorCompiled": 9,
+        "priorCauses": {
+          "countdown": 9
+        },
+        "priorLoss": {
+          "unknown": 7,
+          "replaced": 1,
+          "differentBacking": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "allocation",
+        "compiled": 22,
+        "decoded": 15,
+        "causes": {
+          "dynamicReturn": 1,
+          "countdown": 14
+        },
+        "countdownProgress": {
+          "16384-65535": 4,
+          "4096-16383": 2,
+          "under256": 2,
+          "256-4095": 6
+        },
+        "countdownLoss": {
+          "ring": 5,
+          "unknown": 9
+        },
+        "countdownHistory": {
+          "otherProcess": 2,
+          "sameProcessElsewhere": 8,
+          "local": 1,
+          "unseenCompiled": 3
+        },
+        "countdownLength": {
+          "33-64": 4,
+          "9-16": 4,
+          "17-32": 4,
+          "5-8": 1,
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 15
+        },
+        "priorCompiled": 12,
+        "priorCauses": {
+          "dynamicReturn": 1,
+          "countdown": 11
+        },
+        "priorLoss": {
+          "ring": 5,
+          "unknown": 6
+        },
+        "handedOps": {
+          "stp64_w": 1
+        }
+      },
+      {
+        "name": "QuartzCore",
+        "compiled": 0,
+        "decoded": 35,
+        "causes": {
+          "countdown": 35
+        },
+        "countdownProgress": {
+          "under256": 12,
+          "256-4095": 13,
+          "16384-65535": 4,
+          "4096-16383": 6
+        },
+        "countdownLoss": {
+          "unknown": 35
+        },
+        "countdownHistory": {
+          "unseenCompiled": 33,
+          "sameProcessElsewhere": 2
+        },
+        "countdownLength": {
+          "9-16": 7,
+          "33-64": 7,
+          "17-32": 14,
+          "5-8": 5,
+          "1-4": 2
+        },
+        "thresholds": {
+          "262144": 35
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "platform",
+        "compiled": 10,
+        "decoded": 8,
+        "causes": {
+          "dynamicReturn": 1,
+          "countdown": 7
+        },
+        "countdownProgress": {
+          "16384-65535": 2,
+          "256-4095": 4,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "replaced": 2,
+          "ring": 1,
+          "unknown": 4
+        },
+        "countdownHistory": {
+          "local": 2,
+          "sameProcessElsewhere": 5
+        },
+        "countdownLength": {
+          "17-32": 2,
+          "1-4": 2,
+          "5-8": 3
+        },
+        "thresholds": {
+          "262144": 8
+        },
+        "priorCompiled": 8,
+        "priorCauses": {
+          "dynamicReturn": 1,
+          "countdown": 7
+        },
+        "priorLoss": {
+          "replaced": 2,
+          "ring": 1,
+          "unknown": 4
+        },
+        "handedOps": {
+          "ldr_q_i": 1
+        }
+      },
+      {
+        "name": "SpringBoard",
+        "compiled": 0,
+        "decoded": 16,
+        "causes": {
+          "countdown": 16
+        },
+        "countdownProgress": {
+          "under256": 13,
+          "256-4095": 2,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 16
+        },
+        "countdownHistory": {
+          "unseenCompiled": 16
+        },
+        "countdownLength": {
+          "1-4": 6,
+          "5-8": 5,
+          "9-16": 4,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 16
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "Carryseed",
+        "compiled": 8,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "16384-65535": 2,
+          "256-4095": 1,
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1,
+          "replaced": 1,
+          "ring": 1,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 4
+        },
+        "countdownLength": {
+          "9-16": 2,
+          "33-64": 2
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "BaseBoard",
+        "compiled": 0,
+        "decoded": 12,
+        "causes": {
+          "countdown": 12
+        },
+        "countdownProgress": {
+          "256-4095": 3,
+          "under256": 6,
+          "4096-16383": 2,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 12
+        },
+        "countdownHistory": {
+          "unseenCompiled": 12
+        },
+        "countdownLength": {
+          "5-8": 2,
+          "17-32": 1,
+          "1-4": 5,
+          "9-16": 4
+        },
+        "thresholds": {
+          "262144": 12
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "SwiftUI",
+        "compiled": 1,
+        "decoded": 9,
+        "causes": {
+          "countdown": 9
+        },
+        "countdownProgress": {
+          "under256": 7,
+          "256-4095": 2
+        },
+        "countdownLoss": {
+          "unknown": 9
+        },
+        "countdownHistory": {
+          "unseenCompiled": 9
+        },
+        "countdownLength": {
+          "33-64": 2,
+          "1-4": 4,
+          "5-8": 2,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 9
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "FrontBoard",
+        "compiled": 0,
+        "decoded": 8,
+        "causes": {
+          "countdown": 8
+        },
+        "countdownProgress": {
+          "under256": 6,
+          "256-4095": 2
+        },
+        "countdownLoss": {
+          "unknown": 8
+        },
+        "countdownHistory": {
+          "unseenCompiled": 8
+        },
+        "countdownLength": {
+          "1-4": 3,
+          "5-8": 2,
+          "9-16": 2,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 8
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "dispatch",
+        "compiled": 2,
+        "decoded": 5,
+        "causes": {
+          "countdown": 5
+        },
+        "countdownProgress": {
+          "65536-131071": 1,
+          "4096-16383": 1,
+          "under256": 2,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "replaced": 2,
+          "unknown": 3
+        },
+        "countdownHistory": {
+          "local": 1,
+          "sameProcessElsewhere": 1,
+          "unseenCompiled": 3
+        },
+        "countdownLength": {
+          "5-8": 2,
+          "33-64": 2,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 5
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "replaced": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "loader",
+        "compiled": 0,
+        "decoded": 6,
+        "causes": {
+          "countdown": 6
+        },
+        "countdownProgress": {
+          "16384-65535": 2,
+          "under256": 2,
+          "4096-16383": 2
+        },
+        "countdownLoss": {
+          "ring": 3,
+          "unknown": 3
+        },
+        "countdownHistory": {
+          "local": 2,
+          "sameProcessElsewhere": 1,
+          "otherProcess": 2,
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "33-64": 2,
+          "17-32": 2,
+          "9-16": 2
+        },
+        "thresholds": {
+          "262144": 6
+        },
+        "priorCompiled": 5,
+        "priorCauses": {
+          "countdown": 5
+        },
+        "priorLoss": {
+          "ring": 3,
+          "unknown": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "CoreGraphics",
+        "compiled": 0,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "under256": 3,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 4
+        },
+        "countdownLength": {
+          "33-64": 1,
+          "9-16": 1,
+          "5-8": 1,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "pthread",
+        "compiled": 3,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "blocks",
+        "compiled": 0,
+        "decoded": 3,
+        "causes": {
+          "countdown": 3
+        },
+        "countdownProgress": {
+          "256-4095": 3
+        },
+        "countdownLoss": {
+          "unknown": 3
+        },
+        "countdownHistory": {
+          "otherProcess": 2,
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "9-16": 1,
+          "33-64": 1,
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 3
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 2
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "C library",
+        "compiled": 0,
+        "decoded": 3,
+        "causes": {
+          "countdown": 3
+        },
+        "countdownProgress": {
+          "under256": 2,
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "ring": 1,
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "otherProcess": 2,
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "17-32": 1,
+          "33-64": 1,
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 3
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "ring": 1,
+          "unknown": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "XPC",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "otherProcess": 1
+        },
+        "countdownLength": {
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 1,
+        "priorCauses": {
+          "countdown": 1
+        },
+        "priorLoss": {
+          "unknown": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "ICU",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "ring": 1
+        },
+        "countdownHistory": {
+          "otherProcess": 1
+        },
+        "countdownLength": {
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 1,
+        "priorCauses": {
+          "countdown": 1
+        },
+        "priorLoss": {
+          "ring": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "IOKit",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "CoreText",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      }
+    ]
+  },
+  "drag": {
+    "samples": 774,
+    "compiled": 225,
+    "coveredMs": 7949,
+    "all": {
+      "decoded": 546,
+      "causes": {
+        "countdown": 540,
+        "dynamicReturn": 6
+      },
+      "countdownProgress": {
+        "256-4095": 170,
+        "under256": 236,
+        "4096-16383": 66,
+        "16384-65535": 49,
+        "131072+": 5,
+        "65536-131071": 14
+      },
+      "countdownLoss": {
+        "unknown": 458,
+        "replaced": 40,
+        "differentBacking": 19,
+        "ring": 23
+      },
+      "countdownHistory": {
+        "unseenCompiled": 409,
+        "otherProcess": 47,
+        "local": 32,
+        "sameProcessElsewhere": 52
+      },
+      "countdownLength": {
+        "9-16": 121,
+        "1-4": 150,
+        "5-8": 91,
+        "33-64": 65,
+        "17-32": 113
+      },
+      "thresholds": {
+        "262144": 546
+      },
+      "priorCompiled": 137,
+      "priorCauses": {
+        "countdown": 131,
+        "dynamicReturn": 6
+      },
+      "priorLoss": {
+        "unknown": 67,
+        "replaced": 33,
+        "ring": 16,
+        "differentBacking": 15
+      },
+      "handedOps": {
+        "ldr64_i": 3,
+        "ldp64": 1,
+        "generic": 2
+      }
+    },
+    "components": [
+      {
+        "name": "ObjC runtime",
+        "compiled": 70,
+        "decoded": 56,
+        "causes": {
+          "countdown": 56
+        },
+        "countdownProgress": {
+          "256-4095": 12,
+          "4096-16383": 22,
+          "131072+": 1,
+          "65536-131071": 4,
+          "under256": 7,
+          "16384-65535": 10
+        },
+        "countdownLoss": {
+          "unknown": 38,
+          "differentBacking": 14,
+          "replaced": 4
+        },
+        "countdownHistory": {
+          "otherProcess": 11,
+          "sameProcessElsewhere": 17,
+          "unseenCompiled": 22,
+          "local": 6
+        },
+        "countdownLength": {
+          "5-8": 9,
+          "9-16": 17,
+          "17-32": 17,
+          "33-64": 6,
+          "1-4": 7
+        },
+        "thresholds": {
+          "262144": 56
+        },
+        "priorCompiled": 34,
+        "priorCauses": {
+          "countdown": 34
+        },
+        "priorLoss": {
+          "unknown": 19,
+          "replaced": 4,
+          "differentBacking": 11
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "other shared code",
+        "compiled": 22,
+        "decoded": 87,
+        "causes": {
+          "countdown": 87
+        },
+        "countdownProgress": {
+          "under256": 42,
+          "256-4095": 31,
+          "4096-16383": 8,
+          "65536-131071": 1,
+          "16384-65535": 5
+        },
+        "countdownLoss": {
+          "unknown": 85,
+          "replaced": 1,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 71,
+          "sameProcessElsewhere": 6,
+          "otherProcess": 8,
+          "local": 2
+        },
+        "countdownLength": {
+          "1-4": 58,
+          "5-8": 6,
+          "17-32": 6,
+          "33-64": 8,
+          "9-16": 9
+        },
+        "thresholds": {
+          "262144": 87
+        },
+        "priorCompiled": 16,
+        "priorCauses": {
+          "countdown": 16
+        },
+        "priorLoss": {
+          "unknown": 14,
+          "replaced": 1,
+          "differentBacking": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "UIKit",
+        "compiled": 1,
+        "decoded": 107,
+        "causes": {
+          "countdown": 107
+        },
+        "countdownProgress": {
+          "256-4095": 33,
+          "under256": 69,
+          "4096-16383": 4,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 107
+        },
+        "countdownHistory": {
+          "unseenCompiled": 107
+        },
+        "countdownLength": {
+          "5-8": 33,
+          "17-32": 15,
+          "1-4": 32,
+          "9-16": 19,
+          "33-64": 8
+        },
+        "thresholds": {
+          "262144": 107
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "CoreFoundation",
+        "compiled": 31,
+        "decoded": 72,
+        "causes": {
+          "countdown": 71,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "4096-16383": 9,
+          "under256": 23,
+          "256-4095": 30,
+          "16384-65535": 8,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "unknown": 56,
+          "replaced": 7,
+          "ring": 7,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "otherProcess": 16,
+          "unseenCompiled": 41,
+          "local": 5,
+          "sameProcessElsewhere": 9
+        },
+        "countdownLength": {
+          "33-64": 23,
+          "9-16": 14,
+          "17-32": 15,
+          "1-4": 10,
+          "5-8": 9
+        },
+        "thresholds": {
+          "262144": 72
+        },
+        "priorCompiled": 31,
+        "priorCauses": {
+          "countdown": 30,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "unknown": 16,
+          "replaced": 6,
+          "ring": 7,
+          "differentBacking": 1
+        },
+        "handedOps": {
+          "generic": 1
+        }
+      },
+      {
+        "name": "ObjC messaging",
+        "compiled": 43,
+        "decoded": 31,
+        "causes": {
+          "countdown": 31
+        },
+        "countdownProgress": {
+          "16384-65535": 7,
+          "4096-16383": 4,
+          "131072+": 3,
+          "65536-131071": 3,
+          "under256": 11,
+          "256-4095": 3
+        },
+        "countdownLoss": {
+          "replaced": 22,
+          "unknown": 8,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "local": 17,
+          "sameProcessElsewhere": 11,
+          "unseenCompiled": 3
+        },
+        "countdownLength": {
+          "17-32": 26,
+          "9-16": 5
+        },
+        "thresholds": {
+          "262144": 31
+        },
+        "priorCompiled": 28,
+        "priorCauses": {
+          "countdown": 28
+        },
+        "priorLoss": {
+          "replaced": 22,
+          "unknown": 5,
+          "differentBacking": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "QuartzCore",
+        "compiled": 1,
+        "decoded": 42,
+        "causes": {
+          "countdown": 42
+        },
+        "countdownProgress": {
+          "under256": 19,
+          "256-4095": 13,
+          "16384-65535": 3,
+          "4096-16383": 5,
+          "65536-131071": 1,
+          "131072+": 1
+        },
+        "countdownLoss": {
+          "unknown": 41,
+          "replaced": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 42
+        },
+        "countdownLength": {
+          "17-32": 11,
+          "33-64": 5,
+          "5-8": 6,
+          "1-4": 4,
+          "9-16": 16
+        },
+        "thresholds": {
+          "262144": 42
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "Foundation",
+        "compiled": 6,
+        "decoded": 30,
+        "causes": {
+          "countdown": 30
+        },
+        "countdownProgress": {
+          "256-4095": 11,
+          "under256": 8,
+          "4096-16383": 5,
+          "16384-65535": 5,
+          "65536-131071": 1
+        },
+        "countdownLoss": {
+          "unknown": 29,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 26,
+          "otherProcess": 2,
+          "sameProcessElsewhere": 2
+        },
+        "countdownLength": {
+          "9-16": 10,
+          "1-4": 10,
+          "33-64": 3,
+          "5-8": 5,
+          "17-32": 2
+        },
+        "thresholds": {
+          "262144": 30
+        },
+        "priorCompiled": 4,
+        "priorCauses": {
+          "countdown": 4
+        },
+        "priorLoss": {
+          "unknown": 4
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "Swift runtime",
+        "compiled": 10,
+        "decoded": 21,
+        "causes": {
+          "countdown": 20,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "under256": 12,
+          "256-4095": 6,
+          "4096-16383": 2
+        },
+        "countdownLoss": {
+          "unknown": 14,
+          "replaced": 1,
+          "ring": 5
+        },
+        "countdownHistory": {
+          "unseenCompiled": 15,
+          "otherProcess": 2,
+          "local": 1,
+          "sameProcessElsewhere": 2
+        },
+        "countdownLength": {
+          "1-4": 4,
+          "5-8": 2,
+          "17-32": 5,
+          "9-16": 9
+        },
+        "thresholds": {
+          "262144": 21
+        },
+        "priorCompiled": 6,
+        "priorCauses": {
+          "countdown": 5,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "ring": 4,
+          "unknown": 1
+        },
+        "handedOps": {
+          "ldr64_i": 1
+        }
+      },
+      {
+        "name": "allocation",
+        "compiled": 19,
+        "decoded": 7,
+        "causes": {
+          "dynamicReturn": 3,
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "4096-16383": 2,
+          "256-4095": 1,
+          "under256": 1
+        },
+        "countdownLoss": {
+          "ring": 1,
+          "unknown": 3
+        },
+        "countdownHistory": {
+          "unseenCompiled": 4
+        },
+        "countdownLength": {
+          "33-64": 2,
+          "17-32": 2
+        },
+        "thresholds": {
+          "262144": 7
+        },
+        "priorCompiled": 3,
+        "priorCauses": {
+          "dynamicReturn": 3
+        },
+        "priorLoss": {},
+        "handedOps": {
+          "ldr64_i": 1,
+          "ldp64": 1,
+          "generic": 1
+        }
+      },
+      {
+        "name": "SpringBoard",
+        "compiled": 0,
+        "decoded": 26,
+        "causes": {
+          "countdown": 26
+        },
+        "countdownProgress": {
+          "under256": 20,
+          "256-4095": 6
+        },
+        "countdownLoss": {
+          "unknown": 26
+        },
+        "countdownHistory": {
+          "unseenCompiled": 26
+        },
+        "countdownLength": {
+          "17-32": 2,
+          "1-4": 12,
+          "9-16": 7,
+          "5-8": 5
+        },
+        "thresholds": {
+          "262144": 26
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "Carryseed",
+        "compiled": 13,
+        "decoded": 12,
+        "causes": {
+          "countdown": 12
+        },
+        "countdownProgress": {
+          "256-4095": 6,
+          "16384-65535": 3,
+          "65536-131071": 2,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 5,
+          "replaced": 3,
+          "ring": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 12
+        },
+        "countdownLength": {
+          "33-64": 4,
+          "9-16": 5,
+          "1-4": 1,
+          "17-32": 2
+        },
+        "thresholds": {
+          "262144": 12
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "BaseBoard",
+        "compiled": 0,
+        "decoded": 13,
+        "causes": {
+          "countdown": 13
+        },
+        "countdownProgress": {
+          "under256": 5,
+          "256-4095": 8
+        },
+        "countdownLoss": {
+          "unknown": 13
+        },
+        "countdownHistory": {
+          "unseenCompiled": 13
+        },
+        "countdownLength": {
+          "5-8": 4,
+          "17-32": 1,
+          "1-4": 5,
+          "9-16": 3
+        },
+        "thresholds": {
+          "262144": 13
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "platform",
+        "compiled": 5,
+        "decoded": 2,
+        "causes": {
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "256-4095": 1,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 1,
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "5-8": 1,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 2
+        },
+        "priorCompiled": 1,
+        "priorCauses": {
+          "countdown": 1
+        },
+        "priorLoss": {
+          "unknown": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "loader",
+        "compiled": 0,
+        "decoded": 7,
+        "causes": {
+          "countdown": 7
+        },
+        "countdownProgress": {
+          "256-4095": 3,
+          "16384-65535": 3,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "ring": 5,
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2,
+          "otherProcess": 4,
+          "sameProcessElsewhere": 1
+        },
+        "countdownLength": {
+          "5-8": 1,
+          "1-4": 1,
+          "17-32": 4,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 7
+        },
+        "priorCompiled": 5,
+        "priorCauses": {
+          "countdown": 5
+        },
+        "priorLoss": {
+          "ring": 4,
+          "unknown": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "dispatch",
+        "compiled": 2,
+        "decoded": 5,
+        "causes": {
+          "countdown": 4,
+          "dynamicReturn": 1
+        },
+        "countdownProgress": {
+          "16384-65535": 1,
+          "65536-131071": 1,
+          "4096-16383": 1,
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 4
+        },
+        "countdownHistory": {
+          "sameProcessElsewhere": 3,
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "5-8": 3,
+          "1-4": 1
+        },
+        "thresholds": {
+          "262144": 5
+        },
+        "priorCompiled": 4,
+        "priorCauses": {
+          "countdown": 3,
+          "dynamicReturn": 1
+        },
+        "priorLoss": {
+          "unknown": 3
+        },
+        "handedOps": {
+          "ldr64_i": 1
+        }
+      },
+      {
+        "name": "FrontBoard",
+        "compiled": 0,
+        "decoded": 7,
+        "causes": {
+          "countdown": 7
+        },
+        "countdownProgress": {
+          "under256": 7
+        },
+        "countdownLoss": {
+          "unknown": 7
+        },
+        "countdownHistory": {
+          "unseenCompiled": 7
+        },
+        "countdownLength": {
+          "1-4": 4,
+          "5-8": 2,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 7
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "C library",
+        "compiled": 0,
+        "decoded": 5,
+        "causes": {
+          "countdown": 5
+        },
+        "countdownProgress": {
+          "256-4095": 2,
+          "16384-65535": 1,
+          "under256": 2
+        },
+        "countdownLoss": {
+          "unknown": 3,
+          "ring": 1,
+          "replaced": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 3,
+          "otherProcess": 2
+        },
+        "countdownLength": {
+          "33-64": 3,
+          "17-32": 2
+        },
+        "thresholds": {
+          "262144": 5
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "ring": 1,
+          "unknown": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "blocks",
+        "compiled": 1,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "256-4095": 3,
+          "4096-16383": 1
+        },
+        "countdownLoss": {
+          "unknown": 3,
+          "differentBacking": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2,
+          "otherProcess": 1,
+          "local": 1
+        },
+        "countdownLength": {
+          "5-8": 1,
+          "33-64": 1,
+          "17-32": 1,
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 2,
+        "priorCauses": {
+          "countdown": 2
+        },
+        "priorLoss": {
+          "unknown": 1,
+          "differentBacking": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "SwiftUI",
+        "compiled": 0,
+        "decoded": 4,
+        "causes": {
+          "countdown": 4
+        },
+        "countdownProgress": {
+          "under256": 4
+        },
+        "countdownLoss": {
+          "unknown": 4
+        },
+        "countdownHistory": {
+          "unseenCompiled": 4
+        },
+        "countdownLength": {
+          "1-4": 1,
+          "17-32": 1,
+          "9-16": 1,
+          "33-64": 1
+        },
+        "thresholds": {
+          "262144": 4
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "pthread",
+        "compiled": 1,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "otherProcess": 1
+        },
+        "countdownLength": {
+          "33-64": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 1,
+        "priorCauses": {
+          "countdown": 1
+        },
+        "priorLoss": {
+          "unknown": 1
+        },
+        "handedOps": {}
+      },
+      {
+        "name": "CoreText",
+        "compiled": 0,
+        "decoded": 2,
+        "causes": {
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "under256": 2
+        },
+        "countdownLoss": {
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2
+        },
+        "countdownLength": {
+          "5-8": 1,
+          "17-32": 1
+        },
+        "thresholds": {
+          "262144": 2
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "CoreGraphics",
+        "compiled": 0,
+        "decoded": 2,
+        "causes": {
+          "countdown": 2
+        },
+        "countdownProgress": {
+          "under256": 1,
+          "16384-65535": 1
+        },
+        "countdownLoss": {
+          "unknown": 2
+        },
+        "countdownHistory": {
+          "unseenCompiled": 2
+        },
+        "countdownLength": {
+          "5-8": 2
+        },
+        "thresholds": {
+          "262144": 2
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "XPC",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "IOKit",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "256-4095": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "5-8": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      },
+      {
+        "name": "ImageIO",
+        "compiled": 0,
+        "decoded": 1,
+        "causes": {
+          "countdown": 1
+        },
+        "countdownProgress": {
+          "under256": 1
+        },
+        "countdownLoss": {
+          "unknown": 1
+        },
+        "countdownHistory": {
+          "unseenCompiled": 1
+        },
+        "countdownLength": {
+          "9-16": 1
+        },
+        "thresholds": {
+          "262144": 1
+        },
+        "priorCompiled": 0,
+        "priorCauses": {},
+        "priorLoss": {},
+        "handedOps": {}
+      }
+    ]
+  }
+}

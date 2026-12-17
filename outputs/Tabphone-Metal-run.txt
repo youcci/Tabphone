@@ -1,0 +1,107 @@
+Selected system events from the final Chromium cold boot
+Tabphone.html SHA-256 f4f50a100d2980d50d387982885e983844a90aec9fdc5141627a50b1f03a1a56
+
+The harness sampled the browser console. Identical shader and command-count pairs are shown once.
+Actions are browser input events. A guest shader is recorded after its WebGPU submission and shared writes complete.
+
+Cold launchd. 4 cores, Experimental Metal active.
+Guest breakpoint in chronod during startup. The boot continued.
+[GPU] Metal display copied IOSurface 1
+WAKE
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 852 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 609 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 458 Metal ops, 1 shared write
+action panel
+[GPU] QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph
+[GPU] WebGPU completed 1984 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 1693 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 1618 Metal ops, 1 shared write
+action tap 0.602 0.583
+action tap 0.15 0.553
+action tap 0.85 0.77
+action tap 0.38 0.66
+action tap 0.85 0.876
+action tap 0.899 0.084
+[GPU] QuartzCore glass executed: glass_background_cr_lph, glass_background_all_lph
+[GPU] WebGPU completed 1379 Metal ops, 1 shared write
+[GPU] Translated guest vertex and fragment pair variable_blur_vert_lph + displacement_map_lph
+[GPU] QuartzCore glass executed: glass_background_all_lph
+[GPU] WebGPU completed 772 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph, glass_background_all_lph
+[GPU] WebGPU completed 665 Metal ops, 1 shared write
+action tap 0.62 0.144
+[GPU] QuartzCore glass executed: glass_background_all_lph
+[GPU] WebGPU completed 610 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 1523 Metal ops, 1 shared write
+action tap 0.899 0.084
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 1900 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_all_lph
+[GPU] WebGPU completed 1267 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph, glass_background_sdf_all_lph
+[GPU] WebGPU completed 1606 Metal ops, 1 shared write
+action home
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 2018 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph, glass_background_sdf_all_lph
+[GPU] WebGPU completed 246 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 635 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph, glass_background_sdf_all_lph
+[GPU] WebGPU completed 3762 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 596 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 705 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 2416 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 626 Metal ops, 1 shared write
+action tap 0.615 0.466
+[GPU] QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph
+[GPU] WebGPU completed 657 Metal ops, 2 shared writes
+action tap 0.602 0.932
+[GPU] QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph, glass_background_sdf_minimal_lph, glass_foreground_sdf_lph
+[GPU] WebGPU completed 617 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph, glass_foreground_sdf_lph
+[GPU] WebGPU completed 928 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 449 Metal ops, 1 shared write
+action home
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 1114 Metal ops, 2 shared writes
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 498 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 684 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 478 Metal ops, 1 shared write
+action tap 0.615 0.697
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 542 Metal ops, 2 shared writes
+action scroll
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 542 Metal ops, 2 shared writes
+action panel
+[GPU] QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph
+[GPU] WebGPU completed 1633 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 1314 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 1329 Metal ops, 1 shared write
+action tap 0.56 0.85
+action home
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 966 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 529 Metal ops, 1 shared write
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] WebGPU completed 690 Metal ops, 1 shared write
+action end
+Inputs unchanged, only initial request.

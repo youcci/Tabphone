@@ -1,0 +1,3 @@
+Process:         Google Chrome Helper (Aperitif Renderer) [7169]
+Code Type:       X86-64 (translated)
+Parent Process:  Google Chrome [7057]

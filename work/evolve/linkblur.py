@@ -1,0 +1,15 @@
+from pathlib import Path
+p=Path('app/metal-pipeline.mjs')
+s="import {blurProfile,blurPrelude} from './metal-blur.mjs';\n"+p.read_text()
+s=s.replace('    const maps=mapProfile', """    const blur=blurProfile(vs,fs),standard=vs==='std_vert1_lph';
+    const maps=mapProfile""")
+s=s.replace('if(!maps&&!siri', 'if(!blur&&!maps&&!siri').replace('fixed||luma?4:3','fixed||luma||blur?4:3')
+s=s.replace('maps||siri||(luma?11:fixed?9:4)','maps||siri||(standard?11:blur?80:fixed?9:4)').replace('maps?maps+1:siri?', 'blur|| (maps?maps+1:siri?').replace('10:profile+5,params(72)', '10:profile+5),params(72)')
+s=s.replace('code:(maps?mapPrelude', 'code:(blur?blurPrelude(standard):maps?mapPrelude')
+s=s.replace('lodBias,luma,siri,maps,spline,','lodBias,luma,siri,maps,spline,blur,')
+p.write_text(s)
+p=Path('app/metal-render.mjs')
+s="import {blurBindings} from './metal-blur.mjs';\n"+p.read_text()
+s=s.replace('if(!pipe.maps&&!pipe.siri&&!pipe.fixed', 'if(!pipe.blur&&!pipe.maps&&!pipe.siri&&!pipe.fixed')
+s=s.replace('    if(pipe.maps){\n      mapBindings','    if(pipe.blur){\n      blurBindings(this,pipe,entries,copy);\n    }else if(pipe.maps){\n      mapBindings')
+p.write_text(s)

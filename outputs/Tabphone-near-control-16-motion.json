@@ -1,0 +1,139 @@
+{
+  "note": "Rate 0 preserves incoming moves. Each measurement covers the middle 8 seconds of a 9 second single-contact drag. Changes compare icon-row samples. Display counters cover complete worker sampling intervals only. Gaps include both window edges.",
+  "browser": "160.0.8195.19",
+  "groups": [
+    {
+      "rate": 0,
+      "trials": 1,
+      "seconds": 8,
+      "writesPerSecond": 54.625,
+      "changesPerSecond": 2.75,
+      "canvasPerSecond": 4.875,
+      "largestGapMs": 2728.13,
+      "returned": 1,
+      "totalDisplay": {
+        "measuredMs": 7798,
+        "presents": 80,
+        "staged": 37,
+        "hardware": 37,
+        "unstaged": 43,
+        "sameSurface": 0,
+        "panelFrames": 2,
+        "overwritten": 0,
+        "release": 0,
+        "removed": 0
+      }
+    }
+  ],
+  "runs": [
+    {
+      "index": 0,
+      "rate": 0,
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "moves": 495,
+      "writes": 437,
+      "display": {
+        "measuredMs": 7798,
+        "longestSampleGapMs": 215,
+        "presents": 80,
+        "clears": 0,
+        "staged": 37,
+        "hardware": 37,
+        "unstaged": 43,
+        "sameSurface": 0,
+        "panelFrames": 2,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9016,
+      "windowMs": 8000,
+      "updates": 39,
+      "offGrid": 15,
+      "changed": 22,
+      "perSecond": [
+        4,
+        4,
+        0,
+        0,
+        2,
+        1,
+        3,
+        8
+      ],
+      "average": 2.75,
+      "largestGapMs": 2728.13,
+      "intervals": {
+        "count": 21,
+        "coveredMs": 7636.1,
+        "packets": 1643,
+        "submissions": 51,
+        "commandMs": 843.13,
+        "longest": [
+          {
+            "gapMs": 2728.13,
+            "updates": 1,
+            "packets": 45,
+            "submissions": 1,
+            "commandMs": 39.46,
+            "encodeMs": 3.56,
+            "uploadMs": 7.88,
+            "waitMs": 24.43,
+            "writebackMs": 3.59
+          },
+          {
+            "gapMs": 1428.49,
+            "updates": 1,
+            "packets": 45,
+            "submissions": 1,
+            "commandMs": 28.44,
+            "encodeMs": 2.05,
+            "uploadMs": 4.89,
+            "waitMs": 19.1,
+            "writebackMs": 2.4
+          },
+          {
+            "gapMs": 649.29,
+            "updates": 1,
+            "packets": 314,
+            "submissions": 2,
+            "commandMs": 28.9,
+            "encodeMs": 2.64,
+            "uploadMs": 6.79,
+            "waitMs": 16.59,
+            "writebackMs": 2.88
+          },
+          {
+            "gapMs": 517.54,
+            "updates": 1,
+            "packets": 156,
+            "submissions": 9,
+            "commandMs": 61.57,
+            "encodeMs": 4.34,
+            "uploadMs": 12.96,
+            "waitMs": 39.41,
+            "writebackMs": 4.87
+          },
+          {
+            "gapMs": 310.54,
+            "updates": 11,
+            "packets": 269,
+            "submissions": 10,
+            "commandMs": 110.26,
+            "encodeMs": 3.75,
+            "uploadMs": 33.9,
+            "waitMs": 47.91,
+            "writebackMs": 24.7
+          }
+        ]
+      },
+      "stamped": 437,
+      "dispatchAgeP95Ms": 16.31,
+      "transferP95Ms": 1.47
+    }
+  ]
+}

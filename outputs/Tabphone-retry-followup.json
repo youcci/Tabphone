@@ -1,0 +1,219 @@
+{
+  "notes": [
+    "Static lab builds with pre-display recovery enabled. Each run starts with new temporary overlays on ARM64 Chromium.",
+    "A first-frame result ends before unlock. Only a detected retry continues to the interactive test.",
+    "launchesMs is relative to the page time origin. firstFrameSeconds and fullAt start at the initial Start action.",
+    "inputsUnchanged compares file sizes and modification times."
+  ],
+  "runs": [
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2263.7900390625
+      ],
+      "firstFrameSeconds": 16.294,
+      "inputsUnchanged": true,
+      "run": "follow1",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2247.110107421875
+      ],
+      "firstFrameSeconds": 15.391,
+      "inputsUnchanged": true,
+      "run": "follow2",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2253.2099609375
+      ],
+      "firstFrameSeconds": 15.382,
+      "inputsUnchanged": true,
+      "run": "follow3",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2234.655029296875
+      ],
+      "firstFrameSeconds": 15.383,
+      "inputsUnchanged": true,
+      "run": "follow4",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2236.81494140625
+      ],
+      "firstFrameSeconds": 16.288,
+      "inputsUnchanged": true,
+      "run": "follow5",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2217.8798828125
+      ],
+      "firstFrameSeconds": 16.297,
+      "inputsUnchanged": true,
+      "run": "follow6",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2227.715087890625
+      ],
+      "firstFrameSeconds": 17.199,
+      "inputsUnchanged": true,
+      "run": "follow7",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": false,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2246.3701171875
+      ],
+      "firstFrameSeconds": 16.287,
+      "inputsUnchanged": true,
+      "run": "follow8",
+      "outcome": "first-frame",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": true,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2231.10498046875
+      ],
+      "firstFrameSeconds": 15.377,
+      "inputsUnchanged": true,
+      "run": "focuscheck1",
+      "outcome": "first-frame",
+      "kernel": "9e54a6f871c45b227768be0ba6469fe500eeb90a5bb3547643cfa277786696bb",
+      "startupRetry": false
+    },
+    {
+      "browser": "160.0.8195.19",
+      "guestVersion": "0.3.1",
+      "foreground": true,
+      "jitBudget": 65536,
+      "engine": "stock",
+      "systemCPUs": 8,
+      "clockDivisor": 1,
+      "ramMiB": 3840,
+      "refresh": 60,
+      "launchesMs": [
+        2236.705078125,
+        49225.534912109375
+      ],
+      "firstFrameSeconds": 62.556,
+      "fullAt": 156.573,
+      "wallpaper": true,
+      "clockMs": 6021,
+      "afterDrag": {
+        "icons": true,
+        "wallpaper": true,
+        "locked": false
+      },
+      "inputsUnchanged": true,
+      "run": "focuscheck2",
+      "outcome": "times",
+      "kernel": "9e54a6f871c45b227768be0ba6469fe500eeb90a5bb3547643cfa277786696bb",
+      "startupRetry": true
+    }
+  ]
+}

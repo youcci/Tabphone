@@ -1,0 +1,124 @@
+{
+  "browser": "160.0.8195.19",
+  "hashes": {
+    "base": "b761b3f682a5c15dfd737898487213d5efea79bb5a45801f85f19ec29757eca9",
+    "trial": "039e5bfe07f91264ee7234e2cd17856bcf28ebdf203bf706fe8e052db8199609",
+    "pages128.elf": "c852441d2d1152098a521c0f90f71f8ee5ade858f34c7d8b957b4f42556e5ee3",
+    "pages1024.elf": "e8ec760ff2766920a52912045444af11e35d9e5320096ae9a55014da4dcb5d74",
+    "pages3072.elf": "c3fddb0e8c8618d85d32255f21e71b1b61547b19b98a7863d985e6901f540443"
+  },
+  "guestJIT": false,
+  "warmupPairs": 2,
+  "measuredPairs": 6,
+  "order": "alternating, baseline first in pair one",
+  "runs": [
+    {
+      "args": [
+        "pages128"
+      ],
+      "instructions": 11821121,
+      "checksum": "54657024",
+      "mips": [
+        [
+          394.9,
+          390.5
+        ],
+        [
+          391,
+          395.3
+        ],
+        [
+          394.6,
+          396.8
+        ],
+        [
+          394.9,
+          391.9
+        ],
+        [
+          396.3,
+          390.3
+        ],
+        [
+          398.8,
+          391.6
+        ]
+      ],
+      "base": 394.9,
+      "trial": 391.75,
+      "pairedMedianPercent": -0.94
+    },
+    {
+      "args": [
+        "pages1024"
+      ],
+      "instructions": 11799623,
+      "checksum": "406978560",
+      "mips": [
+        [
+          261.9,
+          343.8
+        ],
+        [
+          262.9,
+          340.7
+        ],
+        [
+          261.6,
+          337.1
+        ],
+        [
+          263.8,
+          335.6
+        ],
+        [
+          264.2,
+          346.5
+        ],
+        [
+          262.9,
+          345.1
+        ]
+      ],
+      "base": 262.9,
+      "trial": 342.25,
+      "pairedMedianPercent": 30.37
+    },
+    {
+      "args": [
+        "pages3072"
+      ],
+      "instructions": 11797581,
+      "checksum": "1212284928",
+      "mips": [
+        [
+          260.7,
+          261.1
+        ],
+        [
+          260.1,
+          261.2
+        ],
+        [
+          261,
+          260.7
+        ],
+        [
+          258.5,
+          262.5
+        ],
+        [
+          258.7,
+          262.5
+        ],
+        [
+          257.7,
+          258.3
+        ]
+      ],
+      "base": 259.4,
+      "trial": 261.15,
+      "pairedMedianPercent": 0.33
+    }
+  ]
+}

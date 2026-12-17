@@ -1,0 +1,9 @@
+[package]
+name = "curveparity"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+vetro-cpu = { path = "../../Vetro/crates/vetro-cpu" }
+
+[lib]
+crate-type=["cdylib"]

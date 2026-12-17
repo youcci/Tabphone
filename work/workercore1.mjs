@@ -1,0 +1,226 @@
+import {LocalDisks} from '../Vetro/web/node/page-disk.mjs';
+import {saveVM,restoreVM,readConfig} from './checkpoint.mjs';
+import {instantiate, Machine, DEV} from '../Vetro/web/node/vetro.mjs';
+import {Panel, inputPacket} from './panel.mjs';
+
+const send = (message, transfer=[]) => self.postMessage(message, transfer);
+const reader = new FileReaderSync();
+const decoder = new TextDecoder();
+const channel=new MessageChannel();
+let queued=false, profileAt=0;
+channel.port1.onmessage=()=>{queued=false;slice();};
+function schedule(){
+  if(!queued){queued=true;channel.port2.postMessage(0);}
+}
+const read = file => new Uint8Array(reader.readAsArrayBuffer(file));
+const state = label => send({type:'phase', label});
+let panelReady=false, connected=false, compact=false;
+let cpus=1,epoch,coreURL,transitioning=false;
+const jitOptions={threshold:64,batch:48};
+let files, machine, disks, ram, mode, booted=false, prepared=false, live=false;
+let paused=false, timer, socket, panel, retryAt=0, events=[], tail='';
+let lastTime=0, lastSteps=0, bytesRead=0, log='', lastLog=0, finished=false;
+function logNow() {
+  if (log) send({type:'log', text:log});
+  log=''; lastLog=performance.now();
+}
+function finish(error) {
+  finished=true;
+  clearTimeout(timer);
+  logNow();
+  send({type:'end', error:error?.message || String(error || '')});
+}
+// One guest-local packet teaches the virtual switch the guest MAC before the panel connects.
+const init = `export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root IDROID_PANEL_BIND=0.0.0.0
+mount -t proc proc /proc && mount -t sysfs sysfs /sys
+for p in /tmp /run /var/log /var/tmp /root; do mount -t tmpfs tmpfs "$p"; done
+mkdir -p /dev/shm /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t devpts devpts /dev/pts
+ip link set lo up
+ip link set eth0 up
+ip address add 10.0.2.15/24 dev eth0
+busybox ping -c1 -W1 10.0.2.2 >/dev/null || echo "Virtual link unavailable"
+if mount -t ext4 -o noatime,commit=120 /dev/vda /data && test -x /data/root/sbin/launchd; then echo WEB-GUEST-READY; else echo WEB-DISK-ERROR; fi
+`;
+function guest(line) {
+  // A serial TTY echoes all input until stty has executed.
+  machine.consoleWrite(line+'\n');
+}
+function startProgram() {
+  prepared = true;
+  const prefix='ikernel --root /data/root ';
+  if (mode === 'boot') {
+    state('Starting launchd');
+    guest('if [ "$(cat /sys/block/vdc/serial)" = vetro-disk0 ]; then mkswap /dev/vdc && swapon /dev/vdc; fi');
+    if(!machine.parallel)machine.setSpeed(cpus===1?56:16);
+    guest('echo 15000 > /proc/sys/vm/dirty_expire_centisecs; echo 3000 > /proc/sys/vm/dirty_writeback_centisecs');
+    guest('(while sleep 5; do echo "[vm] $(ls -d /proc/[0-9]* |wc -l) tasks, $(grep MemAvailable /proc/meminfo)"; ps -eo pid=,ni=,comm= | awk \'$3 ~ /^(SpringBoard|backboardd|runningboardd|iconservicesage|lsd|containermanage|cfprefsd|notifyd|logd|launchd)$/ && $2==0 {print $1}\' | xargs -r renice -n -5 -p >/dev/null; ps -eo pid,ni,stat,time,comm --sort=-time | head -10; done) &');
+    const display=compact?'--phone-display 640x1384@2 --refresh 10 ':'--refresh 15 ';
+    guest(prefix+display+'--panel-port 27042 --guest-env CA_DISABLE_ASYNCHRONOUS=1 --guest-env CA_DISABLE_COMPRESSED_CG_IMAGES=1 /sbin/launchd; echo WEB-EXIT=$?');
+  } else {
+    state('Running iOS tools');
+    guest('echo "[iOS] /bin/df -h"; '+prefix+'/bin/df -h; echo WEB-DF=$?');
+    guest('echo "[iOS] /usr/bin/vm_stat"; '+prefix+'/usr/bin/vm_stat; echo WEB-EXIT=$?');
+  }
+}
+function parseSerial(str) {
+  log+=str;
+  tail=(tail+str).slice(-4096);
+  if (/Kernel panic - not syncing/.test(tail)) throw Error('Guest kernel panic. Check the console.');
+  if (!booted && tail.includes('# ')) {
+    booted=true;
+    state('Mounting disks');
+    guest('stty -echo; echo WEB-SET$((20+1))');
+  } else if (!prepared && tail.includes('WEB-SET21')) {
+    tail=''; guest(init);
+  } else if (!prepared && tail.includes('WEB-DISK-ERROR')) {
+    throw Error('The prepared iOS system was not found. Check the three Carryseed files.');
+  } else if (!prepared && tail.includes('WEB-GUEST-READY')) {
+    tail=''; startProgram();
+  }
+  if (mode === 'boot' && !live && tail.includes('Darwin Bootstrapper Version')) {
+    live=true;
+    state('launchd running');
+  }
+  if (live && tail.includes('panel link on')) panelReady=true;
+  const done=tail.match(/WEB-EXIT=(\d+)/);
+  if (done) {
+    if (mode==='boot') throw Error('launchd stopped with status '+done[1]);
+    if (done[1]!=='0' || !tail.includes('WEB-DF=0')) throw Error('An iOS tool failed. See the console output.');
+    state('Tools completed');
+    finish();
+  }
+}
+function pumpPanel(sec) {
+  if (!socket) {
+    if (sec < retryAt) return;
+    socket=machine.connectGuest(27042);
+    panel=new Panel(send);
+  }
+  const status=socket.state();
+  if (!connected && status.state==='Open') { connected=true; log+='\n[vm] Display link connected.\n'; }
+  if (status.readable) panel.feed(socket.recv());
+  if (status.state==='Closed'||status.state==='Unknown'||status.guestEof) {
+    socket.release(); socket=null; connected=false; retryAt=sec+0.65; events=[];
+    return;
+  }
+  while (events.length && status.state==='Open') {
+    const packet=events[0];
+    const n=socket.send(packet);
+    if (n<packet.length) {events[0]=packet.subarray(n); break;}
+    events.shift();
+  }
+}
+function stats() {
+  const now=performance.now(), steps=Number(machine.steps);
+  if (now-lastTime<500) return;
+  const mips=Math.round((steps-lastSteps)/(now-lastTime)/1000);
+  lastTime=now;lastSteps=steps;
+  if(now-profileAt>30000){
+    const j=machine.jitStats();
+    if(j)console.info('[perf]',JSON.stringify({steps,jit:j.jitSteps,modules:j.modules,resets:j.resets,evictions:j.evictions,bytes:j.wasmBytes,seconds:Number(machine.guestNs)/1e9,read:disks.bytesRead,dirty:disks.dirty}));
+    profileAt=now;
+  }
+  send({type:'metrics', mips, steps, seconds:Number(machine.guestNs)/1e9,
+        read:disks.bytesRead, dirty:disks.dirty});
+}
+function slice() {
+  if (paused || finished || transitioning) return;
+  try {
+    const until=performance.now()+64;
+    do {
+      const result=machine.run(1_000_000);
+      const output=machine.consoleRead();
+      if (output.length) parseSerial(decoder.decode(output,{stream:true}));
+      if (finished) return;
+      if (result!=='Budget' && result!=='Idle') throw Error('Machine stopped · '+result);
+      if (panelReady) pumpPanel(Number(machine.guestNs)/1e9);
+      if (result==='Idle') break;
+    } while (performance.now() < until);
+    stats();
+    if (performance.now()-lastLog>120 || log.length>32768) logNow();
+    if(prepared&&cpus>1&&!machine.parallel){
+      transitioning=true;
+      startCores().then(()=>{transitioning=false;schedule();}).catch(finish);
+    }else schedule();
+  } catch(e) {finish(e);}
+}
+async function startCores(){
+  if(!paused&&cpus>1&&!machine.parallel){
+    await machine.startParallel({jit:jitOptions,workerUrl:coreURL,budget:400000});
+    log+='[vm] Running '+cpus+' parallel ARM64 cores.\n';
+  }
+}
+async function boot(data) {
+  compact=!!data.compact; mode=data.mode; ram=mode==='boot'?2688:1024;
+  state('Loading Wasm');
+  const saved=data.resume?readConfig(data.resume,read):null;
+  epoch=saved?.epoch??Math.floor(Date.now()/1000);
+  cpus=saved?.cpus??data.cpus;
+  if(cpus>1){
+    if(!data.core||!self.crossOriginIsolated)throw Error('This multi-core checkpoint requires the Mac launcher.');
+    coreURL=URL.createObjectURL(new Blob([data.core],{type:'text/javascript'}));
+  }
+  files=data.files;
+  const [kernel,root,disk]=files;
+  disks=new LocalDisks([null,root,disk],read);
+  const {exports}=await instantiate(data.wasm,{disks,jitBudget:(cpus>1?192:144)*1024*1024});
+  machine=new Machine(exports,{devices:DEV.NET, ramSize:BigInt(ram)<<20n, nowSecs:BigInt(epoch),cpus});
+  if(mode==='boot')machine.addPageDisk(3*2**30,0);
+  const image=read(kernel);
+  if(new DataView(image.buffer).getUint32(56,true)!==0x644d5241) throw Error('Image is not an ARM64 Linux kernel.');
+  for(const [index,file] of [[1,root],[2,disk]]){
+    const sig=read(file.slice(1080,1082));
+    if(sig[0]!==0x53||sig[1]!==0xef) throw Error(file.name+' is not an ext4 filesystem.');
+    machine.addPageDisk(file.size,index,index===1);
+  }
+  machine.loadLinux(image,null,'console=ttyAMA0 earlycon=pl011,0x9000000 root=/dev/vdb ro rootfstype=ext4 init=/bin/sh random.trust_cpu=on');
+  if(data.resume && mode==='boot') {
+    state('Restoring checkpoint');
+    const config=restoreVM(machine,disks,files,data.resume,read);
+    compact=config.compact;
+    booted=live=prepared=true;
+    panelReady=config.panelReady;
+    state('Resumed system');
+    lastSteps=Number(machine.steps);
+    log+='[vm] Restored checkpoint at '+(Number(machine.guestNs)/1e9).toFixed(2)+' s.\n';
+  } else state('Booting Linux');
+  send({type:'config',cpus,compact});
+  machine.setJit(jitOptions.threshold,jitOptions.batch);
+  if(saved)await startCores();
+  lastTime=performance.now();
+  slice();
+}
+async function exclusive(action){
+  transitioning=true;
+  try {
+    if(machine?.parallel)await machine.stopParallel();
+    action();
+    if(prepared)await startCores();
+    transitioning=false;
+    if(!paused)schedule();
+  }catch(e){finish(e);}
+}
+let changes=Promise.resolve();
+self.onmessage=({data})=>{
+  if(data.type==='start') boot(data).catch(finish);
+  if(data.type==='checkpoint' && machine && mode==='boot'){
+    changes=changes.then(()=>exclusive(()=>{
+    try{
+      if(!live)throw Error('Wait until launchd is running to create a checkpoint.');
+      if(socket){socket.release();socket=null;connected=false;events=[];}
+      const blob=saveVM(machine,disks,files,{compact,panelReady,cpus,epoch});
+      send({type:'saved',blob});
+    }catch(error){send({type:'saved',error:String(error)});}
+    lastTime=performance.now();lastSteps=Number(machine.steps);
+    }));
+  }
+  if(data.type==='pause') {
+    changes=changes.then(()=>exclusive(()=>{
+      paused=data.value;
+      if(machine){lastTime=performance.now();lastSteps=Number(machine.steps);}
+    }));
+  }
+  if(data.type==='input' && socket && events.length<128) events.push(inputPacket(data));
+};

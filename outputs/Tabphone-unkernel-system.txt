@@ -1,0 +1,96 @@
+Selected browser observations after launchd
+Repeated console lines have been removed. The last rows of each group show changes to the glass indicator and the final frame observed by the boot loop.
+
+Workspace Carryseed 8b8d85c   3072 MiB   4 CPUs
+[VM] 19s · 4 CPUs · 1166 JIT blocks · 291 MiB read · 0 MiB overlay
+ikernel: panel link on 127.0.0.1:27042
+ikernel: guest breakpoint (brk) (/System/Library/PrivateFrameworks/ChronoCore.framework/Support/chronod pid 54): signal 5 code 1 pc 0x187eefa30 lr 0x187eefa30 sp 0x16fffd010 fault 0x187eefa30
+[GPU] Metal display copied IOSurface 1
+ikernel: pid 178 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2336) ended without notice: host signal 9
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 848 Metal ops, 1 shared write
+ikernel: pid 179 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2378) ended without notice: host signal 9
+ikernel: pid 182 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2400) ended without notice: host signal 9
+ikernel: pid 185 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2443) ended without notice: host signal 9
+ikernel: pid 187 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2470) ended without notice: host signal 9
+ikernel: pid 188 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2484) ended without notice: host signal 9
+[VM] 649s · 4 CPUs · 76746 JIT blocks · 4668 MiB read · 226 MiB overlay
+ikernel: pid 189 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2497) ended without notice: host signal 9
+Observation at 57.1 s   frame 1   glass undefined
+Observation at 525.171 s   frame 6   glass 'QuartzCore glass executed: glass_background_cr_lph'
+Observation at 652.524 s   frame 135   glass 'QuartzCore glass executed: glass_background_cr_lph'
+
+Carryseed 0.3.1 guest   3840 MiB   4 CPUs
+[VM] 19s · 4 CPUs · JIT 1188 compiled, 830 live, 0 failed · 288 MiB read · 0 MiB overlay
+[VM] Available RAM 3478 MiB
+ikernel: panel link on 127.0.0.1:27042
+ikernel: guest breakpoint (brk) (/System/Library/PrivateFrameworks/ChronoCore.framework/Support/chronod pid 55): signal 5 code 1 pc 0x187eefa30 lr 0x187eefa30 sp 0x16fffd010 fault 0x187eefa30
+[VM] Available RAM 3248 MiB
+[GPU] Metal display copied IOSurface 1
+[VM] Available RAM 3122 MiB
+[VM] Available RAM 3033 MiB
+[VM] Available RAM 2924 MiB
+[VM] Available RAM 2838 MiB
+[VM] Available RAM 2798 MiB
+[VM] Available RAM 2743 MiB
+[VM] Available RAM 2674 MiB
+[VM] Available RAM 2644 MiB
+[VM] Available RAM 2622 MiB
+[VM] Available RAM 2565 MiB
+[VM] Available RAM 2556 MiB
+[VM] Available RAM 2552 MiB
+[VM] Available RAM 2504 MiB
+[VM] Available RAM 2439 MiB
+[VM] Available RAM 2408 MiB
+[VM] Available RAM 2366 MiB
+ikernel: pid 179 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2605) ended without notice: host signal 9
+[VM] Available RAM 2393 MiB
+[VM] Available RAM 2374 MiB
+ikernel: pid 180 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2639) ended without notice: host signal 9
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+[GPU] WebGPU completed 852 Metal ops, 1 shared write
+[VM] Available RAM 2330 MiB
+ikernel: pid 186 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2732) ended without notice: host signal 9
+[VM] Available RAM 2329 MiB
+ikernel: pid 187 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2755) ended without notice: host signal 9
+ikernel: pid 188 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2779) ended without notice: host signal 9
+Unlock attempt before wallpaper 708.81
+ikernel: pid 189 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2798) ended without notice: host signal 9
+[GPU] QuartzCore glass executed: glass_background_sdf_cr_lph
+[GPU] QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph
+[VM] Available RAM 2275 MiB
+ikernel: pid 192 (/System/Library/ExtensionKit/Extensions/CollectionsPoster.appex/CollectionsPoster, host 2850) ended without notice: host signal 9
+Observation at 66.204 s   frame 1   glass undefined
+Observation at 638.488 s   frame 6   glass 'QuartzCore glass executed: glass_background_cr_lph'
+Observation at 721.64 s   frame 193   glass 'QuartzCore glass executed: glass_foreground_sdf_lph, glass_background_cr_lph'
+Observation at 730.977 s   frame 196   glass 'QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph'
+Observation at 740.786 s   frame 225   glass 'QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph'
+
+Carryseed 0.3.1 guest   3840 MiB   4 CPUs   1/8 guest clock
+[VM] 19s · 4 CPUs · JIT 1646 compiled, 1169 live, 0 failed · 609 MiB read · 0 MiB overlay
+ikernel: panel link on 127.0.0.1:27042
+[GPU] Metal display copied IOSurface 1
+[VM] Available RAM 2634 MiB
+[VM] Available RAM 2242 MiB
+[GPU] QuartzCore glass executed: glass_background_cr_lph
+Unlock attempt before wallpaper 548.084
+[GPU] QuartzCore glass executed: glass_foreground_sdf_lph, glass_background_cr_lph
+Icon grid only, wallpaper unverified 591.585 QuartzCore glass executed: glass_background_sdf_cr_lph, glass_foreground_sdf_lph
+App frame 58 QuartzCore glass executed: glass_background_cr_lph
+App frame 59 QuartzCore glass executed: glass_background_cr_lph
+App frame 60 QuartzCore glass executed: glass_background_cr_lph
+App frame 61 QuartzCore glass executed: glass_background_cr_lph
+App frame 62 QuartzCore glass executed: glass_background_cr_lph
+App frame 64 QuartzCore glass executed: glass_background_sdf_cr_lph
+App frame 65 QuartzCore glass executed: glass_background_sdf_cr_lph
+App frame 68 QuartzCore glass executed: glass_background_sdf_cr_lph
+App frame 69 QuartzCore glass executed: glass_background_sdf_cr_lph
+App frame 70 QuartzCore glass executed: glass_background_sdf_cr_lph
+App frame 72 QuartzCore glass executed: glass_background_sdf_cr_lph
+App frame 73 QuartzCore glass executed: glass_background_sdf_cr_lph
+App frame 75 QuartzCore glass executed: glass_background_cr_lph, glass_background_sdf_cr_lph
+Clock verified, elapsed ms 27813
+Observation at 66.105 s   frame 1   glass undefined
+Observation at 515.982 s   frame 6   glass 'QuartzCore glass executed: glass_background_cr_lph'
+Observation at 559.281 s   frame 47   glass 'QuartzCore glass executed: glass_foreground_sdf_lph, glass_background_cr_lph'
+Observation at 591.585 s   frame 50   glass 'QuartzCore glass executed: glass_background_sdf_cr_lph, glass_foreground_sdf_lph'

@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {build} from 'esbuild';
+import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {homedir} from 'node:os';
+import {assets} from './host.mjs';
+
+if(process.argv.length!==3)throw Error('Usage: node relay/build.mjs <new folder>');
+// Use the accelerated system configuration. Do not inherit lab diagnostics
+// or private build settings from a shell running other experiments.
+for(const key of Object.keys(process.env))if(key.startsWith('LAB_'))delete process.env[key];
+Object.assign(process.env,{
+  LAB_GUEST_VERSION:'0.3.1', LAB_SYSTEM_MIB:'3840', LAB_CLOCK_DIVISOR:'1', LAB_FAST:'1',
+  LAB_TELEMETRY:'1', LAB_ASYNC:'1', LAB_READ_AHEAD:'1', LAB_POOL:'1',
+  LAB_REFRESH_HZ:'60', LAB_SHARE:'1', LAB_MODULE_KIB:'1024', LAB_SCALAR:'1',
+  LAB_WORDS:'1', LAB_TIMELINE:'1', LAB_BATCH:'1', LAB_CPUS:'16',
+  LAB_JIT_BUDGET:'262144', LAB_SCANOUT:'1', LAB_RECOVER:'1', LAB_STAMPS:'1',
+  LAB_CATCHUP:'1', LAB_FOREGROUND:'1', LAB_YCBCR:'1', LAB_PANEL_MS:'45000',
+  LAB_ENGINE:'fold',
+});
+const {siteFiles}=await import('../site.mjs');
+const files=await siteFiles({relay:true});
+if(new TextDecoder().decode(files.get('worker.js')).includes('def public_data_files('))
+  throw Error('The relay site must exclude the legacy IPA adapter');
+const root=resolve(process.argv[2]);
+const dir=join(root,'browser');
+mkdirSync(root);
+mkdirSync(dir);
+// The locally built Rust components can contain absolute file!() strings.
+// In the exported copies only, redact their build roots at the same byte
+// length so every source location still points to a valid diagnostic string.
+function exportBytes(name,data){
+  if(!['compiler','astc','ikernel-system'].includes(name))return data;
+  const copy=Buffer.from(data);
+  for(const [root,tail] of [[fileURLToPath(new URL('../../',import.meta.url)),'Vetro/crates/'],
+    [homedir()+'/','.cargo/'],[homedir()+'/','.rustup/']]){
+    const marker=Buffer.from(root+tail);
+    const width=Buffer.byteLength(root);
+    if(width<3)continue;
+    for(let i=copy.indexOf(marker);i!==-1;i=copy.indexOf(marker,i+marker.length)){
+      copy.fill(95,i+1,i+width-1);
+    }
+  }
+  if(name!=='ikernel-system'&&!WebAssembly.validate(copy))throw Error('Invalid '+name);
+  return copy;
+}
+for(const name of assets){
+  const data=files.get(name);
+  if(!data)throw Error('Missing asset '+name);
+  writeFileSync(join(dir,name),exportBytes(name,data));
+}
+await build({
+  entryPoints:[fileURLToPath(new URL('./launch.mjs',import.meta.url))],
+  outfile:join(root,'start.cjs'),platform:'node',bundle:true,format:'cjs',target:'node22',
+  define:{'process.env.WS_NO_BUFFER_UTIL':'true','process.env.WS_NO_UTF_8_VALIDATE':'true'}
+});
+const licenses=['ipaddr.js','ws'].map(name=>name+'\n\n'+
+  readFileSync(new URL('./node_modules/'+name+'/LICENSE',import.meta.url),'utf8'));
+writeFileSync(join(root,'RELAY-LICENSES.txt'),licenses.join('\n\n'));
+writeFileSync(join(root,'README.md'),readFileSync(new URL('./README.md',import.meta.url)));
+writeFileSync(join(root,'Open Tabphone Internet.command'),`#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+export PATH="/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+exec node start.cjs --open "$@"
+`,{mode:0o755});

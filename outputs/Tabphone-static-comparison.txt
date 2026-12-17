@@ -1,0 +1,10 @@
+{ browser: '160.0.8195.19', renderers: [ 31662, 31663, 31660 ] }
+Elapsed time	unkernel	Vetro
+Linux shell	132.9 ms	1856.8 ms
+First iOS df	415.0 ms	2154.5 ms
+Warm df	59.4 ms	327.9 ms
+Warm vm_stat	51.9 ms	296.6 ms
+Foundation + timers	1373.0 ms	835.0 ms
+Guest Metal test	3482.3 ms	6858.1 ms
+
+One fresh guest per backend. Warm rows show the median of five repeats.

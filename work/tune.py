@@ -1,0 +1,10 @@
+from pathlib import Path
+p=Path('app/worker.mjs')
+s=p.read_text().replace('const jitOptions={threshold:64,batch:48};','const jitOptions={threshold:192,batch:24};').replace('cpus===1?56:16','cpus===1?48:26').replace('  if(saved)await startCores();','  if(saved){machine.setSpeed(cpus===1?48:26);await startCores();}')
+s=s.replace('let lastTime=0, lastSteps=0, bytesRead=0','let lastTime=0, lastSteps=0').replace('let paused=false, timer, socket','let paused=false, socket').replace('  clearTimeout(timer);','')
+s=s.replace('    if(j)console.info', '    if(j&&self.location.hash==="#profile")console.info')
+s=s.replace('  const now=performance.now(), steps=Number(machine.steps);','  const now=performance.now();').replace('  const mips=Math.round','  const steps=executed();\n  const mips=Math.max(0,Math.round').replace('/(now-lastTime)/1000);','/(now-lastTime)/1000));')
+s=s.replace('function stats() {', 'function executed(){return Number(machine.steps)-(machine.perf()?.wfiSteps||0);}\nfunction stats() {')
+s=s.replace('lastSteps=Number(machine.steps)','lastSteps=executed()')
+s=s.replace('    guest(\'(while sleep 5;', '    guest(\'(while sleep 5;')
+p.write_text(s)

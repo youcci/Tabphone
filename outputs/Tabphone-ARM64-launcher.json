@@ -1,0 +1,45 @@
+{
+  "browser": "160.0.8195.19",
+  "guestVersion": "0.3.1",
+  "jitBudget": 65536,
+  "hashes": {
+    "foundation": "03904b846af3563b232d336a5a2463317f965c75dcb653a20e8d7fc70d8cbed5",
+    "ikernel": "ae16a5acf9f5380b63967a465d93310f482f5add26ee41dcf4a61c9b4b8ec354",
+    "ikernel-system": "775a805f3a702d6b507f64a3b3b5795c98f214ea3e02b42e251b325cd50ec3b9",
+    "kwbox": "65d054279256faf45234ce28ad90742ae69d62ec191ff371076ead2b89c9647b",
+    "probe": "29531b966feb25beb786aa5f58444086717df37106b809dcafbd34ab6a1340c8",
+    "unkernel": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc",
+    "vetro": "4cfea5133df0e5a582c793e74ae71c7a9a2d9258f593f728721f822cf113dbd1",
+    "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+    "record": "d5a259c3b7a946a6129b02c6032c854b954f5942631f765233bbcc012d6a0019",
+    "compiler": "66b06486557041d3d68dd4daa5de9dddb508a79a6eb2f806a43665ae870b3fd6"
+  },
+  "profile": false,
+  "systemCPUs": 8,
+  "clockDivisor": 1,
+  "ramMiB": 3840,
+  "swipeAt": 151.228,
+  "firstGlass": 151.228,
+  "homeAt": 180.656,
+  "wallpaper": true,
+  "homeFrames": 287,
+  "settled": {
+    "icons": true,
+    "wallpaper": true,
+    "locked": false
+  },
+  "clockTaps": 1,
+  "clockMs": 7986,
+  "stopwatchMs": 2085,
+  "returnMs": 2197,
+  "inputsUnchanged": true,
+  "glassProgramsAfterLaunchd": [
+    "glass_background_cr_lph",
+    "glass_background_sdf_cr_lph",
+    "glass_background_sdf_minimal_lph",
+    "glass_background_sdf_r_lph",
+    "glass_foreground_sdf_lph"
+  ],
+  "posterProcessesEnded": 2,
+  "chronodBreakpoint": true
+}

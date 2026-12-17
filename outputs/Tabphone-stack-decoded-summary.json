@@ -1,0 +1,101 @@
+{
+  "browser": "160.0.8195.19",
+  "guestJIT": false,
+  "base": "222066842b3b1bf0375b54730271a42cd6279a2285686b16f273238e3805f679",
+  "trial": "613f1db56780cd281b0b33f2c51a83a3c8507e2b26c641bebed84f2526f1df44",
+  "results": [
+    {
+      "args": [
+        "bench",
+        "1000000",
+        "2",
+        "25"
+      ],
+      "instructions": 33104671,
+      "pairs": 12,
+      "forwardPercent": 0.6,
+      "reversePercent": -0.2,
+      "combinedPercent": 0.32
+    },
+    {
+      "args": [
+        "kbench",
+        "mem",
+        "3"
+      ],
+      "instructions": 34756502,
+      "pairs": 12,
+      "forwardPercent": 0.01,
+      "reversePercent": -0.05,
+      "combinedPercent": -0.05
+    },
+    {
+      "args": [
+        "kbench",
+        "fib",
+        "29"
+      ],
+      "instructions": 15811811,
+      "pairs": 12,
+      "forwardPercent": -0.45,
+      "reversePercent": 0.93,
+      "combinedPercent": -0.07
+    },
+    {
+      "args": [
+        "kbench",
+        "fp",
+        "4"
+      ],
+      "instructions": 27323415,
+      "pairs": 12,
+      "forwardPercent": -0.46,
+      "reversePercent": -0.6,
+      "combinedPercent": -0.48
+    },
+    {
+      "args": [
+        "kbench",
+        "sha",
+        "1"
+      ],
+      "instructions": 61492688,
+      "pairs": 12,
+      "forwardPercent": 0.41,
+      "reversePercent": 0.08,
+      "combinedPercent": 0.18
+    },
+    {
+      "args": [
+        "kbench",
+        "interp",
+        "3"
+      ],
+      "instructions": 65703339,
+      "pairs": 12,
+      "forwardPercent": -2.63,
+      "reversePercent": -2.91,
+      "combinedPercent": -2.63
+    },
+    {
+      "args": [
+        "stack"
+      ],
+      "instructions": 45088843,
+      "pairs": 12,
+      "forwardPercent": 10.62,
+      "reversePercent": 11.53,
+      "combinedPercent": 11.3
+    },
+    {
+      "args": [
+        "compare"
+      ],
+      "instructions": 29360199,
+      "pairs": 12,
+      "forwardPercent": -2.12,
+      "reversePercent": -1.62,
+      "combinedPercent": -1.84
+    }
+  ]
+}

@@ -1,0 +1,540 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {check,operations,u64,u32,view} from './metal-wire.mjs';
+import {VirtualMetal} from './virtual-metal.mjs';
+import {MetalCommands,ranges} from './metal-commands.mjs';
+import {colorTarget} from './metal-pipeline.mjs';
+import {MetalLink} from './guest-metal.mjs';
+
+const set=(v,p,x)=>v.setUint32(p,x,true);
+const word=(v,p,x)=>v.setBigUint64(p,BigInt(x),true);
+function op(tag,...args){
+  const bytes=new Uint8Array(8+args.length*8),v=view(bytes);
+  set(v,0,tag);set(v,4,bytes.length);
+  args.forEach((value,i)=>word(v,8+i*8,value));
+  return bytes;
+}
+function request(code,sel=0,args=[],out=0){
+  const bytes=new Uint8Array(176),v=view(bytes);
+  set(v,0,0x4b4c4749);set(v,4,code);set(v,24,sel);
+  set(v,28,args.length);set(v,32,out);
+  args.forEach((x,i)=>word(v,48+i*8,x));
+  return bytes;
+}
+function simulator(){
+  const profile=Uint8Array.from(readFileSync(new URL('../virtual-metal/device.igdv',import.meta.url)));
+  const gpu={count:0,createCommandEncoder:()=>({finish:()=>({})}),
+    pushErrorScope(){},popErrorScope(){},queue:{submit(){gpu.count++;},onSubmittedWorkDone(){}}};
+  const device=new VirtualMetal(gpu,profile,()=>{});
+  const memory=new Uint8Array(32768),at=4<<20;
+  const link={closed:[],wakeups:[],close(id){this.closed.push(id);},wake(slot){this.wakeups.push(slot);},
+    read(id,start,n){check(id===1&&start>=at,'out of range');return memory.slice(start-at,start-at+n);},
+    write(id,start,b){assert.equal(id,1);memory.set(b,start-at);}};
+  const send=(b,slot=1)=>device.packet(link,slot,b);
+  const call=async(sel,args=[],out=0)=>view((await send(request(4,sel,args,out))).bytes);
+  return {gpu,device,link,memory,send,call,at};
+}
+
+test('Metal operation streams reject truncated, oversized and misaligned records',()=>{
+  assert.equal(operations(op(3))[0][0],3);
+  assert.throws(()=>operations(op(3).subarray(1)),/opcode/);
+  for(const size of [0,1,7,9,24,0xfffffff8]){
+    const b=op(3,0);set(view(b),4,size);
+    assert.throws(()=>operations(b),/invalid op/);
+  }
+  assert.throws(()=>operations(op(0x10001)),/invalid op/);
+  assert.throws(()=>u64(view(op(5,2n**60n)),8),/overflow/);
+});
+
+test('Metal link rejects invalid requests and isolates client resources',async()=>{
+  const {send,device,link,call,at}=simulator();
+  const status=async(b,s)=>u32(view((await send(b,s)).bytes),0);
+  assert.notEqual(await status(new Uint8Array(175)),0);
+  const info=(await send(request(1))).bytes;
+  assert.equal(u32(view(info),176+16),1<<26);
+  assert.ok(new TextDecoder().decode(info).includes('Tabphone WebGPU'));
+  const opened=await send(request(2));
+  assert.equal(opened.region,1);
+  const attach=request(3),v=view(attach);
+  word(v,8,1);
+  const token=view(opened.bytes).getBigUint64(24,true);
+  word(v,16,token^1n);
+  assert.notEqual(await status(attach,2),0);
+  word(v,16,token);
+  assert.equal(await status(attach,2),0);
+  assert.equal(u32(await call(0x100,[],5),0),0);
+  assert.equal(u64(await call(0x101,[16384,16384],1),48),at);
+  const client=device.clients.get(1);
+  assert.throws(()=>client.validate(at+16383,2),/unmapped/);
+  assert.throws(()=>client.validate(at,0),/unmapped/);
+  assert.notEqual(u32(await call(0x103,[2**40,at,at+8192,513,512,0],1),0),0);
+  await send(null);assert.deepEqual(link.closed,[]);
+  await send(null,2);assert.deepEqual(link.closed,[1]);
+  assert.equal(device.clients.size,0);
+});
+
+test('Rejected commands send failure and wake the waiter without submitting GPU work',async()=>{
+  const {send,call,memory,gpu,link,at}=simulator();
+  const queue=2**40+1,v=view(memory);
+  await send(request(2));
+  await call(0x100,[],5);
+  await call(0x101,[16384,16384],1);
+  assert.equal(u32(await call(0x103,[queue,at,at+4096,256,256,0],1),0),0);
+  word(v,0,264);
+  assert.notEqual(u32(await call(0),0),0);
+  assert.notEqual(u32(await call(0,[at]),0),0);
+  assert.equal(await send(request(4,0x107,[0],1)),null);
+  const b=view(memory.subarray(256));
+  word(v,0,64);set(b,0,768);set(b,4,64);word(b,8,13);
+  word(b,16,queue);word(b,24,77);word(b,32,24);
+  memory.set([...op(3),...op(0xffff),...op(4)],296);
+  word(v,4096,224);word(v,4096+64,224);
+  assert.equal(u32(await call(0,[at]),0),0);
+  assert.equal(gpu.count,0);
+  assert.equal(u64(v,64),64);
+  assert.equal(u64(v,4096),304);
+  assert.equal(u32(v,4352+224),1029);
+  assert.equal(u32(v,4352),1024);
+  assert.equal(u64(v,4352+16),77);
+  assert.equal(u32(v,4352+40),5);
+  assert.deepEqual(link.wakeups,[1]);
+});
+
+test('Metal signals commit after successful submission and preserve 64-bit values',async()=>{
+  const {gpu}=simulator();
+  const cmd=new MetalCommands(gpu,{id:1},()=>{});
+  const create=op(528,0,2**40+4,0);
+  await cmd.control(create);
+  const id=2**40+4,value=2n**62n;
+  await assert.rejects(cmd.control(op(528,0,2**41,0)),/namespace/);
+  await assert.rejects(cmd.execute(op(6,id,value)),/future/);
+  await assert.rejects(cmd.execute(Uint8Array.from([...op(5,id,value),...op(999)])),/unsupported/);
+  assert.equal(cmd.objects.get(id).value,0n);
+  assert.equal(gpu.count,0);
+  assert.equal((await cmd.execute(op(5,id,value))).get(id),value);
+  await cmd.execute(op(6,id,value));
+  assert.equal(gpu.count,2);
+  cmd.objects.set(id+1,cmd.objects.get(id));
+  await cmd.execute(Uint8Array.from([...op(5,id,value+3n),...op(6,id+1,value+3n),...op(5,id+1,value+2n)]));
+  assert.equal(cmd.objects.get(id).value,value+3n);
+  cmd.close();assert.equal(cmd.objects.size,0);
+});
+
+test('Metal mailbox bounds, response order and owner',()=>{
+  const link=new MetalLink({},()=>{}),header=new Uint8Array(4096);
+  assert.throws(()=>link.access(0,header,true),/Invalid Metal packet/);
+  assert.throws(()=>link.access(4096+(1<<20)-1,header,true),/boundary/);
+  link.slot=1;link.read(1,0,8);
+  header.set(new Uint8Array(new Uint32Array([3,8,1]).buffer));
+  assert.throws(()=>link.access(0,header,true),/order/);
+  header.set(new Uint8Array(new Uint32Array([2,8,2]).buffer));
+  assert.throws(()=>link.access(0,header,true),/order/);
+});
+
+test('Metal readback ranges leave gaps in guest buffers intact',()=>{
+  assert.deepEqual(ranges([[32,48],[8,16],[36,40],[16,20],[4,12]]),[[4,20],[32,48]]);
+  assert.deepEqual(ranges([]),[]);
+});
+
+test('Metal color mask and premultiplied source-over blend equations',()=>{
+  const v=view(new Uint8Array(168));
+  set(v,160,12);set(v,132,1);
+  for(const start of [136,148]){set(v,start,1);set(v,start+4,5);}
+  const target=colorTarget(v,'bgra8unorm');
+  assert.equal(target.writeMask,3);
+  assert.deepEqual(target.blend.alpha,{operation:'add',srcFactor:'one',dstFactor:'one-minus-src-alpha'});
+  assert.deepEqual(target.blend.color,target.blend.alpha);
+  set(v,136,18);
+  assert.throws(()=>colorTarget(v,'bgra8unorm'),/blend factors/);
+});
+
+test('Guest sampler state retains filtering, address modes and resource identity',async()=>{
+  let state;
+  const gpu={createSampler(input){state=input;return state;}};
+  const cmd=new MetalCommands(gpu,{id:1},()=>{});
+  const id=2**40+17,bytes=new Uint8Array(80),v=view(bytes);
+  set(v,0,522);set(v,4,80);word(v,16,id);
+  set(v,24,1);set(v,28,1);set(v,32,2);set(v,36,2);set(v,40,0);
+  set(v,56,1);v.setFloat32(64,5,true);set(v,68,1);
+  const event=view(await cmd.control(bytes,51));
+  assert.equal(u32(event,0),1028);
+  assert.equal(u64(event,8),51);
+  assert.equal(u64(event,24),id);
+  assert.equal(state.mipmapFilter,'linear');
+  assert.equal(state.addressModeU,'repeat');
+  assert.equal(state.addressModeV,'clamp-to-edge');
+  assert.equal(state.lodMaxClamp,5);
+  cmd.close();set(v,68,0);
+  await assert.rejects(cmd.control(bytes,52),/sampler/);
+});
+
+test('Named events hold a GPU queue until the display releases its previous surface',async()=>{
+  const {send,call,memory,gpu,link,at,device}=simulator();
+  const base=2**40,queue=base+1,listen=base+2,id=base+3,alias=base+4,v=view(memory);
+  const port=async(op,args,out=0)=>view((await send(request(op,0,args,out))).bytes);
+  await send(request(2));
+  await call(0x100,[],5);
+  await call(0x101,[16384,16384],1);
+  for(const [q,offset] of [[queue,0],[listen,8192]])
+    assert.equal(u32(await call(0x103,[q,at+offset,at+offset+4096,256,256,0],1),0),0);
+  const c=device.clients.get(1);
+  await c.commands.control(op(528,0,id,1));
+  const name=u64(await port(5,[]),48);
+  assert.notEqual(u32(await port(6,[name,2,id,listen],1),0),0);
+  assert.equal(u32(await port(6,[name,1,id,listen],1),0),0);
+  assert.notEqual(u32(await port(6,[name,1,id,listen],1),0),0);
+  assert.equal(u64(await port(7,[name,1,alias,listen],2),56),1);
+  assert.equal(await send(request(9,0,[name,3,2000]),3),null);
+  const stream=Uint8Array.from([...op(6,alias,2),...op(5,id,3)]);
+  const b=view(memory.subarray(256));
+  word(v,0,40+stream.length);set(b,0,768);set(b,4,40+stream.length);word(b,8,7);
+  word(b,16,queue);word(b,24,101);word(b,32,stream.length);
+  memory.set(stream,296);
+  assert.equal(u32(await call(0,[at]),0),0);
+  assert.equal(gpu.count,0);
+  assert.equal(u64(v,4096),0);
+  assert.equal(u32(await port(10,[name,1]),0),0);
+  assert.equal(gpu.count,0);
+  assert.equal(u32(await port(10,[name,2]),0),0);
+  assert.equal(gpu.count,1);
+  assert.equal(c.pendingBytes,0);
+  assert.equal(u64(v,4096),104);
+  assert.equal(u32(v,4352+24),1025);
+  assert.equal(u64(v,4352+24+24),3);
+  assert.equal(u64(v,12288),96);
+  assert.equal(u64(v,12544+64+16),alias);
+  assert.deepEqual(link.wakeups,[3]);
+  assert.equal(u64(await port(9,[name,3,0]),48),3);
+  assert.notEqual(u32(await port(9,[name,4,0]),0),0);
+  assert.equal(u32(await port(8,[name]),0),0);
+  assert.notEqual(u32(await port(7,[name,1,base+5,listen],2),0),0);
+  assert.equal(c.commands.objects.get(alias).value,3n);
+});
+
+test('A display wait times out without signalling or leaving a stale socket wake',async()=>{
+  const {device,link,send}=simulator();
+  const event={value:1n};
+  device.ports.set(7,event);
+  const received=[];
+  link.wake=(slot,data)=>received.push([slot,u32(view(data),0),u64(view(data),48)]);
+  assert.equal(await send(request(9,0,[7,2,1000]),2),null);
+  device.displayWaits.get(2).until=0;
+  await device.poll(link);
+  assert.deepEqual(received,[[2,0xe00002d6,1]]);
+  assert.equal(await send(request(9,0,[7,2,1000]),2),null);
+  await send(null,2);
+  assert.equal(device.displayWaits.size,0);
+  assert.equal(event.value,1n);
+});
+
+test('Compute submissions reject a missing pipeline and unsupported descriptors',async()=>{
+  const {gpu}=simulator();
+  const cmd=new MetalCommands(gpu,{id:1},()=>{});
+  const bytes=new Uint8Array(104),v=view(bytes);
+  set(v,0,526);set(v,4,104);word(v,16,2**40+1);
+  set(v,32,96);set(v,36,6);
+  bytes.set(new TextEncoder().encode('D8F18H'),96);
+  set(v,44,1);set(v,40,104);
+  const event=view(await cmd.control(bytes,51));
+  assert.equal(u32(event,0),1026);
+  assert.equal(u32(event,68),1);
+  assert.equal(u32(event,72),1);
+  assert.equal(cmd.objects.size,0);
+  const batch=Uint8Array.from([...op(2,0),...op(8207,8,8,1,1,1,1),...op(4)]);
+  await assert.rejects(cmd.execute(batch),/compute threads/);
+  assert.equal(gpu.count,0);
+});
+
+test('Returned Metal region spans are scrubbed before reuse and respect live neighbors',async()=>{
+  const {send,device,link,call,at}=simulator();
+  const wiped=[];
+  link.zero=(...args)=>wiped.push(args);
+  await send(request(2));
+  await call(0x100,[],5);
+  const allocate=async(n,a)=>u64(await call(0x101,[n,a],1),48);
+  assert.equal(await allocate(1,1),at);
+  const second=await allocate(1,65536);
+  assert.equal(second,at+65536);
+  assert.equal(u32(await call(0x102,[at]),0),0);
+  assert.equal(await allocate(65536,1),at);
+  assert.deepEqual(wiped,[[1,at,65536]]);
+  const client=device.clients.get(1);
+  assert.equal(client.blocks.get(second),16384);
+  assert.equal(await allocate(1,1),second+16384);
+  assert.equal(u32(await call(0x102,[second]),0),0);
+  assert.notEqual(u32(await call(0x102,[second]),0),0);
+});
+
+test('Heap query covers all mip slices and placements cannot overlap',async()=>{
+  const gpu={limits:{maxTextureDimension3D:2048}};
+  const cmd=new MetalCommands(gpu,{id:1},()=>{});
+  const heap=2**40+1;
+  const control=(tag,id,n)=>{
+    const data=new Uint8Array(n),v=view(data);
+    set(v,0,tag);set(v,4,n);word(v,16,id);
+    return data;
+  };
+  const query=control(536,heap,72);
+  for(const [i,n] of [70,7,8,8,8,3,1,1].entries())set(view(query),24+i*4,n);
+  const answer=view(await cmd.control(query,87));
+  assert.equal(u32(answer,0),1027);
+  assert.equal(u64(answer,8),87);
+  assert.equal(u64(answer,24),2560);
+  assert.equal(u64(answer,32),256);
+  assert.equal(cmd.objects.size,0);
+  set(view(query),24+28,4);
+  await assert.rejects(cmd.control(query,88),/texture type/);
+  const h=control(514,heap,48);
+  word(view(h),32,4096);
+  await cmd.control(h);
+  const placement=cmd.place(heap,0,2560);
+  placement.heap.placements.add(placement);
+  assert.throws(()=>cmd.place(heap,2048,1024),/overlapping/);
+  assert.throws(()=>cmd.place(heap,3072,1025),/range/);
+  assert.equal(cmd.place(heap,2560,1536).end,4096);
+  cmd.objects.set(heap+1,{kind:'texture',placement,size:0});
+  cmd.remove(heap+1);
+  assert.equal(cmd.place(heap,0,4096).end,4096);
+  cmd.close();
+});
+
+test('3D Metal transfers preserve the slice stride and reject a slice past the mip',async()=>{
+  const {transferTexture}=await import('./metal-render.mjs');
+  const texture={kind:'texture',samples:1,bpp:4,mips:2,width:64,height:8,depth:8};
+  const calls=[],spans=[];
+  const encode=(z,d,step=72)=>{
+    const desc=op(12289,2,1,4,32,step,6,2,d,0,1,3,1,z);
+    transferTexture(12289,view(desc.subarray(8)),new Map([[1,texture]]),
+      (...args)=>spans.push(args),{copyBufferToTexture:(src,dst)=>calls.push([src.offset,...dst.origin])},()=>{},()=>{});
+  };
+  encode(2,2);
+  assert.deepEqual(calls,[[4,3,1,2],[36,3,2,2],[76,3,1,3],[108,3,2,3]]);
+  assert.deepEqual(spans,[[2,4,128,false,true]]);
+  assert.throws(()=>encode(3,2),/region/);
+  assert.throws(()=>encode(1,2,60),/pitch/);
+  assert.equal(calls.length,4);
+});
+
+test('Depth attachment and stencil operations select the right WebGPU state',async()=>{
+  const {depthAttachment,depthState,drawPipeline}=await import('./metal-state.mjs');
+  const desc=view(new Uint8Array(80)),pass=view(new Uint8Array(152));
+  set(desc,24,1);set(desc,28,1);
+  for(const p of [32,56]){
+    set(desc,p,7);set(desc,p+12,2);set(desc,p+16,255);set(desc,p+20,15);
+  }
+  const ds=depthState(desc);
+  word(pass,24,1);word(pass,88,1);set(pass,48,2);set(pass,52,1);
+  set(pass,104,2);set(pass,108,0);set(pass,144,42);
+  pass.setFloat64(40,.75,true);
+  const texture={aspect:true,format:'depth24plus-stencil8',handle:{createView:()=>1}};
+  const objects=new Map([[1,texture]]);
+  const depth=depthAttachment(pass,objects);
+  assert.equal(depth.item.depthClearValue,.75);
+  assert.equal(depth.item.depthStoreOp,'store');
+  assert.equal(depth.item.stencilClearValue,42);
+  assert.equal(depth.item.stencilStoreOp,'discard');
+  const pipeline={depthFormat:texture.format,variants:new Map(),descriptor:{}};
+  const render={pipeline,cmd:{gpu:{createRenderPipeline:descriptor=>descriptor}},depth,ds,frontFace:'cw',cullMode:'back'};
+  const handle=drawPipeline(render,4,{format:'uint16'});
+  assert.equal(handle.primitive.stripIndexFormat,'uint16');
+  assert.equal(handle.depthStencil.depthCompare,'less');
+  assert.equal(handle.depthStencil.stencilBack.passOp,'replace');
+  assert.equal(handle.depthStencil.stencilWriteMask,15);
+  assert.equal(drawPipeline(render,4,{format:'uint16'}),handle);
+  assert.notEqual(drawPipeline(render,4,{format:'uint32'}),handle);
+  set(desc,24,8);
+  assert.throws(()=>depthState(desc),/depth stencil/);
+  word(pass,88,2);
+  assert.throws(()=>depthAttachment(pass,objects),/separate/);
+});
+
+test('Image dispatch barriers check both the resource type and the client object',async()=>{
+  const {Compute}=await import('./metal-compute.mjs');
+  const compute=new Compute(view(new Uint8Array()),{objects:new Map([[7,{kind:'texture'}]])});
+  const barrier=(...args)=>compute.op(8211,view(op(8211,...args).subarray(8)));
+  barrier(1,2,7);
+  assert.throws(()=>barrier(1,1,7),/resource/);
+  assert.throws(()=>barrier(1,2,9),/resource/);
+  assert.throws(()=>barrier(2,2,7),/length/);
+});
+
+test('Nested texture views retain the allocation and charge until the last release',async()=>{
+  const {gpuView}=await import('./metal-view.mjs');
+  const cmd=new MetalCommands({},{id:1},()=>{});
+  const base=2**40;
+  let destroyed=0;
+  cmd.allocated=16384;
+  const item={kind:'texture',width:128,height:32,depth:1,mips:8,baseMip:0,type:2,baseSlice:0,slices:1,format:'r8unorm',
+    size:cmd.allocated,allocation:{refs:1,format:'r8unorm'},handle:{destroy(){destroyed++;},createView:d=>d}};
+  cmd.objects.set(base,item);
+  const make=(key,parent,start,n,fmt=10)=>{
+    const data=new Uint8Array(72),v=view(data);
+    set(v,0,535);word(v,16,key);word(v,24,parent);
+    for(const [p,x] of [[40,fmt],[44,1],[48,2],[52,start],[56,n],[64,1]])set(v,p,x);
+    return cmd.control(data,0);
+  };
+  await make(base+1,base,3,5);
+  await make(base+2,base+1,3,2);
+  await assert.rejects(make(base+3,base+2,1,2),/range/);
+  await assert.rejects(make(base+3,base+2,0,1,70),/format/);
+  cmd.remove(base+1);cmd.remove(base);
+  assert.equal(destroyed,0);assert.equal(cmd.allocated,16384);
+  const view2=cmd.objects.get(base+2);
+  assert.deepEqual([view2.width,view2.height],[2,1]);
+  assert.deepEqual(gpuView(view2,1,1),{format:'r8unorm',baseMipLevel:7,mipLevelCount:1,dimension:'2d',baseArrayLayer:0,arrayLayerCount:1});
+  cmd.close();assert.equal(cmd.allocated,0);assert.equal(destroyed,1);
+});
+
+test('A one-byte heap transfer pads only GPU storage and never reads the next allocation',async()=>{
+  const writes=[],reads=[],gpuData=[];
+  const encoder={copyBufferToTexture(){},copyTextureToBuffer(){},copyBufferToBuffer(){},finish(){}};
+  const gpu={createCommandEncoder:()=>encoder,pushErrorScope(){},popErrorScope(){},
+    createBuffer:({size})=>({mapAsync(){},getMappedRange(){assert.equal(size,4);return Uint8Array.of(42,1,2,3).buffer;},unmap(){},destroy(){}}),
+    queue:{writeBuffer(_,at,bytes){gpuData.push([at,...bytes]);},submit(){},onSubmittedWorkDone(){}}};
+  const cmd=new MetalCommands(gpu,{read(at,n){reads.push([at,n]);return Uint8Array.of(42);},
+    write(at,data){writes.push([at,...data]);}},()=>{});
+  cmd.objects.set(1,{kind:'buffer',handle:{},size:1,at:400});
+  cmd.objects.set(2,{kind:'texture',samples:1,bpp:1,mips:1,width:1,height:1,depth:1});
+  cmd.objects.set(3,{kind:'buffer',handle:{},size:1,at:401});
+  const stream=width=>Uint8Array.from([...op(3),...op(12289,1,2,0,1,1,width,1,1,0,0,0,0,0),
+    ...op(12291,2,3,0,0,0,0,0,1,1,1,0,1,1),...op(4)]);
+  const saved=[globalThis.GPUBufferUsage,globalThis.GPUMapMode];
+  try{
+    globalThis.GPUBufferUsage={COPY_DST:8,MAP_READ:1};
+    globalThis.GPUMapMode={READ:1};
+    await cmd.execute(stream(1));
+    assert.deepEqual(reads,[[400,1]]);
+    assert.deepEqual(gpuData,[[0,42,0,0,0]]);
+    assert.deepEqual(writes,[[401,42]]);
+    await assert.rejects(cmd.execute(stream(2)),/region/);
+  }finally{
+    [globalThis.GPUBufferUsage,globalThis.GPUMapMode]=saved;
+  }
+});
+
+test('Visibility descriptors reject bad offsets, foreign buffers and unsupported sample counting',async()=>{
+  const {Render}=await import('./metal-render.mjs');
+  const bytes=new Uint8Array(168),v=view(bytes);
+  const cmd={objects:new Map([[2,{kind:'buffer',size:24}],[3,{kind:'texture',size:24}]])};
+  const pass=()=>new Render(v,cmd);
+  set(v,4,16);word(v,152,2);
+  const render=pass();
+  const mode=(m,offset)=>render.op(4132,view(op(4132,m,offset).subarray(8)));
+  mode(1,0);assert.equal(render.visibilityOffset,0);
+  mode(1,16);assert.equal(render.visibilityOffset,16);
+  mode(0,0);assert.equal(render.visibilityOffset,undefined);
+  assert.throws(()=>mode(1,4),/offset/);
+  assert.throws(()=>mode(1,24),/offset/);
+  assert.throws(()=>mode(2,0),/mode/);
+  set(v,160,1);assert.equal(pass().visibility.accumulate,true);
+  set(v,160,2);assert.throws(pass,/visibility buffer/);
+  set(v,160,0);word(v,152,3);assert.throws(pass,/visibility buffer/);
+  word(v,152,2);set(v,164,1);assert.throws(pass,/visibility buffer/);
+  assert.throws(()=>new Render(view(bytes.subarray(0,152)),cmd),/attachments/);
+});
+
+test('VectorKit pairs keep specialization and vertex and fragment buffer slots distinct',async()=>{
+  const {mapProfile,mapBindings}=await import('./metal-maps.mjs');
+  assert.equal(mapProfile('Grid::grid_vertex','Clear::clear_fragment'),0);
+  const maps=mapProfile('Grid::grid_vertex','Grid::grid_fragment');
+  assert.equal(maps,76);
+  const copy=(pipe)=>{
+    const writes=[];
+    mapBindings({vertex:'v',fragment:'f'},pipe,[],(...args)=>writes.push(args));
+    return writes;
+  };
+  const shared=[['v',1,0,80],['v',3,80,80],['v',4,160,64],['f',0,224,80],['f',1,304,64]];
+  assert.deepEqual(copy({maps}),shared);
+  assert.deepEqual(copy({maps,spline:true}),[...shared,['v',2,368,368]]);
+  assert.deepEqual(copy({maps:74}),[['v',1,0,32],['f',1,32,32]]);
+});
+
+test('Render and compute residency records put the resource kind in different words',async()=>{
+  const {residency}=await import('./metal-wire.mjs');
+  const objects=new Map([[11,{kind:'heap'}],[12,{kind:'buffer'}],[13,{kind:'texture'}]]);
+  const run=(tag,...args)=>residency(tag,view(op(tag,...args).subarray(8)),objects);
+  run(4171,1,11);run(4172,1,3,11);run(8210,1,11);
+  run(4173,2,1,12,1,13,2);run(4174,2,1,2,12,1,13,2);
+  run(8209,2,1,1,12,2,13);
+  assert.throws(()=>run(4174,1,1,2,2,13),/resident resource/);
+  assert.throws(()=>run(8209,1,1,13,2),/resident resource/);
+  assert.throws(()=>run(4171,1,13),/resident resource/);
+  assert.throws(()=>run(4172,1,1,11,11),/count/);
+});
+
+test('MSAA resolves can select a mip and layer and change destinations before endEncoding',async()=>{
+  const {Render}=await import('./metal-render.mjs');
+  const target={kind:'texture',samples:4,mips:1,slices:1,format:'rgba8unorm',width:8,height:8,handle:{createView:o=>o}};
+  const resolve={...target,width:32,height:32,samples:1,slices:6,mips:6};
+  const cmd={objects:new Map([[1,target],[2,resolve]])};
+  const v=new DataView(new ArrayBuffer(240));
+  set(v,0,1);word(v,152,1);word(v,160,2);set(v,204,2);set(v,224,2);set(v,228,3);
+  let result;
+  const encoder={beginRenderPass({colorAttachments:[c]}){result=c.resolveTarget;return {end(){}};}};
+  const render=new Render(v,cmd,null,encoder,[],()=>{});
+  assert.equal(render.colors[0].resolve.baseSlice,3);
+  const bind=(mip,slice)=>render.op(4151,view(op(4151,2,slice,0,mip,0,0).subarray(8)));
+  assert.throws(()=>bind(1,4),/resolve target/);
+  assert.throws(()=>bind(2,6),/resolve target/);
+  bind(2,5);
+  render.end();
+  assert.equal(result.baseArrayLayer,5);
+  assert.equal(result.baseMipLevel,2);
+});
+
+test('A signal before a future wait releases the display without completing or replaying the buffer',async()=>{
+  const {send,call,memory,gpu,device,at}=simulator();
+  const base=2**40,queue=base+1,id=base+2,v=view(memory);
+  await send(request(2));
+  await call(0x100,[],5);await call(0x101,[16384,16384],1);
+  assert.equal(u32(await call(0x103,[queue,at,at+4096,512,512,0],1),0),0);
+  const c=device.clients.get(1);
+  await c.commands.control(op(528,0,id,1));
+  const stream=Uint8Array.from([...op(5,id,2),...op(6,id,3),...op(5,id,4),...op(6,id,5),...op(5,id,6)]);
+  const b=view(memory.subarray(256));
+  word(v,0,40+stream.length);set(b,0,768);set(b,4,40+stream.length);word(b,8,7);
+  word(b,16,queue);word(b,24,101);word(b,32,stream.length);
+  memory.set(stream,296);word(v,4104,6);
+  assert.equal(u32(await call(0,[at]),0),0);
+  const entry=c.commands.objects.get(id);
+  const checkPrefix=(count,size)=>{
+    assert.equal(gpu.count,count);
+    assert.equal(entry.value,BigInt(count*2));
+    assert.equal(c.pendingBytes,stream.length+40);
+    assert.equal(u64(v,4096),size);
+    assert.equal(u64(v,4104),6);
+    assert.equal(u32(v,4352),1029);
+    assert.equal(u32(v,4352+size-32),1025);
+  };
+  checkPrefix(1,56);
+  await device.resume(c.link);
+  checkPrefix(1,56);
+  entry.value=3n;await device.resume(c.link);
+  checkPrefix(2,88);
+  entry.value=5n;await device.resume(c.link);
+  assert.equal(gpu.count,3);
+  assert.equal(entry.value,6n);
+  assert.equal(c.pendingBytes,0);
+  assert.equal(u64(v,4096),168);
+  assert.equal(u64(v,4104),7);
+  assert.equal(u32(v,4352+120),1024);
+  assert.equal(u32(v,4352+160),0);
+});
+
+test('Depth clipping defaults to clip and clamp requires the WebGPU depth-clip-control feature',async()=>{
+  const {Render}=await import('./metal-render.mjs');
+  const {drawPipeline}=await import('./metal-state.mjs');
+  const features=new Set(),gpu={features,createRenderPipeline:descriptor=>descriptor};
+  const pass=new Render(new DataView(new ArrayBuffer(152)),{gpu,objects:new Map()});
+  pass.pipeline={pipeline:{},depthFormat:null,descriptor:{},variants:new Map()};
+  const mode=n=>pass.op(4125,view(op(4125,n).subarray(8)));
+  mode(0);assert.equal(drawPipeline(pass),pass.pipeline.pipeline);
+  assert.throws(()=>mode(1),/clamp unavailable/);
+  features.add('depth-clip-control');
+  mode(1);const clamped=drawPipeline(pass);
+  assert.equal(clamped.primitive.unclippedDepth,true);
+  mode(0);assert.equal(drawPipeline(pass),pass.pipeline.pipeline);
+  mode(1);assert.equal(drawPipeline(pass),clamped);
+  assert.throws(()=>mode(2),/clip mode/);
+});

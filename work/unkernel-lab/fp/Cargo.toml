@@ -1,0 +1,15 @@
+[package]
+name = "tabphone-fp"
+edition = "2024"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+publish = false
+[lib]
+path = "fp.rs"
+crate-type = ["staticlib"]
+[dependencies]
+vetro-cpu = {path = "../../Vetro/crates/vetro-cpu"}
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true

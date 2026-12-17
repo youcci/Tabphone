@@ -1,0 +1,52 @@
+{
+  "homeAt": 126.559,
+  "wallpaper": true,
+  "browser": "160.0.8195.19",
+  "engine": "runs",
+  "systemCPUs": 8,
+  "clockDivisor": 1,
+  "hashes": {
+    "foundation": "03904b846af3563b232d336a5a2463317f965c75dcb653a20e8d7fc70d8cbed5",
+    "ikernel": "ae16a5acf9f5380b63967a465d93310f482f5add26ee41dcf4a61c9b4b8ec354",
+    "ikernel-system": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+    "kwbox": "65d054279256faf45234ce28ad90742ae69d62ec191ff371076ead2b89c9647b",
+    "probe": "29531b966feb25beb786aa5f58444086717df37106b809dcafbd34ab6a1340c8",
+    "unkernel": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc",
+    "unkernel-system": "9f57880a381615b5cf1ae069f4af554ac9c355279ac387ae386f7e115a59392a",
+    "astc": "4d67c90e3640138624e7b921108858c7dd08dadbda105b41876a38966fe55ab7",
+    "vetro": "4cfea5133df0e5a582c793e74ae71c7a9a2d9258f593f728721f822cf113dbd1",
+    "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+    "record": "d5a259c3b7a946a6129b02c6032c854b954f5942631f765233bbcc012d6a0019",
+    "compiler": "66b06486557041d3d68dd4daa5de9dddb508a79a6eb2f806a43665ae870b3fd6"
+  },
+  "finished": false,
+  "verifiedMs": {
+    "clockMs": 5887,
+    "stopwatchMs": 1520,
+    "returnMs": 1584,
+    "warmClock1Ms": 1617,
+    "warmReturn1Ms": 1491,
+    "warmClock2Ms": 1518,
+    "warmReturn2Ms": 1416,
+    "warmClock3Ms": 1604,
+    "warmReturn3Ms": 1458,
+    "settingsMs": 7952,
+    "panelMs": 4461,
+    "dismissMs": 1054,
+    "settingsHomeMs": 1842,
+    "warmClock4Ms": 2227,
+    "clockHome1Ms": 1434,
+    "warmSettings1Ms": 1446,
+    "backHome1Ms": 1552
+  },
+  "medianHomeSwipeMs": 1491,
+  "medianClockReopenMs": 1610.5,
+  "lastStatus": {
+    "backend": "WebGPU",
+    "frames": "832",
+    "liveGlass": "QuartzCore glass executed: glass_background_sdf_cr_lph",
+    "gpuError": "Pipeline rejected: fixed_vert_lph_spc + fixed_frag_lph_cph (AIR 10 dynamic index)",
+    "error": "Kernel exited {\"code\":254,\"reason\":\"Error: backboardd) namespace 13 code 0x4: Metal failed to build render pipeline\",\"kind\":\"trap\",\"error\":{}} "
+  },
+  "note": "Failure during the continuous drag test. App timings include only earlier verified screens. The post-run input-file check did not run."
+}

@@ -1,0 +1,5 @@
+Process:         Google Chrome Helper (Aperitif Renderer) [54189]
+Version:         159.0.8154.59 (8154.59)
+Code Type:       X86-64 (translated)
+Platform:        macOS
+OS Version:      macOS 27.2.1 (26B131)

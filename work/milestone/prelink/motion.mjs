@@ -1,0 +1,136 @@
+// Presentation modifier writes can arrive before attachment. Pair them in
+// one address space and one swap interval. Only normalized geometry leaves
+// this worker. In particular, a pointer or a touch is never a transition.
+const BOUNDS=84, OPACITY=573, POSITION=604, SCALE=753;
+const near=(x,y)=>Math.abs(x-y)<0.02;
+export class Motion {
+  constructor(){this.reset();}
+  reset(){
+    this.modifiers=new Map();
+    this.layers=new Map();
+    this.active=null;
+    this.drag=null;
+    this.previous=null;
+    this.w=this.h=0;
+  }
+  swap(frame){
+    this.reset();
+    if(frame.command==='SwapEnd'){
+      this.w=frame.w;this.h=frame.h;
+    }
+  }
+  take(wasm){
+    const packet=wasm.vetro_motion_take();
+    if(!packet)return;
+    const at=Number(BigInt.asUintN(32,packet>>32n)), count=Number(packet&0xffffffffn);
+    if(!at||count>512){this.reset();return;}
+    return this.consume(new Float64Array(wasm.memory.buffer,at,count*8));
+  }
+  consume(events){
+    if(!this.w)return;
+    for(let i=0;i<events.length;i+=8){
+      const [kind,space,modifier,field,x,y,w,h]=events.subarray(i,i+8);
+      if(!kind||this.modifiers.size>=1024||this.layers.size>=256){
+        this.reset();return {type:'motion',cancel:true};
+      }
+      if(kind===4){
+        // A live drag can precede the modifier transaction. Look for
+        // the centered background plus two synchronized window planes.
+        // Each candidate lasts at most one display swap.
+        if(this.active)continue;
+        const factor=Math.round(this.w/w);
+        if(factor<1||factor>4||!near(factor*w,this.w)||!near(factor*h,this.h)||!near(2*x,w))continue;
+        if(near(modifier,0.88)&&near(2*y,h)){
+          this.drag={space,background:field,scale:modifier};
+        }else if(this.drag?.space===space&&this.drag.background!==field&&
+          modifier>0.15&&modifier<1&&y>0&&2*y<h){
+          const d=this.drag,prev=d.window;
+          if(prev&&prev.field!==field&&Math.abs(prev.scale-modifier)<1e-6&&near(prev.y,y)){
+            d.values=[x/w,y/h,1,modifier,d.scale,1];
+          }
+          d.window={field,scale:modifier,y};
+        }
+        continue;
+      }
+      const id=space+'/'+modifier;
+      if(kind===2){
+        const m=this.modifiers.get(id);
+        if(m?.layer?.address===field){
+          this.modifiers.delete(id);
+          if(m.layer[m.key]===m)delete m.layer[m.key];
+        }
+        continue;
+      }
+      if(kind===1){
+        const m=this.modifiers.get(id);
+        if(!m||m.layer)continue;
+        // Limit this bridge to phone-sized containers in portrait, with
+        // a square icon endpoint or a centered full-screen endpoint.
+        const factor=Math.round(this.w/w);
+        if(factor<1||factor>4||!near(factor*w,this.w))continue;
+        const height=this.h/factor;
+        const full=near(height,h)&&near(2*x,w)&&near(2*y,h);
+        if(!full&&!near(w,h))continue;
+        const k=space+'/'+field;
+        let layer=this.layers.get(k);
+        if(!layer){
+          layer={space,address:field,full,width:w,height};
+          this.layers.set(k,layer);
+        }
+        m.layer=layer;
+        layer[m.key]=m;
+      }else if(kind===3){
+        const m=this.modifiers.get(id)||{key:field};
+        if(m.key!==field)continue;
+        m.value=[x,y,w,h];
+        this.modifiers.set(id,m);
+      }
+    }
+    if(!this.active){
+      for(const win of this.layers.values()){
+        const rect=win[BOUNDS]?.value;
+        const scale=win[SCALE]?.value[0];
+        if(!win[POSITION]||!rect||!near(rect[2],win.width))continue;
+        // A release can start at any scale, depending on how much of
+        // the finger trajectory the guest has already presented.
+        if(win.full?!(scale>0&&scale<0.5):!(scale>0&&scale<=1.01))continue;
+        if(!near(rect[3],win.full?win.width:win.height))continue;
+        for(const background of this.layers.values()){
+          if(background.space!==win.space||!background.full||background[POSITION]||background[BOUNDS])continue;
+          if(!near(background[SCALE]?.value[0],win.full?1:0.88))continue;
+          const pos=win[POSITION].value;
+          const origin=win.full?[0.5,0.5,1]:[pos[0]/win.width,pos[1]/win.height,scale];
+          if(origin[0]<0||origin[0]>1||origin[1]<0||origin[1]>1)continue;
+          this.active={win,background,origin,alpha:1};
+          break;
+        }
+        if(this.active)break;
+      }
+    }
+    if(!this.active){
+      const values=this.drag?.values;
+      if(!values||this.previous&&values.every((x,j)=>x===this.previous[j]))return;
+      this.previous=values;
+      return {type:'motion',expanding:false,values,origin:[0.5,0.5,1]};
+    }
+    const {win,background,origin}=this.active;
+    const s=background[SCALE]?.value[0], alpha=background[OPACITY]?.value[0]??this.active.alpha;
+    if(!(s>=0.8&&s<=1.05&&alpha>=0&&alpha<=1))return;
+    this.active.alpha=alpha;
+    // During expansion only the outgoing Home pixels are available.
+    // Never paint a guessed incoming app. On collapse the previous swap
+    // provides the foreground texture. Clip that texture to live bounds.
+    let values=[0.5,0.5,1,s,s,alpha];
+    if(!win.full){
+      const pos=win[POSITION]?.value, rect=win[BOUNDS]?.value;
+      const scale=win[SCALE]?.value[0];
+      if(!pos||!rect||!near(rect[0],0)||!near(rect[1],0)||!near(rect[2],win.width)||
+         !(rect[3]>0&&rect[3]<=win.height+1)||!(scale>=-0.2&&scale<=1.1))return;
+      values=[pos[0]/win.width,pos[1]/win.height,rect[3]/win.height,scale,s,1];
+      if(values[0]<0||values[0]>1||values[1]<0||values[1]>1)return;
+    }
+    if(this.previous&&values.every((x,j)=>x===this.previous[j]))return;
+    this.previous=values;
+    return {type:'motion',expanding:win.full,values,origin};
+  }
+}

@@ -1,0 +1,219 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const names=['Image','rootfs.img','data.img'];
+const sources=new Map();
+const keys=document.querySelectorAll('[data-key]');
+const modes=[$('os'),$('tools')];
+let mode='boot', vm=null, paused=false, follow=true, frame=false, phase='', videoOn=true;
+let text='', activePointer=null, checkpoint=null;
+const number=new Intl.NumberFormat('en',{maximumFractionDigits:1});
+for (let i=0;i<18;i++) {
+  const shape=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+  for(const [key,value] of Object.entries({cx:80,cy:80,rx:38,ry:68,transform:'rotate('+(10*i)+' 80 80)'})) shape.setAttribute(key,value);
+  $('rings').appendChild(shape);
+}
+function formatBytes(n){
+  const [scale,unit]=n>=2**30?[2**30,'GiB']:n>=2**20?[2**20,'MiB']:[1024,'KiB'];
+  return number.format(n/scale)+' '+unit;
+}
+function status(label,flag='') {
+  $('status').textContent=label;
+  $('light').className='dot '+flag;
+}
+function hint(){
+  $('compact-label').hidden=mode!=='boot';
+  $('cores-label').hidden=mode!=='boot'||!self.crossOriginIsolated;
+  $('resumeFile').hidden=mode!=='boot';
+  $('hint').textContent=mode==='tools'?'Runs the iOS df and vm_stat executables. Results appear in the console.':
+  checkpoint?'Ready to resume '+checkpoint.name+'. Only load checkpoints you created.':
+  'Cold boot can take hours. A local checkpoint resumes the saved system.';
+}
+function refresh(){
+  const ready=sources.size===3;
+  $('start').disabled=!ready;
+  $('resumeFile').textContent=checkpoint?'Remove checkpoint':'Load checkpoint';
+  $('start').lastElementChild.textContent=checkpoint&&mode==='boot'?'Resume':'Start';
+  $('compact').disabled=!!checkpoint;
+  hint();
+  $('files').hidden=ready;
+  $('attached').hidden=!ready;
+  $('slots').querySelectorAll('div').forEach((el,i)=>{
+    const f=sources.get(names[i]);
+    el.classList.toggle('ok',!!f);
+    el.title=f?formatBytes(f.size):'Choose '+names[i];
+  });
+  $('attached').firstElementChild.textContent=ready?'3 files · '+formatBytes(sources.get('data.img').size)+' data disk':'';
+  status(ready?'Ready to start':sources.size?sources.size+' of 3 files attached':'No disks attached');
+  $('choose').textContent=sources.size?'Add remaining files':'Choose files or drop them here';
+}
+function add(files){
+  if(vm)return;
+  let found=0;
+  for(const file of files) {
+    if(file.name.toLowerCase().endsWith('.tps')){checkpoint=file;found++;append('\nCheckpoint   '+file.name+'   '+formatBytes(file.size));continue;}
+    if(!names.includes(file.name))continue;
+    sources.set(file.name,file); found++;
+    append('\n'+file.name+'   '+formatBytes(file.size));
+  }
+  refresh();
+  if(!found) status('Select Image, rootfs.img or data.img','error');
+}
+$('picker').onchange=e=>{add(e.target.files);e.target.value='';};
+$('drop').onclick=()=>$('picker').click();
+window.ondragover=e=>{e.preventDefault();if(!vm)$('drop').classList.add('over');};
+window.ondragleave=()=>$('drop').classList.remove('over');
+window.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');add(e.dataTransfer.files);};
+$('resumeFile').onclick=()=>{if(checkpoint){checkpoint=null;refresh();}else $('picker').click();};
+$('change').onclick=()=>{checkpoint=null;sources.clear();refresh();resetScreen();};
+$('info').onclick=()=>$('guide').showModal();
+$('close').onclick=()=>$('guide').close();
+modes.forEach((b,i)=>b.onclick=()=>{
+  mode=i?'tools':'boot';modes.forEach(c=>c.setAttribute('aria-pressed',String(c===b)));
+  refresh();
+});
+function append(str) {
+  text=(text+str.replaceAll('\r','')).slice(-800000);
+  const el=$('log');
+  if (el.textContent.length+str.length>120000) el.textContent=text.slice(-100000);
+  else el.append(document.createTextNode(str.replaceAll('\r','')));
+  if(follow)el.scrollTop=el.scrollHeight;
+  $('save').disabled=!text;
+}
+$('tail').onclick=()=>{
+  follow=!follow;$('tail').setAttribute('aria-pressed',String(follow));
+  if(follow)$('log').scrollTop=$('log').scrollHeight;
+};
+$('save').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+  a.download='Tabphone.log';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+function controls(){
+  const running=!!vm;
+  $('pause').hidden=$('stop').hidden=!running;
+  $('start').hidden=$('change').hidden=running;
+  modes.forEach(b=>b.disabled=running);
+  $('cores').disabled=running||!!checkpoint;
+  $('compact').disabled=running||!!checkpoint;
+  $('resumeFile').hidden=running||mode!=='boot';
+  $('snapshot').hidden=!running||mode!=='boot';
+  if(!running)$('snapshot').disabled=false;
+  keys.forEach(b=>b.disabled=!running||!frame||paused);
+  $('pause').textContent=paused?'Resume':'Pause';
+  $('expand').disabled=!frame||!$('screen').requestFullscreen;
+}
+function resetScreen(){
+  frame=false;videoOn=true;activePointer=null;
+  $('screen').hidden=true;$('screen').width=1;$('screen').classList.remove('off');
+  $('empty').hidden=false;$('emptylabel').textContent='Awaiting boot';
+  $('format').textContent='01 / DISPLAY';controls();
+}
+function updatePhase(label){
+  phase=label;
+  if(!paused)status(phase,'active');
+}
+function end(error=null,complete=false){
+  if(vm)vm.terminate();
+  vm=null; paused=false; resetScreen();
+  status(error?'Stopped with an error':complete?'iOS tools completed':'Machine stopped',error?'error':'');
+  if(error)append('\n\n'+error+'\n');
+  $('emptylabel').textContent=complete?'Console only':'Machine stopped';
+  $('speed').textContent='—';
+  $('start').lastElementChild.textContent=checkpoint&&mode==='boot'?'Resume':'Restart';
+  $('hint').textContent=error||'Temporary writes discarded. The original files are unchanged.';
+}
+function receive({data:d}){
+  if(d.type==='config'){
+    $('cores').value=String(d.cpus);$('compact').checked=d.compact;
+  } else if(d.type==='saved'){
+    $('snapshot').textContent='Save checkpoint';$('snapshot').disabled=false;
+    if(d.error)append('\n'+d.error+'\n');
+    else {
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(d.blob);a.download='Tabphone.tps';a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      append('\n[vm] Private checkpoint prepared · '+formatBytes(d.blob.size)+'\n');
+    }
+  } else if(d.type==='phase'){
+    updatePhase(d.label);$('emptylabel').textContent=mode==='tools'?'Console only':d.label;
+  } else if(d.type==='log') {
+    append(d.text);
+    if(!frame && text.slice(-4096).includes('Early boot complete') && phase==='launchd running'){
+      updatePhase('Starting system services');$('emptylabel').textContent='Waiting for display';
+    }
+    if(!frame && text.slice(-4096).includes('panel link on'))updatePhase('Display service started');
+  } else if(d.type==='metrics'){
+    $('speed').textContent=d.mips+' MIPS';$('time').textContent=d.seconds.toFixed(1)+' s';
+    $('reads').textContent=formatBytes(d.read);$('writes').textContent=formatBytes(d.dirty);
+    $('speed').title=d.steps.toLocaleString('en')+' ARM64 instructions executed';
+  } else if(d.type==='power'){
+    videoOn=d.on;$('screen').classList.toggle('off',!videoOn);
+    if(frame)updatePhase(videoOn?'Display connected':'Display asleep');
+  } else if(d.type==='frame'){
+    const c=$('screen');
+    if(!frame||c.width!==d.w||c.height!==d.h){
+      frame=true;$('empty').hidden=true;c.hidden=false;
+      c.width=d.w;c.height=d.h;$('format').textContent=d.w+' × '+d.h;
+      updatePhase(videoOn?'Display connected':'Display asleep');
+      controls();
+    }
+    c.getContext('2d',{alpha:false}).putImageData(new ImageData(new Uint8ClampedArray(d.pixels),d.w,d.h),0,0);
+  } else if(d.type==='end')end(d.error,!d.error);
+}
+function bytes(id) {
+  const data=$(id).textContent;
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(data);
+  const binary=atob(data), out=new Uint8Array(binary.length);
+  for(let i=0;i<out.length;i++)out[i]=binary.charCodeAt(i);
+  return out;
+}
+$('start').onclick=()=>{
+  if(vm||sources.size!==3)return;
+  text='';$('log').textContent='';follow=true;$('tail').setAttribute('aria-pressed','true');
+  resetScreen();hint();
+  for(const id of ['time','reads','writes','speed'])$(id).textContent='—';
+  updatePhase('Starting worker');
+  try{
+    const url=URL.createObjectURL(new Blob([bytes('worker')],{type:'text/javascript'}));
+    vm=new Worker(url); URL.revokeObjectURL(url);
+    controls();
+    vm.onmessage=receive;
+    vm.onerror=e=>end(e.message||'The browser could not start the worker. Use desktop Chrome.');
+    const cpus=mode==='boot'&&self.crossOriginIsolated?Number($('cores').value):1;
+    const multi=mode==='boot'&&self.crossOriginIsolated&&(cpus>1||!!checkpoint);
+    const wasm=bytes(multi?'threads':'wasm');
+    const core=multi?bytes('core'):null;
+    vm.postMessage({type:'start',mode,cpus,core,resume:mode==='boot'?checkpoint:null,compact:$('compact').checked,files:names.map(name=>sources.get(name)),wasm},[wasm.buffer]);
+  }catch(e){end(e.message);}
+};
+$('snapshot').onclick=()=>{
+  if(!vm)return;
+  $('snapshot').disabled=true;$('snapshot').textContent='Saving…';
+  vm.postMessage({type:'checkpoint'});
+};
+$('pause').onclick=()=>{
+  paused=!paused;
+  vm.postMessage({type:'pause',value:paused});
+  status(paused?'Paused':phase,paused?'':'active');
+  if(paused)$('speed').textContent='—';
+  controls();
+};
+$('stop').onclick=()=>end();
+$('expand').onclick=()=>$('screen').requestFullscreen();
+keys.forEach(b=>b.onclick=()=>{
+  const target=vm;
+  target.postMessage({type:'input',key:+b.dataset.key,down:true});
+  setTimeout(()=>{if(target===vm)target.postMessage({type:'input',key:+b.dataset.key,down:false});},200);
+});
+const canvas=$('screen');
+['pointerdown','pointermove','pointerup','pointercancel'].forEach((name,phase)=>canvas.addEventListener(name,e=>{
+  if(!vm||paused||!frame)return;
+  if(phase===0&&activePointer===null){activePointer=e.pointerId;canvas.setPointerCapture(e.pointerId);}
+  if(activePointer!==e.pointerId)return;
+  const r=canvas.getBoundingClientRect();
+  const scale=Math.min(r.width/canvas.width,r.height/canvas.height);
+  const norm=(value,size,extent)=>Math.min(1,Math.max(0,.5+(value-size/2)/(extent*scale)));
+  const x=norm(e.clientX-r.left,r.width,canvas.width),y=norm(e.clientY-r.top,r.height,canvas.height);
+  vm.postMessage({type:'input',phase,x,y});
+  if(phase>=2)activePointer=null;
+}));
+refresh();

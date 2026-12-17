@@ -1,0 +1,560 @@
+{
+  "description": [
+    "Same pinned unkernel CPU and 262144 JIT build threshold. Full test programs can set their own thresholds. The earlier fold control was built from the same pin and its Chromium JIT harness was reproduced byte for byte.",
+    "Randomized cases are from the upstream lockstep tests with explicit invalidations, faults, interrupts and copy-on-write. Compile counts in those cases are separate from totals across the entire WebAssembly suite. No phone image or guest timings are involved.",
+    "The first spare build failed the inter-module chaining test. All spare results in this report are from the corrected version using the original primary mask."
+  ],
+  "source": "865724bf6140b5d5edeb31db6306db4a5afd8d74",
+  "kernels": {
+    "fold": {
+      "systemKernelSha256": "cff504fc933e750007ef05d05da3456b06f0729e765411dac68a73b1ef6b1144",
+      "buildStepsPassed": 55,
+      "nativePassed": 241,
+      "nativeSkipped": 10,
+      "modes": {
+        "a64-nofma": {
+          "passed": 185,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74786,
+          "frees": 74786,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7511,
+            "regionsGrown": 4407,
+            "entries": 1013306,
+            "handbacks": 576706,
+            "flushesDuringCompile": 3677
+          }
+        },
+        "a64-chain": {
+          "passed": 185,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74671,
+          "frees": 74671,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7384,
+            "regionsGrown": 2759,
+            "entries": 852012,
+            "handbacks": 577235,
+            "flushesDuringCompile": 3617
+          }
+        },
+        "a64-v2": {
+          "passed": 185,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74659,
+          "frees": 74659,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7372,
+            "regionsGrown": 2736,
+            "entries": 852005,
+            "handbacks": 577243,
+            "flushesDuringCompile": 3609
+          }
+        },
+        "a64-nosimd": {
+          "passed": 185,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74957,
+          "frees": 74957,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7682,
+            "regionsGrown": 4428,
+            "entries": 1015029,
+            "handbacks": 575491,
+            "flushesDuringCompile": 3757
+          }
+        },
+        "a64": {
+          "passed": 185,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74786,
+          "frees": 74786,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7511,
+            "regionsGrown": 4407,
+            "entries": 1013306,
+            "handbacks": 576706,
+            "flushesDuringCompile": 3677
+          }
+        },
+        "a64-v2-notail": {
+          "passed": 185,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74768,
+          "frees": 74768,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7493,
+            "regionsGrown": 4376,
+            "entries": 1016806,
+            "handbacks": 576747,
+            "flushesDuringCompile": 3664
+          }
+        }
+      }
+    },
+    "reasons": {
+      "systemKernelSha256": "387043f0e7bdf500fbcef52ed198257a1e14b37b754aedea3bde1ce1fafe4ac1",
+      "buildStepsPassed": 55,
+      "nativePassed": 242,
+      "nativeSkipped": 11,
+      "modes": {
+        "a64-v2": {
+          "passed": 187,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74659,
+          "frees": 74659,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7372,
+            "regionsGrown": 2736,
+            "entries": 852005,
+            "handbacks": 577243,
+            "flushesDuringCompile": 3609
+          }
+        },
+        "a64": {
+          "passed": 187,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74786,
+          "frees": 74786,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7511,
+            "regionsGrown": 4407,
+            "entries": 1013306,
+            "handbacks": 576706,
+            "flushesDuringCompile": 3677
+          }
+        },
+        "a64-nosimd": {
+          "passed": 187,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74957,
+          "frees": 74957,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7682,
+            "regionsGrown": 4428,
+            "entries": 1015029,
+            "handbacks": 575491,
+            "flushesDuringCompile": 3757
+          }
+        },
+        "a64-nofma": {
+          "passed": 187,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74786,
+          "frees": 74786,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7511,
+            "regionsGrown": 4407,
+            "entries": 1013306,
+            "handbacks": 576706,
+            "flushesDuringCompile": 3677
+          }
+        },
+        "a64-v2-notail": {
+          "passed": 187,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74768,
+          "frees": 74768,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7493,
+            "regionsGrown": 4376,
+            "entries": 1016806,
+            "handbacks": 576747,
+            "flushesDuringCompile": 3664
+          }
+        },
+        "a64-chain": {
+          "passed": 187,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 74671,
+          "frees": 74671,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 7384,
+            "regionsGrown": 2759,
+            "entries": 852012,
+            "handbacks": 577235,
+            "flushesDuringCompile": 3617
+          }
+        }
+      }
+    },
+    "remap": {
+      "systemKernelSha256": "98c31f7c5ed760b572da301af6f472785102c0bc8e49da9062e7e023178e4120",
+      "buildStepsPassed": 55,
+      "nativePassed": 243,
+      "nativeSkipped": 11,
+      "modes": {
+        "a64-nofma": {
+          "passed": 188,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71706,
+          "frees": 71706,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4425,
+            "regionsGrown": 2290,
+            "entries": 1013851,
+            "handbacks": 576751,
+            "flushesDuringCompile": 2133
+          }
+        },
+        "a64": {
+          "passed": 188,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71706,
+          "frees": 71706,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4425,
+            "regionsGrown": 2290,
+            "entries": 1013851,
+            "handbacks": 576751,
+            "flushesDuringCompile": 2133
+          }
+        },
+        "a64-nosimd": {
+          "passed": 188,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71869,
+          "frees": 71869,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4588,
+            "regionsGrown": 2311,
+            "entries": 1015111,
+            "handbacks": 575537,
+            "flushesDuringCompile": 2210
+          }
+        },
+        "a64-v2-notail": {
+          "passed": 188,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71695,
+          "frees": 71695,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4414,
+            "regionsGrown": 2275,
+            "entries": 1017366,
+            "handbacks": 576790,
+            "flushesDuringCompile": 2123
+          }
+        },
+        "a64-v2": {
+          "passed": 188,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71588,
+          "frees": 71588,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4295,
+            "regionsGrown": 1587,
+            "entries": 852105,
+            "handbacks": 577287,
+            "flushesDuringCompile": 2069
+          }
+        },
+        "a64-chain": {
+          "passed": 188,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71577,
+          "frees": 71577,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4284,
+            "regionsGrown": 1583,
+            "entries": 852099,
+            "handbacks": 577278,
+            "flushesDuringCompile": 2066
+          }
+        }
+      }
+    },
+    "spare": {
+      "systemKernelSha256": "e286dbb4a002a6fb5a72d27ffa49a067006e11f023ff5c6c3c5ff8c3f53b8bf1",
+      "buildStepsPassed": 55,
+      "nativePassed": 243,
+      "nativeSkipped": 13,
+      "modes": {
+        "a64-nofma": {
+          "passed": 190,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71711,
+          "frees": 71711,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4425,
+            "regionsGrown": 2290,
+            "entries": 1013851,
+            "handbacks": 576751,
+            "flushesDuringCompile": 2133
+          }
+        },
+        "a64-nosimd": {
+          "passed": 190,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71874,
+          "frees": 71874,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4588,
+            "regionsGrown": 2311,
+            "entries": 1015111,
+            "handbacks": 575537,
+            "flushesDuringCompile": 2210
+          }
+        },
+        "a64-chain": {
+          "passed": 190,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71582,
+          "frees": 71582,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4284,
+            "regionsGrown": 1583,
+            "entries": 852099,
+            "handbacks": 577278,
+            "flushesDuringCompile": 2066
+          }
+        },
+        "a64-v2-notail": {
+          "passed": 190,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71700,
+          "frees": 71700,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4414,
+            "regionsGrown": 2275,
+            "entries": 1017366,
+            "handbacks": 576790,
+            "flushesDuringCompile": 2123
+          }
+        },
+        "a64": {
+          "passed": 190,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71711,
+          "frees": 71711,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4425,
+            "regionsGrown": 2290,
+            "entries": 1013851,
+            "handbacks": 576751,
+            "flushesDuringCompile": 2133
+          }
+        },
+        "a64-v2": {
+          "passed": 190,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71593,
+          "frees": 71593,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4295,
+            "regionsGrown": 1587,
+            "entries": 852105,
+            "handbacks": 577287,
+            "flushesDuringCompile": 2069
+          }
+        }
+      }
+    },
+    "guard": {
+      "systemKernelSha256": "c0fa9172a4b0df1319b9892bc6fecba6775e312cd53c33ff50998e958be52a8c",
+      "buildStepsPassed": 55,
+      "nativePassed": 243,
+      "nativeSkipped": 15,
+      "modes": {
+        "a64-v2": {
+          "passed": 192,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71593,
+          "frees": 71593,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4295,
+            "regionsGrown": 1587,
+            "entries": 852105,
+            "handbacks": 577287,
+            "flushesDuringCompile": 2069
+          }
+        },
+        "a64-v2-notail": {
+          "passed": 192,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71700,
+          "frees": 71700,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4414,
+            "regionsGrown": 2275,
+            "entries": 1017366,
+            "handbacks": 576790,
+            "flushesDuringCompile": 2123
+          }
+        },
+        "a64-nosimd": {
+          "passed": 192,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71874,
+          "frees": 71874,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4588,
+            "regionsGrown": 2311,
+            "entries": 1015111,
+            "handbacks": 575537,
+            "flushesDuringCompile": 2210
+          }
+        },
+        "a64": {
+          "passed": 192,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71711,
+          "frees": 71711,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4425,
+            "regionsGrown": 2290,
+            "entries": 1013851,
+            "handbacks": 576751,
+            "flushesDuringCompile": 2133
+          }
+        },
+        "a64-chain": {
+          "passed": 192,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71582,
+          "frees": 71582,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4284,
+            "regionsGrown": 1583,
+            "entries": 852099,
+            "handbacks": 577278,
+            "flushesDuringCompile": 2066
+          }
+        },
+        "a64-nofma": {
+          "passed": 192,
+          "skipped": 1,
+          "failed": 0,
+          "compiles": 71711,
+          "frees": 71711,
+          "compileFailures": 0,
+          "leftInstalled": 0,
+          "randomized": {
+            "programs": 300,
+            "compiles": 4425,
+            "regionsGrown": 2290,
+            "entries": 1013851,
+            "handbacks": 576751,
+            "flushesDuringCompile": 2133
+          }
+        }
+      }
+    }
+  }
+}

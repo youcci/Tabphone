@@ -1,0 +1,181 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -7,6 +7,7 @@
+ mod luma;
+ mod maps;
+ mod material;
++mod mercury;
+ mod path;
+ mod sdf;
+ mod siri;
+@@ -137,6 +138,7 @@
+     let blur = matches!(profile, 80..=95 | blur::SINGLE);
+     let map = (74..80).contains(&profile);
+     let siri = (64..74).contains(&profile);
++    let mercury = matches!(profile, 150 | 151);
+     let direct = profile >= 4;
+     let fixed = matches!(profile, 9 | 10);
+     let luma = matches!(profile, 11 | 12);
+@@ -159,6 +161,7 @@
+         80..=95 if params.is_empty() => blur::NAMES[profile - 80],
+         74..=79 => maps::NAMES[profile - 74],
+         64..=73 => siri::NAMES[profile - 64],
++        150..=151 => mercury::NAMES[profile - 150],
+         FIRST_KERNEL.. => {
+             filter = filter_name(profile).ok_or("profile")?;
+             &filter
+@@ -193,7 +196,7 @@
+     )
+     .map_err(|_| "specialize")?;
+     let vertex = matches!(profile, 4 | 9 | 11 | 80 | 92 | 96 | 118 | 128)
+-        || (siri || map) && profile.is_multiple_of(2);
++        || (siri || map || mercury) && profile.is_multiple_of(2);
+     if (145..=147).contains(&profile) {
+         return core_image::lower(&e, profile, f.bitcode);
+     }
+@@ -223,6 +226,8 @@
+         maps::check(&e, profile)?;
+     } else if siri {
+         siri::check(&e, profile)?;
++    } else if mercury {
++        mercury::check(&e, profile, f.bitcode, params)?;
+     } else if kernel {
+         check_image(&e)?;
+     } else if luma {
+@@ -668,7 +673,7 @@
+         let kind = match s {
+             Type::Int(1) => "bool",
+             Type::Int(8 | 16 | 32) => "u32",
+-            Type::Int(64) if self.siri || self.fixed => "u32",
++            Type::Int(64) if self.siri || self.fixed || self.profile == 150 => "u32",
+             Type::Half | Type::Float => "f32",
+             _ => return Err("type kind"),
+         };
+@@ -726,6 +731,12 @@
+                     && perspective(self.e, false) =>
+             {
+                 Ok(format!("a{}", a.index() + 5))
++            }
++            Value::Arg(a)
++                if (self.profile == 150 && a.index() == 7)
++                    || (self.profile == 151 && a.index() < 6) =>
++            {
++                Ok(format!("a{}", a.index()))
+             }
+             Value::Arg(a) if self.siri && a.index() < 13 => Ok(format!("a{}", a.index())),
+             Value::Arg(a)
+@@ -823,6 +834,9 @@
+             }
+             Value::Arg(a) if (111..=113).contains(&self.profile) => {
+                 brim::base(self.profile, a.index())
++            }
++            Value::Arg(a) if matches!(self.profile, 150 | 151) => {
++                mercury::base(self.profile, a.index())
+             }
+             Value::Arg(a) if self.map => maps::base(self.profile, a.index()),
+             Value::Arg(a) if self.siri => siri::base(self.profile, a.index()),
+@@ -1118,8 +1132,17 @@
+             return Err("indirect call");
+         };
+         let fun = match op {
++            A::Texture(t) if self.profile == 151 => return self.mercury_sample(c, t.op),
++            A::Derivative(d) if self.profile == 151 && c.args.len() == 1 => match d.op {
++                DerivativeOp::Dfdx => "dpdx",
++                DerivativeOp::Dfdy => "dpdy",
++                _ => return Err("Mercury derivative"),
++            },
+             A::Convert(d)
+-                if self.fixed && c.args.len() == 1 && !d.saturate && d.dst.lanes == d.src.lanes =>
++                if (self.fixed || matches!(self.profile, 150 | 151))
++                    && c.args.len() == 1
++                    && !d.saturate
++                    && d.dst.lanes == d.src.lanes =>
+             {
+                 use air::intrinsics::NumKind;
+                 let v = self.val(c.args[0])?;
+@@ -1684,6 +1707,8 @@
+             s
+         } else if self.siri {
+             siri::header(self.profile)?
++        } else if matches!(self.profile, 150 | 151) {
++            mercury::header(self.profile)?
+         } else if self.kernel {
+             String::from("fn airImage(a4:vec2u){\nvar pc=0u;var prev=0u;\n")
+         } else if self.profile == 93 {
+@@ -1833,6 +1858,40 @@
+                         continue;
+                     }
+                     I::Alloca { .. } if self.fixed => continue,
++                    I::Alloca { ty, count, .. }
++                        if self.profile == 150
++                            && id.index() == 0
++                            && matches!(self.ty(*ty)?, Type::Float)
++                            && self.index(*count)? == 1 =>
++                    {
++                        writeln!(code, "var cosOut:f32;").unwrap();
++                        continue;
++                    }
++                    I::Call(c)
++                        if self.profile == 150
++                            && matches!(&c.callee,Callee::Air{op:A::Math(m),..} if m.f==M::SinCos)
++                            && matches!(&*c.args,[_,Value::Inst(i)] if i.index()==0) =>
++                    {
++                        let angle = val(&c.args[0])?;
++                        writeln!(code, "cosOut=cos({angle});").unwrap();
++                        format!("sin({angle})")
++                    }
++                    I::Load {
++                        ptr: Value::Inst(i),
++                        ..
++                    } if self.profile == 150 && i.index() == 0 => "cosOut".to_string(),
++                    I::Cast {
++                        op: CastOp::ZExt,
++                        v: Value::Arg(a),
++                    } if self.profile == 150 && a.index() == 7 => "a7".to_string(),
++                    I::Gep {
++                        base: Value::Arg(a),
++                        indices,
++                        ..
++                    } if matches!(self.profile, 150 | 151) => {
++                        self.mercury_gep(id, a.index(), indices)?;
++                        continue;
++                    }
+                     I::Store {
+                         ptr: Value::Inst(i),
+                         val: x,
+@@ -2033,7 +2092,7 @@
+                         agg,
+                         val: part,
+                         indices,
+-                    } if (self.siri || self.map || self.profile == 92)
++                    } if (self.siri || self.map || self.profile == 92 || self.profile == 150)
+                         && self.vertex
+                         && indices.len() == 1 =>
+                     {
+--- a/src/siri.rs
++++ b/src/siri.rs
+@@ -116,7 +116,15 @@
+ }
+ 
+ pub(super) enum Index {
+-    Vertex { id: String, words: usize },
++    Vertex {
++        id: String,
++        words: usize,
++    },
++    Mesh {
++        name: &'static str,
++        words: usize,
++        id: String,
++    },
+     Matrix(String),
+     Color(String),
+ }
+@@ -125,6 +133,7 @@
+     pub(super) fn word(&self, p: usize) -> String {
+         match self {
+             Self::Vertex { id, words } => format!("geometry[({id} & 65535u)*{words}u+{}u]", p / 4),
++            Self::Mesh { name, words, id } => format!("{name}Data[({id})*{words}u+{}u]", p / 4),
+             Self::Matrix(i) => format!("metalData[min({i},5u)*4u+{}u][{}]", p / 16, p % 16 / 4),
+             Self::Color(i) => {
+                 let index = format!("(min({i},2u)*2u+{}u)", p / 4);

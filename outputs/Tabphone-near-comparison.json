@@ -1,0 +1,61 @@
+{
+  "description": "Completed full-screen Chromium runs in chronological order. Each uses 16 workers and an ordinary clock. Every non-CPU asset hash and timing option matched. Home required wallpaper and icons.",
+  "notes": [
+    "Within each session warmClockMs is the median of four reopens and swipeMs is the median of seven verified app-to-Home gestures.",
+    "FirstUpdateMs and homeSubmitMs are the medians of five Stopwatch returns. The first update can still be the prior app.",
+    "Motion counts changes in the sampled portion of the icon grid during eight seconds. Signal counts use guest log lines."
+  ],
+  "trials": [
+    {
+      "report": "Tabphone-near-control-16.json",
+      "engine": "fold",
+      "homeSeconds": 142.555,
+      "clockMs": 8854,
+      "clockTaps": 1,
+      "settingsMs": 11159,
+      "settingsReopenMs": 1884,
+      "warmClockMs": 2302,
+      "swipeMs": 2222,
+      "firstUpdateMs": 173.55,
+      "homeSubmitMs": 2049.59,
+      "motionChanges": 22,
+      "gapMs": 2728.13,
+      "signalNine": 1,
+      "posterNine": 1
+    },
+    {
+      "report": "Tabphone-near-16.json",
+      "engine": "near",
+      "homeSeconds": 141.642,
+      "clockMs": 7102,
+      "clockTaps": 1,
+      "settingsMs": 8812,
+      "settingsReopenMs": 1597,
+      "warmClockMs": 1582.5,
+      "swipeMs": 1712,
+      "firstUpdateMs": 138.34,
+      "homeSubmitMs": 1371.85,
+      "motionChanges": 37,
+      "gapMs": 1605.86,
+      "signalNine": 2,
+      "posterNine": 2
+    },
+    {
+      "report": "Tabphone-near-control-16-repeat.json",
+      "engine": "fold",
+      "homeSeconds": 96.926,
+      "clockMs": 5658,
+      "clockTaps": 1,
+      "settingsMs": 8339,
+      "settingsReopenMs": 1619,
+      "warmClockMs": 1562,
+      "swipeMs": 1506,
+      "firstUpdateMs": 135.46,
+      "homeSubmitMs": 1411.52,
+      "motionChanges": 34,
+      "gapMs": 2223.79,
+      "signalNine": 0,
+      "posterNine": 0
+    }
+  ]
+}

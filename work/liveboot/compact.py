@@ -1,0 +1,16 @@
+from pathlib import Path
+p=Path("metal-bridge/src/lib.rs")
+s=p.read_text()
+s=s.replace("        let dual = textured","        let compact=!textured&&e.ep.params.len()==3;\n        let dual = textured",1)
+s=s.replace("|| e.ep.params.len() != 5 + usize::from(textured)", "|| !compact&&e.ep.params.len() != 5 + usize::from(textured)")
+s=s.replace("            let role = match (&p.role, i) {\n                (VertexInput { location }, 0..=3)", "            let i=if compact{[0,3,4][i]}else{i};\n            let role = match (&p.role, i) {\n                (VertexInput { location }, 0..=3)")
+s=s.replace("        Ok((code, bindings))","        if self.fixed&&self.vertex&&self.e.ep.params.len()==3{bindings|=1<<28;}\n        Ok((code, bindings))")
+p.write_text(s)
+p=Path("app/metal-pipeline.mjs")
+s=p.read_text().replace('colorPrelude=(textured,fetchColor,readMask)', 'colorPrelude=(textured,fetchColor,readMask,compact)').replace('colorPrelude(textured,fetchColor,readMask)','colorPrelude(textured,fetchColor,readMask,compact)')
+s=s.replace('@vertex fn vs(@location(0) p:vec4f,@location(1) uv:vec2f,@location(2) st:vec2f,@location(3) c:vec4f)->AirVertex {\n  return airVertex(p,uv,st,quantizeToF16(c));', '''@vertex fn vs(@location(0) p:vec4f,${compact?'':'@location(1) uv:vec2f,@location(2) st:vec2f,'}@location(3) c:vec4f)->AirVertex {
+  return airVertex(p,${compact?'vec2f(0),vec2f(0)':'uv,st'},quantizeToF16(c));''')
+s=s.replace("    const count=extraColor", "    const compact=fixed&&u32(v,92)===2;\n    const count=compact?2:extraColor")
+s=s.replace("check(b&&shaderLocation<count&&format", "check(b&&(compact?shaderLocation===0||shaderLocation===3:shaderLocation<count)&&format")
+s=s.replace("    if(fixed)check((frag.resources", "    if(fixed)check(compact===!!(vert.resources&0x10000000),'fixed vertex layout');\n    if(fixed)check((frag.resources")
+p.write_text(s)

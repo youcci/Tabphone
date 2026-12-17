@@ -1,0 +1,51 @@
+{
+  "firstFramePollSec": 17.181,
+  "iconServiceEligible": true,
+  "uniqueRequests": 31,
+  "matchingLabVariants": {
+    "accumulator_color_fragment": 1,
+    "accumulator_coverage_fragment_depth": 4,
+    "filter_blur_fragment": 2,
+    "filter_color_fragment": 2,
+    "filter_distance_fragment": 5,
+    "path_exterior_fragment": 3,
+    "plane_color_fragment": 3,
+    "plane_image_stretch_fragment": 1
+  },
+  "otherRequests": {
+    "custom_effect_fragment": 1,
+    "primitive_color_fragment": 1,
+    "primitive_gradient_fragment": 2,
+    "primitive_image_fragment": 4,
+    "primitive_image_fragment_depth": 2
+  },
+  "translatedFragmentNames": [
+    "accumulator_coverage_fragment_depth",
+    "filter_blur_fragment",
+    "filter_color_fragment",
+    "filter_distance_fragment",
+    "path_exterior_fragment",
+    "plane_color_fragment",
+    "plane_image_stretch_fragment"
+  ],
+  "rejectedPairs": [
+    "alpha_effect_vertex + alpha_effect_fragment",
+    "custom_effect_vertex + custom_effect_fragment",
+    "primitive__vertex + primitive_color_fragment",
+    "primitive_gradient_vertex + primitive_gradient_fragment",
+    "primitive_image_vertex + primitive_image_fragment",
+    "primitive_image_vertex + primitive_image_fragment_depth"
+  ],
+  "samplerFailure": false,
+  "harnessFailed": true,
+  "homeVerified": false,
+  "engine": "stock",
+  "cpus": 8,
+  "clockDivisor": 1,
+  "jitBudget": 65536,
+  "guestMiB": 3840,
+  "guest": "0.3.1",
+  "diagnosticWaitSec": 24,
+  "configuration": "icon service only",
+  "scope": "Only selected RenderBox vertex name families are traced. Counts match the fragment name, selector, first attachment format and lack of linked functions to the isolated tests. A match does not establish a draw or correct full-frame rendering. The alpha effect was rejected outside the trace filter. The translation names reflect messages retained in the visible console."
+}

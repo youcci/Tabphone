@@ -1,0 +1,1242 @@
+{
+  "browser": "160.0.8195.19",
+  "host": [
+    "darwin",
+    "arm64",
+    "Apple M4 Max"
+  ],
+  "guestVersion": "0.3.1",
+  "jitBudget": 65536,
+  "hashes": {
+    "foundation": "03904b846af3563b232d336a5a2463317f965c75dcb653a20e8d7fc70d8cbed5",
+    "ikernel": "ae16a5acf9f5380b63967a465d93310f482f5add26ee41dcf4a61c9b4b8ec354",
+    "kwbox": "65d054279256faf45234ce28ad90742ae69d62ec191ff371076ead2b89c9647b",
+    "probe": "29531b966feb25beb786aa5f58444086717df37106b809dcafbd34ab6a1340c8",
+    "unkernel": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc",
+    "astc": "4d67c90e3640138624e7b921108858c7dd08dadbda105b41876a38966fe55ab7",
+    "vetro": "4cfea5133df0e5a582c793e74ae71c7a9a2d9258f593f728721f822cf113dbd1",
+    "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+    "record": "d5a259c3b7a946a6129b02c6032c854b954f5942631f765233bbcc012d6a0019",
+    "compiler": "66b06486557041d3d68dd4daa5de9dddb508a79a6eb2f806a43665ae870b3fd6"
+  },
+  "bytes": [
+    18604544,
+    383778816,
+    68719476736
+  ],
+  "workers": 1,
+  "ramMiB": 2048,
+  "pairs": 3,
+  "rounds": 6,
+  "runs": [
+    {
+      "backend": "unkernel",
+      "samples": [
+        {
+          "label": "shell",
+          "ms": 169.40499997138977
+        },
+        {
+          "label": "setup",
+          "ms": 185.7850000858307,
+          "status": 0,
+          "read": 12451840,
+          "dirty": 4096
+        },
+        {
+          "label": "ikernel",
+          "ms": 10.490000009536743,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "p0probe",
+          "ms": 10.025000095367432,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 581.6549999713898,
+          "status": 0,
+          "read": 75104256,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 71.1800000667572,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 67.46000003814697,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 59.734999895095825,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 62.125,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 55.71999979019165,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 61.21000003814697,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 53.86500000953674,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 63.019999980926514,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 59.28500008583069,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 65.62000012397766,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 59.71000003814697,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "copy",
+          "ms": 17.15999984741211,
+          "status": 0,
+          "read": 76414976,
+          "dirty": 4096
+        },
+        {
+          "label": "foundation",
+          "ms": 1435.0550000667572,
+          "status": 0,
+          "read": 111804416,
+          "dirty": 4096,
+          "detail": {
+            "startupMs": 289.81500005722046,
+            "dispatchWaitMs": 103.02500009536743,
+            "timerMs": 1008.3399999141693,
+            "finishMs": 33.875
+          }
+        },
+        {
+          "label": "metal",
+          "ms": 3906.4100000858307,
+          "status": 0,
+          "read": 186777600,
+          "dirty": 4096,
+          "detail": {
+            "readbacks": [
+              "ff27b214",
+              "ff27b614",
+              "ff27ba14",
+              "ff27be14",
+              "ff27c214",
+              "ff27c614",
+              "ff27ca14",
+              "ff27ce14",
+              "ff27d214",
+              "ff27d614",
+              "ff27da14",
+              "ff27de14",
+              "ff27e214",
+              "ff27e614",
+              "ff27ea14",
+              "ff27ee14",
+              "ff27f214",
+              "ff27f614"
+            ],
+            "glass": [
+              "glass_background_r_lpf",
+              "glass_background_minimal_lpf",
+              "glass_background_cr_lpf",
+              "glass_background_c_lpf",
+              "glass_background_e_lpf",
+              "glass_background_re_lpf",
+              "glass_background_ce_lpf",
+              "glass_background_all_lpf",
+              "glass_background_r_lph",
+              "glass_background_minimal_lph",
+              "glass_background_cr_lph",
+              "glass_background_c_lph",
+              "glass_background_e_lph",
+              "glass_background_re_lph",
+              "glass_background_ce_lph",
+              "glass_background_all_lph",
+              "glass_foreground_lph",
+              "glass_foreground_lpf"
+            ],
+            "commands": 28
+          }
+        }
+      ],
+      "variant": "stock",
+      "times": {
+        "shell": 169.40499997138977,
+        "first": 581.6549999713898,
+        "df": 63.019999980926514,
+        "vm": 59.28500008583069,
+        "foundation": 1435.0550000667572,
+        "metal": 3906.4100000858307
+      }
+    },
+    {
+      "backend": "unkernel",
+      "samples": [
+        {
+          "label": "shell",
+          "ms": 104.2649998664856
+        },
+        {
+          "label": "setup",
+          "ms": 138.32500004768372,
+          "status": 0,
+          "read": 12451840,
+          "dirty": 4096
+        },
+        {
+          "label": "ikernel",
+          "ms": 8.264999866485596,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "p0probe",
+          "ms": 8.640000104904175,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 431.539999961853,
+          "status": 0,
+          "read": 75104256,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 69.3199999332428,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 60.21499991416931,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 55.579999923706055,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 54.19500017166138,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 54.4300000667572,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 58.575000047683716,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 54.28999996185303,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 56.12000012397766,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 51.480000019073486,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 57.105000019073486,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 49.5,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "copy",
+          "ms": 14.009999990463257,
+          "status": 0,
+          "read": 76414976,
+          "dirty": 4096
+        },
+        {
+          "label": "foundation",
+          "ms": 1370.5150001049042,
+          "status": 0,
+          "read": 109051904,
+          "dirty": 4096,
+          "detail": {
+            "startupMs": 215.86500000953674,
+            "dispatchWaitMs": 104.70500016212463,
+            "timerMs": 1010.1399998664856,
+            "finishMs": 39.8050000667572
+          }
+        },
+        {
+          "label": "metal",
+          "ms": 3867.9249999523163,
+          "status": 0,
+          "read": 186777600,
+          "dirty": 4096,
+          "detail": {
+            "readbacks": [
+              "ff27b214",
+              "ff27b614",
+              "ff27ba14",
+              "ff27be14",
+              "ff27c214",
+              "ff27c614",
+              "ff27ca14",
+              "ff27ce14",
+              "ff27d214",
+              "ff27d614",
+              "ff27da14",
+              "ff27de14",
+              "ff27e214",
+              "ff27e614",
+              "ff27ea14",
+              "ff27ee14",
+              "ff27f214",
+              "ff27f614"
+            ],
+            "glass": [
+              "glass_background_r_lpf",
+              "glass_background_minimal_lpf",
+              "glass_background_cr_lpf",
+              "glass_background_c_lpf",
+              "glass_background_e_lpf",
+              "glass_background_re_lpf",
+              "glass_background_ce_lpf",
+              "glass_background_all_lpf",
+              "glass_background_r_lph",
+              "glass_background_minimal_lph",
+              "glass_background_cr_lph",
+              "glass_background_c_lph",
+              "glass_background_e_lph",
+              "glass_background_re_lph",
+              "glass_background_ce_lph",
+              "glass_background_all_lph",
+              "glass_foreground_lph",
+              "glass_foreground_lpf"
+            ],
+            "commands": 28
+          }
+        }
+      ],
+      "variant": "tuned",
+      "times": {
+        "shell": 104.2649998664856,
+        "first": 431.539999961853,
+        "df": 57.105000019073486,
+        "vm": 54.28999996185303,
+        "foundation": 1370.5150001049042,
+        "metal": 3867.9249999523163
+      }
+    },
+    {
+      "backend": "unkernel",
+      "samples": [
+        {
+          "label": "shell",
+          "ms": 272.1800000667572
+        },
+        {
+          "label": "setup",
+          "ms": 257.8400001525879,
+          "status": 0,
+          "read": 12451840,
+          "dirty": 4096
+        },
+        {
+          "label": "ikernel",
+          "ms": 14.875,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "p0probe",
+          "ms": 15.640000104904175,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 602.4800000190735,
+          "status": 0,
+          "read": 77987840,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 82.11500000953674,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 69.77999997138977,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 60.625,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 60.06000018119812,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 58.66000008583069,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 62.0699999332428,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 53.709999799728394,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 61.734999895095825,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 55.71000003814697,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 61.799999952316284,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 65.63499999046326,
+          "status": 0,
+          "read": 78512128,
+          "dirty": 4096
+        },
+        {
+          "label": "copy",
+          "ms": 14.824999809265137,
+          "status": 0,
+          "read": 79167488,
+          "dirty": 4096
+        },
+        {
+          "label": "foundation",
+          "ms": 1658.3550000190735,
+          "status": 0,
+          "read": 111804416,
+          "dirty": 4096,
+          "detail": {
+            "startupMs": 458.125,
+            "dispatchWaitMs": 110.72000002861023,
+            "timerMs": 1029.3600001335144,
+            "finishMs": 60.14999985694885
+          }
+        },
+        {
+          "label": "metal",
+          "ms": 4660.975000143051,
+          "status": 0,
+          "read": 186777600,
+          "dirty": 4096,
+          "detail": {
+            "readbacks": [
+              "ff27b214",
+              "ff27b614",
+              "ff27ba14",
+              "ff27be14",
+              "ff27c214",
+              "ff27c614",
+              "ff27ca14",
+              "ff27ce14",
+              "ff27d214",
+              "ff27d614",
+              "ff27da14",
+              "ff27de14",
+              "ff27e214",
+              "ff27e614",
+              "ff27ea14",
+              "ff27ee14",
+              "ff27f214",
+              "ff27f614"
+            ],
+            "glass": [
+              "glass_background_r_lpf",
+              "glass_background_minimal_lpf",
+              "glass_background_cr_lpf",
+              "glass_background_c_lpf",
+              "glass_background_e_lpf",
+              "glass_background_re_lpf",
+              "glass_background_ce_lpf",
+              "glass_background_all_lpf",
+              "glass_background_r_lph",
+              "glass_background_minimal_lph",
+              "glass_background_cr_lph",
+              "glass_background_c_lph",
+              "glass_background_e_lph",
+              "glass_background_re_lph",
+              "glass_background_ce_lph",
+              "glass_background_all_lph",
+              "glass_foreground_lph",
+              "glass_foreground_lpf"
+            ],
+            "commands": 28
+          }
+        }
+      ],
+      "variant": "tuned",
+      "times": {
+        "shell": 272.1800000667572,
+        "first": 602.4800000190735,
+        "df": 61.799999952316284,
+        "vm": 58.66000008583069,
+        "foundation": 1658.3550000190735,
+        "metal": 4660.975000143051
+      }
+    },
+    {
+      "backend": "unkernel",
+      "samples": [
+        {
+          "label": "shell",
+          "ms": 205.34999990463257
+        },
+        {
+          "label": "setup",
+          "ms": 183.18999981880188,
+          "status": 0,
+          "read": 12451840,
+          "dirty": 4096
+        },
+        {
+          "label": "ikernel",
+          "ms": 10.424999952316284,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "p0probe",
+          "ms": 10.52999997138977,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 472.05999994277954,
+          "status": 0,
+          "read": 75104256,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 89.23499989509583,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 64.68500018119812,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 59.59999990463257,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 70.49499988555908,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 64.97000002861023,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 67.6949999332428,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 60,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 64.25499987602234,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 59.12000012397766,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 64.60500001907349,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 57.94000005722046,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "copy",
+          "ms": 25.71500015258789,
+          "status": 0,
+          "read": 76414976,
+          "dirty": 4096
+        },
+        {
+          "label": "foundation",
+          "ms": 1496.6000001430511,
+          "status": 0,
+          "read": 111804416,
+          "dirty": 4096,
+          "detail": {
+            "startupMs": 317.38499999046326,
+            "dispatchWaitMs": 107.47000002861023,
+            "timerMs": 1016.6849999427795,
+            "finishMs": 55.06000018119812
+          }
+        },
+        {
+          "label": "metal",
+          "ms": 4493,
+          "status": 0,
+          "read": 186777600,
+          "dirty": 4096,
+          "detail": {
+            "readbacks": [
+              "ff27b214",
+              "ff27b614",
+              "ff27ba14",
+              "ff27be14",
+              "ff27c214",
+              "ff27c614",
+              "ff27ca14",
+              "ff27ce14",
+              "ff27d214",
+              "ff27d614",
+              "ff27da14",
+              "ff27de14",
+              "ff27e214",
+              "ff27e614",
+              "ff27ea14",
+              "ff27ee14",
+              "ff27f214",
+              "ff27f614"
+            ],
+            "glass": [
+              "glass_background_r_lpf",
+              "glass_background_minimal_lpf",
+              "glass_background_cr_lpf",
+              "glass_background_c_lpf",
+              "glass_background_e_lpf",
+              "glass_background_re_lpf",
+              "glass_background_ce_lpf",
+              "glass_background_all_lpf",
+              "glass_background_r_lph",
+              "glass_background_minimal_lph",
+              "glass_background_cr_lph",
+              "glass_background_c_lph",
+              "glass_background_e_lph",
+              "glass_background_re_lph",
+              "glass_background_ce_lph",
+              "glass_background_all_lph",
+              "glass_foreground_lph",
+              "glass_foreground_lpf"
+            ],
+            "commands": 28
+          }
+        }
+      ],
+      "variant": "stock",
+      "times": {
+        "shell": 205.34999990463257,
+        "first": 472.05999994277954,
+        "df": 64.68500018119812,
+        "vm": 59.59999990463257,
+        "foundation": 1496.6000001430511,
+        "metal": 4493
+      }
+    },
+    {
+      "backend": "unkernel",
+      "samples": [
+        {
+          "label": "shell",
+          "ms": 143.17000007629395
+        },
+        {
+          "label": "setup",
+          "ms": 181.96000003814697,
+          "status": 0,
+          "read": 12451840,
+          "dirty": 4096
+        },
+        {
+          "label": "ikernel",
+          "ms": 12.535000085830688,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "p0probe",
+          "ms": 11.865000009536743,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 427.6100001335144,
+          "status": 0,
+          "read": 75104256,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 66.91499996185303,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 61.59999990463257,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 53.950000047683716,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 62.05999994277954,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 47.924999952316284,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 50.81500005722046,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 50.204999923706055,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 58.1800000667572,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 49.55999994277954,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 54.63000011444092,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 50.77500009536743,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "copy",
+          "ms": 13.929999828338623,
+          "status": 0,
+          "read": 76414976,
+          "dirty": 4096
+        },
+        {
+          "label": "foundation",
+          "ms": 1433.0750000476837,
+          "status": 0,
+          "read": 109051904,
+          "dirty": 4096,
+          "detail": {
+            "startupMs": 253.9300000667572,
+            "dispatchWaitMs": 105.23499989509583,
+            "timerMs": 1018.085000038147,
+            "finishMs": 55.825000047683716
+          }
+        },
+        {
+          "label": "metal",
+          "ms": 3950.6050000190735,
+          "status": 0,
+          "read": 186777600,
+          "dirty": 4096,
+          "detail": {
+            "readbacks": [
+              "ff27b214",
+              "ff27b614",
+              "ff27ba14",
+              "ff27be14",
+              "ff27c214",
+              "ff27c614",
+              "ff27ca14",
+              "ff27ce14",
+              "ff27d214",
+              "ff27d614",
+              "ff27da14",
+              "ff27de14",
+              "ff27e214",
+              "ff27e614",
+              "ff27ea14",
+              "ff27ee14",
+              "ff27f214",
+              "ff27f614"
+            ],
+            "glass": [
+              "glass_background_r_lpf",
+              "glass_background_minimal_lpf",
+              "glass_background_cr_lpf",
+              "glass_background_c_lpf",
+              "glass_background_e_lpf",
+              "glass_background_re_lpf",
+              "glass_background_ce_lpf",
+              "glass_background_all_lpf",
+              "glass_background_r_lph",
+              "glass_background_minimal_lph",
+              "glass_background_cr_lph",
+              "glass_background_c_lph",
+              "glass_background_e_lph",
+              "glass_background_re_lph",
+              "glass_background_ce_lph",
+              "glass_background_all_lph",
+              "glass_foreground_lph",
+              "glass_foreground_lpf"
+            ],
+            "commands": 28
+          }
+        }
+      ],
+      "variant": "stock",
+      "times": {
+        "shell": 143.17000007629395,
+        "first": 427.6100001335144,
+        "df": 58.1800000667572,
+        "vm": 50.204999923706055,
+        "foundation": 1433.0750000476837,
+        "metal": 3950.6050000190735
+      }
+    },
+    {
+      "backend": "unkernel",
+      "samples": [
+        {
+          "label": "shell",
+          "ms": 170.75
+        },
+        {
+          "label": "setup",
+          "ms": 187.27999997138977,
+          "status": 0,
+          "read": 12451840,
+          "dirty": 4096
+        },
+        {
+          "label": "ikernel",
+          "ms": 9.384999990463257,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "p0probe",
+          "ms": 9.169999837875366,
+          "status": 0,
+          "read": 12713984,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 604.6799998283386,
+          "status": 0,
+          "read": 75104256,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 81.35000014305115,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 65.0550000667572,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 63.97500014305115,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 69.65000009536743,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 62.1949999332428,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 64.22000002861023,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 55.44000005722046,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 71.92499995231628,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 57.16499996185303,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "df",
+          "ms": 62.87999987602234,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "vm_stat",
+          "ms": 54.25500011444092,
+          "status": 0,
+          "read": 75628544,
+          "dirty": 4096
+        },
+        {
+          "label": "copy",
+          "ms": 16.585000038146973,
+          "status": 0,
+          "read": 76414976,
+          "dirty": 4096
+        },
+        {
+          "label": "foundation",
+          "ms": 1504.2799999713898,
+          "status": 0,
+          "read": 109051904,
+          "dirty": 4096,
+          "detail": {
+            "startupMs": 334.5150001049042,
+            "dispatchWaitMs": 106.71499991416931,
+            "timerMs": 1011.9700000286102,
+            "finishMs": 51.079999923706055
+          }
+        },
+        {
+          "label": "metal",
+          "ms": 3882.3049998283386,
+          "status": 0,
+          "read": 186777600,
+          "dirty": 4096,
+          "detail": {
+            "readbacks": [
+              "ff27b214",
+              "ff27b614",
+              "ff27ba14",
+              "ff27be14",
+              "ff27c214",
+              "ff27c614",
+              "ff27ca14",
+              "ff27ce14",
+              "ff27d214",
+              "ff27d614",
+              "ff27da14",
+              "ff27de14",
+              "ff27e214",
+              "ff27e614",
+              "ff27ea14",
+              "ff27ee14",
+              "ff27f214",
+              "ff27f614"
+            ],
+            "glass": [
+              "glass_background_r_lpf",
+              "glass_background_minimal_lpf",
+              "glass_background_cr_lpf",
+              "glass_background_c_lpf",
+              "glass_background_e_lpf",
+              "glass_background_re_lpf",
+              "glass_background_ce_lpf",
+              "glass_background_all_lpf",
+              "glass_background_r_lph",
+              "glass_background_minimal_lph",
+              "glass_background_cr_lph",
+              "glass_background_c_lph",
+              "glass_background_e_lph",
+              "glass_background_re_lph",
+              "glass_background_ce_lph",
+              "glass_background_all_lph",
+              "glass_foreground_lph",
+              "glass_foreground_lpf"
+            ],
+            "commands": 28
+          }
+        }
+      ],
+      "variant": "tuned",
+      "times": {
+        "shell": 170.75,
+        "first": 604.6799998283386,
+        "df": 65.0550000667572,
+        "vm": 57.16499996185303,
+        "foundation": 1504.2799999713898,
+        "metal": 3882.3049998283386
+      }
+    }
+  ],
+  "layout": {
+    "stock": "v1",
+    "tuned": "v2"
+  },
+  "medians": {
+    "shell": {
+      "stock": 169.40499997138977,
+      "tuned": 170.75,
+      "speedup": 0.9921229866552842
+    },
+    "first": {
+      "stock": 472.05999994277954,
+      "tuned": 602.4800000190735,
+      "speedup": 0.7835280838000181
+    },
+    "df": {
+      "stock": 63.019999980926514,
+      "tuned": 61.799999952316284,
+      "speedup": 1.0197411008018051
+    },
+    "vm": {
+      "stock": 59.28500008583069,
+      "tuned": 57.16499996185303,
+      "speedup": 1.0370856315121555
+    },
+    "foundation": {
+      "stock": 1435.0550000667572,
+      "tuned": 1504.2799999713898,
+      "speedup": 0.9539813067341525
+    },
+    "metal": {
+      "stock": 3950.6050000190735,
+      "tuned": 3882.3049998283386,
+      "speedup": 1.0175926415347982
+    }
+  },
+  "foundationMilestones": {
+    "stock": {
+      "startupMs": 289.81500005722046,
+      "dispatchWaitMs": 105.23499989509583,
+      "timerMs": 1016.6849999427795,
+      "finishMs": 55.06000018119812
+    },
+    "tuned": {
+      "startupMs": 334.5150001049042,
+      "dispatchWaitMs": 106.71499991416931,
+      "timerMs": 1011.9700000286102,
+      "finishMs": 51.079999923706055
+    }
+  },
+  "inputsUnchanged": true
+}

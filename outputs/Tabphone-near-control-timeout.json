@@ -1,0 +1,49 @@
+{
+  "engine": "sched",
+  "sha256": "a3f5a9df7e2defa6b3d9ed33fac4c22c13542e1fb3773081b494e7b624381558",
+  "guestVersion": "0.3.1",
+  "systemCPUs": 16,
+  "clockDivisor": 1,
+  "failure": "Timed out waiting for the guest display service",
+  "displayTimeoutMs": 115000,
+  "launches": 1,
+  "frames": 0,
+  "input": 0,
+  "panels": [
+    {
+      "seconds": 17,
+      "packets": 502,
+      "presents": 0
+    },
+    {
+      "seconds": 32,
+      "packets": 502,
+      "presents": 0
+    },
+    {
+      "seconds": 47,
+      "packets": 502,
+      "presents": 0
+    },
+    {
+      "seconds": 62,
+      "packets": 502,
+      "presents": 0
+    },
+    {
+      "seconds": 77,
+      "packets": 502,
+      "presents": 0
+    },
+    {
+      "seconds": 92,
+      "packets": 502,
+      "presents": 0
+    },
+    {
+      "seconds": 107,
+      "packets": 502,
+      "presents": 0
+    }
+  ]
+}

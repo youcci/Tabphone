@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Only the verified shader pairs accept RenderBox's manual vertex fetch.
+export function pair(vs,fs){
+  if(vs==='plane__vertex'&&fs==='plane_color_fragment')return 160;
+  if(vs==='path_exterior_vertex'&&fs==='path_exterior_fragment')return 162;
+  if(vs==='plane__vertex'&&fs==='filter_distance_fragment')return 164;
+  if(vs==='plane__vertex'&&fs==='accumulator_coverage_fragment_depth')return 165;
+  if(vs==='plane__vertex'&&fs==='filter_blur_fragment')return 166;
+  if(vs==='plane__vertex'&&fs==='accumulator_color_fragment')return 167;
+  if(vs==='plane_image_stretch_vertex'&&fs==='plane_image_stretch_fragment')return 168;
+  if(vs==='plane__vertex'&&fs==='filter_color_fragment')return 170;
+  if(vs==='primitive_image_vertex'&&fs==='primitive_image_fragment')return 171;
+  if(vs==='primitive_image_vertex'&&fs==='primitive_image_fragment_depth')return 173;
+  if(vs==='primitive__vertex'&&fs==='primitive_color_fragment')return 174;
+  if(vs==='primitive_gradient_vertex'&&fs==='primitive_gradient_fragment')return 176;
+  if(vs==='custom_effect_vertex'&&fs==='custom_effect_fragment')return 178;
+  if(vs==='alpha_effect_vertex'&&fs==='alpha_effect_fragment')return 180;
+  if(vs==='primitive_custom_vertex'&&fs==='primitive_custom_fragment_depth')return 182;
+  if(vs==='primitive_gradient_vertex'&&fs==='primitive_gradient_fragment_depth')return 184;
+  if(vs==='plane__vertex'&&fs==='spill_fragment')return 185;
+  if(vs==='primitive__vertex'&&fs==='primitive_coverage_fragment_depth')return 186;
+  if(vs==='path_edges_vertex'&&fs==='vertex_only')return 187;
+  if(vs==='path_interior_vertex'&&fs==='path_interior_fragment')return 188;
+  return 0;
+}
+
+export function stages(profile){
+  switch(profile){
+    case 160:case 162:case 168:case 171:case 174:case 176:case 178:case 180:case 182:return [profile,profile+1];
+    case 173:return [171,173];
+    case 184:return [176,184];
+    case 186:return [174,186];
+    case 187:return [187,null];
+    case 188:return [188,189];
+    default:return [160,profile];
+  }
+}
+
+// Metal's linked functions are keyed by both complete, immutable library
+// objects. On a stage cache hit do not allocate another copy of either.
+const pairs=new WeakMap();
+export function link(profile,cmd,v,str,base){
+  const u=p=>v.getUint32(p,true),at=u(456);
+  if(u(452)||u(460)!==1||at<496||at+48>v.byteLength||
+    u(at+20)||u(at+24)!==1||u(at+28)||u(at+36)||
+    str(at+40)!=='custom_fn'||str(at+8)!==(profile===178?'clampToEdges_v1':'glassHighlight_v1'))
+    throw Error('RenderBox private function');
+  const id=Number(v.getBigUint64(at,true));
+  const extra=Number.isSafeInteger(id)&&cmd.objects.get(id);
+  for(const lib of [base,extra])if(lib?.kind!=='library'||lib.next!==lib.size||
+    !lib.size||lib.bytes?.byteLength!==lib.size)throw Error('RenderBox private library');
+  const size=4+base.size+extra.size;
+  if(size>32*1024*1024)throw Error('RenderBox combined size');
+  if(!pairs.has(base))pairs.set(base,new WeakMap());
+  const cache=pairs.get(base);
+  if(!cache.has(extra))cache.set(extra,{kind:'library',size,next:size,get bytes(){
+    const joined=new Uint8Array(size);
+    new DataView(joined.buffer).setUint32(0,base.size,true);
+    joined.set(base.bytes,4);
+    joined.set(extra.bytes,4+base.size);
+    return joined;
+  }});
+  return cache.get(extra);
+}
+
+// The two image stages share one specialization. Reject mismatched stages
+// even if each was accepted independently by the translation cache.
+export function primitiveMode(profile,target,desc,vs,fs){
+  const u=(at)=>desc.getUint32(at,true);
+  const view=new DataView(fs.buffer,fs.byteOffset,fs.byteLength);
+  const mode=view.getUint32(8,true);
+  if(profile===171||profile===173){
+    if(vs.length!==40||fs.length!==40||vs.subarray(0,24).some((b,i)=>b!==fs[i]))
+      throw Error('RenderBox image stage constants');
+    const format=({1112074:10,63568:80,63578:90,63603:115,64038:550})[view.getUint32(16,true)];
+    const layer=[1083179143,1074790535,1083179079,1074790471,9437255].includes(mode);
+    if(u(128)!==format||target!==(profile===173?105:format)||
+      profile===171&&layer!==(u(100)===3&&!!u(240))||
+      layer&&(u(240)!==15||u(212)!==1||u(216)!==1||u(220)!==5||u(228)!==1||u(232)!==5))
+      throw Error('RenderBox image format');
+  }else if(profile===184||profile===186){
+    if(target!==105||u(128)!==115)throw Error('RenderBox primitive depth format');
+  }else if(target!==(profile===174?550:view.getUint32(16,true)===63568?80:115))throw Error('RenderBox shape format');
+  if(profile===176){
+    const layer=[180224,32768].includes(view.getUint32(12,true));
+    if(layer!==(u(100)===3&&!!u(240))||layer&&(u(128)!==115||u(240)!==15))throw Error('RenderBox gradient slot');
+  }
+  if((profile===174||[58720390,58720326,61870342].includes(mode)||profile===171&&[147456,1654784].includes(view.getUint32(12,true)))&&(u(100)<2||u(168)!==105))
+    throw Error('RenderBox primitive mask');
+  return mode;
+}
+
+function bindSampler(render,t,entries,uniforms,offset){
+  const sampler=render.samplers.get(0);
+  if(sampler?.kind!=='sampler'||sampler.addressFlags)throw Error('RenderBox image sampler');
+  let mode=Number(sampler.normalized);
+  if(sampler.cubicState){
+    if(/^(r|rg|rgba)16float$/.test(t?.format))mode=2;
+    else if(/^(r8|rg8|rgba8|bgra8|rgb10a2)unorm(-srgb)?$/.test(t?.format))mode=3;
+    else if(!/^(r|rg|rgba)32float$/.test(t?.format))throw Error('RenderBox cubic format');
+  }
+  render.cmd.gpu.queue.writeBuffer(uniforms,offset,new Uint32Array([mode]));
+  entries.push({binding:2,resource:sampler.cubicState??sampler.state});
+}
+
+// Byte 120 is past the live vertex and filter words in both layouts.
+function bindTransfer(render,entries,uniforms){
+  const {cmd}=render,{gpu}=cmd;
+  const [id,offset]=render.fragment.get(5)??[];
+  const table=cmd.objects.get(id);
+  if(table?.kind!=='buffer'||!Number.isSafeInteger(offset)||offset<0||offset%4||
+    offset+16384>table.size)throw Error('RenderBox transfer table');
+  const aligned=offset-offset%gpu.limits.minStorageBufferOffsetAlignment;
+  const skip=offset-aligned;
+  const buffer=render.get(id,offset,16384);
+  gpu.queue.writeBuffer(uniforms,120,new Uint32Array([skip/4]));
+  entries.push({binding:5,resource:{buffer,offset:aligned,size:skip+16384}});
+}
+
+function bindPrimitive(render,pipe,entries,copy,uniforms,sampledView){
+  const {cmd}=render,{gpu}=cmd,profile=pipe.rb;
+  const image=profile===171||profile===173;
+  const solid=profile===174||profile===186;
+  const transfer=[76546119,1083179143,1083179079,9437255].includes(pipe.rbMode);
+  // Only live AIR loads are copied. The fragment may have a different
+  // transform, opacity or clip rectangle from the vertex binding.
+  copy(render.vertex,0,0,solid?72:108);
+  copy(render.fragment,0,256,profile===186?88:solid?92:transfer?192:image?132:140);
+  if(pipe.readMask&&render.colors[1]?.t.format!=='rg32float')
+    throw Error('RenderBox primitive mask');
+  if(solid)return;
+  const t=render.textures.get(image?0:3);
+  if(t?.kind!=='texture'||t.packed||t.volume||t.slices!==1||t.samples!==1||t.aspect||
+    /[us]int$/.test(t.format)||t.handle===render.colors[pipe.slot].t.handle)
+    throw Error('RenderBox primitive texture');
+  if(!render.inputs.has(t))render.sync(t,false);
+  render.inputs.add(t);
+  entries.push({binding:image?1:6,resource:sampledView(render,t)});
+  if(image){
+    bindSampler(render,t,entries,uniforms,244);
+    if(transfer)bindTransfer(render,entries,uniforms);
+    return;
+  }
+  bindGradient(render,pipe,entries,uniforms);
+}
+
+function bindGradient(render,pipe,entries,uniforms){
+  const {cmd}=render,{gpu}=cmd;
+  const linear=pipe.rb===180;
+  entries.push({binding:4,resource:cmd.rbNoise??=gpu.createSampler({
+    addressModeU:'repeat',addressModeV:'repeat',minFilter:'linear',magFilter:'linear'})});
+  if(!linear&&![58720390,58720326,58721350,61870342].includes(pipe.rbMode))return;
+  const [id,offset]=render.fragment.get(3)??[];
+  const stops=cmd.objects.get(id);
+  // Packed half4 coefficients can start on a four-byte boundary.
+  if(stops?.kind!=='buffer'||!Number.isSafeInteger(offset)||offset<0||offset%4)
+    throw Error('RenderBox gradient buffer');
+  const aligned=offset-offset%gpu.limits.minStorageBufferOffsetAlignment;
+  const skip=offset-aligned;
+  const stride=linear?8:32;
+  const size=Math.min(32768*stride,Math.floor((stops.size-offset)/stride)*stride);
+  if(size<(linear?16:32))throw Error('RenderBox gradient range');
+  const buffer=render.get(id,offset,size);
+  gpu.queue.writeBuffer(uniforms,linear?168:248,new Uint32Array([skip/4]));
+  entries.push({binding:5,resource:{buffer,offset:aligned,size:skip+size}});
+}
+
+export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,sampledView){
+  const profile=pipe.rb;
+  if(profile>=178&&profile<=182){
+    const primitive=profile===182;
+    copy(render.vertex,0,0,primitive?108:52);
+    const ramp=profile===180&&pipe.slot===2;
+    copy(render.fragment,0,primitive?256:64,primitive?156:ramp?100:profile===180?84:112);
+    if(profile===180&&!ramp)return;
+    const t=render.textures.get(ramp?3:0);
+    if(t?.kind!=='texture'||t.packed||t.volume||t.slices!==1||t.samples!==1||t.aspect||
+      /[us]int$/.test(t.format)||t.handle===render.colors[pipe.slot].t.handle)
+      throw Error('RenderBox effect texture');
+    if(!render.inputs.has(t))render.sync(t,false);
+    render.inputs.add(t);
+    entries.push({binding:ramp?6:1,resource:sampledView(render,t)});
+    if(ramp)return bindGradient(render,pipe,entries,uniforms);
+    if(!primitive)entries.push({binding:2,resource:render.cmd.edgeSampler??=
+      render.cmd.gpu.createSampler({minFilter:'linear',magFilter:'linear'})});
+    return;
+  }
+  if(profile===185){
+    const layer=render.colors[2],t=layer?.t,primary=render.target;
+    if(!t||layer.resolve||t.format!==primary.format||t.samples!==1||t.handle===primary.handle||
+       t.width!==primary.width||t.height!==primary.height||
+       pipe.readMask&&render.colors[1]?.t.format!=='rg32float')throw Error('RenderBox spill targets');
+    copy(render.vertex,0,0,28);
+    copy(render.fragment,0,32,32);
+    return;
+  }
+  if(profile>=171&&profile<187)return bindPrimitive(render,pipe,entries,copy,uniforms,sampledView);
+  if(profile===170){
+    if(pipe.rbMode===14876700)bindTransfer(render,entries,uniforms);
+    if(pipe.readMask&&render.colors[1]?.t.format!=='rg32float')throw Error('RenderBox matrix mask');
+    copy(render.vertex,0,0,28);
+    copy(render.fragment,0,32,72);
+    return;
+  }
+  if(profile===165||profile===167){
+    copy(render.vertex,0,0,28);
+    if(profile===167&&render.colors[1]?.t.format!=='rg32float')throw Error('RenderBox resolve mask');
+    if(profile===167&&pipe.slot===2){
+      const t=render.colors[2]?.t;
+      if(t?.width!==render.target.width||t?.height!==render.target.height)throw Error('RenderBox secondary color');
+    }
+    copy(render.fragment,0,32,profile===167?44:40);
+    return;
+  }
+  if(profile===164||profile===166||profile===168){
+    if(profile===168){
+      copy(render.vertex,0,0,60);
+      bindSampler(render,render.textures.get(0),entries,uniforms,60);
+    }else{
+      copy(render.vertex,0,0,28);
+      copy(render.fragment,0,32,profile===166?160:64);
+    }
+    if(profile===164&&pipe.rbMode===31)return;
+    for(let i=0;i<(pipe.rbMode===131103?2:1);i++){
+      const t=render.textures.get(i);
+      if(t?.kind!=='texture'||t.packed||t.volume||t.slices!==1||t.samples!==1||t.aspect||
+        /[us]int$/.test(t.format)||t.handle===render.colors[pipe.slot].t.handle)
+        throw Error('RenderBox input texture '+i);
+      if(!render.inputs.has(t))render.sync(t,false);
+      render.inputs.add(t);
+      entries.push({binding:i+1,resource:sampledView(render,t)});
+    }
+    if(pipe.rbMode===131103||profile===166)entries.push({binding:3,resource:render.cmd.edgeSampler??=
+      render.cmd.gpu.createSampler({minFilter:'linear',magFilter:'linear'})});
+    return;
+  }
+  if(profile===160){
+    copy(render.vertex,0,0,28);
+    copy(render.fragment,0,28,36);
+    return;
+  }
+  if(![162,187,188].includes(profile))throw Error('RenderBox bindings');
+  copy(render.vertex,0,0,52);
+  // The number of records comes from a buffer in GPU command order,
+  // potentially after a blit. Bind the available tail and check the
+  // header in WGSL. Account for WebGPU storage offset alignment explicitly.
+  const [id,offset]=render.vertex.get(1)??[];
+  const source=render.cmd.objects.get(id);
+  if(source?.kind!=='buffer'||!Number.isSafeInteger(offset)||offset<0||offset%8)
+    throw Error('RenderBox segment buffer');
+  if(firstInstance+instances-1>Math.floor((0x7fffffff-32767)/(profile===187?32:profile===188?21:13)))throw Error('RenderBox path instance');
+  const gpu=render.cmd.gpu;
+  const aligned=offset-offset%gpu.limits.minStorageBufferOffsetAlignment;
+  const skip=offset-aligned;
+  const n=Math.floor((source.size-offset)/8)*8;
+  if(n<24||n>32*1024*1024)throw Error('RenderBox segment range');
+  const buffer=render.get(id,offset,n);
+  gpu.queue.writeBuffer(uniforms,60,new Uint32Array([skip/8]));
+  entries.push({binding:1,resource:{buffer,offset:aligned,size:skip+n}});
+}

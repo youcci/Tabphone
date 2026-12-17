@@ -1,0 +1,31 @@
+import {chromium} from 'playwright-core';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('../',import.meta.url)));
+const launcher=spawn('../outputs/Open Tabphone.command',['--serve-test'],{stdio:['ignore','pipe','inherit']});
+const lines=createInterface({input:launcher.stdout});
+const {value:url}=await lines[Symbol.asyncIterator]().next();
+assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+\/[\w-]+\/Tabphone\.html$/);
+const browser=await chromium.launch({channel:'chrome',headless:false,chromiumSandbox:true,ignoreDefaultArgs:['--enable-automation'],args:['--window-size=1280,920']});
+try {
+ const page=await browser.newPage({viewport:null});
+ await page.goto(url);
+ assert.ok(await page.evaluate(()=>crossOriginIsolated));
+ const files=['inputs/Image','inputs/rootfs.img','inputs/data.img','checkpoints/NativeDisplay.tps'];
+ await page.setInputFiles('#picker',files.map(f=>path.resolve(f)));
+ await page.waitForFunction(()=>document.querySelector('#start span').textContent==='Resume');
+ assert.equal(await page.inputValue('#cores'),'4');
+ await page.click('#metal');
+ await page.click('#start');
+ await page.waitForFunction(()=>!document.querySelector('#start').hidden,null,{timeout:150000});
+ assert.equal(await page.innerText('#status'),'Guest Metal verified');
+ assert.match(await page.innerText('#hint'),/28 command buffers and 18 QuartzCore glass shaders/);
+ assert.match(await page.innerText('#log'),/Metal: IOSurface and shared events verified/);
+ await page.bringToFront();
+ await page.screenshot({path:'vgpu/ready.png'});
+ console.log('READY',await page.title(),await page.innerText('#status'));
+ await page.waitForEvent('close',{timeout:0});
+} finally { await browser.close(); }

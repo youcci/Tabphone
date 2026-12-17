@@ -1,0 +1,101 @@
+{
+  "browser": "160.0.8195.19",
+  "guestJIT": false,
+  "base": "ebcee1de0c83e291a3ac52afeffab3c24df973413d5c3bad3254e28cd31e2c22",
+  "trial": "222066842b3b1bf0375b54730271a42cd6279a2285686b16f273238e3805f679",
+  "results": [
+    {
+      "args": [
+        "bench",
+        "1000000",
+        "2",
+        "25"
+      ],
+      "instructions": 33104671,
+      "pairs": 12,
+      "forwardPercent": 3.11,
+      "reversePercent": 3.18,
+      "combinedPercent": 3.14
+    },
+    {
+      "args": [
+        "kbench",
+        "mem",
+        "3"
+      ],
+      "instructions": 34756502,
+      "pairs": 12,
+      "forwardPercent": 4.26,
+      "reversePercent": 4.6,
+      "combinedPercent": 4.59
+    },
+    {
+      "args": [
+        "kbench",
+        "fib",
+        "29"
+      ],
+      "instructions": 15811811,
+      "pairs": 12,
+      "forwardPercent": 1.47,
+      "reversePercent": 2.13,
+      "combinedPercent": 2.13
+    },
+    {
+      "args": [
+        "kbench",
+        "fp",
+        "4"
+      ],
+      "instructions": 27323415,
+      "pairs": 12,
+      "forwardPercent": 0.55,
+      "reversePercent": 0.17,
+      "combinedPercent": 0.31
+    },
+    {
+      "args": [
+        "kbench",
+        "sha",
+        "1"
+      ],
+      "instructions": 61492688,
+      "pairs": 12,
+      "forwardPercent": 2.23,
+      "reversePercent": 2.21,
+      "combinedPercent": 2.23
+    },
+    {
+      "args": [
+        "kbench",
+        "interp",
+        "3"
+      ],
+      "instructions": 65703339,
+      "pairs": 12,
+      "forwardPercent": 4.43,
+      "reversePercent": 0.38,
+      "combinedPercent": 2.25
+    },
+    {
+      "args": [
+        "stack"
+      ],
+      "instructions": 45088843,
+      "pairs": 12,
+      "forwardPercent": 4.98,
+      "reversePercent": 4.85,
+      "combinedPercent": 4.94
+    },
+    {
+      "args": [
+        "compare"
+      ],
+      "instructions": 29360199,
+      "pairs": 12,
+      "forwardPercent": 23.12,
+      "reversePercent": 26.6,
+      "combinedPercent": 24.86
+    }
+  ]
+}

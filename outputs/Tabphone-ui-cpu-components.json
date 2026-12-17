@@ -1,0 +1,7515 @@
+{
+  "note": "User-mode time samples from all virtual CPUs, including concurrent services. Attribution uses selected executable segments. Percentages exclude idle and kernel samples.",
+  "pauses": [
+    {
+      "action": "continuous drag",
+      "afterMs": 3261,
+      "durationMs": 1311,
+      "ticks": 1018,
+      "active": 511,
+      "largestBinMs": 86,
+      "counts": {
+        "idle": {
+          "total": 507,
+          "idle": 507
+        },
+        "other": {
+          "total": 257,
+          "decoded": 162,
+          "compiled": 81,
+          "kernel": 14
+        },
+        "SpringBoard": {
+          "total": 153,
+          "decoded": 99,
+          "compiled": 48,
+          "budget": 1,
+          "kernel": 5
+        },
+        "backboardd": {
+          "total": 51,
+          "decoded": 34,
+          "compiled": 15,
+          "kernel": 2
+        },
+        "runningboardd": {
+          "total": 33,
+          "decoded": 19,
+          "compiled": 13,
+          "kernel": 1
+        },
+        "audiomxd": {
+          "total": 6,
+          "decoded": 4,
+          "compiled": 2
+        },
+        "logd": {
+          "total": 4,
+          "kernel": 1,
+          "decoded": 2,
+          "compiled": 1
+        },
+        "chronod": {
+          "total": 3,
+          "decoded": 2,
+          "compiled": 1
+        },
+        "launchd": {
+          "total": 2,
+          "decoded": 2
+        },
+        "cfprefsd": {
+          "total": 1,
+          "decoded": 1
+        },
+        "metal-link": {
+          "total": 1,
+          "kernel": 1
+        }
+      },
+      "user": 487,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "CoreFoundation",
+          "total": 76,
+          "compiled": 22,
+          "decoded": 54,
+          "home": 20,
+          "display": 5,
+          "clock": 0,
+          "icons": 0,
+          "percent": 15.61
+        },
+        {
+          "name": "other shared code",
+          "total": 70,
+          "compiled": 18,
+          "decoded": 52,
+          "home": 23,
+          "display": 4,
+          "clock": 0,
+          "icons": 0,
+          "percent": 14.37
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 59,
+          "compiled": 29,
+          "decoded": 29,
+          "home": 20,
+          "display": 7,
+          "clock": 0,
+          "icons": 0,
+          "percent": 12.11
+        },
+        {
+          "name": "Carryseed",
+          "total": 58,
+          "compiled": 25,
+          "decoded": 33,
+          "home": 8,
+          "display": 8,
+          "clock": 0,
+          "icons": 0,
+          "percent": 11.91
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 29,
+          "compiled": 18,
+          "decoded": 11,
+          "home": 16,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.95
+        },
+        {
+          "name": "UIKit",
+          "total": 24,
+          "compiled": 0,
+          "decoded": 24,
+          "home": 19,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.93
+        },
+        {
+          "name": "dispatch",
+          "total": 23,
+          "compiled": 5,
+          "decoded": 18,
+          "home": 4,
+          "display": 5,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.72
+        },
+        {
+          "name": "Foundation",
+          "total": 20,
+          "compiled": 5,
+          "decoded": 15,
+          "home": 10,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.11
+        },
+        {
+          "name": "Swift runtime",
+          "total": 20,
+          "compiled": 6,
+          "decoded": 14,
+          "home": 5,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.11
+        },
+        {
+          "name": "allocation",
+          "total": 16,
+          "compiled": 12,
+          "decoded": 4,
+          "home": 6,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.29
+        },
+        {
+          "name": "platform",
+          "total": 14,
+          "compiled": 10,
+          "decoded": 4,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.87
+        },
+        {
+          "name": "QuartzCore",
+          "total": 14,
+          "compiled": 2,
+          "decoded": 12,
+          "home": 6,
+          "display": 7,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.87
+        },
+        {
+          "name": "SwiftUI",
+          "total": 9,
+          "compiled": 0,
+          "decoded": 9,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.85
+        },
+        {
+          "name": "blocks",
+          "total": 7,
+          "compiled": 0,
+          "decoded": 7,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.44
+        },
+        {
+          "name": "C library",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.23
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 6,
+          "compiled": 2,
+          "decoded": 4,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.23
+        },
+        {
+          "name": "loader",
+          "total": 5,
+          "compiled": 2,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.03
+        },
+        {
+          "name": "pthread",
+          "total": 5,
+          "compiled": 1,
+          "decoded": 4,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.03
+        },
+        {
+          "name": "XPC",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.82
+        },
+        {
+          "name": "other",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.82
+        },
+        {
+          "name": "BaseBoard",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 1,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.82
+        },
+        {
+          "name": "IOKit",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.62
+        },
+        {
+          "name": "system calls",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.62
+        },
+        {
+          "name": "FrontBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.62
+        },
+        {
+          "name": "BackBoard",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.41
+        },
+        {
+          "name": "SpringBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.21
+        },
+        {
+          "name": "CoreText",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.21
+        },
+        {
+          "name": "ICU",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.21
+        }
+      ]
+    },
+    {
+      "action": "other to home",
+      "index": 0,
+      "afterMs": 2971,
+      "durationMs": 1827,
+      "ticks": 1427,
+      "active": 1106,
+      "largestBinMs": 117,
+      "counts": {
+        "other": {
+          "total": 566,
+          "decoded": 344,
+          "compiled": 174,
+          "kernel": 46,
+          "budget": 2
+        },
+        "idle": {
+          "total": 321,
+          "idle": 321
+        },
+        "SpringBoard": {
+          "total": 235,
+          "compiled": 86,
+          "decoded": 131,
+          "reference": 2,
+          "kernel": 15,
+          "budget": 1
+        },
+        "CollectionsPost": {
+          "total": 119,
+          "compiled": 44,
+          "decoded": 66,
+          "kernel": 7,
+          "budget": 1,
+          "reference": 1
+        },
+        "backboardd": {
+          "total": 61,
+          "decoded": 30,
+          "compiled": 20,
+          "kernel": 11
+        },
+        "runningboardd": {
+          "total": 52,
+          "decoded": 36,
+          "compiled": 13,
+          "kernel": 3
+        },
+        "chronod": {
+          "total": 32,
+          "decoded": 13,
+          "compiled": 16,
+          "kernel": 3
+        },
+        "cfprefsd": {
+          "total": 11,
+          "kernel": 3,
+          "compiled": 3,
+          "decoded": 5
+        },
+        "iconservicesage": {
+          "total": 9,
+          "decoded": 4,
+          "compiled": 5
+        },
+        "locationd": {
+          "total": 8,
+          "decoded": 5,
+          "compiled": 3
+        },
+        "logd": {
+          "total": 5,
+          "kernel": 2,
+          "decoded": 2,
+          "compiled": 1
+        },
+        "launchd": {
+          "total": 3,
+          "decoded": 1,
+          "compiled": 1,
+          "kernel": 1
+        },
+        "metal-link": {
+          "total": 2,
+          "kernel": 2
+        },
+        "audiomxd": {
+          "total": 1,
+          "decoded": 1
+        },
+        "lsd": {
+          "total": 1,
+          "decoded": 1
+        },
+        "notifyd": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 1013,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "ObjC runtime",
+          "total": 165,
+          "compiled": 105,
+          "decoded": 60,
+          "home": 43,
+          "display": 5,
+          "clock": 0,
+          "icons": 0,
+          "percent": 16.29
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 159,
+          "compiled": 57,
+          "decoded": 101,
+          "home": 43,
+          "display": 5,
+          "clock": 0,
+          "icons": 8,
+          "percent": 15.7
+        },
+        {
+          "name": "Swift runtime",
+          "total": 136,
+          "compiled": 28,
+          "decoded": 107,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.43
+        },
+        {
+          "name": "other shared code",
+          "total": 133,
+          "compiled": 26,
+          "decoded": 106,
+          "home": 32,
+          "display": 5,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.13
+        },
+        {
+          "name": "Carryseed",
+          "total": 85,
+          "compiled": 45,
+          "decoded": 39,
+          "home": 17,
+          "display": 16,
+          "clock": 0,
+          "icons": 0,
+          "percent": 8.39
+        },
+        {
+          "name": "Foundation",
+          "total": 59,
+          "compiled": 16,
+          "decoded": 43,
+          "home": 6,
+          "display": 2,
+          "clock": 0,
+          "icons": 1,
+          "percent": 5.82
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 56,
+          "compiled": 24,
+          "decoded": 31,
+          "home": 18,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.53
+        },
+        {
+          "name": "allocation",
+          "total": 50,
+          "compiled": 36,
+          "decoded": 12,
+          "home": 17,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.94
+        },
+        {
+          "name": "UIKit",
+          "total": 23,
+          "compiled": 0,
+          "decoded": 23,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.27
+        },
+        {
+          "name": "platform",
+          "total": 21,
+          "compiled": 16,
+          "decoded": 5,
+          "home": 6,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.07
+        },
+        {
+          "name": "dispatch",
+          "total": 20,
+          "compiled": 1,
+          "decoded": 19,
+          "home": 5,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.97
+        },
+        {
+          "name": "QuartzCore",
+          "total": 16,
+          "compiled": 1,
+          "decoded": 15,
+          "home": 2,
+          "display": 6,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.58
+        },
+        {
+          "name": "SwiftUI",
+          "total": 10,
+          "compiled": 0,
+          "decoded": 10,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.99
+        },
+        {
+          "name": "other",
+          "total": 9,
+          "compiled": 3,
+          "decoded": 6,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.89
+        },
+        {
+          "name": "loader",
+          "total": 8,
+          "compiled": 2,
+          "decoded": 6,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.79
+        },
+        {
+          "name": "XPC",
+          "total": 8,
+          "compiled": 0,
+          "decoded": 8,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.79
+        },
+        {
+          "name": "ICU",
+          "total": 8,
+          "compiled": 3,
+          "decoded": 5,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.79
+        },
+        {
+          "name": "C library",
+          "total": 7,
+          "compiled": 1,
+          "decoded": 6,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.69
+        },
+        {
+          "name": "FrontBoard",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 4,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.59
+        },
+        {
+          "name": "BaseBoard",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.59
+        },
+        {
+          "name": "CoreText",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.49
+        },
+        {
+          "name": "blocks",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "BoardServices",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.3
+        },
+        {
+          "name": "pthread",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 2,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.3
+        },
+        {
+          "name": "CoreUI",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.3
+        },
+        {
+          "name": "SpringBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.3
+        },
+        {
+          "name": "Metal",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.2
+        },
+        {
+          "name": "system calls",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.2
+        },
+        {
+          "name": "vImage",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.2
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.1
+        }
+      ]
+    },
+    {
+      "action": "home to clock",
+      "index": 1,
+      "afterMs": 192,
+      "durationMs": 2237,
+      "ticks": 1629,
+      "active": 845,
+      "largestBinMs": 82,
+      "counts": {
+        "idle": {
+          "total": 784,
+          "idle": 784
+        },
+        "SpringBoard": {
+          "total": 241,
+          "decoded": 153,
+          "compiled": 74,
+          "kernel": 13,
+          "budget": 1
+        },
+        "iconservicesage": {
+          "total": 196,
+          "compiled": 165,
+          "kernel": 15,
+          "decoded": 15,
+          "reference": 1
+        },
+        "MobileTimer": {
+          "total": 139,
+          "decoded": 83,
+          "kernel": 7,
+          "compiled": 48,
+          "budget": 1
+        },
+        "other": {
+          "total": 126,
+          "compiled": 34,
+          "decoded": 65,
+          "kernel": 27
+        },
+        "runningboardd": {
+          "total": 56,
+          "decoded": 36,
+          "kernel": 2,
+          "compiled": 18
+        },
+        "backboardd": {
+          "total": 45,
+          "compiled": 13,
+          "decoded": 27,
+          "kernel": 5
+        },
+        "cfprefsd": {
+          "total": 9,
+          "decoded": 7,
+          "compiled": 2
+        },
+        "launchd": {
+          "total": 7,
+          "decoded": 5,
+          "kernel": 2
+        },
+        "audiomxd": {
+          "total": 7,
+          "decoded": 4,
+          "compiled": 2,
+          "kernel": 1
+        },
+        "logd": {
+          "total": 5,
+          "decoded": 4,
+          "compiled": 1
+        },
+        "notifyd": {
+          "total": 4,
+          "kernel": 3,
+          "decoded": 1
+        },
+        "chronod": {
+          "total": 4,
+          "compiled": 1,
+          "decoded": 1,
+          "kernel": 2
+        },
+        "lsd": {
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1
+        },
+        "metal-link": {
+          "total": 2,
+          "kernel": 2
+        },
+        "CollectionsPost": {
+          "total": 1,
+          "compiled": 1
+        },
+        "locationd": {
+          "total": 1,
+          "compiled": 1
+        }
+      },
+      "user": 766,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "RenderBox",
+          "total": 133,
+          "compiled": 128,
+          "decoded": 4,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 133,
+          "percent": 17.36
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 105,
+          "compiled": 40,
+          "decoded": 65,
+          "home": 40,
+          "display": 6,
+          "clock": 21,
+          "icons": 2,
+          "percent": 13.71
+        },
+        {
+          "name": "Carryseed",
+          "total": 94,
+          "compiled": 52,
+          "decoded": 42,
+          "home": 14,
+          "display": 8,
+          "clock": 16,
+          "icons": 29,
+          "percent": 12.27
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 90,
+          "compiled": 39,
+          "decoded": 51,
+          "home": 45,
+          "display": 3,
+          "clock": 19,
+          "icons": 0,
+          "percent": 11.75
+        },
+        {
+          "name": "other shared code",
+          "total": 75,
+          "compiled": 9,
+          "decoded": 66,
+          "home": 39,
+          "display": 2,
+          "clock": 8,
+          "icons": 5,
+          "percent": 9.79
+        },
+        {
+          "name": "allocation",
+          "total": 40,
+          "compiled": 23,
+          "decoded": 16,
+          "home": 12,
+          "display": 3,
+          "clock": 9,
+          "icons": 2,
+          "percent": 5.22
+        },
+        {
+          "name": "Swift runtime",
+          "total": 39,
+          "compiled": 12,
+          "decoded": 26,
+          "home": 22,
+          "display": 0,
+          "clock": 10,
+          "icons": 0,
+          "percent": 5.09
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 36,
+          "compiled": 16,
+          "decoded": 20,
+          "home": 14,
+          "display": 1,
+          "clock": 3,
+          "icons": 1,
+          "percent": 4.7
+        },
+        {
+          "name": "Foundation",
+          "total": 24,
+          "compiled": 5,
+          "decoded": 19,
+          "home": 11,
+          "display": 2,
+          "clock": 6,
+          "icons": 0,
+          "percent": 3.13
+        },
+        {
+          "name": "loader",
+          "total": 19,
+          "compiled": 7,
+          "decoded": 12,
+          "home": 1,
+          "display": 0,
+          "clock": 11,
+          "icons": 0,
+          "percent": 2.48
+        },
+        {
+          "name": "dispatch",
+          "total": 18,
+          "compiled": 2,
+          "decoded": 16,
+          "home": 4,
+          "display": 0,
+          "clock": 4,
+          "icons": 0,
+          "percent": 2.35
+        },
+        {
+          "name": "platform",
+          "total": 16,
+          "compiled": 14,
+          "decoded": 2,
+          "home": 2,
+          "display": 4,
+          "clock": 3,
+          "icons": 0,
+          "percent": 2.09
+        },
+        {
+          "name": "UIKit",
+          "total": 16,
+          "compiled": 0,
+          "decoded": 16,
+          "home": 9,
+          "display": 0,
+          "clock": 6,
+          "icons": 0,
+          "percent": 2.09
+        },
+        {
+          "name": "QuartzCore",
+          "total": 15,
+          "compiled": 2,
+          "decoded": 13,
+          "home": 5,
+          "display": 9,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.96
+        },
+        {
+          "name": "XPC",
+          "total": 8,
+          "compiled": 1,
+          "decoded": 7,
+          "home": 1,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 1.04
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 8,
+          "compiled": 6,
+          "decoded": 2,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 6,
+          "percent": 1.04
+        },
+        {
+          "name": "SpringBoard",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.65
+        },
+        {
+          "name": "other",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.52
+        },
+        {
+          "name": "CoreUI",
+          "total": 4,
+          "compiled": 2,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 4,
+          "icons": 0,
+          "percent": 0.52
+        },
+        {
+          "name": "C library",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "BaseBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 0,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "pthread",
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.26
+        },
+        {
+          "name": "ICU",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.26
+        },
+        {
+          "name": "FrontBoard",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.26
+        },
+        {
+          "name": "CoreSVG",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 2,
+          "percent": 0.26
+        },
+        {
+          "name": "vImage",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 1,
+          "percent": 0.13
+        },
+        {
+          "name": "system calls",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.13
+        },
+        {
+          "name": "blocks",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.13
+        }
+      ]
+    },
+    {
+      "action": "clock to stopwatch",
+      "index": 2,
+      "afterMs": 0,
+      "durationMs": 549,
+      "ticks": 321,
+      "active": 110,
+      "largestBinMs": 58,
+      "counts": {
+        "idle": {
+          "total": 211,
+          "idle": 211
+        },
+        "MobileTimer": {
+          "total": 73,
+          "decoded": 42,
+          "compiled": 30,
+          "kernel": 1
+        },
+        "backboardd": {
+          "total": 17,
+          "decoded": 13,
+          "kernel": 2,
+          "compiled": 2
+        },
+        "SpringBoard": {
+          "total": 9,
+          "decoded": 7,
+          "compiled": 2
+        },
+        "launchd": {
+          "total": 4,
+          "decoded": 3,
+          "compiled": 1
+        },
+        "other": {
+          "total": 4,
+          "decoded": 3,
+          "kernel": 1
+        },
+        "logd": {
+          "total": 1,
+          "compiled": 1
+        },
+        "locationd": {
+          "total": 1,
+          "kernel": 1
+        },
+        "lsd": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 105,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "Swift runtime",
+          "total": 22,
+          "compiled": 11,
+          "decoded": 11,
+          "home": 1,
+          "display": 0,
+          "clock": 21,
+          "icons": 0,
+          "percent": 20.95
+        },
+        {
+          "name": "QuartzCore",
+          "total": 17,
+          "compiled": 3,
+          "decoded": 14,
+          "home": 1,
+          "display": 5,
+          "clock": 11,
+          "icons": 0,
+          "percent": 16.19
+        },
+        {
+          "name": "other shared code",
+          "total": 14,
+          "compiled": 2,
+          "decoded": 12,
+          "home": 0,
+          "display": 4,
+          "clock": 8,
+          "icons": 0,
+          "percent": 13.33
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 12,
+          "compiled": 5,
+          "decoded": 7,
+          "home": 1,
+          "display": 0,
+          "clock": 11,
+          "icons": 0,
+          "percent": 11.43
+        },
+        {
+          "name": "Carryseed",
+          "total": 8,
+          "compiled": 3,
+          "decoded": 5,
+          "home": 0,
+          "display": 1,
+          "clock": 3,
+          "icons": 0,
+          "percent": 7.62
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 7,
+          "compiled": 3,
+          "decoded": 4,
+          "home": 3,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 6.67
+        },
+        {
+          "name": "UIKit",
+          "total": 6,
+          "compiled": 1,
+          "decoded": 5,
+          "home": 1,
+          "display": 0,
+          "clock": 5,
+          "icons": 0,
+          "percent": 5.71
+        },
+        {
+          "name": "allocation",
+          "total": 4,
+          "compiled": 3,
+          "decoded": 1,
+          "home": 0,
+          "display": 2,
+          "clock": 2,
+          "icons": 0,
+          "percent": 3.81
+        },
+        {
+          "name": "other",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.86
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 3,
+          "compiled": 3,
+          "decoded": 0,
+          "home": 1,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 2.86
+        },
+        {
+          "name": "dispatch",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.9
+        },
+        {
+          "name": "XPC",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.95
+        },
+        {
+          "name": "SpringBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.95
+        },
+        {
+          "name": "blocks",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.95
+        },
+        {
+          "name": "BoardServices",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.95
+        },
+        {
+          "name": "pthread",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.95
+        },
+        {
+          "name": "platform",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.95
+        },
+        {
+          "name": "loader",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.95
+        }
+      ]
+    },
+    {
+      "action": "stopwatch to home",
+      "index": 3,
+      "afterMs": 257,
+      "durationMs": 396,
+      "ticks": 274,
+      "active": 89,
+      "largestBinMs": 160,
+      "counts": {
+        "idle": {
+          "total": 185,
+          "idle": 185
+        },
+        "SpringBoard": {
+          "total": 51,
+          "compiled": 12,
+          "decoded": 36,
+          "kernel": 3
+        },
+        "other": {
+          "total": 17,
+          "decoded": 11,
+          "compiled": 4,
+          "kernel": 2
+        },
+        "runningboardd": {
+          "total": 11,
+          "decoded": 7,
+          "compiled": 4
+        },
+        "MobileTimer": {
+          "total": 4,
+          "compiled": 2,
+          "decoded": 2
+        },
+        "backboardd": {
+          "total": 3,
+          "decoded": 3
+        },
+        "logd": {
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1
+        },
+        "launchd": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 84,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.1
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 11,
+          "compiled": 3,
+          "decoded": 8,
+          "home": 7,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 13.1
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 9,
+          "compiled": 5,
+          "decoded": 4,
+          "home": 5,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 10.71
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 9,
+          "compiled": 4,
+          "decoded": 5,
+          "home": 6,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 10.71
+        },
+        {
+          "name": "Swift runtime",
+          "total": 9,
+          "compiled": 0,
+          "decoded": 9,
+          "home": 8,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 10.71
+        },
+        {
+          "name": "Carryseed",
+          "total": 6,
+          "compiled": 3,
+          "decoded": 3,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 7.14
+        },
+        {
+          "name": "QuartzCore",
+          "total": 6,
+          "compiled": 1,
+          "decoded": 5,
+          "home": 4,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 7.14
+        },
+        {
+          "name": "UIKit",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 6,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 7.14
+        },
+        {
+          "name": "allocation",
+          "total": 4,
+          "compiled": 2,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.76
+        },
+        {
+          "name": "Foundation",
+          "total": 3,
+          "compiled": 3,
+          "decoded": 0,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.57
+        },
+        {
+          "name": "blocks",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.57
+        },
+        {
+          "name": "dispatch",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.38
+        },
+        {
+          "name": "pthread",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.19
+        },
+        {
+          "name": "other",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.19
+        },
+        {
+          "name": "SwiftUI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.19
+        },
+        {
+          "name": "platform",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.19
+        },
+        {
+          "name": "system calls",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.19
+        }
+      ]
+    },
+    {
+      "action": "home to stopwatch",
+      "index": 4,
+      "afterMs": 24,
+      "durationMs": 1242,
+      "ticks": 821,
+      "active": 371,
+      "largestBinMs": 81,
+      "counts": {
+        "idle": {
+          "total": 450,
+          "idle": 450
+        },
+        "SpringBoard": {
+          "total": 220,
+          "decoded": 111,
+          "compiled": 104,
+          "kernel": 5
+        },
+        "other": {
+          "total": 59,
+          "kernel": 14,
+          "compiled": 19,
+          "decoded": 26
+        },
+        "runningboardd": {
+          "total": 28,
+          "decoded": 17,
+          "compiled": 10,
+          "kernel": 1
+        },
+        "backboardd": {
+          "total": 25,
+          "decoded": 14,
+          "compiled": 10,
+          "kernel": 1
+        },
+        "locationd": {
+          "total": 20,
+          "compiled": 6,
+          "decoded": 14
+        },
+        "MobileTimer": {
+          "total": 14,
+          "compiled": 7,
+          "decoded": 7
+        },
+        "chronod": {
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1
+        },
+        "audiomxd": {
+          "total": 2,
+          "decoded": 2
+        },
+        "logd": {
+          "total": 1,
+          "compiled": 1
+        }
+      },
+      "user": 350,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 56,
+          "compiled": 18,
+          "decoded": 38,
+          "home": 43,
+          "display": 2,
+          "clock": 1,
+          "icons": 0,
+          "percent": 16
+        },
+        {
+          "name": "vImage",
+          "total": 43,
+          "compiled": 36,
+          "decoded": 7,
+          "home": 43,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 12.29
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 41,
+          "compiled": 16,
+          "decoded": 25,
+          "home": 16,
+          "display": 3,
+          "clock": 2,
+          "icons": 0,
+          "percent": 11.71
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 34,
+          "compiled": 19,
+          "decoded": 15,
+          "home": 15,
+          "display": 5,
+          "clock": 3,
+          "icons": 0,
+          "percent": 9.71
+        },
+        {
+          "name": "Carryseed",
+          "total": 22,
+          "compiled": 11,
+          "decoded": 11,
+          "home": 6,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 6.29
+        },
+        {
+          "name": "Swift runtime",
+          "total": 21,
+          "compiled": 12,
+          "decoded": 9,
+          "home": 16,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 6
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 20,
+          "compiled": 12,
+          "decoded": 8,
+          "home": 12,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 5.71
+        },
+        {
+          "name": "platform",
+          "total": 16,
+          "compiled": 15,
+          "decoded": 1,
+          "home": 12,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.57
+        },
+        {
+          "name": "UIKit",
+          "total": 14,
+          "compiled": 0,
+          "decoded": 14,
+          "home": 11,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 4
+        },
+        {
+          "name": "allocation",
+          "total": 14,
+          "compiled": 12,
+          "decoded": 2,
+          "home": 6,
+          "display": 2,
+          "clock": 1,
+          "icons": 0,
+          "percent": 4
+        },
+        {
+          "name": "Foundation",
+          "total": 11,
+          "compiled": 1,
+          "decoded": 10,
+          "home": 10,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.14
+        },
+        {
+          "name": "dispatch",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 2,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.14
+        },
+        {
+          "name": "QuartzCore",
+          "total": 10,
+          "compiled": 0,
+          "decoded": 10,
+          "home": 7,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.86
+        },
+        {
+          "name": "XPC",
+          "total": 6,
+          "compiled": 1,
+          "decoded": 5,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.71
+        },
+        {
+          "name": "BaseBoard",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 4,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.43
+        },
+        {
+          "name": "SpringBoard",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 4,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.14
+        },
+        {
+          "name": "other",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.14
+        },
+        {
+          "name": "pthread",
+          "total": 3,
+          "compiled": 3,
+          "decoded": 0,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.86
+        },
+        {
+          "name": "blocks",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.86
+        },
+        {
+          "name": "loader",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.86
+        },
+        {
+          "name": "FrontBoard",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.57
+        },
+        {
+          "name": "C library",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.57
+        },
+        {
+          "name": "ICU",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.29
+        },
+        {
+          "name": "system calls",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.29
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.29
+        },
+        {
+          "name": "SwiftUI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.29
+        },
+        {
+          "name": "BoardServices",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.29
+        }
+      ]
+    },
+    {
+      "action": "stopwatch to home",
+      "index": 5,
+      "afterMs": 1038,
+      "durationMs": 302,
+      "ticks": 238,
+      "active": 166,
+      "largestBinMs": 79,
+      "counts": {
+        "idle": {
+          "total": 72,
+          "idle": 72
+        },
+        "SpringBoard": {
+          "total": 67,
+          "compiled": 19,
+          "decoded": 47,
+          "kernel": 1
+        },
+        "other": {
+          "total": 46,
+          "decoded": 26,
+          "compiled": 17,
+          "kernel": 2,
+          "reference": 1
+        },
+        "runningboardd": {
+          "total": 28,
+          "decoded": 16,
+          "compiled": 10,
+          "kernel": 2
+        },
+        "backboardd": {
+          "total": 10,
+          "decoded": 6,
+          "compiled": 3,
+          "kernel": 1
+        },
+        "MobileTimer": {
+          "total": 8,
+          "compiled": 3,
+          "decoded": 5
+        },
+        "logd": {
+          "total": 2,
+          "decoded": 2
+        },
+        "chronod": {
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1
+        },
+        "launchd": {
+          "total": 1,
+          "kernel": 1
+        },
+        "metal-link": {
+          "total": 1,
+          "kernel": 1
+        },
+        "audiomxd": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 158,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "CoreFoundation",
+          "total": 28,
+          "compiled": 4,
+          "decoded": 24,
+          "home": 13,
+          "display": 2,
+          "clock": 1,
+          "icons": 0,
+          "percent": 17.72
+        },
+        {
+          "name": "other shared code",
+          "total": 25,
+          "compiled": 4,
+          "decoded": 20,
+          "home": 11,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 15.82
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 20,
+          "compiled": 12,
+          "decoded": 8,
+          "home": 7,
+          "display": 2,
+          "clock": 1,
+          "icons": 0,
+          "percent": 12.66
+        },
+        {
+          "name": "Swift runtime",
+          "total": 13,
+          "compiled": 8,
+          "decoded": 5,
+          "home": 10,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 8.23
+        },
+        {
+          "name": "allocation",
+          "total": 12,
+          "compiled": 9,
+          "decoded": 3,
+          "home": 3,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 7.59
+        },
+        {
+          "name": "Foundation",
+          "total": 9,
+          "compiled": 2,
+          "decoded": 7,
+          "home": 5,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 5.7
+        },
+        {
+          "name": "XPC",
+          "total": 8,
+          "compiled": 1,
+          "decoded": 7,
+          "home": 1,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 5.06
+        },
+        {
+          "name": "Carryseed",
+          "total": 8,
+          "compiled": 1,
+          "decoded": 7,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.06
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 7,
+          "compiled": 4,
+          "decoded": 3,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.43
+        },
+        {
+          "name": "platform",
+          "total": 7,
+          "compiled": 4,
+          "decoded": 3,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.43
+        },
+        {
+          "name": "QuartzCore",
+          "total": 6,
+          "compiled": 1,
+          "decoded": 5,
+          "home": 3,
+          "display": 2,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.8
+        },
+        {
+          "name": "blocks",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.9
+        },
+        {
+          "name": "loader",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.27
+        },
+        {
+          "name": "pthread",
+          "total": 2,
+          "compiled": 2,
+          "decoded": 0,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.27
+        },
+        {
+          "name": "system calls",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.63
+        },
+        {
+          "name": "dispatch",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.63
+        },
+        {
+          "name": "other",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.63
+        },
+        {
+          "name": "UIKit",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.63
+        },
+        {
+          "name": "FrontBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.63
+        },
+        {
+          "name": "IOKit",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.63
+        },
+        {
+          "name": "SwiftUI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.63
+        },
+        {
+          "name": "SpringBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.63
+        }
+      ]
+    },
+    {
+      "action": "home to stopwatch",
+      "index": 6,
+      "afterMs": 147,
+      "durationMs": 1045,
+      "ticks": 745,
+      "active": 363,
+      "largestBinMs": 72,
+      "counts": {
+        "idle": {
+          "total": 382,
+          "idle": 382
+        },
+        "SpringBoard": {
+          "total": 197,
+          "compiled": 97,
+          "decoded": 98,
+          "budget": 1,
+          "kernel": 1
+        },
+        "other": {
+          "total": 100,
+          "compiled": 38,
+          "decoded": 55,
+          "kernel": 7
+        },
+        "backboardd": {
+          "total": 21,
+          "decoded": 15,
+          "compiled": 6
+        },
+        "runningboardd": {
+          "total": 17,
+          "compiled": 6,
+          "decoded": 10,
+          "kernel": 1
+        },
+        "MobileTimer": {
+          "total": 13,
+          "compiled": 5,
+          "kernel": 1,
+          "decoded": 7
+        },
+        "chronod": {
+          "total": 5,
+          "compiled": 1,
+          "decoded": 4
+        },
+        "logd": {
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2
+        },
+        "audiomxd": {
+          "total": 3,
+          "decoded": 2,
+          "compiled": 1
+        },
+        "launchd": {
+          "total": 2,
+          "decoded": 2
+        },
+        "locationd": {
+          "total": 1,
+          "kernel": 1
+        },
+        "CollectionsPost": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 352,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 57,
+          "compiled": 14,
+          "decoded": 43,
+          "home": 40,
+          "display": 1,
+          "clock": 3,
+          "icons": 0,
+          "percent": 16.19
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 43,
+          "compiled": 25,
+          "decoded": 18,
+          "home": 21,
+          "display": 2,
+          "clock": 2,
+          "icons": 0,
+          "percent": 12.22
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 43,
+          "compiled": 17,
+          "decoded": 26,
+          "home": 15,
+          "display": 2,
+          "clock": 2,
+          "icons": 0,
+          "percent": 12.22
+        },
+        {
+          "name": "vImage",
+          "total": 31,
+          "compiled": 28,
+          "decoded": 3,
+          "home": 31,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 8.81
+        },
+        {
+          "name": "Carryseed",
+          "total": 25,
+          "compiled": 9,
+          "decoded": 16,
+          "home": 5,
+          "display": 3,
+          "clock": 1,
+          "icons": 0,
+          "percent": 7.1
+        },
+        {
+          "name": "allocation",
+          "total": 22,
+          "compiled": 15,
+          "decoded": 7,
+          "home": 10,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 6.25
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 22,
+          "compiled": 12,
+          "decoded": 10,
+          "home": 16,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 6.25
+        },
+        {
+          "name": "platform",
+          "total": 21,
+          "compiled": 17,
+          "decoded": 3,
+          "home": 15,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.97
+        },
+        {
+          "name": "UIKit",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 9,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.13
+        },
+        {
+          "name": "Swift runtime",
+          "total": 11,
+          "compiled": 4,
+          "decoded": 7,
+          "home": 6,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.13
+        },
+        {
+          "name": "QuartzCore",
+          "total": 11,
+          "compiled": 3,
+          "decoded": 8,
+          "home": 2,
+          "display": 6,
+          "clock": 2,
+          "icons": 0,
+          "percent": 3.13
+        },
+        {
+          "name": "dispatch",
+          "total": 9,
+          "compiled": 0,
+          "decoded": 9,
+          "home": 4,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.56
+        },
+        {
+          "name": "Foundation",
+          "total": 8,
+          "compiled": 1,
+          "decoded": 7,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.27
+        },
+        {
+          "name": "XPC",
+          "total": 7,
+          "compiled": 1,
+          "decoded": 6,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.99
+        },
+        {
+          "name": "pthread",
+          "total": 6,
+          "compiled": 5,
+          "decoded": 1,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.7
+        },
+        {
+          "name": "BaseBoard",
+          "total": 5,
+          "compiled": 1,
+          "decoded": 4,
+          "home": 4,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.42
+        },
+        {
+          "name": "SpringBoard",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 4,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.14
+        },
+        {
+          "name": "loader",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.14
+        },
+        {
+          "name": "other",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.85
+        },
+        {
+          "name": "C library",
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.57
+        },
+        {
+          "name": "system calls",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.57
+        },
+        {
+          "name": "blocks",
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.57
+        },
+        {
+          "name": "BoardServices",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.57
+        },
+        {
+          "name": "FrontBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.28
+        }
+      ]
+    },
+    {
+      "action": "stopwatch to home",
+      "index": 7,
+      "afterMs": 1073,
+      "durationMs": 187,
+      "ticks": 136,
+      "active": 110,
+      "largestBinMs": 57,
+      "counts": {
+        "SpringBoard": {
+          "total": 46,
+          "compiled": 22,
+          "decoded": 22,
+          "kernel": 2
+        },
+        "idle": {
+          "total": 26,
+          "idle": 26
+        },
+        "other": {
+          "total": 23,
+          "decoded": 12,
+          "kernel": 4,
+          "compiled": 7
+        },
+        "runningboardd": {
+          "total": 19,
+          "decoded": 15,
+          "compiled": 4
+        },
+        "MobileTimer": {
+          "total": 9,
+          "compiled": 5,
+          "decoded": 4
+        },
+        "backboardd": {
+          "total": 6,
+          "decoded": 4,
+          "compiled": 2
+        },
+        "audiomxd": {
+          "total": 4,
+          "decoded": 4
+        },
+        "chronod": {
+          "total": 2,
+          "decoded": 2
+        },
+        "cfprefsd": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 104,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 28,
+          "compiled": 8,
+          "decoded": 20,
+          "home": 13,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 26.92
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 23,
+          "compiled": 11,
+          "decoded": 12,
+          "home": 8,
+          "display": 2,
+          "clock": 1,
+          "icons": 0,
+          "percent": 22.12
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 8,
+          "compiled": 6,
+          "decoded": 2,
+          "home": 4,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 7.69
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 6,
+          "compiled": 3,
+          "decoded": 3,
+          "home": 2,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 5.77
+        },
+        {
+          "name": "XPC",
+          "total": 5,
+          "compiled": 3,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.81
+        },
+        {
+          "name": "Foundation",
+          "total": 5,
+          "compiled": 2,
+          "decoded": 3,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.81
+        },
+        {
+          "name": "Swift runtime",
+          "total": 4,
+          "compiled": 3,
+          "decoded": 1,
+          "home": 3,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.85
+        },
+        {
+          "name": "allocation",
+          "total": 4,
+          "compiled": 2,
+          "decoded": 2,
+          "home": 2,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.85
+        },
+        {
+          "name": "platform",
+          "total": 3,
+          "compiled": 2,
+          "decoded": 1,
+          "home": 2,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 2.88
+        },
+        {
+          "name": "QuartzCore",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.88
+        },
+        {
+          "name": "loader",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.92
+        },
+        {
+          "name": "Carryseed",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.92
+        },
+        {
+          "name": "UIKit",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.92
+        },
+        {
+          "name": "BaseBoard",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.92
+        },
+        {
+          "name": "dispatch",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.92
+        },
+        {
+          "name": "FrontBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.96
+        },
+        {
+          "name": "system calls",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.96
+        },
+        {
+          "name": "blocks",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.96
+        },
+        {
+          "name": "pthread",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.96
+        },
+        {
+          "name": "C library",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.96
+        }
+      ]
+    },
+    {
+      "action": "home to stopwatch",
+      "index": 8,
+      "afterMs": 165,
+      "durationMs": 1075,
+      "ticks": 700,
+      "active": 287,
+      "largestBinMs": 89,
+      "counts": {
+        "idle": {
+          "total": 413,
+          "idle": 413
+        },
+        "SpringBoard": {
+          "total": 197,
+          "kernel": 5,
+          "compiled": 76,
+          "decoded": 115,
+          "reference": 1
+        },
+        "other": {
+          "total": 36,
+          "compiled": 11,
+          "decoded": 22,
+          "kernel": 3
+        },
+        "backboardd": {
+          "total": 20,
+          "decoded": 13,
+          "kernel": 3,
+          "compiled": 4
+        },
+        "runningboardd": {
+          "total": 15,
+          "decoded": 10,
+          "compiled": 5
+        },
+        "MobileTimer": {
+          "total": 12,
+          "compiled": 4,
+          "decoded": 8
+        },
+        "launchd": {
+          "total": 2,
+          "compiled": 2
+        },
+        "audiomxd": {
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1
+        },
+        "logd": {
+          "total": 2,
+          "decoded": 2
+        },
+        "cfprefsd": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 276,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 60,
+          "compiled": 12,
+          "decoded": 48,
+          "home": 49,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 21.74
+        },
+        {
+          "name": "vImage",
+          "total": 34,
+          "compiled": 27,
+          "decoded": 7,
+          "home": 34,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 12.32
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 29,
+          "compiled": 5,
+          "decoded": 24,
+          "home": 18,
+          "display": 4,
+          "clock": 0,
+          "icons": 0,
+          "percent": 10.51
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 26,
+          "compiled": 15,
+          "decoded": 11,
+          "home": 15,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 9.42
+        },
+        {
+          "name": "UIKit",
+          "total": 18,
+          "compiled": 0,
+          "decoded": 18,
+          "home": 14,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 6.52
+        },
+        {
+          "name": "Swift runtime",
+          "total": 17,
+          "compiled": 7,
+          "decoded": 10,
+          "home": 14,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 6.16
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 14,
+          "compiled": 4,
+          "decoded": 10,
+          "home": 8,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.07
+        },
+        {
+          "name": "platform",
+          "total": 12,
+          "compiled": 9,
+          "decoded": 3,
+          "home": 8,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.35
+        },
+        {
+          "name": "Carryseed",
+          "total": 11,
+          "compiled": 5,
+          "decoded": 6,
+          "home": 4,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.99
+        },
+        {
+          "name": "QuartzCore",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 6,
+          "display": 4,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.99
+        },
+        {
+          "name": "allocation",
+          "total": 9,
+          "compiled": 8,
+          "decoded": 1,
+          "home": 4,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.26
+        },
+        {
+          "name": "Foundation",
+          "total": 9,
+          "compiled": 3,
+          "decoded": 6,
+          "home": 4,
+          "display": 2,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.26
+        },
+        {
+          "name": "dispatch",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 2,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.45
+        },
+        {
+          "name": "other",
+          "total": 3,
+          "compiled": 2,
+          "decoded": 1,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "SpringBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "BoardServices",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "FrontBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "pthread",
+          "total": 3,
+          "compiled": 3,
+          "decoded": 0,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "loader",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "BaseBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "C library",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "SwiftUI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.36
+        }
+      ]
+    },
+    {
+      "action": "stopwatch to home",
+      "index": 9,
+      "afterMs": 205,
+      "durationMs": 549,
+      "ticks": 362,
+      "active": 103,
+      "largestBinMs": 106,
+      "counts": {
+        "idle": {
+          "total": 259,
+          "idle": 259
+        },
+        "SpringBoard": {
+          "total": 59,
+          "decoded": 37,
+          "compiled": 20,
+          "kernel": 2
+        },
+        "other": {
+          "total": 12,
+          "decoded": 9,
+          "compiled": 1,
+          "kernel": 2
+        },
+        "backboardd": {
+          "total": 11,
+          "compiled": 5,
+          "decoded": 6
+        },
+        "runningboardd": {
+          "total": 9,
+          "decoded": 6,
+          "compiled": 3
+        },
+        "MobileTimer": {
+          "total": 6,
+          "decoded": 4,
+          "compiled": 2
+        },
+        "audiomxd": {
+          "total": 4,
+          "decoded": 2,
+          "compiled": 2
+        },
+        "chronod": {
+          "total": 1,
+          "decoded": 1
+        },
+        "launchd": {
+          "total": 1,
+          "decoded": 1
+        }
+      },
+      "user": 99,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 19,
+          "compiled": 5,
+          "decoded": 14,
+          "home": 10,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 19.19
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 17,
+          "compiled": 11,
+          "decoded": 6,
+          "home": 12,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 17.17
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 14,
+          "compiled": 3,
+          "decoded": 11,
+          "home": 6,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 14.14
+        },
+        {
+          "name": "Carryseed",
+          "total": 8,
+          "compiled": 3,
+          "decoded": 5,
+          "home": 1,
+          "display": 3,
+          "clock": 2,
+          "icons": 0,
+          "percent": 8.08
+        },
+        {
+          "name": "UIKit",
+          "total": 7,
+          "compiled": 0,
+          "decoded": 7,
+          "home": 6,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 7.07
+        },
+        {
+          "name": "Swift runtime",
+          "total": 6,
+          "compiled": 2,
+          "decoded": 4,
+          "home": 6,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 6.06
+        },
+        {
+          "name": "Foundation",
+          "total": 5,
+          "compiled": 2,
+          "decoded": 3,
+          "home": 4,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 5.05
+        },
+        {
+          "name": "allocation",
+          "total": 4,
+          "compiled": 3,
+          "decoded": 1,
+          "home": 2,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.04
+        },
+        {
+          "name": "dispatch",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.03
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 3,
+          "compiled": 2,
+          "decoded": 1,
+          "home": 2,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.03
+        },
+        {
+          "name": "QuartzCore",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 1,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.03
+        },
+        {
+          "name": "pthread",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.02
+        },
+        {
+          "name": "BaseBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.01
+        },
+        {
+          "name": "FrontBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.01
+        },
+        {
+          "name": "system calls",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.01
+        },
+        {
+          "name": "loader",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.01
+        },
+        {
+          "name": "C library",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.01
+        },
+        {
+          "name": "SwiftUI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.01
+        },
+        {
+          "name": "SpringBoard UI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.01
+        },
+        {
+          "name": "SpringBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.01
+        }
+      ]
+    },
+    {
+      "action": "other to home",
+      "index": 13,
+      "afterMs": 1239,
+      "durationMs": 664,
+      "ticks": 525,
+      "active": 412,
+      "largestBinMs": 68,
+      "counts": {
+        "other": {
+          "total": 158,
+          "compiled": 64,
+          "decoded": 79,
+          "kernel": 13,
+          "reference": 1,
+          "budget": 1
+        },
+        "idle": {
+          "total": 113,
+          "idle": 113
+        },
+        "SpringBoard": {
+          "total": 112,
+          "decoded": 74,
+          "compiled": 35,
+          "reference": 1,
+          "kernel": 2
+        },
+        "Preferences": {
+          "total": 66,
+          "decoded": 42,
+          "compiled": 21,
+          "kernel": 3
+        },
+        "runningboardd": {
+          "total": 30,
+          "compiled": 13,
+          "kernel": 2,
+          "decoded": 15
+        },
+        "backboardd": {
+          "total": 17,
+          "decoded": 13,
+          "compiled": 3,
+          "kernel": 1
+        },
+        "launchd": {
+          "total": 8,
+          "decoded": 2,
+          "compiled": 6
+        },
+        "logd": {
+          "total": 7,
+          "decoded": 6,
+          "compiled": 1
+        },
+        "audiomxd": {
+          "total": 5,
+          "compiled": 1,
+          "decoded": 4
+        },
+        "chronod": {
+          "total": 5,
+          "kernel": 1,
+          "compiled": 3,
+          "decoded": 1
+        },
+        "cfprefsd": {
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2
+        },
+        "metal-link": {
+          "total": 1,
+          "kernel": 1
+        }
+      },
+      "user": 389,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 58,
+          "compiled": 11,
+          "decoded": 47,
+          "home": 18,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 14.91
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 55,
+          "compiled": 20,
+          "decoded": 35,
+          "home": 9,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 14.14
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 53,
+          "compiled": 34,
+          "decoded": 19,
+          "home": 18,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.62
+        },
+        {
+          "name": "Swift runtime",
+          "total": 43,
+          "compiled": 18,
+          "decoded": 24,
+          "home": 12,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 11.05
+        },
+        {
+          "name": "Carryseed",
+          "total": 31,
+          "compiled": 16,
+          "decoded": 15,
+          "home": 8,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 7.97
+        },
+        {
+          "name": "Foundation",
+          "total": 22,
+          "compiled": 4,
+          "decoded": 18,
+          "home": 12,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.66
+        },
+        {
+          "name": "allocation",
+          "total": 21,
+          "compiled": 13,
+          "decoded": 7,
+          "home": 7,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.4
+        },
+        {
+          "name": "platform",
+          "total": 21,
+          "compiled": 16,
+          "decoded": 5,
+          "home": 7,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.4
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 19,
+          "compiled": 7,
+          "decoded": 11,
+          "home": 6,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.88
+        },
+        {
+          "name": "SwiftUI",
+          "total": 15,
+          "compiled": 2,
+          "decoded": 13,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.86
+        },
+        {
+          "name": "dispatch",
+          "total": 9,
+          "compiled": 3,
+          "decoded": 6,
+          "home": 2,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.31
+        },
+        {
+          "name": "UIKit",
+          "total": 9,
+          "compiled": 1,
+          "decoded": 8,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.31
+        },
+        {
+          "name": "QuartzCore",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 3,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.54
+        },
+        {
+          "name": "XPC",
+          "total": 5,
+          "compiled": 1,
+          "decoded": 4,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.29
+        },
+        {
+          "name": "BaseBoard",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.03
+        },
+        {
+          "name": "loader",
+          "total": 4,
+          "compiled": 2,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.03
+        },
+        {
+          "name": "C library",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.77
+        },
+        {
+          "name": "SpringBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.77
+        },
+        {
+          "name": "FrontBoard",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.51
+        },
+        {
+          "name": "other",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.51
+        },
+        {
+          "name": "pthread",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.51
+        },
+        {
+          "name": "ICU",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.26
+        },
+        {
+          "name": "Swift concurrency",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.26
+        }
+      ]
+    },
+    {
+      "action": "home to stopwatch",
+      "index": 14,
+      "afterMs": 607,
+      "durationMs": 1347,
+      "ticks": 1092,
+      "active": 882,
+      "largestBinMs": 92,
+      "counts": {
+        "SpringBoard": {
+          "total": 327,
+          "decoded": 150,
+          "compiled": 162,
+          "kernel": 14,
+          "budget": 1
+        },
+        "other": {
+          "total": 325,
+          "compiled": 129,
+          "decoded": 158,
+          "kernel": 37,
+          "budget": 1
+        },
+        "idle": {
+          "total": 210,
+          "idle": 210
+        },
+        "Preferences": {
+          "total": 62,
+          "decoded": 38,
+          "compiled": 20,
+          "kernel": 4
+        },
+        "runningboardd": {
+          "total": 60,
+          "decoded": 31,
+          "compiled": 29
+        },
+        "MobileTimer": {
+          "total": 44,
+          "decoded": 27,
+          "compiled": 16,
+          "kernel": 1
+        },
+        "backboardd": {
+          "total": 36,
+          "decoded": 25,
+          "compiled": 10,
+          "kernel": 1
+        },
+        "launchd": {
+          "total": 9,
+          "compiled": 4,
+          "decoded": 5
+        },
+        "logd": {
+          "total": 7,
+          "kernel": 1,
+          "decoded": 5,
+          "compiled": 1
+        },
+        "audiomxd": {
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2
+        },
+        "notifyd": {
+          "total": 3,
+          "compiled": 2,
+          "decoded": 1
+        },
+        "chronod": {
+          "total": 3,
+          "decoded": 3
+        },
+        "cfprefsd": {
+          "total": 2,
+          "compiled": 2
+        },
+        "metal-link": {
+          "total": 1,
+          "kernel": 1
+        }
+      },
+      "user": 823,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 165,
+          "compiled": 46,
+          "decoded": 118,
+          "home": 95,
+          "display": 3,
+          "clock": 4,
+          "icons": 0,
+          "percent": 20.05
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 103,
+          "compiled": 43,
+          "decoded": 60,
+          "home": 17,
+          "display": 5,
+          "clock": 4,
+          "icons": 0,
+          "percent": 12.52
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 101,
+          "compiled": 69,
+          "decoded": 32,
+          "home": 23,
+          "display": 1,
+          "clock": 7,
+          "icons": 0,
+          "percent": 12.27
+        },
+        {
+          "name": "vImage",
+          "total": 77,
+          "compiled": 74,
+          "decoded": 3,
+          "home": 77,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 9.36
+        },
+        {
+          "name": "Carryseed",
+          "total": 52,
+          "compiled": 24,
+          "decoded": 28,
+          "home": 8,
+          "display": 7,
+          "clock": 4,
+          "icons": 0,
+          "percent": 6.32
+        },
+        {
+          "name": "allocation",
+          "total": 45,
+          "compiled": 28,
+          "decoded": 17,
+          "home": 11,
+          "display": 3,
+          "clock": 7,
+          "icons": 0,
+          "percent": 5.47
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 41,
+          "compiled": 23,
+          "decoded": 18,
+          "home": 13,
+          "display": 3,
+          "clock": 2,
+          "icons": 0,
+          "percent": 4.98
+        },
+        {
+          "name": "Swift runtime",
+          "total": 41,
+          "compiled": 19,
+          "decoded": 22,
+          "home": 15,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 4.98
+        },
+        {
+          "name": "Foundation",
+          "total": 37,
+          "compiled": 5,
+          "decoded": 32,
+          "home": 12,
+          "display": 1,
+          "clock": 2,
+          "icons": 0,
+          "percent": 4.5
+        },
+        {
+          "name": "platform",
+          "total": 34,
+          "compiled": 23,
+          "decoded": 11,
+          "home": 10,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.13
+        },
+        {
+          "name": "dispatch",
+          "total": 26,
+          "compiled": 5,
+          "decoded": 21,
+          "home": 5,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 3.16
+        },
+        {
+          "name": "UIKit",
+          "total": 22,
+          "compiled": 1,
+          "decoded": 21,
+          "home": 12,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 2.67
+        },
+        {
+          "name": "loader",
+          "total": 12,
+          "compiled": 5,
+          "decoded": 7,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.46
+        },
+        {
+          "name": "QuartzCore",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 3,
+          "display": 6,
+          "clock": 2,
+          "icons": 0,
+          "percent": 1.34
+        },
+        {
+          "name": "C library",
+          "total": 9,
+          "compiled": 1,
+          "decoded": 7,
+          "home": 1,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "other",
+          "total": 8,
+          "compiled": 2,
+          "decoded": 6,
+          "home": 0,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.97
+        },
+        {
+          "name": "XPC",
+          "total": 8,
+          "compiled": 1,
+          "decoded": 7,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.97
+        },
+        {
+          "name": "blocks",
+          "total": 7,
+          "compiled": 3,
+          "decoded": 4,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.85
+        },
+        {
+          "name": "pthread",
+          "total": 5,
+          "compiled": 2,
+          "decoded": 3,
+          "home": 2,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.61
+        },
+        {
+          "name": "SwiftUI",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.49
+        },
+        {
+          "name": "Swift concurrency",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "BaseBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "ICU",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.24
+        },
+        {
+          "name": "FrontBoard",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.24
+        },
+        {
+          "name": "SpringBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.12
+        },
+        {
+          "name": "system calls",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.12
+        }
+      ]
+    },
+    {
+      "action": "stopwatch to home",
+      "index": 15,
+      "afterMs": 833,
+      "durationMs": 300,
+      "ticks": 222,
+      "active": 100,
+      "largestBinMs": 83,
+      "counts": {
+        "idle": {
+          "total": 122,
+          "idle": 122
+        },
+        "SpringBoard": {
+          "total": 35,
+          "decoded": 24,
+          "compiled": 10,
+          "kernel": 1
+        },
+        "Preferences": {
+          "total": 25,
+          "compiled": 9,
+          "decoded": 15,
+          "kernel": 1
+        },
+        "other": {
+          "total": 16,
+          "decoded": 11,
+          "compiled": 5
+        },
+        "backboardd": {
+          "total": 9,
+          "decoded": 6,
+          "kernel": 2,
+          "compiled": 1
+        },
+        "MobileTimer": {
+          "total": 9,
+          "decoded": 4,
+          "compiled": 4,
+          "kernel": 1
+        },
+        "runningboardd": {
+          "total": 4,
+          "compiled": 3,
+          "decoded": 1
+        },
+        "metal-link": {
+          "total": 2,
+          "kernel": 2
+        }
+      },
+      "user": 93,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "CoreFoundation",
+          "total": 18,
+          "compiled": 5,
+          "decoded": 13,
+          "home": 3,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 19.35
+        },
+        {
+          "name": "other shared code",
+          "total": 13,
+          "compiled": 1,
+          "decoded": 12,
+          "home": 6,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.98
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 10,
+          "compiled": 7,
+          "decoded": 3,
+          "home": 7,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 10.75
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 10,
+          "compiled": 8,
+          "decoded": 2,
+          "home": 4,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 10.75
+        },
+        {
+          "name": "Carryseed",
+          "total": 8,
+          "compiled": 2,
+          "decoded": 6,
+          "home": 3,
+          "display": 3,
+          "clock": 1,
+          "icons": 0,
+          "percent": 8.6
+        },
+        {
+          "name": "allocation",
+          "total": 7,
+          "compiled": 5,
+          "decoded": 2,
+          "home": 2,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 7.53
+        },
+        {
+          "name": "Foundation",
+          "total": 6,
+          "compiled": 1,
+          "decoded": 5,
+          "home": 1,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 6.45
+        },
+        {
+          "name": "QuartzCore",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 3,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.38
+        },
+        {
+          "name": "dispatch",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.3
+        },
+        {
+          "name": "Swift runtime",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.3
+        },
+        {
+          "name": "platform",
+          "total": 2,
+          "compiled": 1,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 2.15
+        },
+        {
+          "name": "UIKit",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 2.15
+        },
+        {
+          "name": "blocks",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.08
+        },
+        {
+          "name": "other",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.08
+        },
+        {
+          "name": "BaseBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.08
+        },
+        {
+          "name": "ICU",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.08
+        }
+      ]
+    },
+    {
+      "action": "other to home",
+      "index": 17,
+      "afterMs": 1081,
+      "durationMs": 265,
+      "ticks": 244,
+      "active": 180,
+      "largestBinMs": 60,
+      "counts": {
+        "SpringBoard": {
+          "total": 71,
+          "compiled": 20,
+          "decoded": 48,
+          "kernel": 3
+        },
+        "idle": {
+          "total": 64,
+          "idle": 64
+        },
+        "other": {
+          "total": 42,
+          "decoded": 24,
+          "kernel": 4,
+          "compiled": 14
+        },
+        "Preferences": {
+          "total": 24,
+          "compiled": 8,
+          "decoded": 15,
+          "kernel": 1
+        },
+        "runningboardd": {
+          "total": 21,
+          "decoded": 12,
+          "kernel": 3,
+          "compiled": 6
+        },
+        "backboardd": {
+          "total": 15,
+          "decoded": 8,
+          "compiled": 6,
+          "kernel": 1
+        },
+        "audiomxd": {
+          "total": 3,
+          "kernel": 1,
+          "compiled": 2
+        },
+        "launchd": {
+          "total": 1,
+          "decoded": 1
+        },
+        "logd": {
+          "total": 1,
+          "decoded": 1
+        },
+        "metal-link": {
+          "total": 1,
+          "kernel": 1
+        },
+        "chronod": {
+          "total": 1,
+          "kernel": 1
+        }
+      },
+      "user": 165,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 28,
+          "compiled": 8,
+          "decoded": 20,
+          "home": 10,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 16.97
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 23,
+          "compiled": 12,
+          "decoded": 11,
+          "home": 11,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.94
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 17,
+          "compiled": 3,
+          "decoded": 14,
+          "home": 7,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 10.3
+        },
+        {
+          "name": "Carryseed",
+          "total": 16,
+          "compiled": 8,
+          "decoded": 8,
+          "home": 6,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 9.7
+        },
+        {
+          "name": "Swift runtime",
+          "total": 16,
+          "compiled": 4,
+          "decoded": 12,
+          "home": 10,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 9.7
+        },
+        {
+          "name": "dispatch",
+          "total": 13,
+          "compiled": 3,
+          "decoded": 10,
+          "home": 3,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 7.88
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 10,
+          "compiled": 4,
+          "decoded": 6,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 6.06
+        },
+        {
+          "name": "allocation",
+          "total": 7,
+          "compiled": 4,
+          "decoded": 3,
+          "home": 3,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.24
+        },
+        {
+          "name": "Foundation",
+          "total": 7,
+          "compiled": 1,
+          "decoded": 6,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.24
+        },
+        {
+          "name": "QuartzCore",
+          "total": 4,
+          "compiled": 3,
+          "decoded": 1,
+          "home": 1,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.42
+        },
+        {
+          "name": "XPC",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.42
+        },
+        {
+          "name": "loader",
+          "total": 4,
+          "compiled": 1,
+          "decoded": 3,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.42
+        },
+        {
+          "name": "platform",
+          "total": 4,
+          "compiled": 4,
+          "decoded": 0,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.42
+        },
+        {
+          "name": "UIKit",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.42
+        },
+        {
+          "name": "other",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.21
+        },
+        {
+          "name": "SwiftUI",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.21
+        },
+        {
+          "name": "SpringBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.61
+        },
+        {
+          "name": "blocks",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.61
+        },
+        {
+          "name": "pthread",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.61
+        },
+        {
+          "name": "Metal",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.61
+        }
+      ]
+    }
+  ],
+  "groups": {
+    "boot": {
+      "user": 59266,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "CoreFoundation",
+          "total": 10747,
+          "compiled": 5407,
+          "decoded": 5287,
+          "home": 1930,
+          "display": 111,
+          "clock": 0,
+          "icons": 76,
+          "percent": 18.13
+        },
+        {
+          "name": "other shared code",
+          "total": 10542,
+          "compiled": 3481,
+          "decoded": 7033,
+          "home": 1184,
+          "display": 69,
+          "clock": 0,
+          "icons": 39,
+          "percent": 17.79
+        },
+        {
+          "name": "Carryseed",
+          "total": 6498,
+          "compiled": 3655,
+          "decoded": 2798,
+          "home": 714,
+          "display": 101,
+          "clock": 0,
+          "icons": 1073,
+          "percent": 10.96
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 5781,
+          "compiled": 3195,
+          "decoded": 2559,
+          "home": 1200,
+          "display": 82,
+          "clock": 0,
+          "icons": 24,
+          "percent": 9.75
+        },
+        {
+          "name": "Swift runtime",
+          "total": 4237,
+          "compiled": 1383,
+          "decoded": 2842,
+          "home": 348,
+          "display": 45,
+          "clock": 0,
+          "icons": 11,
+          "percent": 7.15
+        },
+        {
+          "name": "allocation",
+          "total": 3908,
+          "compiled": 2659,
+          "decoded": 1179,
+          "home": 501,
+          "display": 36,
+          "clock": 0,
+          "icons": 30,
+          "percent": 6.59
+        },
+        {
+          "name": "Foundation",
+          "total": 2347,
+          "compiled": 436,
+          "decoded": 1906,
+          "home": 470,
+          "display": 12,
+          "clock": 0,
+          "icons": 12,
+          "percent": 3.96
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 2228,
+          "compiled": 1463,
+          "decoded": 758,
+          "home": 497,
+          "display": 21,
+          "clock": 0,
+          "icons": 8,
+          "percent": 3.76
+        },
+        {
+          "name": "platform",
+          "total": 1899,
+          "compiled": 1336,
+          "decoded": 561,
+          "home": 210,
+          "display": 31,
+          "clock": 0,
+          "icons": 8,
+          "percent": 3.2
+        },
+        {
+          "name": "loader",
+          "total": 1677,
+          "compiled": 887,
+          "decoded": 785,
+          "home": 100,
+          "display": 44,
+          "clock": 0,
+          "icons": 13,
+          "percent": 2.83
+        },
+        {
+          "name": "RenderBox",
+          "total": 1495,
+          "compiled": 1436,
+          "decoded": 54,
+          "home": 118,
+          "display": 0,
+          "clock": 0,
+          "icons": 1375,
+          "percent": 2.52
+        },
+        {
+          "name": "dispatch",
+          "total": 1231,
+          "compiled": 193,
+          "decoded": 1035,
+          "home": 139,
+          "display": 17,
+          "clock": 0,
+          "icons": 11,
+          "percent": 2.08
+        },
+        {
+          "name": "XPC",
+          "total": 1123,
+          "compiled": 318,
+          "decoded": 802,
+          "home": 90,
+          "display": 12,
+          "clock": 0,
+          "icons": 2,
+          "percent": 1.89
+        },
+        {
+          "name": "ICU",
+          "total": 1122,
+          "compiled": 407,
+          "decoded": 706,
+          "home": 120,
+          "display": 0,
+          "clock": 0,
+          "icons": 1,
+          "percent": 1.89
+        },
+        {
+          "name": "other",
+          "total": 850,
+          "compiled": 174,
+          "decoded": 674,
+          "home": 40,
+          "display": 15,
+          "clock": 0,
+          "icons": 6,
+          "percent": 1.43
+        },
+        {
+          "name": "C library",
+          "total": 671,
+          "compiled": 224,
+          "decoded": 445,
+          "home": 67,
+          "display": 8,
+          "clock": 0,
+          "icons": 2,
+          "percent": 1.13
+        },
+        {
+          "name": "SwiftUI",
+          "total": 361,
+          "compiled": 19,
+          "decoded": 341,
+          "home": 23,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.61
+        },
+        {
+          "name": "pthread",
+          "total": 329,
+          "compiled": 177,
+          "decoded": 152,
+          "home": 36,
+          "display": 8,
+          "clock": 0,
+          "icons": 5,
+          "percent": 0.56
+        },
+        {
+          "name": "blocks",
+          "total": 299,
+          "compiled": 100,
+          "decoded": 198,
+          "home": 59,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.5
+        },
+        {
+          "name": "vImage",
+          "total": 284,
+          "compiled": 123,
+          "decoded": 158,
+          "home": 12,
+          "display": 2,
+          "clock": 0,
+          "icons": 36,
+          "percent": 0.48
+        },
+        {
+          "name": "UIKit",
+          "total": 240,
+          "compiled": 1,
+          "decoded": 239,
+          "home": 216,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.4
+        },
+        {
+          "name": "QuartzCore",
+          "total": 229,
+          "compiled": 38,
+          "decoded": 190,
+          "home": 78,
+          "display": 121,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 219,
+          "compiled": 95,
+          "decoded": 124,
+          "home": 94,
+          "display": 0,
+          "clock": 0,
+          "icons": 105,
+          "percent": 0.37
+        },
+        {
+          "name": "system calls",
+          "total": 213,
+          "compiled": 13,
+          "decoded": 200,
+          "home": 17,
+          "display": 4,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "BaseBoard",
+          "total": 194,
+          "compiled": 68,
+          "decoded": 126,
+          "home": 41,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.33
+        },
+        {
+          "name": "CoreImage",
+          "total": 151,
+          "compiled": 102,
+          "decoded": 47,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 151,
+          "percent": 0.25
+        },
+        {
+          "name": "CoreText",
+          "total": 71,
+          "compiled": 2,
+          "decoded": 69,
+          "home": 33,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.12
+        },
+        {
+          "name": "C++ library",
+          "total": 66,
+          "compiled": 14,
+          "decoded": 52,
+          "home": 9,
+          "display": 0,
+          "clock": 0,
+          "icons": 2,
+          "percent": 0.11
+        },
+        {
+          "name": "SpringBoard",
+          "total": 60,
+          "compiled": 0,
+          "decoded": 60,
+          "home": 60,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.1
+        },
+        {
+          "name": "FrontBoard",
+          "total": 35,
+          "compiled": 0,
+          "decoded": 35,
+          "home": 29,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.06
+        },
+        {
+          "name": "CoreUI",
+          "total": 28,
+          "compiled": 2,
+          "decoded": 26,
+          "home": 25,
+          "display": 0,
+          "clock": 0,
+          "icons": 2,
+          "percent": 0.05
+        },
+        {
+          "name": "ImageIO",
+          "total": 27,
+          "compiled": 7,
+          "decoded": 20,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.05
+        },
+        {
+          "name": "Swift concurrency",
+          "total": 21,
+          "compiled": 0,
+          "decoded": 21,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.04
+        },
+        {
+          "name": "BoardServices",
+          "total": 20,
+          "compiled": 0,
+          "decoded": 20,
+          "home": 8,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.03
+        },
+        {
+          "name": "IOKit",
+          "total": 14,
+          "compiled": 0,
+          "decoded": 14,
+          "home": 0,
+          "display": 4,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.02
+        },
+        {
+          "name": "CoreSVG",
+          "total": 9,
+          "compiled": 0,
+          "decoded": 9,
+          "home": 7,
+          "display": 0,
+          "clock": 0,
+          "icons": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "IOSurface",
+          "total": 8,
+          "compiled": 0,
+          "decoded": 8,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.01
+        },
+        {
+          "name": "Metal",
+          "total": 8,
+          "compiled": 0,
+          "decoded": 8,
+          "home": 0,
+          "display": 6,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.01
+        },
+        {
+          "name": "vDSP",
+          "total": 7,
+          "compiled": 2,
+          "decoded": 5,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.01
+        },
+        {
+          "name": "IconServices",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 4,
+          "display": 0,
+          "clock": 0,
+          "icons": 1,
+          "percent": 0.01
+        },
+        {
+          "name": "Swift dispatch",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.01
+        },
+        {
+          "name": "BackBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.01
+        },
+        {
+          "name": "AppSupport",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0
+        },
+        {
+          "name": "CoreMaterial",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0
+        },
+        {
+          "name": "SpringBoard UI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0
+        }
+      ]
+    },
+    "drag": {
+      "user": 2678,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "CoreFoundation",
+          "total": 382,
+          "compiled": 106,
+          "decoded": 276,
+          "home": 165,
+          "display": 30,
+          "clock": 2,
+          "icons": 0,
+          "percent": 14.26
+        },
+        {
+          "name": "other shared code",
+          "total": 373,
+          "compiled": 118,
+          "decoded": 255,
+          "home": 146,
+          "display": 30,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.93
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 283,
+          "compiled": 170,
+          "decoded": 112,
+          "home": 134,
+          "display": 32,
+          "clock": 0,
+          "icons": 0,
+          "percent": 10.57
+        },
+        {
+          "name": "Carryseed",
+          "total": 245,
+          "compiled": 103,
+          "decoded": 140,
+          "home": 41,
+          "display": 77,
+          "clock": 0,
+          "icons": 1,
+          "percent": 9.15
+        },
+        {
+          "name": "QuartzCore",
+          "total": 163,
+          "compiled": 34,
+          "decoded": 128,
+          "home": 34,
+          "display": 118,
+          "clock": 0,
+          "icons": 0,
+          "percent": 6.09
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 157,
+          "compiled": 86,
+          "decoded": 71,
+          "home": 86,
+          "display": 14,
+          "clock": 1,
+          "icons": 0,
+          "percent": 5.86
+        },
+        {
+          "name": "UIKit",
+          "total": 130,
+          "compiled": 3,
+          "decoded": 127,
+          "home": 97,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.85
+        },
+        {
+          "name": "Swift runtime",
+          "total": 125,
+          "compiled": 48,
+          "decoded": 77,
+          "home": 30,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.67
+        },
+        {
+          "name": "allocation",
+          "total": 112,
+          "compiled": 75,
+          "decoded": 35,
+          "home": 43,
+          "display": 18,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.18
+        },
+        {
+          "name": "Foundation",
+          "total": 92,
+          "compiled": 31,
+          "decoded": 61,
+          "home": 45,
+          "display": 8,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.44
+        },
+        {
+          "name": "dispatch",
+          "total": 91,
+          "compiled": 14,
+          "decoded": 77,
+          "home": 17,
+          "display": 22,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.4
+        },
+        {
+          "name": "SwiftUI",
+          "total": 72,
+          "compiled": 5,
+          "decoded": 67,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.69
+        },
+        {
+          "name": "vImage",
+          "total": 69,
+          "compiled": 66,
+          "decoded": 2,
+          "home": 69,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.58
+        },
+        {
+          "name": "platform",
+          "total": 63,
+          "compiled": 51,
+          "decoded": 12,
+          "home": 13,
+          "display": 19,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.35
+        },
+        {
+          "name": "loader",
+          "total": 37,
+          "compiled": 18,
+          "decoded": 19,
+          "home": 7,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.38
+        },
+        {
+          "name": "XPC",
+          "total": 34,
+          "compiled": 2,
+          "decoded": 32,
+          "home": 7,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.27
+        },
+        {
+          "name": "BaseBoard",
+          "total": 31,
+          "compiled": 1,
+          "decoded": 30,
+          "home": 15,
+          "display": 7,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.16
+        },
+        {
+          "name": "SpringBoard",
+          "total": 30,
+          "compiled": 0,
+          "decoded": 30,
+          "home": 30,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.12
+        },
+        {
+          "name": "blocks",
+          "total": 30,
+          "compiled": 8,
+          "decoded": 22,
+          "home": 12,
+          "display": 7,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.12
+        },
+        {
+          "name": "other",
+          "total": 29,
+          "compiled": 4,
+          "decoded": 25,
+          "home": 2,
+          "display": 18,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.08
+        },
+        {
+          "name": "C library",
+          "total": 23,
+          "compiled": 1,
+          "decoded": 22,
+          "home": 11,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.86
+        },
+        {
+          "name": "FrontBoard",
+          "total": 23,
+          "compiled": 0,
+          "decoded": 23,
+          "home": 18,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.86
+        },
+        {
+          "name": "pthread",
+          "total": 21,
+          "compiled": 10,
+          "decoded": 11,
+          "home": 9,
+          "display": 5,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.78
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 13,
+          "compiled": 2,
+          "decoded": 11,
+          "home": 4,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.49
+        },
+        {
+          "name": "system calls",
+          "total": 12,
+          "compiled": 3,
+          "decoded": 9,
+          "home": 4,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.45
+        },
+        {
+          "name": "IOKit",
+          "total": 11,
+          "compiled": 1,
+          "decoded": 10,
+          "home": 1,
+          "display": 9,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.41
+        },
+        {
+          "name": "ImageIO",
+          "total": 8,
+          "compiled": 3,
+          "decoded": 5,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.3
+        },
+        {
+          "name": "CoreText",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.22
+        },
+        {
+          "name": "BackBoard",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 1,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.19
+        },
+        {
+          "name": "ICU",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.15
+        },
+        {
+          "name": "CoreUI",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.07
+        },
+        {
+          "name": "BoardServices",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.04
+        },
+        {
+          "name": "Swift concurrency",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.04
+        }
+      ]
+    },
+    "other to home": {
+      "user": 4112,
+      "intervals": 3,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 703,
+          "compiled": 220,
+          "decoded": 477,
+          "home": 143,
+          "display": 25,
+          "clock": 0,
+          "icons": 2,
+          "percent": 17.1
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 558,
+          "compiled": 227,
+          "decoded": 330,
+          "home": 141,
+          "display": 17,
+          "clock": 0,
+          "icons": 9,
+          "percent": 13.57
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 542,
+          "compiled": 328,
+          "decoded": 212,
+          "home": 172,
+          "display": 29,
+          "clock": 0,
+          "icons": 0,
+          "percent": 13.18
+        },
+        {
+          "name": "Carryseed",
+          "total": 334,
+          "compiled": 164,
+          "decoded": 168,
+          "home": 58,
+          "display": 64,
+          "clock": 0,
+          "icons": 16,
+          "percent": 8.12
+        },
+        {
+          "name": "Swift runtime",
+          "total": 306,
+          "compiled": 86,
+          "decoded": 217,
+          "home": 79,
+          "display": 0,
+          "clock": 0,
+          "icons": 1,
+          "percent": 7.44
+        },
+        {
+          "name": "vImage",
+          "total": 207,
+          "compiled": 188,
+          "decoded": 19,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 5.03
+        },
+        {
+          "name": "allocation",
+          "total": 204,
+          "compiled": 124,
+          "decoded": 77,
+          "home": 58,
+          "display": 21,
+          "clock": 0,
+          "icons": 1,
+          "percent": 4.96
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 202,
+          "compiled": 107,
+          "decoded": 93,
+          "home": 80,
+          "display": 5,
+          "clock": 0,
+          "icons": 0,
+          "percent": 4.91
+        },
+        {
+          "name": "Foundation",
+          "total": 169,
+          "compiled": 39,
+          "decoded": 128,
+          "home": 55,
+          "display": 5,
+          "clock": 0,
+          "icons": 3,
+          "percent": 4.11
+        },
+        {
+          "name": "QuartzCore",
+          "total": 157,
+          "compiled": 17,
+          "decoded": 139,
+          "home": 28,
+          "display": 114,
+          "clock": 0,
+          "icons": 0,
+          "percent": 3.82
+        },
+        {
+          "name": "platform",
+          "total": 150,
+          "compiled": 121,
+          "decoded": 29,
+          "home": 28,
+          "display": 32,
+          "clock": 0,
+          "icons": 1,
+          "percent": 3.65
+        },
+        {
+          "name": "UIKit",
+          "total": 103,
+          "compiled": 5,
+          "decoded": 97,
+          "home": 62,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.5
+        },
+        {
+          "name": "dispatch",
+          "total": 93,
+          "compiled": 13,
+          "decoded": 80,
+          "home": 17,
+          "display": 17,
+          "clock": 0,
+          "icons": 0,
+          "percent": 2.26
+        },
+        {
+          "name": "loader",
+          "total": 66,
+          "compiled": 24,
+          "decoded": 42,
+          "home": 13,
+          "display": 3,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.61
+        },
+        {
+          "name": "XPC",
+          "total": 63,
+          "compiled": 10,
+          "decoded": 53,
+          "home": 8,
+          "display": 5,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.53
+        },
+        {
+          "name": "other",
+          "total": 45,
+          "compiled": 9,
+          "decoded": 36,
+          "home": 3,
+          "display": 21,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.09
+        },
+        {
+          "name": "SwiftUI",
+          "total": 39,
+          "compiled": 2,
+          "decoded": 37,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.95
+        },
+        {
+          "name": "C library",
+          "total": 24,
+          "compiled": 6,
+          "decoded": 18,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.58
+        },
+        {
+          "name": "pthread",
+          "total": 20,
+          "compiled": 11,
+          "decoded": 9,
+          "home": 8,
+          "display": 7,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.49
+        },
+        {
+          "name": "SpringBoard",
+          "total": 20,
+          "compiled": 1,
+          "decoded": 19,
+          "home": 20,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.49
+        },
+        {
+          "name": "BaseBoard",
+          "total": 19,
+          "compiled": 0,
+          "decoded": 19,
+          "home": 10,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.46
+        },
+        {
+          "name": "blocks",
+          "total": 16,
+          "compiled": 5,
+          "decoded": 11,
+          "home": 4,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "ICU",
+          "total": 16,
+          "compiled": 6,
+          "decoded": 10,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "FrontBoard",
+          "total": 15,
+          "compiled": 0,
+          "decoded": 15,
+          "home": 9,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.36
+        },
+        {
+          "name": "system calls",
+          "total": 8,
+          "compiled": 0,
+          "decoded": 8,
+          "home": 1,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.19
+        },
+        {
+          "name": "Metal",
+          "total": 7,
+          "compiled": 0,
+          "decoded": 7,
+          "home": 0,
+          "display": 7,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.17
+        },
+        {
+          "name": "CoreText",
+          "total": 7,
+          "compiled": 0,
+          "decoded": 7,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.17
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 5,
+          "compiled": 2,
+          "decoded": 3,
+          "home": 2,
+          "display": 0,
+          "clock": 0,
+          "icons": 2,
+          "percent": 0.12
+        },
+        {
+          "name": "BoardServices",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.1
+        },
+        {
+          "name": "CoreUI",
+          "total": 3,
+          "compiled": 1,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.07
+        },
+        {
+          "name": "Swift concurrency",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.05
+        },
+        {
+          "name": "RenderBox",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 1,
+          "percent": 0.02
+        },
+        {
+          "name": "CoreSVG",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.02
+        },
+        {
+          "name": "IOKit",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.02
+        },
+        {
+          "name": "BackBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.02
+        },
+        {
+          "name": "C++ library",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.02
+        }
+      ]
+    },
+    "home to clock": {
+      "user": 1845,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "RenderBox",
+          "total": 407,
+          "compiled": 397,
+          "decoded": 9,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 407,
+          "percent": 22.06
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 200,
+          "compiled": 71,
+          "decoded": 127,
+          "home": 71,
+          "display": 13,
+          "clock": 45,
+          "icons": 3,
+          "percent": 10.84
+        },
+        {
+          "name": "Carryseed",
+          "total": 195,
+          "compiled": 101,
+          "decoded": 94,
+          "home": 23,
+          "display": 29,
+          "clock": 33,
+          "icons": 47,
+          "percent": 10.57
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 181,
+          "compiled": 84,
+          "decoded": 97,
+          "home": 64,
+          "display": 8,
+          "clock": 61,
+          "icons": 0,
+          "percent": 9.81
+        },
+        {
+          "name": "other shared code",
+          "total": 163,
+          "compiled": 22,
+          "decoded": 140,
+          "home": 65,
+          "display": 5,
+          "clock": 42,
+          "icons": 5,
+          "percent": 8.83
+        },
+        {
+          "name": "Swift runtime",
+          "total": 91,
+          "compiled": 24,
+          "decoded": 66,
+          "home": 30,
+          "display": 0,
+          "clock": 48,
+          "icons": 0,
+          "percent": 4.93
+        },
+        {
+          "name": "allocation",
+          "total": 83,
+          "compiled": 44,
+          "decoded": 36,
+          "home": 25,
+          "display": 7,
+          "clock": 21,
+          "icons": 2,
+          "percent": 4.5
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 82,
+          "compiled": 45,
+          "decoded": 37,
+          "home": 30,
+          "display": 3,
+          "clock": 20,
+          "icons": 1,
+          "percent": 4.44
+        },
+        {
+          "name": "QuartzCore",
+          "total": 72,
+          "compiled": 18,
+          "decoded": 54,
+          "home": 13,
+          "display": 52,
+          "clock": 6,
+          "icons": 0,
+          "percent": 3.9
+        },
+        {
+          "name": "UIKit",
+          "total": 61,
+          "compiled": 1,
+          "decoded": 60,
+          "home": 15,
+          "display": 0,
+          "clock": 44,
+          "icons": 0,
+          "percent": 3.31
+        },
+        {
+          "name": "Foundation",
+          "total": 51,
+          "compiled": 13,
+          "decoded": 38,
+          "home": 22,
+          "display": 3,
+          "clock": 10,
+          "icons": 1,
+          "percent": 2.76
+        },
+        {
+          "name": "dispatch",
+          "total": 38,
+          "compiled": 3,
+          "decoded": 35,
+          "home": 6,
+          "display": 2,
+          "clock": 5,
+          "icons": 0,
+          "percent": 2.06
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 37,
+          "compiled": 15,
+          "decoded": 22,
+          "home": 2,
+          "display": 0,
+          "clock": 21,
+          "icons": 14,
+          "percent": 2.01
+        },
+        {
+          "name": "platform",
+          "total": 35,
+          "compiled": 26,
+          "decoded": 9,
+          "home": 4,
+          "display": 9,
+          "clock": 5,
+          "icons": 0,
+          "percent": 1.9
+        },
+        {
+          "name": "loader",
+          "total": 32,
+          "compiled": 13,
+          "decoded": 19,
+          "home": 1,
+          "display": 0,
+          "clock": 15,
+          "icons": 0,
+          "percent": 1.73
+        },
+        {
+          "name": "XPC",
+          "total": 20,
+          "compiled": 2,
+          "decoded": 18,
+          "home": 2,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 1.08
+        },
+        {
+          "name": "other",
+          "total": 20,
+          "compiled": 6,
+          "decoded": 14,
+          "home": 0,
+          "display": 8,
+          "clock": 2,
+          "icons": 0,
+          "percent": 1.08
+        },
+        {
+          "name": "ICU",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 0,
+          "display": 0,
+          "clock": 11,
+          "icons": 0,
+          "percent": 0.6
+        },
+        {
+          "name": "blocks",
+          "total": 10,
+          "compiled": 1,
+          "decoded": 9,
+          "home": 4,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 0.54
+        },
+        {
+          "name": "pthread",
+          "total": 7,
+          "compiled": 3,
+          "decoded": 4,
+          "home": 1,
+          "display": 1,
+          "clock": 3,
+          "icons": 0,
+          "percent": 0.38
+        },
+        {
+          "name": "C library",
+          "total": 7,
+          "compiled": 2,
+          "decoded": 5,
+          "home": 2,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 0.38
+        },
+        {
+          "name": "SwiftUI",
+          "total": 6,
+          "compiled": 0,
+          "decoded": 6,
+          "home": 0,
+          "display": 0,
+          "clock": 5,
+          "icons": 0,
+          "percent": 0.33
+        },
+        {
+          "name": "SpringBoard",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 5,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.27
+        },
+        {
+          "name": "system calls",
+          "total": 5,
+          "compiled": 1,
+          "decoded": 4,
+          "home": 0,
+          "display": 1,
+          "clock": 3,
+          "icons": 0,
+          "percent": 0.27
+        },
+        {
+          "name": "BaseBoard",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 1,
+          "display": 1,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.27
+        },
+        {
+          "name": "CoreUI",
+          "total": 5,
+          "compiled": 2,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 5,
+          "icons": 0,
+          "percent": 0.27
+        },
+        {
+          "name": "FrontBoard",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 1,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.16
+        },
+        {
+          "name": "CoreSVG",
+          "total": 3,
+          "compiled": 0,
+          "decoded": 3,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 2,
+          "percent": 0.16
+        },
+        {
+          "name": "vImage",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 1,
+          "percent": 0.11
+        },
+        {
+          "name": "Metal",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.11
+        },
+        {
+          "name": "C++ library",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.11
+        },
+        {
+          "name": "Swift concurrency",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.05
+        },
+        {
+          "name": "BoardServices",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.05
+        },
+        {
+          "name": "CoreText",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.05
+        },
+        {
+          "name": "ImageIO",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.05
+        }
+      ]
+    },
+    "clock to stopwatch": {
+      "user": 257,
+      "intervals": 1,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 37,
+          "compiled": 6,
+          "decoded": 31,
+          "home": 0,
+          "display": 6,
+          "clock": 28,
+          "icons": 0,
+          "percent": 14.4
+        },
+        {
+          "name": "QuartzCore",
+          "total": 35,
+          "compiled": 6,
+          "decoded": 29,
+          "home": 1,
+          "display": 18,
+          "clock": 16,
+          "icons": 0,
+          "percent": 13.62
+        },
+        {
+          "name": "Swift runtime",
+          "total": 34,
+          "compiled": 15,
+          "decoded": 19,
+          "home": 1,
+          "display": 0,
+          "clock": 33,
+          "icons": 0,
+          "percent": 13.23
+        },
+        {
+          "name": "Carryseed",
+          "total": 27,
+          "compiled": 11,
+          "decoded": 16,
+          "home": 1,
+          "display": 8,
+          "clock": 14,
+          "icons": 0,
+          "percent": 10.51
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 27,
+          "compiled": 12,
+          "decoded": 15,
+          "home": 1,
+          "display": 4,
+          "clock": 22,
+          "icons": 0,
+          "percent": 10.51
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 23,
+          "compiled": 11,
+          "decoded": 12,
+          "home": 4,
+          "display": 5,
+          "clock": 13,
+          "icons": 0,
+          "percent": 8.95
+        },
+        {
+          "name": "UIKit",
+          "total": 14,
+          "compiled": 1,
+          "decoded": 13,
+          "home": 1,
+          "display": 0,
+          "clock": 13,
+          "icons": 0,
+          "percent": 5.45
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 10,
+          "compiled": 6,
+          "decoded": 3,
+          "home": 1,
+          "display": 1,
+          "clock": 8,
+          "icons": 0,
+          "percent": 3.89
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 10,
+          "compiled": 3,
+          "decoded": 6,
+          "home": 0,
+          "display": 0,
+          "clock": 10,
+          "icons": 0,
+          "percent": 3.89
+        },
+        {
+          "name": "allocation",
+          "total": 6,
+          "compiled": 5,
+          "decoded": 1,
+          "home": 0,
+          "display": 4,
+          "clock": 2,
+          "icons": 0,
+          "percent": 2.33
+        },
+        {
+          "name": "pthread",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 0,
+          "display": 1,
+          "clock": 4,
+          "icons": 0,
+          "percent": 1.95
+        },
+        {
+          "name": "platform",
+          "total": 5,
+          "compiled": 4,
+          "decoded": 1,
+          "home": 0,
+          "display": 3,
+          "clock": 2,
+          "icons": 0,
+          "percent": 1.95
+        },
+        {
+          "name": "Foundation",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 0,
+          "display": 1,
+          "clock": 4,
+          "icons": 0,
+          "percent": 1.95
+        },
+        {
+          "name": "other",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.56
+        },
+        {
+          "name": "dispatch",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.78
+        },
+        {
+          "name": "CoreUI",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.78
+        },
+        {
+          "name": "SwiftUI",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.78
+        },
+        {
+          "name": "XPC",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "SpringBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "blocks",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "BoardServices",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "loader",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "ICU",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "CoreText",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "vImage",
+          "total": 1,
+          "compiled": 1,
+          "decoded": 0,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        },
+        {
+          "name": "C library",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.39
+        }
+      ]
+    },
+    "stopwatch to home": {
+      "user": 2273,
+      "intervals": 5,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 337,
+          "compiled": 66,
+          "decoded": 270,
+          "home": 176,
+          "display": 21,
+          "clock": 8,
+          "icons": 0,
+          "percent": 14.83
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 327,
+          "compiled": 107,
+          "decoded": 220,
+          "home": 120,
+          "display": 33,
+          "clock": 20,
+          "icons": 0,
+          "percent": 14.39
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 279,
+          "compiled": 159,
+          "decoded": 120,
+          "home": 135,
+          "display": 31,
+          "clock": 13,
+          "icons": 0,
+          "percent": 12.27
+        },
+        {
+          "name": "Carryseed",
+          "total": 213,
+          "compiled": 85,
+          "decoded": 128,
+          "home": 49,
+          "display": 76,
+          "clock": 5,
+          "icons": 0,
+          "percent": 9.37
+        },
+        {
+          "name": "Swift runtime",
+          "total": 153,
+          "compiled": 67,
+          "decoded": 86,
+          "home": 105,
+          "display": 1,
+          "clock": 11,
+          "icons": 0,
+          "percent": 6.73
+        },
+        {
+          "name": "QuartzCore",
+          "total": 152,
+          "compiled": 21,
+          "decoded": 131,
+          "home": 36,
+          "display": 111,
+          "clock": 3,
+          "icons": 0,
+          "percent": 6.69
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 135,
+          "compiled": 74,
+          "decoded": 61,
+          "home": 67,
+          "display": 10,
+          "clock": 11,
+          "icons": 0,
+          "percent": 5.94
+        },
+        {
+          "name": "allocation",
+          "total": 122,
+          "compiled": 70,
+          "decoded": 50,
+          "home": 50,
+          "display": 12,
+          "clock": 2,
+          "icons": 0,
+          "percent": 5.37
+        },
+        {
+          "name": "Foundation",
+          "total": 95,
+          "compiled": 25,
+          "decoded": 70,
+          "home": 49,
+          "display": 7,
+          "clock": 8,
+          "icons": 0,
+          "percent": 4.18
+        },
+        {
+          "name": "dispatch",
+          "total": 78,
+          "compiled": 15,
+          "decoded": 63,
+          "home": 20,
+          "display": 18,
+          "clock": 2,
+          "icons": 0,
+          "percent": 3.43
+        },
+        {
+          "name": "UIKit",
+          "total": 70,
+          "compiled": 0,
+          "decoded": 70,
+          "home": 61,
+          "display": 0,
+          "clock": 8,
+          "icons": 0,
+          "percent": 3.08
+        },
+        {
+          "name": "platform",
+          "total": 59,
+          "compiled": 44,
+          "decoded": 15,
+          "home": 18,
+          "display": 16,
+          "clock": 2,
+          "icons": 0,
+          "percent": 2.6
+        },
+        {
+          "name": "XPC",
+          "total": 48,
+          "compiled": 6,
+          "decoded": 42,
+          "home": 10,
+          "display": 5,
+          "clock": 3,
+          "icons": 0,
+          "percent": 2.11
+        },
+        {
+          "name": "other",
+          "total": 36,
+          "compiled": 2,
+          "decoded": 34,
+          "home": 2,
+          "display": 27,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.58
+        },
+        {
+          "name": "loader",
+          "total": 30,
+          "compiled": 9,
+          "decoded": 21,
+          "home": 10,
+          "display": 2,
+          "clock": 2,
+          "icons": 0,
+          "percent": 1.32
+        },
+        {
+          "name": "BaseBoard",
+          "total": 21,
+          "compiled": 0,
+          "decoded": 21,
+          "home": 15,
+          "display": 1,
+          "clock": 3,
+          "icons": 0,
+          "percent": 0.92
+        },
+        {
+          "name": "SwiftUI",
+          "total": 19,
+          "compiled": 0,
+          "decoded": 19,
+          "home": 4,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.84
+        },
+        {
+          "name": "blocks",
+          "total": 18,
+          "compiled": 2,
+          "decoded": 16,
+          "home": 4,
+          "display": 3,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.79
+        },
+        {
+          "name": "C library",
+          "total": 17,
+          "compiled": 3,
+          "decoded": 14,
+          "home": 4,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.75
+        },
+        {
+          "name": "pthread",
+          "total": 14,
+          "compiled": 6,
+          "decoded": 7,
+          "home": 7,
+          "display": 2,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.62
+        },
+        {
+          "name": "FrontBoard",
+          "total": 12,
+          "compiled": 0,
+          "decoded": 12,
+          "home": 6,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.53
+        },
+        {
+          "name": "SpringBoard",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 11,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.48
+        },
+        {
+          "name": "system calls",
+          "total": 11,
+          "compiled": 0,
+          "decoded": 11,
+          "home": 3,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.48
+        },
+        {
+          "name": "ICU",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.22
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 4,
+          "compiled": 0,
+          "decoded": 4,
+          "home": 3,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.18
+        },
+        {
+          "name": "Metal",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.09
+        },
+        {
+          "name": "IOKit",
+          "total": 2,
+          "compiled": 0,
+          "decoded": 2,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.09
+        },
+        {
+          "name": "BackBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.04
+        },
+        {
+          "name": "SpringBoard UI",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.04
+        },
+        {
+          "name": "CoreText",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.04
+        }
+      ]
+    },
+    "home to stopwatch": {
+      "user": 2897,
+      "intervals": 4,
+      "components": [
+        {
+          "name": "other shared code",
+          "total": 509,
+          "compiled": 135,
+          "decoded": 373,
+          "home": 291,
+          "display": 12,
+          "clock": 24,
+          "icons": 0,
+          "percent": 17.57
+        },
+        {
+          "name": "CoreFoundation",
+          "total": 360,
+          "compiled": 130,
+          "decoded": 230,
+          "home": 109,
+          "display": 22,
+          "clock": 17,
+          "icons": 0,
+          "percent": 12.43
+        },
+        {
+          "name": "ObjC runtime",
+          "total": 345,
+          "compiled": 222,
+          "decoded": 121,
+          "home": 104,
+          "display": 16,
+          "clock": 30,
+          "icons": 0,
+          "percent": 11.91
+        },
+        {
+          "name": "vImage",
+          "total": 227,
+          "compiled": 200,
+          "decoded": 27,
+          "home": 227,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 7.84
+        },
+        {
+          "name": "Carryseed",
+          "total": 199,
+          "compiled": 79,
+          "decoded": 119,
+          "home": 46,
+          "display": 31,
+          "clock": 9,
+          "icons": 0,
+          "percent": 6.87
+        },
+        {
+          "name": "ObjC messaging",
+          "total": 166,
+          "compiled": 93,
+          "decoded": 73,
+          "home": 75,
+          "display": 13,
+          "clock": 10,
+          "icons": 0,
+          "percent": 5.73
+        },
+        {
+          "name": "Swift runtime",
+          "total": 153,
+          "compiled": 68,
+          "decoded": 85,
+          "home": 88,
+          "display": 0,
+          "clock": 13,
+          "icons": 0,
+          "percent": 5.28
+        },
+        {
+          "name": "allocation",
+          "total": 140,
+          "compiled": 95,
+          "decoded": 45,
+          "home": 46,
+          "display": 10,
+          "clock": 13,
+          "icons": 0,
+          "percent": 4.83
+        },
+        {
+          "name": "platform",
+          "total": 121,
+          "compiled": 94,
+          "decoded": 26,
+          "home": 48,
+          "display": 7,
+          "clock": 6,
+          "icons": 0,
+          "percent": 4.18
+        },
+        {
+          "name": "Foundation",
+          "total": 107,
+          "compiled": 19,
+          "decoded": 88,
+          "home": 47,
+          "display": 5,
+          "clock": 5,
+          "icons": 0,
+          "percent": 3.69
+        },
+        {
+          "name": "UIKit",
+          "total": 96,
+          "compiled": 2,
+          "decoded": 94,
+          "home": 64,
+          "display": 0,
+          "clock": 16,
+          "icons": 0,
+          "percent": 3.31
+        },
+        {
+          "name": "dispatch",
+          "total": 93,
+          "compiled": 11,
+          "decoded": 82,
+          "home": 26,
+          "display": 8,
+          "clock": 2,
+          "icons": 0,
+          "percent": 3.21
+        },
+        {
+          "name": "QuartzCore",
+          "total": 91,
+          "compiled": 6,
+          "decoded": 85,
+          "home": 28,
+          "display": 51,
+          "clock": 11,
+          "icons": 0,
+          "percent": 3.14
+        },
+        {
+          "name": "XPC",
+          "total": 50,
+          "compiled": 11,
+          "decoded": 39,
+          "home": 9,
+          "display": 3,
+          "clock": 2,
+          "icons": 0,
+          "percent": 1.73
+        },
+        {
+          "name": "other",
+          "total": 36,
+          "compiled": 13,
+          "decoded": 23,
+          "home": 1,
+          "display": 9,
+          "clock": 1,
+          "icons": 0,
+          "percent": 1.24
+        },
+        {
+          "name": "loader",
+          "total": 33,
+          "compiled": 10,
+          "decoded": 23,
+          "home": 5,
+          "display": 2,
+          "clock": 0,
+          "icons": 0,
+          "percent": 1.14
+        },
+        {
+          "name": "BaseBoard",
+          "total": 25,
+          "compiled": 1,
+          "decoded": 24,
+          "home": 17,
+          "display": 2,
+          "clock": 3,
+          "icons": 0,
+          "percent": 0.86
+        },
+        {
+          "name": "pthread",
+          "total": 22,
+          "compiled": 15,
+          "decoded": 7,
+          "home": 15,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.76
+        },
+        {
+          "name": "C library",
+          "total": 19,
+          "compiled": 4,
+          "decoded": 14,
+          "home": 4,
+          "display": 1,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.66
+        },
+        {
+          "name": "blocks",
+          "total": 19,
+          "compiled": 6,
+          "decoded": 13,
+          "home": 5,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.66
+        },
+        {
+          "name": "SpringBoard",
+          "total": 14,
+          "compiled": 0,
+          "decoded": 14,
+          "home": 14,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.48
+        },
+        {
+          "name": "ICU",
+          "total": 14,
+          "compiled": 2,
+          "decoded": 12,
+          "home": 1,
+          "display": 0,
+          "clock": 3,
+          "icons": 0,
+          "percent": 0.48
+        },
+        {
+          "name": "SwiftUI",
+          "total": 14,
+          "compiled": 1,
+          "decoded": 13,
+          "home": 1,
+          "display": 0,
+          "clock": 5,
+          "icons": 0,
+          "percent": 0.48
+        },
+        {
+          "name": "FrontBoard",
+          "total": 13,
+          "compiled": 0,
+          "decoded": 12,
+          "home": 9,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.45
+        },
+        {
+          "name": "system calls",
+          "total": 9,
+          "compiled": 0,
+          "decoded": 9,
+          "home": 1,
+          "display": 0,
+          "clock": 2,
+          "icons": 0,
+          "percent": 0.31
+        },
+        {
+          "name": "BoardServices",
+          "total": 8,
+          "compiled": 0,
+          "decoded": 8,
+          "home": 0,
+          "display": 4,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.28
+        },
+        {
+          "name": "CoreGraphics",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 1,
+          "display": 1,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.17
+        },
+        {
+          "name": "Swift concurrency",
+          "total": 5,
+          "compiled": 0,
+          "decoded": 5,
+          "home": 0,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.17
+        },
+        {
+          "name": "BackBoard",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 0,
+          "clock": 1,
+          "icons": 0,
+          "percent": 0.03
+        },
+        {
+          "name": "C++ library",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.03
+        },
+        {
+          "name": "ImageIO",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 1,
+          "display": 0,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.03
+        },
+        {
+          "name": "Metal",
+          "total": 1,
+          "compiled": 0,
+          "decoded": 1,
+          "home": 0,
+          "display": 1,
+          "clock": 0,
+          "icons": 0,
+          "percent": 0.03
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "notes": [
+    "Playwright Chromium on macOS ARM64, WebGPU, local guest QuartzCore Metal library. Both runs use the same JavaScript renderer and test harness. Only the compiler changed.",
+    "A pass requires pipeline creation and reuse. Some tests also draw and verify readback. The two additional tests both compare all pixels.",
+    "The original crash did not record its function constants. These are isolated specializations reproducing the same translator error."
+  ],
+  "before": {
+    "sha256": "66b06486557041d3d68dd4daa5de9dddb508a79a6eb2f806a43665ae870b3fd6",
+    "passed": 28,
+    "tests": {
+      "solid": "ok",
+      "biasOnly": "ok",
+      "textureDeclared": "ok",
+      "uvOnly": "ok",
+      "transparent": "ok",
+      "sampled": "ok",
+      "perspective": "ok",
+      "zeroCorner": "ok",
+      "zeroEdge": "ok",
+      "zeroOutside": "ok",
+      "whiteBorder": "ok",
+      "mirrorOnce": "ok",
+      "wakeEdge": "ok",
+      "noiseBlend": "ok",
+      "noiseOverlay": "ok",
+      "shape": "ok",
+      "auxiliary": "ok",
+      "maskWrite": "ok",
+      "maskRead": "ok",
+      "dualCoordinates": "ok",
+      "dualSampler": "ok",
+      "point": "ok",
+      "clampedUV": "ok",
+      "gammaLUT": "ok",
+      "gammaRGB": "ok",
+      "coverageFlag": "ok",
+      "maxChannel": "ok",
+      "angularUV": "ok",
+      "gammaPiecewise": "Pipeline rejected: fixed_vert_lph_spc + fixed_frag_lph_cph (AIR 10 dynamic index)",
+      "gammaOffset": "Pipeline rejected: fixed_vert_lph_spc + fixed_frag_lph_cph (AIR 10 dynamic index)"
+    }
+  },
+  "after": {
+    "sha256": "665793beae2921bda89dbed4c3d8f26c5f50ae0132e2cc97253ddd8c594b54e1",
+    "passed": 30,
+    "tests": {
+      "solid": "ok",
+      "biasOnly": "ok",
+      "textureDeclared": "ok",
+      "uvOnly": "ok",
+      "transparent": "ok",
+      "sampled": "ok",
+      "perspective": "ok",
+      "zeroCorner": "ok",
+      "zeroEdge": "ok",
+      "zeroOutside": "ok",
+      "whiteBorder": "ok",
+      "mirrorOnce": "ok",
+      "wakeEdge": "ok",
+      "noiseBlend": "ok",
+      "noiseOverlay": "ok",
+      "shape": "ok",
+      "auxiliary": "ok",
+      "maskWrite": "ok",
+      "maskRead": "ok",
+      "dualCoordinates": "ok",
+      "dualSampler": "ok",
+      "point": "ok",
+      "clampedUV": "ok",
+      "gammaLUT": "ok",
+      "gammaRGB": "ok",
+      "coverageFlag": "ok",
+      "maxChannel": "ok",
+      "angularUV": "ok",
+      "gammaPiecewise": "ok",
+      "gammaOffset": "ok"
+    }
+  },
+  "readback": {
+    "sourceRGBA": [
+      128,
+      64,
+      32,
+      255
+    ],
+    "width": 32,
+    "height": 32,
+    "gammaPiecewise": [
+      32,
+      0,
+      0,
+      255
+    ],
+    "gammaOffset": [
+      96,
+      64,
+      64,
+      255
+    ]
+  }
+}

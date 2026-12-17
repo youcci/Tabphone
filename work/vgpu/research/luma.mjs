@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const {instance:{exports:api}}=await WebAssembly.instantiate(fs.readFileSync('metal-bridge/target/wasm32-unknown-unknown/release/tabphone_metal.wasm'));
+const log=fs.readFileSync('vgpu/research/system.log','utf8');
+const lib=execFileSync('node',['metal/file.mjs'],{maxBuffer:10<<20});
+for(const p of [11,12]){
+ const rows=log.split(p===9?'META 64 ':'META 72 ')[1].split('\n')[0].trim().split(' ');
+ const data=new Uint32Array(0);
+ const ptr=api.reserve(lib.length+data.byteLength);
+ const mem=new Uint8Array(api.memory.buffer);
+ mem.set(lib,ptr);mem.set(new Uint8Array(data.buffer),ptr+lib.length);
+ const n=api.compile_with_constants(p,data.byteLength);
+ console.log('profile',p,n,n<0?new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result(),-n)):'ok');
+}

@@ -1,0 +1,55 @@
+{
+  "configuredHz": 30,
+  "clockDivisor": 1,
+  "cpus": 8,
+  "fullHomeSeconds": 138.642,
+  "gridSeconds": 138.642,
+  "clockTaps": 1,
+  "clockMs": 6502,
+  "stopwatchMs": 1825,
+  "returnMs": 1913,
+  "saveMs": 562,
+  "resumePanelMs": 1179,
+  "display": {
+    "frames": 170,
+    "peakInOneSecond": 17,
+    "medianGapMs": 98.95000004768372
+  },
+  "bestFiveSeconds": {
+    "startMs": 142146.05500006676,
+    "updates": 52,
+    "perSecond": 10.4,
+    "largestGapMs": 119.43999981880188
+  },
+  "swipeHome": {
+    "samples": [
+      1913
+    ],
+    "medianMs": 1913
+  },
+  "counters": {
+    "ms": 166005.71499991417,
+    "jit": {
+      "attempts": 90174,
+      "bytes": 705123155,
+      "sameWorkerEstimate": 2666,
+      "otherWorkerEstimate": 15652,
+      "hits": 0,
+      "lookupUs": 964810,
+      "compileUs": 7110900
+    },
+    "gpu": {
+      "receivedBytes": 2234623291,
+      "sentBytes": 1993684005,
+      "reusedBytes": 2156028762,
+      "runMs": 0,
+      "commandMs": 5947.264997720718,
+      "submissions": 347,
+      "encodeMs": 186.67500066757202,
+      "uploadMs": 1268.1749992370605,
+      "waitMs": 3517.2799999713898,
+      "writebackMs": 975.134997844696
+    },
+    "frames": 159
+  }
+}

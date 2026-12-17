@@ -1,0 +1,250 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Panel,inputPacket} from './panel.mjs';
+import {pageDisk} from '../Vetro/web/node/page-disk.mjs';
+
+test('fragmented panel frames, power and sensor notifications',()=>{
+  const all=[];
+  const panel=new Panel(m=>all.push(m));
+  const stream=Buffer.concat([
+    Buffer.from(new Uint32Array([0x52534449,1,7,0,0x57504449,1,15,0,0x42464449,2,1,300]).buffer),
+    Buffer.from([255,0,0,255,1,2,3,4]),
+    Buffer.from(new Uint32Array([0x57504449,0,15,0]).buffer)
+  ]);
+  for(let i=0;i<stream.length;i+=3)panel.feed(stream.subarray(i,i+3));
+  assert.equal(all.length,3);
+  assert.deepEqual(all[0],{type:'power',on:true,hz:15});
+  assert.equal(all[1].seq,300);
+  assert.deepEqual([...new Uint8Array(all[1].pixels)],[255,0,0,255,1,2,3,4]);
+  assert.equal(all[2].on,false);
+  assert.throws(()=>panel.feed(new Uint8Array(new Uint32Array([0x42464449,99999,0,0]).buffer)),/Unexpected/);
+});
+
+test('touch and HID packet shape',()=>{
+  const t=Buffer.from(inputPacket({finger:1,phase:2,x:.5,y:.25}));
+  assert.equal(t.toString('ascii',0,4),'IDTC');
+  assert.equal(t.readUInt32LE(4),1);assert.equal(t.readUInt32LE(8),2);
+  assert.equal(t.readFloatLE(12),.5);assert.equal(t.readFloatLE(16),.25);
+  const k=Buffer.from(inputPacket({key:64,down:true}));
+  assert.equal(k.toString('ascii',0,4),'IDKY');
+  assert.deepEqual([4,8,12,16].map(i=>k.readUInt32LE(i)),[12,64,1,0]);
+});
+
+test('temporary disk spans multiple chunks and never aliases guest memory',()=>{
+  const memory=new WebAssembly.Memory({initial:1});
+  const disk=pageDisk(()=>memory);
+  const input=new Uint8Array(memory.buffer,0,32768);
+  input.fill(23);
+  disk.page_write(0,2n**31n-1024n,0,32768);
+  input.fill(3);
+  memory.grow(1);
+  disk.page_read(0,2n**31n-2048n,100,34816);
+  const buf=new Uint8Array(memory.buffer,100,34816);
+  assert.ok(buf.slice(0,1024).every(b=>b===0));
+  assert.ok(buf.slice(1024,33792).every(b=>b===23));
+  assert.ok(buf.slice(33792).every(b=>b===0));
+});
+
+import {LocalDisks} from '../Vetro/web/node/page-disk.mjs';
+import {saveVM,restoreVM,readConfig} from './checkpoint.mjs';
+function sparseDisk(size=64*2**30){
+  return {size,slice:(start,end)=>({start,end:Math.min(size,end)})};
+}
+const patterned=({start,end})=>new Uint8Array(end-start).fill(Math.floor(start/2**32)+1);
+test('64 GiB data file preserves untouched bytes and never aliases low addresses',()=>{
+  const base=sparseDisk();
+  const disk=new LocalDisks([null,base,base],patterned);
+  const at=17*2**32/2-512;
+  const buf=new Uint8Array(8192);
+  disk.transfer(2,at,buf,false);
+  assert.ok(buf.every(n=>n===9));
+  disk.transfer(2,at,new Uint8Array(1024).fill(91),true);
+  disk.transfer(2,at-512,buf,false);
+  assert.deepEqual([...new Set(buf)],[9,91]);
+  assert.ok(buf.subarray(512,1536).every(n=>n===91));
+  assert.equal(disk.dirty,8192);
+  disk.transfer(2,at%2**32,buf,false);
+  assert.ok(buf.every(n=>n===1));
+  assert.throws(()=>disk.transfer(1,at,buf,true),/Invalid/);
+  assert.throws(()=>disk.transfer(2,base.size-1024,buf,false),/Invalid/);
+});
+test('checkpoint preserves sparse swap and data, verifies input metadata',async()=>{
+  const base=sparseDisk();
+  const meta=['Image','rootfs.img','data.img'].map(name=>({name,size:base.size,lastModified:100}));
+  const config={cpus:4,epoch:300,compact:true,panelReady:true};
+  const source=new LocalDisks([null,base,base],patterned);
+  const dest=new LocalDisks([null,base,base],patterned);
+  source.transfer(0,2**31,new Uint8Array(512).fill(101),true);
+  source.transfer(2,2**35,new Uint8Array(513*4096).fill(103),true);
+  const vm={
+    snapshotSaveTo(callback){
+      callback(new Uint8Array(42).fill(1),36);
+      callback(new Uint8Array(36).fill(9),0);
+      return 78;
+    },
+    snapshotRestoreStream(n,load){
+      assert.equal(n,78);
+      const buf=new Uint8Array(n);
+      load(buf,0);
+      assert.ok(buf.subarray(0,36).every(n=>n===9));
+      assert.ok(buf.subarray(36).every(n=>n===1));
+    }
+  };
+  const b=saveVM(vm,source,meta,config);
+  const contents=new Uint8Array(await b.arrayBuffer());
+  const file={size:b.size,slice:(i,j)=>contents.slice(i,j)};
+  const read=x=>x;
+  assert.deepEqual(readConfig(file,read),config);
+  assert.deepEqual(restoreVM(vm,dest,meta,file,read),config);
+  assert.deepEqual(dest.layers,source.layers);
+  assert.throws(()=>restoreVM(vm,dest,meta,{...file,size:b.size-1},read),/Invalid/);
+  meta[1].lastModified++;
+  assert.throws(()=>restoreVM(vm,dest,meta,file,read),/changed/);
+});
+test('restore reuses bounded translation hints and rejects invalid sizes',async()=>{
+  const files=['Image','rootfs.img','data.img'].map(name=>({name,size:8192,lastModified:12}));
+  const disks=new LocalDisks(), config={cpus:4,epoch:55};
+  const hints=Uint8Array.from({length:18},(_,i)=>i);
+  const vm={
+    jitHot:()=>hints,
+    snapshotSaveTo(callback){callback(new Uint8Array(64),0);return 64;},
+    snapshotRestoreStream(n,load){load(new Uint8Array(n),0);}
+  };
+  const b=saveVM(vm,disks,files,config);
+  const bytes=new Uint8Array(await b.arrayBuffer());
+  const file={size:b.size,slice:(i,j)=>bytes.slice(i,j)};
+  let received=null;
+  assert.deepEqual(restoreVM(vm,disks,files,file,x=>x,data=>{received=data;}),config);
+  assert.deepEqual(received,hints);
+  const header=JSON.parse(new TextDecoder().decode(bytes.subarray(0,bytes.indexOf(0))));
+  for(const length of [1,-9,131073*9]){
+    bytes.fill(0,0,4096);
+    bytes.set(new TextEncoder().encode(JSON.stringify({...header,hints:length})));
+    file.size=b.size-hints.length+length;
+    assert.throws(()=>restoreVM(vm,disks,files,file,x=>x),/Invalid/);
+  }
+  delete header.hints;
+  bytes.fill(0,0,4096);
+  bytes.set(new TextEncoder().encode(JSON.stringify(header)));
+  file.size=b.size-hints.length;
+  assert.deepEqual(restoreVM(vm,disks,files,file,x=>x,()=>assert.fail()),config);
+});
+test('optional capacity check exceeds the previous 512 MiB limit', {skip:!process.env.LARGE},()=>{
+  const disk=new LocalDisks([null,null,sparseDisk()],patterned);
+  const buf=new Uint8Array(1024*1024);
+  for(let i=0;i<576;i++)disk.transfer(2,2**34+i*buf.length,buf.fill(i&255),true);
+  assert.equal(disk.dirty,576*1024*1024);
+  disk.transfer(2,2**34+575*buf.length,buf,false);
+  assert.ok(buf.every(n=>n===63));
+});
+
+import {PanelInput} from './panel.mjs';
+test('guest timing survives fast taps, short writes and long gestures',()=>{
+  const stream=new PanelInput();
+  const messages=[];
+  let bytes=Buffer.alloc(0);
+  const socket={send(part){
+    const size=Math.min(11,part.length);
+    bytes=Buffer.concat([bytes,part.subarray(0,size)]);
+    if(bytes.length===20){messages.push(bytes);bytes=Buffer.alloc(0);}
+    return size;
+  }};
+  stream.push({phase:0,x:0,y:1});
+  for(let i=1;i<=2000;i++)stream.push({phase:1,x:0,y:1-i/2000});
+  stream.push({phase:2,x:0,y:0});
+  assert.ok(stream.queue.length<=12);
+  for(let i=0;i<100;i++)stream.pump(socket,1);
+  assert.equal(messages.length,1);
+  for(let i=0;i<40;i++)stream.pump(socket,1+i*.01);
+  assert.equal(messages[0].readUInt32LE(8),0);
+  assert.equal(messages.at(-1).readUInt32LE(8),2);
+  assert.equal(messages.at(-2).readFloatLE(16),0);
+  stream.push({key:64,down:true});stream.push({key:64,down:false});
+  for(let i=0;i<10;i++)stream.pump(socket,2);
+  assert.equal(messages.at(-1).readUInt32LE(12),1);
+  for(let i=0;i<10;i++)stream.pump(socket,2.1);
+  assert.equal(messages.at(-1).readUInt32LE(12),0);
+});
+import {swipeUp,BootWake} from './panel.mjs';
+test('one click sends a complete swipe from the very bottom of the glass',()=>{
+  const stream=new PanelInput();
+  swipeUp(stream);
+  const packets=[];
+  const socket={send(part){packets.push(Buffer.from(part));return part.length;}};
+  for(let i=0;i<200;i++)stream.pump(socket,i*.001);
+  assert.equal(packets.length,14);
+  assert.equal(packets[0].readUInt32LE(8),0);
+  assert.ok(packets[0].readFloatLE(16)>.995);
+  assert.equal(packets.at(-1).readUInt32LE(8),2);
+  assert.ok(packets.at(-1).readFloatLE(16)<.4);
+});
+test('cold boot wakes at most once and respects later sleep and manual controls',()=>{
+  const off={type:'power',on:false},frame={type:'frame'};
+  for(const mode of ['cold','resumed','second frame','already awake']){
+    const wake=new BootWake();
+    wake.observe(frame,1);wake.observe(off,5);
+    if(mode==='resumed')wake.cancelled=true;
+    if(mode==='second frame')wake.observe(frame,5.1);
+    if(mode==='already awake')wake.observe({...off,on:true},5.1);
+    assert.ok(!wake.due(5.5));
+    assert.equal(wake.due(6.1),mode==='cold');
+    assert.ok(!wake.due(8));
+  }
+});
+
+test('panel uses returned buffers only for the next matching frame',()=>{
+  const frames=[];
+  const panel=new Panel((frame,list)=>frames.push(structuredClone(frame,{transfer:list})));
+  const header=w=>new Uint8Array(new Uint32Array([0x42464449,w,1,1]).buffer);
+  panel.feed(header(2));
+  panel.feed(Uint8Array.of(1,2,3));
+  const spare=new ArrayBuffer(8);
+  panel.recycle(spare);
+  panel.feed(Uint8Array.of(4,5,6,7,8));
+  assert.equal(spare.byteLength,8);
+  panel.feed(header(2));
+  panel.feed(new Uint8Array(8).fill(10));
+  assert.equal(spare.byteLength,0);
+  assert.deepEqual([...new Uint8Array(frames[0].pixels)],[1,2,3,4,5,6,7,8]);
+  assert.ok(new Uint8Array(frames[1].pixels).every(v=>v===10));
+  panel.recycle(frames[0].pixels);
+  panel.feed(header(1));
+  panel.feed(new Uint8Array(4).fill(2));
+  assert.equal(frames[2].pixels.byteLength,4);
+});
+
+import {readSwap} from './swap.mjs';
+import {recover} from './display.mjs';
+
+test('SwapEnd carries native padded BGRA and survives coordinator reuse',()=>{
+  const memory={buffer:new SharedArrayBuffer(4096)};
+  const wasm={memory,vetro_swap_take:()=>64};
+  const header=new Uint32Array(memory.buffer,64,8);
+  header.set([5,998,45,1,2,8,0,12]);
+  const source=new Uint8Array(memory.buffer,96,12);
+  source.set([7,6,5,4,0,0,0,0,1,2,3,20]);
+  const panel=new Panel(()=>{});
+  const spare=new ArrayBuffer(12);
+  panel.recycle(spare);
+  const c=readSwap(wasm,panel);
+  source.fill(0);
+  assert.equal(c.pixels,spare);
+  assert.equal(panel.spare,null);
+  assert.equal(c.swap,998);
+  assert.equal(c.surface,45);
+  assert.equal(c.format,'bgra8unorm');
+  assert.deepEqual([...recover(c)],[5,6,7,255,3,2,1,255]);
+  for(const [field,bad] of [[0,6],[2,0],[3,0],[4,4097],[5,3],[6,2],[7,11]]){
+    const orig=header[field];header[field]=bad;
+    assert.throws(()=>readSwap(wasm,panel),/Invalid IOSurface/);
+    header[field]=orig;
+  }
+  wasm.vetro_swap_take=()=>0;
+  assert.equal(readSwap(wasm,panel),undefined);
+});
+
+test('Software recovery clamps signed, nonfinite and subnormal RGhA components',()=>{
+  const pixels=new Uint16Array([0x3800,0x3c00,0x8001,0,0xffff,0x7c00,1,0]).buffer;
+  assert.deepEqual([...recover({pixels,w:2,h:1,format:'rgba16float',stride:16})],
+                   [128,255,0,255,0,255,0,255]);
+});

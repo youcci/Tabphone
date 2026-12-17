@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Tabphone · iOS in WebAssembly</title>
+<style>__CSS__</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 34 32" width="36" height="34" fill="none" stroke="currentColor" stroke-width="2.7"><rect x="1.5" y="6" width="16" height="24" rx="4"/><path d="M7 25h5M9 6q0-4 4-4h14q5 0 5 5v11q0 4-4 4h-7"/><path stroke="#e75529" d="M22 8l5 4-5 4"/></svg>Tabphone</div>
+ <div class="scope">ARM64 <span>/</span> WEBASSEMBLY</div>
+ <button id="info" class="plain"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8"/><path d="M10 8v6m0-10v2"/></svg>Setup guide</button>
+</header>
+<main>
+ <section class="display">
+  <div class="bar"><span class="dot" id="light"></span><strong id="status" role="status">No disks attached</strong><span id="format" class="push code">01 / DISPLAY</span></div>
+  <div class="stage">
+   <div id="device">
+    <div id="empty">
+     <svg viewBox="0 0 160 160" fill="none" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="1.7" id="rings"></g>
+      <path d="M72 71l10 9-10 9m11 1h10" stroke="#fff" stroke-width="3"/>
+     </svg>
+     <div id="emptylabel">Awaiting boot</div>
+    </div>
+    <canvas id="screen" hidden aria-label="Live iOS display"></canvas>
+   </div>
+  </div>
+  <div class="devices"><button data-key="64" disabled>Home</button><button data-key="swipe" disabled>Swipe up</button><button data-key="48" disabled>Power</button><button id="expand" disabled>Full screen</button></div>
+ </section>
+ <div class="right">
+  <section class="setup">
+   <div class="sectiontitle"><h1>iOS user space</h1><span class="code" id="local">LOCAL ONLY</span></div>
+   <div id="files">
+    <p>Quit Carryseed and load its three files. Add a private .tps checkpoint to resume a saved session.</p>
+    <input id="picker" hidden multiple type="file">
+    <button id="drop">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 19V6h7l2 3h9v10zM12 11v6m-3-3h6"/></svg>
+     <span id="choose">Choose files or drop them here</span>
+    </button>
+    <div id="slots"><div>Image</div><div>rootfs.img</div><div>data.img</div></div>
+   </div>
+   <div id="attached" hidden><span>3 files attached</span><label id="compact-label" title="Use 780 × 1688 pixels for iPhone images"><input type="checkbox" id="compact">Reduced resolution</label><label id="cores-label" hidden>Cores <select id="cores"><option>1</option><option>2</option><option selected>4</option></select></label><label id="virtual-label" hidden title="Experimental cold boot only. Some system pipelines are unsupported."><input type="checkbox" id="virtual">Experimental Metal</label><label id="glass-label" hidden title="Simulate translucent system controls with WebGPU"><input type="checkbox" id="glass">Liquid Glass</label><button class="plain" id="resumeFile">Load checkpoint</button><button class="plain" id="change">Change files</button></div>
+   <div class="actions">
+    <div class="modes" role="group" aria-label="Run mode"><button aria-pressed="true" id="os">System boot</button><button aria-pressed="false" id="tools">iOS tools</button><button aria-pressed="false" id="metal">Metal test</button></div>
+    <button id="start" disabled><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 1l11 7-11 7z"/></svg><span>Start</span></button>
+    <button id="pause" hidden>Pause</button><button id="stop" hidden>Stop</button>
+   </div>
+   <div class="hint" id="hint">Cold boot can take hours. A local checkpoint resumes the saved system.</div>
+  </section>
+  <div id="metrics">
+   <div>CPU speed<b id="speed">—</b></div><div>Guest time<b id="time">—</b></div><div>Disk reads<b id="reads">—</b></div><div>Temporary writes<b id="writes">—</b></div>
+  </div>
+  <section class="console">
+   <div class="bar"><strong>Serial console</strong><span class="push"></span><button class="plain" id="tail" aria-pressed="true">Follow</button><button class="plain" id="snapshot" hidden>Save checkpoint</button><button class="plain" id="save" disabled>Save log</button></div>
+   <pre id="log" tabindex="0" aria-label="Guest serial output">Ready for local images.</pre>
+  </section>
+ </div>
+</main>
+<footer><span>Vetro CPU · Carryseed guest · iDroid ikernel</span><a id="source" href="Tabphone-source.zip" download>Source &amp; licenses ↗</a></footer>
+<dialog id="guide">
+ <button class="plain" id="close" aria-label="Close">✕</button>
+ <h2>Load your local system</h2>
+ <p>This experiment runs an ARM64 machine in a browser worker. It needs a prepared Carryseed installation. No firmware is included.</p>
+ <ol><li>Quit Carryseed so the disk stays stable.</li>
+ <li>On this Mac, run <b>Open Tabphone.command</b> for up to four CPU cores. Drag all the shortcuts from Finder into the drop area. Run the launcher again to reopen this page. Or click the file picker, press <b>⇧⌘G</b> and visit each folder below.</li></ol>
+ <h3>Image and rootfs.img</h3><code>/Applications/Carryseed.app/Contents/Resources/vm/</code>
+ <h3>data.img</h3><code>~/Library/Application Support/Carryseed/</code>
+ <p><b>iOS tools</b> runs df and vm_stat as a quick check. <b>System boot</b> starts the real iOS service manager and waits for a display. The counter shows simulated time, which can run much slower than your clock.</p>
+ <p>System boot uses the device’s original display. <b>Reduced resolution</b> requests 780 × 1688 pixels for iPhones to reduce rendering work. Some controls still draw too large at this setting. Leave it off for accurate sizing and for other device families.</p>
+ <p>Checkpoints keep their original display. If icons overlap in a 640 × 1384 session, stop the session, choose <b>Remove checkpoint</b> and start from the three system files. Save a new checkpoint after boot. The old file stays on disk.</p>
+ <p><b>Metal test</b> boots a disposable guest and runs a Metal app that sends command buffers to WebGPU. The app checks pixels from 16 QuartzCore glass backgrounds and two foregrounds, framebuffer fetch, shared events and a locked IOSurface. Results appear in the console. <b>Experimental Metal</b> also exposes the device to a fresh system boot. With three files selected, enable it under System boot. Allow several minutes. Press Wake if the display sleeps and swipe up once the Lock Screen appears. The wallpaper can load after the icons. Some commands can still stop the display. Checkpoint restore and saving are unavailable with this option.</p>
+ <p><b>Liquid Glass</b> uses WebGPU to simulate translucent controls. On supported iOS builds, Wasm detects material requests before the software renderer replaces them with solid colors. The browser checks the background against the next frame and estimates missing colors when needed. Some controls remain opaque. When the attached disk contains a compatible QuartzCore library, the browser translates its glass background shader locally. Shapes, settings and other effects are still approximations. Turn the switch off to see the guest output.</p>
+ <p><b>WebGPU</b> displays the phone’s frames. With multiple cores on the tested system, <b>SwapEnd</b> indicates a direct IOSurface swap. <b>Layers</b> means WebGPU is moving the current image using iOS animation updates. The app can still be busy until a new frame arrives. Selected image operations run on WebGPU or in Wasm. The console shows the counts. Canvas takes over if hardware acceleration is unavailable.</p>
+ <p>Cold startup can take an hour or more. If the screen goes dark, press <b>Wake</b>. On the Lock Screen use <b>Swipe up</b> once and wait. You can also drag from the very bottom edge. The guest can take several minutes to respond.</p>
+ <p>For a faster start, open the apps you use, return Home and wait for the icons to settle before saving a checkpoint. In multi-core mode use the launcher to reopen it. Add the .tps file along with the same three unchanged files next time. Checkpoints include private memory and temporary writes. Keep them private and load only ones you made.</p>
+ <p>Use desktop Chrome. The launcher serves only the HTML on this Mac, then exits. Opening the HTML directly runs one core. Keep the tab open. Stop discards the temporary disk overlay. Only load trusted images.</p>
+ <small>Source and licenses are in Tabphone-source.zip beside this HTML file. Modified Vetro · Copyright © 2026 Lucian Medrihan · AGPL-3.0-only. Independent of Apple, iDroid and Carryseed.</small>
+</dialog>
+<script id="metal-device" type="text/plain">__METAL_DEVICE__</script>
+<script id="metal-descriptor" type="text/plain">__METAL_DESCRIPTOR__</script>
+<script id="metal-worker" type="text/plain">__METAL_WORKER__</script>
+<script id="metal-wasm" type="text/plain">__METAL_WASM__</script>
+<script id="threads" type="text/plain">__THREADS__</script>
+<script id="core" type="text/plain">__CORE__</script>
+<script id="wasm" type="text/plain">__WASM__</script>
+<script id="worker" type="text/plain">__WORKER__</script>
+<script>__UI__</script>
+</body>
+</html>

@@ -1,0 +1,655 @@
+{
+  "browser": "160.0.8195.19",
+  "cpus": 8,
+  "hash": "245839559575d886070d1e4a29588c8c1985199904ec2093347a3d4418e34200",
+  "boot": {
+    "windows": 1,
+    "elapsedMs": 117805,
+    "dispatches": 37353742027,
+    "entries": 4921961352,
+    "adjacent": 32431780731,
+    "absoluteDifference": 56,
+    "top": [
+      {
+        "first": "adds_r",
+        "second": "bcond",
+        "count": 1207641098,
+        "percentOfDispatches": 3.233
+      },
+      {
+        "first": "ldp",
+        "second": "ldp",
+        "count": 1117500774,
+        "percentOfDispatches": 2.992
+      },
+      {
+        "first": "adds_i",
+        "second": "bcond",
+        "count": 1069555580,
+        "percentOfDispatches": 2.863
+      },
+      {
+        "first": "stp",
+        "second": "stp",
+        "count": 1057325277,
+        "percentOfDispatches": 2.831
+      },
+      {
+        "first": "mov",
+        "second": "mov",
+        "count": 996748327,
+        "percentOfDispatches": 2.668
+      },
+      {
+        "first": "movi",
+        "second": "add_i",
+        "count": 882252944,
+        "percentOfDispatches": 2.362
+      },
+      {
+        "first": "mov",
+        "second": "direct",
+        "count": 622171535,
+        "percentOfDispatches": 1.666
+      },
+      {
+        "first": "add_i",
+        "second": "mov",
+        "count": 530687231,
+        "percentOfDispatches": 1.421
+      },
+      {
+        "first": "stp",
+        "second": "add_i",
+        "count": 518753282,
+        "percentOfDispatches": 1.389
+      },
+      {
+        "first": "add_i",
+        "second": "indirect",
+        "count": 473587934,
+        "percentOfDispatches": 1.268
+      },
+      {
+        "first": "movi",
+        "second": "ldr64_i",
+        "count": 394173607,
+        "percentOfDispatches": 1.055
+      },
+      {
+        "first": "mov",
+        "second": "movi",
+        "count": 368284131,
+        "percentOfDispatches": 0.986
+      },
+      {
+        "first": "ldr64_i",
+        "second": "ldr64_i",
+        "count": 338764866,
+        "percentOfDispatches": 0.907
+      },
+      {
+        "first": "nop",
+        "second": "stp",
+        "count": 293665632,
+        "percentOfDispatches": 0.786
+      },
+      {
+        "first": "generic",
+        "second": "generic",
+        "count": 289374689,
+        "percentOfDispatches": 0.775
+      },
+      {
+        "first": "add_i",
+        "second": "direct",
+        "count": 277694232,
+        "percentOfDispatches": 0.743
+      },
+      {
+        "first": "add_i",
+        "second": "add_i",
+        "count": 268641525,
+        "percentOfDispatches": 0.719
+      },
+      {
+        "first": "add_i",
+        "second": "adds_i",
+        "count": 261832670,
+        "percentOfDispatches": 0.701
+      },
+      {
+        "first": "nop",
+        "second": "mov",
+        "count": 251288489,
+        "percentOfDispatches": 0.673
+      },
+      {
+        "first": "ldr64_i",
+        "second": "adds_r",
+        "count": 250160472,
+        "percentOfDispatches": 0.67
+      }
+    ]
+  },
+  "cold": {
+    "windows": 1,
+    "elapsedMs": 6596,
+    "dispatches": 1187401121,
+    "entries": 155947505,
+    "adjacent": 1031453618,
+    "absoluteDifference": 2,
+    "top": [
+      {
+        "first": "adds_r",
+        "second": "bcond",
+        "count": 38253603,
+        "percentOfDispatches": 3.222
+      },
+      {
+        "first": "ldp",
+        "second": "ldp",
+        "count": 33658399,
+        "percentOfDispatches": 2.835
+      },
+      {
+        "first": "adds_i",
+        "second": "bcond",
+        "count": 32686172,
+        "percentOfDispatches": 2.753
+      },
+      {
+        "first": "stp",
+        "second": "stp",
+        "count": 31976516,
+        "percentOfDispatches": 2.693
+      },
+      {
+        "first": "movi",
+        "second": "add_i",
+        "count": 29271796,
+        "percentOfDispatches": 2.465
+      },
+      {
+        "first": "mov",
+        "second": "mov",
+        "count": 28243389,
+        "percentOfDispatches": 2.379
+      },
+      {
+        "first": "mov",
+        "second": "direct",
+        "count": 17832269,
+        "percentOfDispatches": 1.502
+      },
+      {
+        "first": "generic",
+        "second": "generic",
+        "count": 15834490,
+        "percentOfDispatches": 1.334
+      },
+      {
+        "first": "stp",
+        "second": "add_i",
+        "count": 15705284,
+        "percentOfDispatches": 1.323
+      },
+      {
+        "first": "add_i",
+        "second": "indirect",
+        "count": 15425550,
+        "percentOfDispatches": 1.299
+      },
+      {
+        "first": "add_i",
+        "second": "mov",
+        "count": 15153888,
+        "percentOfDispatches": 1.276
+      },
+      {
+        "first": "movi",
+        "second": "ldr64_i",
+        "count": 12628249,
+        "percentOfDispatches": 1.064
+      },
+      {
+        "first": "ldr64_i",
+        "second": "ldr64_i",
+        "count": 12556215,
+        "percentOfDispatches": 1.057
+      },
+      {
+        "first": "mov",
+        "second": "movi",
+        "count": 10976224,
+        "percentOfDispatches": 0.924
+      },
+      {
+        "first": "ldr64_i",
+        "second": "cbz",
+        "count": 9219998,
+        "percentOfDispatches": 0.776
+      },
+      {
+        "first": "nop",
+        "second": "stp",
+        "count": 9066847,
+        "percentOfDispatches": 0.764
+      },
+      {
+        "first": "add_i",
+        "second": "direct",
+        "count": 9044973,
+        "percentOfDispatches": 0.762
+      },
+      {
+        "first": "nop",
+        "second": "mov",
+        "count": 8933533,
+        "percentOfDispatches": 0.752
+      },
+      {
+        "first": "ldr64_i",
+        "second": "adds_r",
+        "count": 8101700,
+        "percentOfDispatches": 0.682
+      },
+      {
+        "first": "add_i",
+        "second": "adds_i",
+        "count": 7656360,
+        "percentOfDispatches": 0.645
+      }
+    ]
+  },
+  "reopen": {
+    "windows": 4,
+    "elapsedMs": 6223,
+    "dispatches": 1349579664,
+    "entries": 182914295,
+    "adjacent": 1166665526,
+    "absoluteDifference": 203,
+    "top": [
+      {
+        "first": "adds_r",
+        "second": "bcond",
+        "count": 41276428,
+        "percentOfDispatches": 3.058
+      },
+      {
+        "first": "movi",
+        "second": "add_i",
+        "count": 40319577,
+        "percentOfDispatches": 2.988
+      },
+      {
+        "first": "ldp",
+        "second": "ldp",
+        "count": 39732860,
+        "percentOfDispatches": 2.944
+      },
+      {
+        "first": "stp",
+        "second": "stp",
+        "count": 38187420,
+        "percentOfDispatches": 2.83
+      },
+      {
+        "first": "mov",
+        "second": "mov",
+        "count": 36033517,
+        "percentOfDispatches": 2.67
+      },
+      {
+        "first": "adds_i",
+        "second": "bcond",
+        "count": 35313656,
+        "percentOfDispatches": 2.617
+      },
+      {
+        "first": "mov",
+        "second": "direct",
+        "count": 22627499,
+        "percentOfDispatches": 1.677
+      },
+      {
+        "first": "add_i",
+        "second": "indirect",
+        "count": 20961302,
+        "percentOfDispatches": 1.553
+      },
+      {
+        "first": "generic",
+        "second": "generic",
+        "count": 19848343,
+        "percentOfDispatches": 1.471
+      },
+      {
+        "first": "stp",
+        "second": "add_i",
+        "count": 18983596,
+        "percentOfDispatches": 1.407
+      },
+      {
+        "first": "add_i",
+        "second": "mov",
+        "count": 17648210,
+        "percentOfDispatches": 1.308
+      },
+      {
+        "first": "movi",
+        "second": "ldr64_i",
+        "count": 15808688,
+        "percentOfDispatches": 1.171
+      },
+      {
+        "first": "ldr64_i",
+        "second": "ldr64_i",
+        "count": 13742504,
+        "percentOfDispatches": 1.018
+      },
+      {
+        "first": "mov",
+        "second": "movi",
+        "count": 13190529,
+        "percentOfDispatches": 0.977
+      },
+      {
+        "first": "add_i",
+        "second": "direct",
+        "count": 12192763,
+        "percentOfDispatches": 0.903
+      },
+      {
+        "first": "nop",
+        "second": "stp",
+        "count": 11330600,
+        "percentOfDispatches": 0.84
+      },
+      {
+        "first": "nop",
+        "second": "mov",
+        "count": 10854090,
+        "percentOfDispatches": 0.804
+      },
+      {
+        "first": "mov",
+        "second": "movk",
+        "count": 9746699,
+        "percentOfDispatches": 0.722
+      },
+      {
+        "first": "movk",
+        "second": "nop",
+        "count": 9275445,
+        "percentOfDispatches": 0.687
+      },
+      {
+        "first": "ldr64_i",
+        "second": "adds_r",
+        "count": 9099629,
+        "percentOfDispatches": 0.674
+      }
+    ]
+  },
+  "swipe": {
+    "windows": 5,
+    "elapsedMs": 7589,
+    "dispatches": 1556476506,
+    "entries": 213458924,
+    "adjacent": 1343017669,
+    "absoluteDifference": 183,
+    "top": [
+      {
+        "first": "ldp",
+        "second": "ldp",
+        "count": 46914059,
+        "percentOfDispatches": 3.014
+      },
+      {
+        "first": "movi",
+        "second": "add_i",
+        "count": 46392791,
+        "percentOfDispatches": 2.981
+      },
+      {
+        "first": "adds_r",
+        "second": "bcond",
+        "count": 45405395,
+        "percentOfDispatches": 2.917
+      },
+      {
+        "first": "stp",
+        "second": "stp",
+        "count": 44265411,
+        "percentOfDispatches": 2.844
+      },
+      {
+        "first": "mov",
+        "second": "mov",
+        "count": 41933338,
+        "percentOfDispatches": 2.694
+      },
+      {
+        "first": "adds_i",
+        "second": "bcond",
+        "count": 39346157,
+        "percentOfDispatches": 2.528
+      },
+      {
+        "first": "mov",
+        "second": "direct",
+        "count": 26371708,
+        "percentOfDispatches": 1.694
+      },
+      {
+        "first": "add_i",
+        "second": "indirect",
+        "count": 24545598,
+        "percentOfDispatches": 1.577
+      },
+      {
+        "first": "stp",
+        "second": "add_i",
+        "count": 21908284,
+        "percentOfDispatches": 1.408
+      },
+      {
+        "first": "add_i",
+        "second": "mov",
+        "count": 20529971,
+        "percentOfDispatches": 1.319
+      },
+      {
+        "first": "movi",
+        "second": "ldr64_i",
+        "count": 17819050,
+        "percentOfDispatches": 1.145
+      },
+      {
+        "first": "ldr64_i",
+        "second": "ldr64_i",
+        "count": 17010138,
+        "percentOfDispatches": 1.093
+      },
+      {
+        "first": "mov",
+        "second": "movi",
+        "count": 14801047,
+        "percentOfDispatches": 0.951
+      },
+      {
+        "first": "generic",
+        "second": "generic",
+        "count": 14034924,
+        "percentOfDispatches": 0.902
+      },
+      {
+        "first": "add_i",
+        "second": "direct",
+        "count": 13395421,
+        "percentOfDispatches": 0.861
+      },
+      {
+        "first": "nop",
+        "second": "stp",
+        "count": 12843796,
+        "percentOfDispatches": 0.825
+      },
+      {
+        "first": "mov",
+        "second": "movk",
+        "count": 11665864,
+        "percentOfDispatches": 0.75
+      },
+      {
+        "first": "nop",
+        "second": "mov",
+        "count": 11627435,
+        "percentOfDispatches": 0.747
+      },
+      {
+        "first": "ldr64_i",
+        "second": "cbz",
+        "count": 11169783,
+        "percentOfDispatches": 0.718
+      },
+      {
+        "first": "mov",
+        "second": "ldr64_i",
+        "count": 10671036,
+        "percentOfDispatches": 0.686
+      }
+    ]
+  },
+  "drag": {
+    "windows": 1,
+    "elapsedMs": 7804,
+    "dispatches": 1592280263,
+    "entries": 213308988,
+    "adjacent": 1378971288,
+    "absoluteDifference": 13,
+    "top": [
+      {
+        "first": "movi",
+        "second": "add_i",
+        "count": 46545909,
+        "percentOfDispatches": 2.923
+      },
+      {
+        "first": "ldp",
+        "second": "ldp",
+        "count": 46523638,
+        "percentOfDispatches": 2.922
+      },
+      {
+        "first": "adds_r",
+        "second": "bcond",
+        "count": 46269778,
+        "percentOfDispatches": 2.906
+      },
+      {
+        "first": "stp",
+        "second": "stp",
+        "count": 46049948,
+        "percentOfDispatches": 2.892
+      },
+      {
+        "first": "adds_i",
+        "second": "bcond",
+        "count": 40636412,
+        "percentOfDispatches": 2.552
+      },
+      {
+        "first": "mov",
+        "second": "mov",
+        "count": 39206334,
+        "percentOfDispatches": 2.462
+      },
+      {
+        "first": "mov",
+        "second": "direct",
+        "count": 26325759,
+        "percentOfDispatches": 1.653
+      },
+      {
+        "first": "add_i",
+        "second": "indirect",
+        "count": 24136929,
+        "percentOfDispatches": 1.516
+      },
+      {
+        "first": "generic",
+        "second": "generic",
+        "count": 23180845,
+        "percentOfDispatches": 1.456
+      },
+      {
+        "first": "stp",
+        "second": "add_i",
+        "count": 22155037,
+        "percentOfDispatches": 1.391
+      },
+      {
+        "first": "add_i",
+        "second": "mov",
+        "count": 20883681,
+        "percentOfDispatches": 1.312
+      },
+      {
+        "first": "movi",
+        "second": "ldr64_i",
+        "count": 16400889,
+        "percentOfDispatches": 1.03
+      },
+      {
+        "first": "ldr64_i",
+        "second": "ldr64_i",
+        "count": 15974772,
+        "percentOfDispatches": 1.003
+      },
+      {
+        "first": "mov",
+        "second": "movi",
+        "count": 14626472,
+        "percentOfDispatches": 0.919
+      },
+      {
+        "first": "add_i",
+        "second": "direct",
+        "count": 14380751,
+        "percentOfDispatches": 0.903
+      },
+      {
+        "first": "nop",
+        "second": "stp",
+        "count": 13393440,
+        "percentOfDispatches": 0.841
+      },
+      {
+        "first": "nop",
+        "second": "mov",
+        "count": 12463785,
+        "percentOfDispatches": 0.783
+      },
+      {
+        "first": "ldr64_i",
+        "second": "cbz",
+        "count": 11841448,
+        "percentOfDispatches": 0.744
+      },
+      {
+        "first": "mov",
+        "second": "movk",
+        "count": 11780645,
+        "percentOfDispatches": 0.74
+      },
+      {
+        "first": "mov",
+        "second": "ldr64_i",
+        "count": 11590381,
+        "percentOfDispatches": 0.728
+      }
+    ]
+  }
+}

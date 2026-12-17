@@ -1,0 +1,63 @@
+{
+  "configuredHz": 60,
+  "clockDivisor": 1,
+  "cpus": 8,
+  "fullHomeSeconds": null,
+  "gridSeconds": 371.51,
+  "clockTaps": 1,
+  "clockMs": 28603,
+  "stopwatchMs": 5429,
+  "returnMs": 7340,
+  "display": {
+    "frames": 141,
+    "peakInOneSecond": 11,
+    "medianGapMs": 196.1950000524521
+  },
+  "bestFiveSeconds": {
+    "startMs": 377389.8600001335,
+    "updates": 39,
+    "perSecond": 7.8,
+    "largestGapMs": 370.960000038147
+  },
+  "noASTC": false,
+  "swipeHome": {
+    "samples": [
+      7340
+    ],
+    "medianMs": 7340
+  },
+  "inputs": [
+    {
+      "control": "swipe",
+      "ms": 352655.4800000191,
+      "firstSubsequentUpdateMs": 995.3150000572205,
+      "frames": 73,
+      "peakInOneSecond": 11,
+      "medianGapMs": 151.2225000858307
+    },
+    {
+      "control": "screen",
+      "ms": 383771.88000011444,
+      "firstSubsequentUpdateMs": 55.43499994277954,
+      "frames": 45,
+      "peakInOneSecond": 8,
+      "medianGapMs": 216.82499992847443
+    },
+    {
+      "control": "screen",
+      "ms": 414484.02500009537,
+      "firstSubsequentUpdateMs": 2043,
+      "frames": 4,
+      "peakInOneSecond": 2,
+      "medianGapMs": 953.8650000095367
+    },
+    {
+      "control": "swipe",
+      "ms": 422136.1549999714,
+      "firstSubsequentUpdateMs": 2179.685000181198,
+      "frames": 4,
+      "peakInOneSecond": 2,
+      "medianGapMs": 1066.869999885559
+    }
+  ]
+}

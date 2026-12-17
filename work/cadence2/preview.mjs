@@ -1,0 +1,28 @@
+import {chromium} from 'playwright-core';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('../',import.meta.url)));
+const launcher=spawn('./Open Tabphone.command',['--serve-test'],{stdio:['ignore','pipe','inherit']});
+const lines=createInterface({input:launcher.stdout});
+const {value:url}=await lines[Symbol.asyncIterator]().next();
+assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+\/[\w-]+\/Tabphone\.html$/);
+const browser=await chromium.launch({channel:'chrome',headless:false,chromiumSandbox:true,ignoreDefaultArgs:['--enable-automation'],args:['--window-size=1280,920']});
+try {
+ const page=await browser.newPage({viewport:null});
+ await page.goto(url);
+ assert.ok(await page.evaluate(()=>crossOriginIsolated));
+ const files=['inputs/Image','inputs/rootfs.img','inputs/data.img','checkpoints/Settled.tps'];
+ await page.setInputFiles('#picker',files.map(f=>path.resolve(f)));
+ await page.waitForFunction(()=>document.querySelector('#start span').textContent==='Resume');
+ assert.equal(await page.inputValue('#cores'),'4');
+ await page.click('#start');
+ await page.locator('#screen').waitFor({state:'visible',timeout:90000});
+ await page.waitForFunction(()=>document.querySelector('#screen').dataset.w==='640' && document.querySelector('#screen').dataset.h==='1384',undefined,{timeout:90000});
+ await page.bringToFront();
+ await page.locator('#screen').screenshot({path:'cadence2/current-screen.png',timeout:10000});
+ console.log('READY',await page.title(),await page.locator('#status').innerText(),await page.locator('#format').innerText(),await page.locator('#cores').inputValue(),await page.locator('#time').innerText());
+ await page.waitForEvent('close',{timeout:0});
+} finally { await browser.close(); }

@@ -1,0 +1,76 @@
+{
+  "notes": [
+    "Measurements from the worker that reached Home in each session. See the startup report for every attempt.",
+    "Counters run from VM startup. Values in microseconds sum work across all twelve CPU workers and can overlap.",
+    "An attempt includes a cache lookup. A hit reuses an existing browser module after comparing all bytes.",
+    "The same elapsed time does not imply the same amount of guest work. Final counters cover different durations."
+  ],
+  "samples": [
+    {
+      "engine": "base262",
+      "sha256": "055f41b3787ab0cdb35fa1313fffdc4b3a7b629adc4c1fa01e4dc6e3b4642b78",
+      "startsInSession": 2,
+      "first92s": {
+        "vmMs": 92007,
+        "attempts": 18461,
+        "bytes": 145450790,
+        "sameWorkerEstimate": 317,
+        "otherWorkerEstimate": 2919,
+        "hits": 1551,
+        "lookupUs": 117150,
+        "compileUs": 1535755,
+        "shared": 11419,
+        "received": 10186,
+        "remoteHits": 1269,
+        "cloneFailures": 0
+      },
+      "final": {
+        "vmMs": 204000,
+        "attempts": 27004,
+        "bytes": 225822428,
+        "sameWorkerEstimate": 457,
+        "otherWorkerEstimate": 4439,
+        "hits": 2294,
+        "lookupUs": 164055,
+        "compileUs": 2366785,
+        "shared": 18892,
+        "received": 17160,
+        "remoteHits": 1896,
+        "cloneFailures": 0
+      }
+    },
+    {
+      "engine": "heat",
+      "sha256": "d1a463c6f9618d11145b1982e1b81951f9f686a78c0b692c0841134bb49e83ff",
+      "startsInSession": 1,
+      "first92s": {
+        "vmMs": 92001,
+        "attempts": 29861,
+        "bytes": 227517240,
+        "sameWorkerEstimate": 917,
+        "otherWorkerEstimate": 4716,
+        "hits": 2706,
+        "lookupUs": 257835,
+        "compileUs": 3619420,
+        "shared": 19993,
+        "received": 17910,
+        "remoteHits": 1825,
+        "cloneFailures": 0
+      },
+      "final": {
+        "vmMs": 260001,
+        "attempts": 65150,
+        "bytes": 534798958,
+        "sameWorkerEstimate": 1813,
+        "otherWorkerEstimate": 11051,
+        "hits": 5800,
+        "lookupUs": 486220,
+        "compileUs": 7311435,
+        "shared": 53427,
+        "received": 48512,
+        "remoteHits": 4177,
+        "cloneFailures": 0
+      }
+    }
+  ]
+}

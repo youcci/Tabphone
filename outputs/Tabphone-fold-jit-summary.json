@@ -1,0 +1,101 @@
+{
+  "browser": "160.0.8195.19",
+  "guestJIT": true,
+  "base": "405dfdee6e19b65502165f7c29c76f28a9ea921fdce8698e61bd75cfe971f2b4",
+  "trial": "a0c5096fbc7c7f670ecccf736323acfe09ff8f384ff0be88b8b72983f3f1a96d",
+  "results": [
+    {
+      "args": [
+        "bench",
+        "1000000",
+        "2",
+        "25"
+      ],
+      "instructions": 33104671,
+      "pairs": 12,
+      "forwardPercent": -0.69,
+      "reversePercent": 0.37,
+      "combinedPercent": 0.37
+    },
+    {
+      "args": [
+        "kbench",
+        "mem",
+        "3"
+      ],
+      "instructions": 34756502,
+      "pairs": 12,
+      "forwardPercent": 0.29,
+      "reversePercent": 1.62,
+      "combinedPercent": 0.67
+    },
+    {
+      "args": [
+        "kbench",
+        "fib",
+        "29"
+      ],
+      "instructions": 15811811,
+      "pairs": 12,
+      "forwardPercent": 1.09,
+      "reversePercent": -0.44,
+      "combinedPercent": 0.29
+    },
+    {
+      "args": [
+        "kbench",
+        "fp",
+        "4"
+      ],
+      "instructions": 27323415,
+      "pairs": 12,
+      "forwardPercent": -0.08,
+      "reversePercent": -0.35,
+      "combinedPercent": -0.08
+    },
+    {
+      "args": [
+        "kbench",
+        "sha",
+        "1"
+      ],
+      "instructions": 61492688,
+      "pairs": 12,
+      "forwardPercent": 1.02,
+      "reversePercent": -0.37,
+      "combinedPercent": 0.09
+    },
+    {
+      "args": [
+        "kbench",
+        "interp",
+        "3"
+      ],
+      "instructions": 65703339,
+      "pairs": 12,
+      "forwardPercent": 0.27,
+      "reversePercent": -0.4,
+      "combinedPercent": -0.03
+    },
+    {
+      "args": [
+        "stack"
+      ],
+      "instructions": 45088843,
+      "pairs": 12,
+      "forwardPercent": -0.42,
+      "reversePercent": 0.17,
+      "combinedPercent": -0.34
+    },
+    {
+      "args": [
+        "compare"
+      ],
+      "instructions": 29360199,
+      "pairs": 12,
+      "forwardPercent": 3.43,
+      "reversePercent": 0.51,
+      "combinedPercent": 1.74
+    }
+  ]
+}

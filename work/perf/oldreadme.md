@@ -1,0 +1,70 @@
+# Tabphone
+
+Tabphone runs the iOS user space from a prepared Carryseed installation in desktop Chromium. The page contains a Wasm ARM64 emulator, its just-in-time compiler, the virtual devices and the interface. The browser does all the emulation. No native VM or cloud service is needed to run it.
+
+## Start on a Mac
+
+1. Finish setup in [Carryseed](https://github.com/everettjf/carryseed). Quit Carryseed and keep it closed until you finish.
+2. Keep `Open Tabphone.command` and `Tabphone.html` together. Double-click the launcher. It opens Chrome and a temporary Finder folder of shortcuts.
+3. For a saved system, drag the three system shortcuts and your matching `.tps` checkpoint into the page. Select **System boot** and **Resume**. For a cold boot, drag just the three system shortcuts and press **Start**. Keep the tab open. An Apple logo is an early stage of startup.
+4. Use the mouse or touch on the display. If the display is asleep, press **Wake**. On the Lock Screen, press **Swipe up** once. It sends a timed touch from the very bottom of the glass. The Home and Power keys send separate hardware events. Responses can take several minutes. Give the guest time to process one action before repeating it.
+5. **Pause** keeps the session in memory. **Save checkpoint** writes a private download. **Stop**, reloading and closing discard unsaved changes. Delete the temporary folder of shortcuts when done. To reopen the page, run the launcher again.
+
+**iOS tools** runs two short tests in the serial console instead of starting the whole system. **Compact display** requests 640 × 1384 at 10 Hz on an iPhone image. Disable it for other device families or to use the original resolution at 15 Hz. Actual frame rates can be far lower. Four cores are recommended on a fast desktop with ample RAM.
+
+### Local files and privacy
+
+Use prepared images that you are authorized to run. This package contains no firmware, iOS binaries or guest disk images. The launcher uses Python 3 to serve only the self-contained HTML once, on a random loopback port with cross-origin isolation headers. It exits immediately after serving the page. Isolation lets browser workers share memory. Files selected in Chrome stay inside the browser. The virtual network has no bridge to the Internet.
+
+Double-clicking the HTML directly also works in Chrome, with one CPU core. Use the file picker in two passes and press Shift–Command–G to visit the folders below. A multi-core checkpoint requires the launcher.
+
+| Files | Default folder |
+| --- | --- |
+| Image and rootfs.img | `/Applications/Carryseed.app/Contents/Resources/vm/` |
+| data.img | `~/Library/Application Support/Carryseed/` |
+
+The launcher also recognizes `Tabphone.tps` beside the HTML or in this workspace's private `../work/checkpoints/` directory. You can always add a checkpoint file manually. A checkpoint includes guest RAM and temporary disk writes. It can contain private information. Keep it on your machine, load only trusted checkpoints and avoid sharing logs and screen captures without checking them. The system drive may already contain personal information. Avoid signing in or entering sensitive data.
+
+Checkpoint restore checks the original three names, sizes and modification times. It depends on the same underlying bytes. Reopening Carryseed or updating its images can invalidate a checkpoint. Choose **Remove checkpoint** for a cold boot in that case. Copying a checkpoint elsewhere does not copy the base files. The saved core count, display settings and guest clock resume with the system. An interactive checkpoint uses fewer instructions per tick to advance UI timers sooner. Cold boot attempts a single wake if the display sleeps before the second frame. It leaves later idle locks and manual actions to you.
+
+## Execution
+
+The [iDroid architecture](https://github.com/tiann/iDroid/blob/9fdb11af7312f58b51f97d74412d2724e9c1663b/docs/architecture.md) relies on ARM64 execution, Linux processes, virtual memory, signals and seccomp. [Carryseed](https://github.com/everettjf/carryseed/blob/8b8d85cc14b2945a4c31f4242dc5f273a97dbe22/docs/vm.md) packages a Linux kernel and a Debian environment for that workload. A modified [Vetro](https://github.com/1vcian/Vetro/tree/4d6d2f3d26e6ef44c8f9abfffaf2cdbaa4931eed) emulates the ARM64 computer inside Web Workers. It interprets instructions and translates frequently used code to Wasm shared among the workers.
+
+After Linux starts, Carryseed's ikernel handles the Darwin system calls of real Apple binaries. System boot launches /sbin/launchd. Tools mode launches /bin/df and /usr/bin/vm_stat. This is a compatibility layer for iOS user space. Apple's XNU kernel and the physical iPhone boot chain are outside this design.
+
+Browser File objects supply 128 KiB slices on demand. The root filesystem is read-only. Changes to the iOS data volume and swap go into separate sparse maps of 4 KiB pages outside the Wasm heap. The old 512 MiB data cap is gone. Tab memory and available download space still limit the session. System mode uses 2,688 MiB of guest RAM and a 3 GiB virtual swap disk. Tools mode uses 1,024 MiB. Allow several additional GiB for generated code, dirty pages, caches and checkpointing. The write counter measures unique data pages, excluding swap.
+
+The display service uses guest-local port 27042. The canvas consumes Carryseed's raw RGBA frames. The page sends touch and hardware key packets back over the same virtual link. The orange startup graphic is a waiting indicator. No screen recordings or iOS screenshots are embedded. Saving temporarily stops parallel execution and reconnects the panel.
+
+## Measurements and limitations
+
+Local tests used Carryseed 0.1.5 with a prepared iPhone OS 27.2.1 system (24B156), an Apple Silicon Mac and desktop Chromium. In compact mode, a four-core run produced the first live frame after about 162 seconds. The earlier single-core build took about 290 seconds. Restoring the four-core boot logo from a 769 MiB checkpoint took 5–8 seconds in separate tests. Both tuning runs reached the Lock Screen. After waking and swiping up, the continuous four-core cold run reached the first Home Screen in about 44 minutes, including manual checks and saves. A fresh browser restored the first 1.6 GiB Home Screen checkpoint in about nine seconds. Some icons were still loading at that point. All 15 app icons and all four dock icons were visible by minute 58. A 1.84 GiB private checkpoint of this fully drawn Home Screen restored its first frame in 6.5 seconds using the Mac launcher. In a separate restored run, a tap on Clock opened World Clock in roughly two and a half minutes. The compact screen can clip text or controls. On a separate Lock Screen checkpoint the Swipe up control took about two minutes to show the grid under load. These are elapsed times on one machine. Guest time can advance far more slowly.
+
+The two iOS tools exited with code 0. The browser check verified the originals' modification times, drag and drop, pause and resume, zero HTTP requests in file mode and one in launcher mode. The stress test exercised 576 MiB of private writes. The live guest reached 591 MiB and kept running. The tests used real browser execution throughout. Separate offline QEMU/HVF diagnostics compared timing and icon loading in temporary overlays. No native VM, native snapshot or display stream participates in the browser app.
+
+There is no Metal acceleration, Internet bridge, audio playback, raw IPSW importer or IPA installer. The CPU implements a subset of later ARM extensions and approximates address authentication for Carryseed's key-disabled configuration. Individual services can fail. The serial console helps distinguish service startup, a listening display and a guest crash.
+
+## Build and test
+
+This build uses Node 24, npm and the Rust nightly of 2026-10-25 with rust-src. The included build script overrides the older upstream toolchain pin. In the extracted directory run
+
+```sh
+rustup toolchain install nightly-2026-10-25 --profile minimal --component rust-src
+LARGE=1 ./build.sh
+```
+
+This creates Tabphone.html beside the launcher and runs the component tests. LARGE enables the optional capacity test. The additional browser test uses a local Chromium executable and a directory with the three input filenames.
+
+```sh
+export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+node app/check-browser.mjs Tabphone.html /path/to/inputs
+```
+
+BOOT=1 waits for launchd, FRAME=1 waits for a guest frame and RESUME=/path/to/Tabphone.tps tests restoring. For parallel execution use the one-shot localhost URL printed by `./Open\ Tabphone.command --serve-test` as the first argument within 60 seconds. The automated test checks pixel delivery. Determining the content of a frame requires visual verification.
+
+The Vetro directory contains the Rust workspace and JS files used for this build. The separate changes.patch records the modifications against the pinned upstream tree. Application source lives in app. The standalone HTML is assembled by app/build.mjs.
+
+## Attribution
+
+Modified 14 December 2026. Vetro copyright © 2026 Lucian Medrihan (https://github.com/1vcian/Vetro). The emulator and this integration use AGPL-3.0-only. See LICENSE and Vetro/NOTICE. Changes include large-disk offsets on wasm32, LSE atomics, support for the guest's arm64e execution mode, scalar and vector half-precision floating point, worker-owned virtual disks, multi-core support for these disks, checkpoint streaming and a new browser frontend. This package contains no Carryseed or iDroid binaries. Independent of Apple, Carryseed and iDroid.

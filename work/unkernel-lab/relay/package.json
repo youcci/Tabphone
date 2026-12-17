@@ -1,0 +1,9 @@
+{
+  "name": "tabphone-private-relay",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ipaddr.js": "2.5.0",
+    "ws": "8.23.3"
+  }
+}

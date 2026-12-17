@@ -1,0 +1,16 @@
+### RenderBox in the icon service
+
+The browser already translates selected QuartzCore Liquid Glass programs. Carryseed separately requests software rendering for RenderBox. Earlier sampling counted 407 RenderBox samples in the first Clock launch, all in the icon service. The same profile found no comparable RenderBox workload during continuous dragging. This makes the icon service a candidate for reducing first launches. It gives little reason to expect faster swipes.
+
+The [lab source](Tabphone-lab-source.zip) now includes two opt-in configurations. One allows RenderBox to choose the GPU system-wide. The other changes only the environment of iconservicesagent. Both keep the guest on WebAssembly and use the local WebGPU device. The guest supplies its own shader library, geometry, masks, constants, images and samplers. The compiler checks the program identity and specialization before translating a known program. Unknown programs still fail the run.
+
+The [Chromium comparison results](Tabphone-renderbox-checks.json) cover 21 pipeline configurations and 28 cases of 1,024 pixels each. The tests cover signed Bézier path coverage, even-odd and nonzero winding, depth, simultaneous color blending and mask clearing, distance transforms, blur, stretched textures and color matrices. The maximum difference was one 8-bit channel step in a multiply test. The browser rejected all 168 deliberately changed descriptors. These are isolated comparisons with calculated expectations. They do not measure app speed or establish general Metal compatibility.
+
+The system-wide run found a sampler setting that requests averaging between mip levels. The lab accepts it only when mip selection is disabled and minification and magnification use the same filter. An earlier run reported an allocation failure in RenderBox. The subsequent icon-service runs no longer reported that failure. Some twelve-worker launches stalled before a display was available, even after the one permitted retry. Those failures occurred before the new shaders could be evaluated.
+
+In the [last eight-worker trial](Tabphone-renderbox-boot.json), the first display poll with a frame was at 17.18 seconds. The stock CPU ran at normal clock speed with a JIT threshold of 65,536. The guest enabled the GPU for iconservicesagent. Of 31 distinct requests in the selected shader families, 21 matched a tested selector and first attachment format. That count measures overlap with the tests. It cannot certify that each program ran successfully in the guest.
+
+The harness stopped on a linked custom effect before it could verify Home. The log also showed unsupported solid primitives, gradients and image variants including depth output. An alpha effect was rejected outside the trace filter. The diagnostic wait after the error is excluded from any speed comparison. There are no new launch or gesture timings from this path.
+
+The 200 regression tests passed. Rebuilding the static site from the extracted source with the prepared binaries reproduced all 14 files in the [visitor package](Tabphone-website-color.md) byte for byte. Neither visitor download enables the RenderBox experiment. The source archive includes the lab compiler and tests, without a guest disk or Apple shader library.
+

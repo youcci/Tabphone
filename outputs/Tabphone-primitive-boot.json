@@ -1,0 +1,70 @@
+{
+  "firstFramePollSec": 28.145,
+  "iconServiceEligible": true,
+  "uniqueRequests": 49,
+  "matchingLabVariants": {
+    "accumulator_color_fragment": 3,
+    "accumulator_coverage_fragment_depth": 4,
+    "alpha_effect_fragment": 1,
+    "custom_effect_fragment": 1,
+    "filter_blur_fragment": 2,
+    "filter_color_fragment": 3,
+    "filter_distance_fragment": 5,
+    "path_exterior_fragment": 5,
+    "plane_color_fragment": 3,
+    "plane_image_stretch_fragment": 2,
+    "primitive_color_fragment": 2,
+    "primitive_custom_fragment_depth": 1,
+    "primitive_gradient_fragment": 5,
+    "primitive_gradient_fragment_depth": 1,
+    "primitive_image_fragment": 6,
+    "primitive_image_fragment_depth": 2
+  },
+  "otherRequests": {
+    "primitive_image_fragment": 1,
+    "spill_fragment": 2
+  },
+  "translatedFragmentNames": [
+    "accumulator_color_fragment",
+    "accumulator_coverage_fragment_depth",
+    "alpha_effect_fragment",
+    "custom_effect_fragment",
+    "filter_blur_fragment",
+    "filter_color_fragment",
+    "filter_distance_fragment",
+    "path_exterior_fragment",
+    "plane_color_fragment",
+    "plane_image_stretch_fragment",
+    "primitive_color_fragment",
+    "primitive_custom_fragment_depth",
+    "primitive_gradient_fragment",
+    "primitive_gradient_fragment_depth",
+    "primitive_image_fragment",
+    "primitive_image_fragment_depth"
+  ],
+  "rejectedPairs": [
+    "plane__vertex + spill_fragment",
+    "primitive_image_vertex + primitive_image_fragment"
+  ],
+  "samplerFailure": false,
+  "harnessFailed": true,
+  "homeVerified": false,
+  "rejectedBuffers": [],
+  "firstRejection": "plane__vertex + spill_fragment",
+  "qualification": "Counts compare fragment function name, selector, first format and link metadata. They are not successful draw counts. Timings are diagnostic only.",
+  "test": {
+    "guest": "v0.3.1",
+    "cpus": 8,
+    "jitBudget": 65536,
+    "engine": "stock",
+    "trace": true,
+    "iconServiceOnly": true,
+    "concurrentVerification": true
+  },
+  "sha256": {
+    "worker.js": "97fd80e1f98e3de724129bb3d42c083a6f07dbf4db0c745b9bef7a9eba7a6d6f",
+    "compiler": "7f58e0481544ea746d5398ed2faf38d81e5961564b14859df32ee46ce3bef69e",
+    "ikernel-system": "58824e66ac87a32d0c83314692816bcf91b89a5fd3c17e80a2b778f4317b9152",
+    "unkernel": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc"
+  }
+}

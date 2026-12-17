@@ -1,0 +1,612 @@
+# Tabphone
+
+Tabphone runs the iOS user space from a prepared Carryseed installation in desktop Chromium. The page contains a Wasm ARM64 emulator, its just-in-time compiler, the virtual devices and the interface. The browser does all the emulation. No native VM or cloud service is needed to run it. See [measurements and limitations](#measurements-and-limitations) for the Clock and Home tests on the settled checkpoint.
+
+**Performance.** Across six round trips from the settled checkpoint, Clock reopened in a median 4.344 seconds and returning Home took 3.593 seconds. First visible layer motion took a median 1.56 and 1.09 seconds respectively. The [real-time checks](#current-interaction-tests) still fail. The [repeated comparison](#repeated-comparison-on-the-settled-checkpoint) separates the first reopen after restore from subsequent ones.
+
+## Start on a Mac
+
+1. Finish setup in [Carryseed](https://github.com/everettjf/carryseed). Quit Carryseed and keep it closed until you finish.
+2. Keep `Open Tabphone.command` and `Tabphone.html` together. Double-click the launcher. It opens Chrome and a temporary Finder folder of shortcuts.
+3. For a saved system, drag the three system shortcuts and your matching `.tps` checkpoint into the page. Select **System boot** and **Resume**. For a cold boot, drag just the three system shortcuts and press **Start**. Keep the tab open. An Apple logo is an early stage of startup.
+4. Check the display header for **WebGPU** or **Canvas**. Use the mouse or touch on the display. If the display is asleep, press **Wake**. On the Lock Screen, press **Swipe up** once. It sends a timed touch from the very bottom of the glass. The Home and Power keys send separate hardware events. Allow time for iOS to respond before repeating a gesture. App switches can still take tens of seconds, sometimes minutes.
+5. To speed up future starts, open an app that you use, return Home, wait for the icons to settle and save a new checkpoint. If you have just mounted a fresh system, let background services finish as much work as possible.
+6. **Pause** keeps the session in memory. **Save checkpoint** writes a private download. **Stop**, reloading and closing discard unsaved changes. Delete the temporary folder of shortcuts when done. To reopen the page, run the launcher again.
+
+**iOS tools** runs two short tests in the serial console instead of starting the whole system. **Compact display** requests 640 × 1384 at 10 Hz on an iPhone image. Disable it for other device families or to use the original resolution at 15 Hz. Actual frame rates can be far lower. Four cores are recommended on a fast desktop with ample RAM.
+
+### Local files and privacy
+
+Use prepared images that you are authorized to run. This package contains no firmware, iOS binaries or guest disk images. The launcher uses Python 3 to serve only the self-contained HTML once, on a random loopback port with cross-origin isolation headers. It exits immediately after serving the page. Isolation lets browser workers share memory. Files selected in Chrome stay inside the browser. The virtual network has no bridge to the Internet.
+
+Double-clicking the HTML directly also works in Chrome, with one CPU core. Use the file picker in two passes and press Shift–Command–G to visit the folders below. A multi-core checkpoint requires the launcher.
+
+| Files | Default folder |
+| --- | --- |
+| Image and rootfs.img | `/Applications/Carryseed.app/Contents/Resources/vm/` |
+| data.img | `~/Library/Application Support/Carryseed/` |
+
+The launcher looks for a private `Tabphone.tps` beside the HTML first. In this workspace it then checks `../work/checkpoints/Settled.tps` (the measured Home Screen), `../work/checkpoints/Interactive.tps` and finally the original `../work/checkpoints/Tabphone.tps`. The shortcut is called `Tabphone.tps` in each case. You can always add a checkpoint file manually. A checkpoint includes guest RAM and temporary disk writes. It can contain private information. Keep it on your machine, load only trusted checkpoints and avoid sharing logs and screen captures without checking them. The system drive may already contain personal information. Avoid signing in or entering sensitive data.
+
+Checkpoint restore checks the original three names, sizes and modification times. It depends on the same underlying bytes. Reopening Carryseed or updating its images can invalidate a checkpoint. Choose **Remove checkpoint** for a cold boot in that case. Copying a checkpoint elsewhere does not copy the base files. The saved core count, display settings and guest clock resume with the system. An interactive checkpoint uses fewer instructions per tick to advance UI timers sooner. Cold boot attempts a single wake if the display sleeps before the second frame. It leaves later idle locks and manual actions to you.
+
+The TAB3 checkpoint format stores repeated 4 KiB pages once per disk. A hash locates a candidate, then the writer compares all 4,096 bytes. Restored pages share immutable storage until the first write. A test saved 630,061,608 bytes across the two disk overlays and verified all 305,405 original pages after restoring. A separate Chromium session saved a 1,499,837,582-byte checkpoint after two Clock cycles. It restored successfully, though the next Clock launch took 16.315 s and the return took 20.784 s. The earlier TAB2 checkpoint remains available as a fallback. Keep the updated HTML for opening TAB3 saves. Downloads still depend on available browser memory and space.
+
+## Execution
+
+The [iDroid architecture](https://github.com/tiann/iDroid/blob/9fdb11af7312f58b51f97d74412d2724e9c1663b/docs/architecture.md) relies on ARM64 execution, Linux processes, virtual memory, signals and seccomp. [Carryseed](https://github.com/everettjf/carryseed/blob/8b8d85cc14b2945a4c31f4242dc5f273a97dbe22/docs/vm.md) packages a Linux kernel and a Debian environment for that workload. A modified [Vetro](https://github.com/1vcian/Vetro/tree/4d6d2f3d26e6ef44c8f9abfffaf2cdbaa4931eed) emulates the ARM64 computer inside Web Workers. It interprets instructions and translates frequently used code to Wasm shared among the workers.
+
+After Linux starts, Carryseed's ikernel handles the Darwin system calls of real Apple binaries. System boot launches /sbin/launchd. Tools mode launches /bin/df and /usr/bin/vm_stat. This is a compatibility layer for iOS user space. Apple's XNU kernel and the physical iPhone boot chain are outside this design.
+
+Browser File objects supply 128 KiB slices on demand. The root filesystem is read-only. Changes to the iOS data volume and swap go into separate sparse maps of 4 KiB pages outside the Wasm heap. The old 512 MiB data cap is gone. Tab memory and available download space still limit the session. System mode uses 2,688 MiB of guest RAM and a 3 GiB virtual swap disk. Tools mode uses 1,024 MiB. Allow several additional GiB for generated code, dirty pages, caches and checkpointing. The write counter measures unique data pages, excluding swap.
+
+### Browser graphics
+
+Use the launcher, desktop Chromium with hardware WebGPU, and a multi-core guest. The initial picture travels over [Carryseed’s panel link](https://github.com/everettjf/carryseed/blob/8b8d85cc14b2945a4c31f4242dc5f273a97dbe22/kernel/hostlink.cpp). **WebGPU · SwapEnd** over the phone means the most recent image came straight from a guest IOSurface. The serial console reports cumulative display and image-operation counts. The two counters cover different work.
+
+| Guest operation | Browser implementation |
+| --- | --- |
+| IOMobileFramebuffer SwapEnd | After [Carryseed resolves the primary surface](https://github.com/everettjf/carryseed/blob/8b8d85cc14b2945a4c31f4242dc5f273a97dbe22/kernel/iokit.cpp), Wasm snapshots the rows in their native format. WebGPU uploads BGRA8 or RGhA half-float data with the original stride and executes a full-screen render pass. This skips the emulated conversion, frame hashing and virtual TCP image transfer on successful swaps. |
+| vImage premultiplied 8-bit source-over, alpha last | A WGSL compute shader combines foreground and background with the guest’s integer rounding and saturation. Small jobs use a Wasm SIMD implementation with a scalar tail. |
+| vImage planar 16-bit float to 32-bit float | A compute shader expands finite half values, preserving signed zero and subnormals. Small jobs use the Wasm conversion. Nonfinite inputs stay with the guest code. |
+| QuartzCore color and coverage-mask sampling | WebGPU interpolates four neighboring samples for each pixel. It supports horizontal, affine and edge-clamped spans. The two stages round separately, just as on the guest CPU. Short spans can use Wasm SIMD. |
+| vImage planar 32-bit float to 16-bit float | WGSL packs two samples into each output word with round-to-nearest-even. Wasm tracks the inexact flag. Out-of-range values, nonfinite values, nonzero binary32 subnormals, odd counts and unsupported floating-point modes return to the guest. |
+| QuartzCore half-float sampling | One WebGPU dispatch reads four packed RGBA neighbors per output, expands their custom 16-bit components, quantizes them to BGRA bytes and performs two separately rounded interpolation steps. Wasm uses a lookup table and SIMD for short spans. |
+| QuartzCore premultiplied BGRA8 color transform | WebGPU unpremultiplies the source, applies a color matrix and bias, multiplies RGB by the transformed alpha and packs four clamped bytes. Wasm resolves uncertain pixels with single-precision fused operations. |
+| RenderBox color matrix | WebGPU applies a 4 × 4 matrix and bias to in-place four-channel half-float tiles up to 128 × 128. It rounds after each of four ARM64 fused operations per channel. |
+
+The browser bridge recognizes specific ARM64 code on the tested Carryseed 0.1.5 and iPhone OS 27.2.1 build 24B156. Eighteen graphics boundaries pass through the interpreter. They cover seven QuartzCore samplers, a QuartzCore color transform, three vImage operations, one RenderBox transform, two display boundaries and four Core Animation observers. Wasm checks the instruction fingerprints, current privilege, layout, permissions and mapped RAM before it substitutes an operation. Unknown code or unsupported layouts continue in ARM64. The original guest files stay unchanged. These fingerprints identify versions and provide no security guarantee. Use only trusted inputs.
+
+The half-float sampler reads the actual texture pointer, pitch and transform after the guest sets up its loop. It verifies the loop, both conversion helpers and their shift constants. The conversion repeats mantissa bits when forming a 32-bit component. The integer shader reproduces the single rounding exception at `0x3aaa`. Nonfinite samples stay on ARM64. The final pixel runs in the guest so it performs the normal register updates and returns through its own epilogue.
+
+The BGRA8 transform uses 21 fractional bits on WebGPU. The bridge accepts finite coefficients of magnitude at most two and requires the sum of absolute coefficients, including the bias, to be at most four for each output. Near a rounding boundary, or for non-premultiplied input, the shader asks Wasm to resolve the pixel. A 4,096-entry per-core cache checks the input color and resets on a matrix change. The last nontransparent pixel and trailing transparent pixels stay on ARM64. Both new operations require the expected caller, memory layout, floating-point mode and cumulative flags.
+
+The RenderBox worker passes the tile number, job dimensions, image descriptor and matrix. Wasm checks the calling site and verifies the entire routine. It validates each row of the tile for reading and writing before submission. The shader uses integer significands and round-to-nearest-even so a GPU cannot round an intermediate product early. Its status words carry inexact and underflow flags. If any intermediate overflows, the worker discards the entire result and continues in the original guest code. The same fallback handles nonfinite inputs, unsupported FPCR modes, unavailable GPU execution and inaccessible memory. A successful operation changes only the tile's active pixels and reproduces the worker's exit registers and flags.
+
+The Wasm graphics path validates each destination span and brings any deferred RAM pages into memory without copying the old destination into a throwaway buffer. Write permission, watched code, snapshot traps and overlap checks still apply. When a job needs destination colors for blending, it still reads them as an input. Every translated routine and the vImage packing table are reread through guest mappings. The first call checks the expected fingerprint. Subsequent calls compare every byte with the verified sequence kept privately on that CPU. Failure falls back to normal ARM64 execution.
+
+For horizontal and edge-clamped sampling the worker reads contiguous spans. When the transform changes source rows, it keeps two small windows of up to eight pixels each. The windows are discarded after the draw.
+
+For image operations, the guest can read the destination immediately. Every GPU call therefore needs a readback. Each CPU worker has a separate bounded shared buffer. The browser uploads packed input and writes the completed GPU result back to that buffer. Wasm commits only the active bytes of each row. For vImage and QuartzCore sampling, workers use the measured round trip and an estimated CPU cost of 8 ns per pixel to choose a size threshold per operation. They periodically measure it again using an eligible call. For BGRA8 transforms, each worker samples an eligible span of at least 128 pixels and waits 256 to 4,096 calls between submissions depending on observed latency. A timeout retires that worker’s GPU channel and leaves the input available to Wasm. Thousands of narrow tiles can run faster locally than waiting for thousands of GPU completions.
+
+Each core keeps a bounded cache of GPU results for small, repetitive jobs. The cache uses a short signature to select one of 256 slots per operation. It compares all source bytes and interpolation weights before copying any result. It also checks the destination again. Reusing an output requires no GPU readback. The console reports completed WebGPU jobs, Wasm jobs and cached draws separately. The cache stays in worker memory for this session and is excluded from saved checkpoints.
+
+For display, Wasm keeps the newest complete swap. The browser retains one texture for redraw and uses four filtered taps when downscaling. Output alpha is opaque. If the device is lost, the page redraws the last image via Canvas 2D and reconnects the ordinary panel. Single-core sessions use the panel for images. GPU presentation can still be active there.
+
+This is a small, version-specific graphics translator. The prepared guest uses a software compositor and exposes no Metal device. This build cannot translate general Metal command buffers, arbitrary shaders or complete Core Animation layer trees. SwiftUI, app lifecycle, layout, most drawing and the Linux guest still execute on the emulated CPU.
+
+The bridge is in `Vetro/crates/vetro-machine/src/panel.rs` and `blend.rs`. The worker transport is in `Vetro/web/node/blend.mjs` and `app/swap.mjs`. The WGSL and GPU objects live in `app/blend.mjs`, `app/color.mjs`, `app/tint.mjs`, `app/half-span.mjs` and `app/display.mjs`.
+
+### Core Animation presentation
+
+In a multi-core WebGPU session the display header can switch from **SwapEnd** to **Layers** during a transition. The Wasm emulator observes a small subset of QuartzCore on the prepared iPhone build. It checks instruction signatures and reads the guest’s position, bounds, corner radius, opacity and uniform scale, together with the available velocity samples. These calls still execute normally. A bounded mailbox carries typed values to the coordinator. The worker matches modifiers, their owning layers and the background within one address space. The matcher can carry a set of bindings updated within 350 ms across one swap boundary. Another swap without fresh motion or a second of inactivity expires those bindings. The worker sends normalized geometry and velocities to the page. A tap or swipe alone cannot start the compositor.
+
+When the matching icon and mask receive the same square model, a distinct centered background in the same process can confirm the launch before presentation modifiers attach. On a return gesture, the worker looks for a pair of window planes moving together. If those same planes receive the same square destination, the renderer can start the release toward that icon. It requires fresh guest geometry for each gesture.
+
+The WebGPU pass moves the outgoing surface while waiting for the next iOS frame. It uses a damped spring for early model or drag samples and bounded cubic interpolation for subsequent values. Position, window size, clipping, opacity, background and radius each track their own interval and velocity. Mask packets arriving between two scale updates leave the timing of the scale interpolation intact. A spring settles over at most 1.18 seconds, with about half the distance covered in the first 200 ms. New geometry can retarget it immediately. Guest frames are never held until a spring finishes. On an app launch it can shrink and dim Home. When returning it can follow the app window’s center, clip and scale. The pass uses the current display texture only. It applies the guest's animated corner radius when it observes a write on the window or on a plane in the same process with matching position, bounds and scale. The shader approximates the mask with a rounded rectangle. Without a matching value it estimates the radius from the scale. When the guest has already exposed some background around the app, WebGPU moves that area separately using the observed background scale. A second pass filters the two edges of the current swap once into a 2 × 640 half-float texture. It fills the area obscured by the app from those colors. The compositor refreshes those colors on a new surface and discards the texture on cancellation. Cropping and the edge of the mask can still be approximate. Incoming app pixels and obscured wallpaper require a guest swap. An unrelated swap, a pause, display sleep, device loss or session end cancels interpolation. Reduced motion skips the extra presentation.
+
+For up to a second after a direct swap, the Wasm coordinator can skip a redundant transfer after checking the complete pixel layout and every byte of the image. An intermediate surface may also arrive while a registered window is shrinking. The renderer compares samples inside the proposed window against the previous surface before recycling its buffer. A match lets the WebGPU pass use the new texture at the current animation position on the next scheduled frame. Before release, one intermediate swap can use the pose of two matching window planes reported less than a second ago. The first matching pair of release endpoints permits a fresh swap even if an earlier swap interrupted the drag. At most two updates can span a release, each requiring recent motion. A late removal of the window scale after an intermediate swap clears the early model so it cannot restart the drag. After a release proposal, late modifiers may update only a layer that survived the pixel comparison. Once the release proposals expire, the next swap retires the bindings. The renderer submits the texture upload when the swap arrives. It draws the new surface on the next scheduled layer frame or immediately if no frame is scheduled. A moving track that receives a new destination retains up to one 60 Hz frame of elapsed time since the last draw. This test is heuristic. An unexpected layout or weak match immediately shows the new image without interpolation.
+
+The guest still performs the remaining software compositing work. Unsupported motion stays on the regular display path. The page can redraw between swaps but cannot make an app accept input earlier. The extra draws are excluded from the launch and return timings and from the iOS frame count. Only the guest can complete the transition.
+
+The observer, matcher and WebGPU pass are in `Vetro/crates/vetro-machine/src/panel_motion.rs`, `app/motion.mjs` and `app/layers.mjs`.
+
+### ARM64 and input performance
+
+The ARM64 JIT translates PC-relative SIMD loads of 32, 64 and 128 bits. The instruction address is known at compile time. The data still comes from the current guest mapping on every execution. A short load clears unused bits, and a fault in either part of a 128-bit load leaves the register unchanged.
+
+Cold boot uses a slower virtual clock while services start. At the first user input Tabphone stops the cores, switches to the interactive rate, restarts them and delivers queued events in order. The guest process priority scan stops once the display services have been prioritized, or after 36 passes. These startup changes apply to new boots. Resuming an earlier checkpoint also restores any background processes that were already running when it was saved.
+
+In parallel sessions each core reports its completed instruction count when its execution slice ends. The UI samples their sum about twice per second. It excludes the virtual time allocated to sleeping cores and idle jumps. It also excludes work removed by graphics translation. Earlier parallel builds inferred instructions from a virtual clock that advanced faster when other cores slept. Their instruction counts and MIPS can overstate CPU work. Wall-clock launch times and GPU timings are independent of these counters.
+
+Tabphone opts the browser system into a Carryseed 0.1.5 compatibility path for the ARM64 PACGA instruction. On this build the guest normally delivers SIGILL, runs its software implementation and returns from the signal. After the ordinary interrupt and instruction-fetch checks, Wasm can compute the same SipHash-2-4 result directly. It verifies the executable handler and reads the enabled flag and per-guest state through the current user mapping on every operation. No key is cached or sent to JavaScript. Other handlers, non-matching code, privileged instructions, unreadable state and unrecognized addresses retain normal exception handling. The accelerated path counts one instruction. It does not reproduce time spent in Linux's signal machinery.
+
+Each emulated core caches up to 256 decoded SIMD operations with their register usage. Lookup checks the entire 32-bit instruction. Guest register values and rounding state are read fresh on every call. The scalar FP16 path accelerates fused multiply-add, division by a nonzero finite operand and selected signed and unsigned conversions. All results retain the guest's cumulative exception flags.
+
+The JIT's SIMD helper handles selected finite half-precision arithmetic, conversions, reciprocal and inverse square root refinement steps, and extrema in default floating-point mode. The fused multiply-add path checks that the intermediate sum preserves every bit and falls back to the ARM64 interpreter when it cannot guarantee correct rounding. It touches just the operand lanes and writes the destination only after every lane passes validation. A double-precision intermediate can exactly represent the product of two finite halves and the subtraction from 2 or 3 in the refinement step. Explicit rounding restores half precision and accumulates the ARM exception flags. Exceptional multiply and refinement lanes use the ARM reference routines. Other unsupported operations retain the interpreter path. The default-mode reciprocal square root estimate uses the same integer table for 16- and 32-bit lanes. Repeated pairs of half-precision inputs can share their result and cumulative flags within an instruction, except when the operation also reads an accumulator.
+
+The JIT distinguishes lower-address jump targets by address space identifier (ASID) as well as table base. With 4 KiB granules, ASIDE1 and ASIDE1IS retire the matching lower contexts. The other processes keep their lower jump targets. The kernel can select the ASID from either table register and use eight or sixteen bits. The JIT still retires all shared upper contexts and flushes data translations on either operation. A missing invalidation record or a full flush retires all contexts.
+
+The generated Wasm handles signed and unsigned shifts of 32-bit SIMD lanes and selected half-precision moves, sign operations and conditional selects directly. The jump cache combines the full program counter and address space using a 64-bit multiplication. The high bits of the product select a pair of entries. This spreads out targets with regularly spaced addresses. Full tags still determine a hit. Each core computes the address of the active software TLB bank once at binding time so translated loads and stores share the calculation.
+
+When a register is used in just one basic block of a compiled region, the JIT can put its loads and stores inside that block. Other paths skip those accesses entirely. A loop or a register shared between blocks keeps the existing allocation. When a later instruction always overwrites an earlier result and nothing can exit between them, the JIT skips the intermediate store. It still commits the result before a possible fault or a write to watched code. It also tracks which fields of the deferred ARM64 condition flags can change and omits stores for fields that remain valid.
+
+Linked system JIT regions pass X0, X1, the instruction count and the next block index as Wasm tail-call arguments. Exits write back the architectural state. Two banks in the kernel translation cache remember separate upper page-table roots. Two banks for user translations retain the most recent lower table roots. A temporary copy in another process can leave the first process’s cached pages intact. Each bank holds 1,024 entries per access table. The total storage is unchanged. An index groups data translations by virtual range so a partial invalidation can visit just the affected bucket and compare full range tags. The cold interpreter caches decoded words and still fetches and checks the instruction on every step.
+
+When the kernel unmasks interrupts, the parallel dispatcher can keep the live register file if the interrupt line is known to be low, no system error or machine request is pending and there is room before the timer deadline. The deadline check includes deferred steps and the maximum remaining budget. The normal device check handles uncertain cases.
+
+The ARM64 JIT can share a page lookup across successive integer and SIMD transfers of different widths. It tracks pre-indexed and post-indexed changes to a common base, including aligned stack saves and restores. The fast path checks both entries of the selected cache slot as needed. It verifies the entire address range, permissions and alignment before issuing the original transfers in order. It updates the base once. A page crossing, write watch or cache miss uses the individual instructions so faults preserve prior writes, the current base and the correct instruction address. A load into its own integer base ends the group.
+
+Cold register arithmetic and branches run before the interpreter prepares a data bus or copies the translation registers. The processor still checks instruction fetches, interrupts, alignment and execution state. A taken system branch applies the top byte rule to its target. A branch that falls through preserves the tag.
+
+The isolated page signals a pending pointer or key event in shared memory. The emulator worker checks that signal between short execution runs. It sends the first packet immediately when the panel is ready. The four-core browser limits a normal panel run to 1.4 million shared steps. Continued touches use smaller runs of 240,000 steps, with packet spacing in guest time to preserve the shape of the stroke. The panel assembler copies each received slice from Wasm into its final frame buffer. Guest CPU time still governs when a new frame arrives.
+
+The parallel JIT translates common scalar ARM64 atomic operations to Wasm atomics for aligned, permission-checked RAM. Other accesses fall back to the CPU interpreter. On a miss, the JIT can now populate both the read and write translations for atomic operations on ordinary shared RAM. It checks access rights, alignment, physical page identity and whether writes have to be tracked. The probe never writes guest data. The actual load and update remain a single Wasm atomic operation. The interpreter retains device, watched-page and fault handling.
+
+The JIT translates privileged reads and writes of the VBAR_EL1, FAR_EL1 and ESR_EL1 exception registers in place. It transfers scalar registers directly to the aligned Wasm register area and defers the vector bank until the first SIMD instruction. A range index restricts code cache scans on translation invalidations. The multi-core JIT divides a 288 MiB code budget among the cores. The browser also needs memory for compiled code and guest data.
+
+Compiled code now jumps directly to later blocks in the same region and loops back directly for single-block loops. Instruction lookup uses the page table selected by the program counter. Changing the lower table for a user copy can leave upper kernel jump targets valid. The generated Wasm can handle aligned ARM64 LDTR and STTR hits after the first permission check binds the user translations. Page faults, tracked writes, device access and changes of address space retain their checks.
+
+Each core remembers more cold addresses and can skip a repeated compilation lookup for an instruction the interpreter must handle. While waiting for compilation, consecutive ordinary instructions on one page can reuse a checked fetch translation. The worker still reads every instruction from current guest RAM and checks for interrupts. The instruction budgets, virtual time settings, number of cores and WebGPU paths are unchanged.
+
+The threaded browser build uses a 131,072-entry jump cache per core. An index tracks only nonempty groups of branch targets. When an ARM64 TLBI invalidates one address, the MMU checks its direct page slot plus any larger block mappings. With 4 KiB granules, the JIT records the original mapping size when it fills either way of its data cache. Invalidating a page removes all cached slices of any block mapping it overlaps. Other pages can stay resident. Jump targets still use a conservative 1 GiB range. The single-page case needs no list allocation. Cores reuse their request queues, acknowledge invalidations after applying them and signal the sleep lock only when a worker might be waiting.
+
+Before entering compiled code, a core checks an atomic flag for writes to executable pages. It takes the queue lock only when there is work. A branch still below the compilation threshold can return directly to the interpreter on an exact cache hit. The JIT refreshes the memory mapping before it can run any translated region. In the generated Wasm, a register that is unconditionally overwritten before any read or possible exit can skip its initial load. Paths that leave the condition flags unchanged preserve the old flags, including on early exits.
+
+The JIT recognizes two successive Newton refinements of a four-lane FP16 reciprocal square root inside one basic block. The six operations still count as six guest instructions. A per-worker table indexed by all 16 input bits stores the intermediate and final results and exception flags using the ARM reference routines. The helper verifies the incoming estimate in every lane before writing either destination. Nondefault FPCR, profiling or a mismatch takes the original six instruction paths.
+
+QuartzCore uses reciprocal square root estimates when drawing masks. The emulator precomputes the 384 possible significand estimates with the same integer algorithm as the ARM64 interpreter. The SIMD helper reads just the input vector and stages the destination before updating the cumulative floating-point flags.
+
+New checkpoints can carry a bounded list of hot guest instruction addresses and translation flags. The cores use these hints to compile frequently used code on the first call after restore. They read and translate the instructions again from the restored guest. Older Tabphone checkpoints work with this build. Use this version for new saves, as older readers may reject the additional data.
+
+The display service uses guest-local port 27042. The page sends touch and hardware key packets over this virtual link even when direct display swaps are active. The orange startup graphic is a waiting indicator. No screen recordings or iOS screenshots are embedded. Saving temporarily stops parallel execution and reconnects the panel.
+
+## Measurements and limitations
+
+### Current interaction tests
+
+The stricter target is still open. Each action needs its first matching visible layer motion within 250 ms, Clock in under two seconds and Home in under one second. Every animation needs at least 60 frames per second with no interval over 25 ms between changed frames.
+
+Desktop Chromium ran the compact 640 × 1384 display with four Wasm workers and hardware WebGPU. The two fresh sessions each reopened a suspended Clock app three times. Each endpoint requires a new matching iOS image. First response counts only matching layer motion. The rate and gap measurements cover changed WebGPU canvas samples between the first and last layer draws. They exclude the waits at either end and do not measure physical display scanout.
+
+| Session and cycle | Clock | Home | Opening response | Closing response | Opening FPS | Closing FPS | Opening gap | Closing gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.1 | 7.116 s | 3.615 s | 2326 ms | 1267 ms | 60.09 | 60.02 | 18.4 ms | 22.3 ms |
+| 1.2 | 3.796 s | 4.003 s | 1501 ms | 1018 ms | 60.02 | 59.38 | 18.1 ms | 40.3 ms |
+| 1.3 | 4.228 s | 3.703 s | 1501 ms | 1002 ms | 60.01 | 60.07 | 19.0 ms | 30.9 ms |
+| 2.1 | 7.435 s | 3.306 s | 2517 ms | 1385 ms | 60.03 | 60.08 | 18.6 ms | 18.8 ms |
+| 2.2 | 4.460 s | 3.571 s | 1622 ms | 1167 ms | 60.11 | 60.41 | 18.7 ms | 18.6 ms |
+| 2.3 | 4.226 s | 3.495 s | 1441 ms | 967 ms | 60.02 | 60.00 | 18.2 ms | 33.0 ms |
+| Median | 4.344 s | 3.593 s | 1561 ms | 1093 ms | 60.03 | 60.05 | 18.5 ms | 26.6 ms |
+
+9 of the twelve animations met both frame checks using unrounded measurements. The longest interval between distinct frames was 40.25 ms. The final guest swap arrived a median 1.78 seconds after the last opening layer draw and 0.65 seconds after the last closing draw. All twelve actions missed both the response and matching surface deadlines.
+
+A separate three-cycle test with the earlier limits of ten seconds and 15 FPS passed. It measured a median of 4.448 seconds for Clock and 4.062 seconds for Home. The included captures come from its last cycle after allowing four seconds for Clock and three for Home to settle. The Clock capture still shows clipped controls at the bottom. Timing to a recognizable surface cannot establish when all controls are drawn or the app is ready for further input.
+
+A separate graphics test resumed the busier Interactive checkpoint. It exercised all eight GPU paths on 2,815,843 pixels, including 401 RenderBox matrices, 48 QuartzCore tints and 10 half-float spans. Reopening Clock took 11.989 seconds and returning Home took 9.367 seconds. The longest interval between distinct frames on return was 3.02 seconds in this test.
+
+### Repeated comparison on the settled checkpoint
+
+The first pair ran the new build and then the prior release. The second pair reversed the order. The table shows medians in seconds for six actions per direction, then the first action after each restore and the four subsequent actions separately.
+
+| Sample | Prior Clock | Current Clock | Prior Home | Current Home |
+| --- | ---: | ---: | ---: | ---: |
+| All | 4.707 | 4.344 | 3.703 | 3.593 |
+| First after restore | 7.005 | 7.276 | 4.099 | 3.460 |
+| Subsequent | 4.156 | 4.227 | 3.458 | 3.637 |
+
+The median first motion changed from 1362 to 1561 ms on opening and 1085 to 1093 ms on closing. The prior build passed both frame checks in ten of twelve animations. Both later Clock and later Home medians were slightly slower on the new build. The amount of guest work varied across runs. Two sessions per build cannot establish a reliable change in application latency.
+
+### ARM64 register traffic
+
+In Chromium a branch bypasses 24 general registers on 255 out of 256 trips through a small test loop. The median for 262,144 trips was 2.10 ms on the previous build and 0.70 ms on this build. A separate four-region loop carries arithmetic, logical and directly written condition codes across indirect branches and CPU budget boundaries. The test checks all resulting counters. Native tests compare registers, exception events and RAM against single stepping, including a fault between two writes to the same register. The random system comparison included seeds 0 through 799.
+
+A separate diagnostic build replayed three round trips with counters on the executed paths. For each region it also counted how many integer loads and stores the old shared entry and exit would have issued on the same invocation. The table shows median reductions across the three runs. It counts Wasm accesses to the integer register file including SP. It excludes registers passed as arguments, SIMD registers, condition codes, and guest data reads and writes. The instrumentation adds work, so its timing is excluded.
+
+| Interval from input | Register loads avoided | Register stores avoided | Fewer loads | Fewer stores |
+| --- | ---: | ---: | ---: | ---: |
+| Opening to first geometry | 34.93 million | 12.42 million | 22.7% | 9.6% |
+| Closing to first geometry | 37.04 million | 13.54 million | 23.1% | 9.9% |
+| Opening to first matching surface | 202.60 million | 67.33 million | 18.8% | 7.7% |
+| Closing to first matching surface | 154.25 million | 45.91 million | 20.8% | 7.6% |
+
+### Earlier mixed memory transfers and cold arithmetic
+
+The first single-core Chromium comparison alternated between the previous release and the intermediate build with mixed transfers and cold arithmetic in three pairs. These are medians of the three run medians for each build. The mixed loop includes pre-indexed stores, post-indexed loads, signed integer pairs and scalar loads that clear the high vector lanes. The cold loop uses ADD, SUBS, ADC and a branch. Its instruction count confirms the loop stayed in the interpreter.
+
+| 65,536 iterations | Previous | Intermediate |
+| --- | ---: | ---: |
+| Mixed loads and stores | 1.80 ms | 0.80 ms |
+| Cold arithmetic and branches | 8.00 ms | 7.20 ms |
+
+A second comparison alternated between the two new builds three times. With two data pages 4 MiB apart competing for a translation slot, the mixed loop took 4.20 ms with the first entry alone and 1.00 ms with both. The single-page case measured 0.80 ms with either version. The additional native test remaps a page with tagged and untagged aliases and verifies both cached addresses after invalidation.
+
+The browser check also crosses page boundaries. The native parity test compares all registers, exception events, step counts and the RAM hash against single stepping. Its cases include three fault positions, a misaligned base and a group ending exactly at the page boundary.
+
+On the intermediate build, three additional round trips counted the instructions in successful groups that the previous JIT would have split. The lookup savings estimate compares the new grouping with the old width, addressing and register rules on those same groups. It excludes misses and possible extra work on other instructions. The counters add overhead, so these runs contribute no timing results.
+
+| From input to first matching guest geometry | ARM64 operations in newly combined groups | Estimated page checks avoided | Compiled region entries | Returns from compiled regions via RET |
+| --- | ---: | ---: | ---: | ---: |
+| Opening | 10.37 million | 3.95 million | 22.12 million | 6.21 million |
+| Closing | 10.03 million | 3.76 million | 21.13 million | 5.99 million |
+
+A separate diagnostic build with the same second lookup counted successful grouped accesses that needed the second cache entry. The following medians cover three instrumented round trips. These counts describe the work performed across the four cores.
+
+| Phase | Groups using the second entry | ARM64 transfers in those groups |
+| --- | ---: | ---: |
+| Opening to first geometry | 1.41 million | 4.33 million |
+| Closing to first geometry | 1.32 million | 3.97 million |
+| Opening to first matching surface | 9.67 million | 28.90 million |
+| Closing to first matching surface | 5.14 million | 15.83 million |
+
+These are internal transitions between generated Wasm functions. A transition need not cross into JavaScript. The new placement of register loads and stores addresses part of this cost.
+
+### What still delays an interaction
+
+Seven additional diagnostic round trips across three development builds sampled the four workers when input arrived, when the first matching guest geometry became available and when the guest produced the destination surface. The table shows medians. Time spent in services running alongside the app contributes to these counts.
+
+| Phase from input | ARM64 instructions | Observed throughput | Throughput needed for the same work by the deadline |
+| --- | ---: | ---: | ---: |
+| First opening geometry | 293 million | 204 MIPS | 1,172 MIPS |
+| First closing geometry | 283 million | 247 MIPS | 1,132 MIPS |
+| Clock surface | 2.339 billion | 445 MIPS | 1,170 MIPS |
+| Home surface | 1.931 billion | 481 MIPS | 1,931 MIPS |
+
+These estimates divide the median work by the target time. They assume unchanged work and leave no time for presentation. Actual scheduling and the amount of work vary. The eight accelerated image operations recorded zero jobs before the first closing geometry in all seven traces. Reducing the time to first motion needs earlier guest updates or faster ARM64 execution. A separate instrumented three-cycle run counted guest instructions by privilege level and the address spaces in the same settled checkpoint. Before the first matching layer geometry, SpringBoard accounted for a median 57.9% on opening and 52.0% on closing. The display service backboardd accounted for 8.5% and 3.9%. After the first geometry, backboardd accounted for 40.3% and 51.3% of instructions up to the destination surface. The percentages describe instruction counts. They do not measure time spent waiting on workers or GPU queues. The diagnostic counters and guest identifiers are excluded from the package.
+
+Before motion, the next CPU experiment should measure whether keeping more registers live across frequently repeated return paths saves time in SpringBoard. After motion, the main opportunity is to combine larger drawing operations in backboardd so fewer intermediate surfaces travel back to Wasm.
+
+The intermediate ASID build averaged about 60 FPS while opening but showed a 167 ms gap when closing. A follow-up trace showed that the live surface no longer matched the previous app window, the last presentation pose or the icon endpoint. The old matcher could use a late modifier to start a new animation over these unrelated pixels. The two new regression tests and a Chromium WebGPU test failed before the fix and passed afterward. The browser test checks three intermediate draws, an unmatched surface and a late modifier. The unmatched surface remains visible.
+
+The current release passed 422 Rust library and system tests, 48 native JIT tests and 34 JavaScript tests including the large disk overlay. One separate native benchmark is marked ignored.
+
+### Earlier ARM64 address space tests
+
+In the single-core browser test, a loop over 32 instruction pages invalidates another ASID on each lap. The previous build needed 507,649 successful branch resolutions and took a median 3.5 ms per 65,536 branches. This build needed zero such resolutions and took 1.7 ms. Invalidating the current ASID still produced all 507,649 resolutions and took 3.7 ms in each build. A native test also remapped both code and data under the current 16-bit ASID. The interpreter and JIT agreed across 24 seeds.
+
+In two instrumented Clock round trips the number of full code cache context resets due to translation invalidations went from 1,048 to eight. All eight occurred when the invalidation log overflowed and required a full reset. Those diagnostic runs executed 9.15 and 7.69 billion instructions respectively, so their counts reflect different amounts of guest work.
+
+### Before selective ASID invalidation
+
+This build fixed two interruptions during Swipe Home. A saved trace showed a second release returning the Home scale from 0.9976 to 0.88 after an intermediate swap. A regression test reproduces this reversal with a delayed scale removal. A separate test checks that new release geometry can cross a swap after the earlier drag already crossed one.
+
+The two new tests failed before the fix. All 32 JavaScript tests passed after it, including the large disk overlay. A Chromium WebGPU test fed the matcher a sequence of motion and surface updates, checked three intermediate draws, verified that the background target remained at 0.9976 after detachment, and confirmed that the final swap ended the animation. This test uses generated surfaces.
+
+A separate full Chromium run resumed the settled checkpoint and exercised the actual Clock and Home screens. Four Wasm cores and WebGPU ran in the same browser. Clock was already suspended. These measurements cover reopening that app. Other apps and first launches may take longer.
+
+| Cycle | Clock | Home | Opening response | Closing response | Opening FPS | Closing FPS | Opening gap | Closing gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 7.474 s | 3.890 s | 2455 ms | 1366 ms | 60.03 | 60.00 | 18.15 ms | 18.14 ms |
+| 2 | 4.874 s | 4.316 s | 1685 ms | 1119 ms | 60.12 | 60.05 | 18.51 ms | 23.98 ms |
+| 3 | 4.683 s | 4.016 s | 1440 ms | 1051 ms | 60.08 | 60.02 | 17.98 ms | 21.08 ms |
+| Median | 4.874 s | 4.016 s | 1685 ms | 1119 ms | 60.08 | 60.02 | 18.15 ms | 21.08 ms |
+
+All six WebGPU layer animations passed both frame checks in this session. The browser drew an ordinary canvas at 60.00 Hz before this run, compared with 30.00 Hz during the preceding measurements. The rate change cannot be attributed to the software fix alone. The rates count distinct downsampled canvas images during layer motion. They exclude the delay before the first motion and the wait for a matching iOS swap. These rates say nothing about physical scanout or how many guest frames iOS generated.
+
+Every action missed both the 250 ms response target and its completion deadline. In cycle 3 the Clock icon darkened after 238 ms. Only the matching layer motion counts for response. The final guest swap arrived a median 2.26 seconds after the last opening layer draw and 0.85 seconds after the last closing draw. Across 80 swaps the median time from worker post through GPU completion was 3.19 ms and the 95th percentile was 17.56 ms. The approximate median ARM64 workloads were 2.58 billion instructions for opening and 1.84 billion for closing, including background services.
+
+### Earlier guest timings
+
+A fresh desktop Chromium session on this Mac ran three Clock round trips with four Wasm workers, hardware WebGPU and the same compact 640 × 1384 saved system. Clock was already suspended. These measurements cover reopening that app. Other apps and first launches may take longer.
+
+Only a matching live guest image ends each action. This measures the first matching surface. Controls and labels can still be loading. Response measures the first visible motion of the matching layer. The gaps are the longest intervals between changed animation frames. The rates cover the WebGPU layer animation between guest updates and exclude the wait for the first layer and the final guest frame.
+
+| Cycle | Clock | Home | Opening response | Closing response | Opening FPS | Closing FPS | Opening gap | Closing gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 6.370 s | 3.913 s | 2435 ms | 1335 ms | 30.01 | 29.63 | 34.6 ms | 67.1 ms |
+| 2 | 4.351 s | 3.012 s | 1468 ms | 1002 ms | 30.01 | 28.52 | 33.9 ms | 133.9 ms |
+| 3 | 4.432 s | 3.284 s | 1402 ms | 1269 ms | 30.01 | 29.03 | 34.0 ms | 100.4 ms |
+| Median | 4.432 s | 3.284 s | 1468 ms | 1269 ms | 30.01 | 29.03 | 34.0 ms | 100.4 ms |
+
+In two measurements around the control run, the same Chromium browser drew a plain canvas without the emulator at 30.00 Hz. Run `node app/check-cadence.mjs` to check the local animation callback rate. The browser's animation callback rate limits the WebGPU layer animation. The test still requires 60 FPS and a gap of at most 25 ms. All six animations missed those checks.
+
+An earlier control build in a separate fresh Chromium session on the same host took a median 4.482 s to reopen Clock and 4.113 s to return Home. First motion took 1536 and 1134 ms. Its layer rates were 30.02 and 30.01 FPS. This build returned Home 0.83 seconds sooner at the median, but the first closing motion arrived 135 ms later and the median longest gap grew from 36.5 to 100.4 ms. Its final Home swap followed the last animation frame by 13 ms at the median, compared with 1.05 seconds previously. Each session has just three samples per direction, which is too few to establish a consistent end-to-end speedup. The earlier series below ran with a faster display refresh.
+
+From the worker posting a direct swap to GPU completion, the median across 78 frames was 3.27 ms and the 95th percentile was 20.41 ms. A separate drag test recorded 30 pointer events with a median 1.085 ms from the page to the emulator worker. The guest still has to process the input. The median wait from the last layer draw to Clock was 2.10 seconds.
+
+The estimated median instruction counts were 1.95 billion for Clock and 1.47 billion for Home, including background tasks. The stricter timing test in `app/measure.mjs` uses live guest swaps for both endpoints. A separate three-cycle run passed the earlier target of under ten seconds for each action and at least 15 FPS during motion. Its median times were 4.847 s and 3.333 s.
+
+The busier Interactive checkpoint took 11.001 s to reach Clock and 10.537 s to return Home. This separate graphics coverage run exercised all eight GPU paths on 2,670,878 pixels, including 50 QuartzCore BGRA8 transforms and 12 half-float sampling jobs.
+
+### Isolated CPU measurements
+
+In Chromium, an eight-block branch loop deliberately placed at addresses that collided under the previous index produced 589,767 jump-cache evictions across nine samples in the previous build and zero with the new index. The median for 65,536 branches after warm-up changed from 1.7 to 0.2 ms. A loop with signed loads, sparse offsets and paired transfers went from 0.5 to 0.4 ms per 65,536 iterations. A separate comparison with and without the FP16 refinement shortcut took 1.3 and 7.9 ms respectively for 65,536 iterations. Browser timer resolution limits these short measurements.
+
+The timed build passed 420 Rust library and system tests, 44 native JIT tests and 30 JavaScript tests including the large disk overlay. One separate native benchmark is marked ignored. A new exhaustive test compared both destination vectors and cumulative flags against the ARM interpreter for all 65,536 half inputs. The memory checks covered a partly completed store sequence followed by an unmapped page, a load changing the base, and an alignment fault after warm-up.
+
+### Earlier interaction results
+
+Two fresh desktop Chromium sessions on this Mac ran three Clock round trips each with four Wasm workers, hardware WebGPU and the same compact 640 × 1384 saved system. Clock was already suspended. These measurements cover reopening that app. Other apps and first launches may take longer.
+
+Only a matching live guest image ends each action. This measures the first matching surface. Controls and labels can still be loading. Response measures the first visible motion of the matching layer. The gaps are the longest intervals between changed animation frames. The rates cover the WebGPU layer animation between guest updates and exclude the wait for the first layer and the final guest frame.
+
+| Cycle | Clock | Home | Opening response | Closing response | Opening FPS | Closing FPS | Opening gap | Closing gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 | 7.751 s | 3.809 s | 2508 ms | 1183 ms | 60.04 | 58.46 | 17.9 ms | 67.2 ms |
+| A2 | 4.669 s | 4.502 s | 1536 ms | 1052 ms | 60.10 | 60.04 | 17.4 ms | 36.2 ms |
+| A3 | 4.170 s | 4.503 s | 1569 ms | 1021 ms | 60.03 | 59.63 | 18.6 ms | 32.8 ms |
+| B1 | 7.524 s | 4.414 s | 2585 ms | 1300 ms | 60.08 | 58.03 | 22.9 ms | 98.9 ms |
+| B2 | 4.727 s | 4.275 s | 1485 ms | 1002 ms | 60.15 | 58.22 | 19.0 ms | 83.8 ms |
+| B3 | 4.504 s | 3.853 s | 1408 ms | 1052 ms | 60.02 | 59.44 | 19.0 ms | 35.3 ms |
+| Median | 4.698 s | 4.345 s | 1552 ms | 1052 ms | 60.06 | 58.95 | 18.8 ms | 51.7 ms |
+
+All six opening animations passed both the 60 FPS and 25 ms checks before rounding. All six closing animations missed the gap check. The longest pause on each return was between 33 and 99 ms. After the last layer draw, Clock still took a median 2.16 seconds to appear and Home took 1.06 seconds. The medians are computed independently. The display can interpolate real layer changes before the app is ready for input.
+
+Run A measured 88 frames with a median of 3.20 ms and a 95th percentile of 5.66 ms from the worker posting a direct swap to GPU completion. Run B measured 98 frames with a median of 3.20 ms and a 95th percentile of 7.48 ms. The guest visibly dimmed the Clock icon on 2 of the six taps. That separate observation does not count as a transition. A separate drag test recorded 30 pointer events with a median 0.765 ms from the page to the emulator worker. The guest still has to process the touch and produce an image.
+
+In a separate control session on this Mac, the previous release ran the same three-cycle test. Its medians were 4.976 s for Clock and 5.316 s for Home. Run B had medians of 4.727 s and 4.275 s. Three cycles in each session are insufficient to establish a general speedup. In a separate three-cycle test this release passed the earlier target of under ten seconds for each action and at least 15 FPS during motion. Its medians were 5.802 s and 3.707 s.
+
+The busier Interactive checkpoint took 12.992 s to reach Clock and 8.982 s to return Home. That separate graphics coverage run exercised all eight GPU paths on 2,931,205 pixels. This included 47 QuartzCore BGRA8 transforms and 10 half-float sampling jobs. The workers still handle most short spans locally to avoid waiting on GPU readback.
+
+### Earlier correctness checks
+
+The release passed 419 Rust library and system tests, 43 native JIT tests and 29 JavaScript tests including the large disk overlay. One separate native benchmark is marked ignored. The display checks exercised WebGPU and Canvas fallback. The threaded ARM64 test executed 1,000,000 instructions with a second core parked. The instruction counter reported 1,000,000.
+
+The Wasm color cache agreed with the emulator’s ARM64 arithmetic for 136,031 pixels. WebGPU accepted 113,438 with no mismatches and returned 22,593 to Wasm for exact evaluation. Both WebGPU and Wasm passed 67,968 sampling cases per test, including all 63,488 finite 16-bit components. Separate local checks executed the original guest loops inside Chromium against the same reference arithmetic. All bytes matched. Guest code and private traces are excluded from this package.
+
+A diagnostic run before the final presentation change logged instruction counts at input, at the first and last matched layer commands and at the final swap. Across three Clock round trips the worker executed 279–369 million instructions before the first opening command and 248–257 million before the first closing command. No compute shader finished in either initial interval. After the last opening command the guest executed another 1.52–2.30 billion instructions before the Clock surface was ready. This separates two different opportunities for improvement. The first is CPU execution and synchronization before a layer can move. The second is translating more of the drawing that produces the app's own image.
+
+Across the six cycles, the estimated median instruction counts were 2.28 billion for Clock and 1.88 billion for Home. This includes other guest tasks. The timing check in `app/measure.mjs` reports the delay before visible motion and the wait after the last animated frame separately.
+
+### Previous ARM64 and interaction results
+
+In the previous build, two fresh Chromium sessions ran three Clock round trips each. Both used the same four-worker Wasm engine, hardware WebGPU, a 640 × 1384 display and a saved Home Screen with Clock suspended. Both runs used that release HTML with the standard measurement script. A separate control used the same conditions with the preceding build. They measure app reopening from a checkpoint. Other apps and first launches may take longer.
+
+Only a matching guest image ends each action. Response means the first visible motion of the matching layer. The gaps are the longest intervals between changed animation frames. The rates exclude waiting for the first layer and the subsequent guest swap.
+
+| Cycle | Clock | Home | Opening response | Closing response | Opening FPS | Closing FPS | Opening gap | Closing gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 | 7.281 s | 5.145 s | 2325 ms | 1185 ms | 60.00 | 60.01 | 22.1 ms | 18.8 ms |
+| A2 | 5.011 s | 5.168 s | 1536 ms | 1202 ms | 60.08 | 59.59 | 17.7 ms | 32.5 ms |
+| A3 | 5.701 s | 3.869 s | 1419 ms | 1385 ms | 59.99 | 60.08 | 17.8 ms | 19.9 ms |
+| B1 | 7.312 s | 5.729 s | 2618 ms | 1200 ms | 59.45 | 60.03 | 33.9 ms | 23.2 ms |
+| B2 | 4.812 s | 3.960 s | 1465 ms | 1403 ms | 60.02 | 60.08 | 17.8 ms | 21.5 ms |
+| B3 | 5.074 s | 3.707 s | 1619 ms | 1302 ms | 60.07 | 60.07 | 17.7 ms | 38.0 ms |
+| Median | 5.387 s | 4.553 s | 1577 ms | 1252 ms | 60.01 | 60.05 | 17.8 ms | 22.4 ms |
+
+Across both runs, 8 of 12 animations passed both the 60 FPS and 25 ms checks before rounding. The median time between the first and last layer draws was 1.25 seconds while opening and 2.04 seconds while closing. After the last layer draw, Clock still took a median 2.60 seconds to appear and Home took 1.24 seconds. These medians are computed independently. High frame rates during motion do not establish that the app accepts input at that rate.
+
+The guest visibly dimmed the Clock icon on 3 of the six taps. The three delays were 259 ms, 618 ms and 261 ms. This separate signal does not count toward the animation test. From the worker posting a direct swap to GPU completion, run A recorded 97 frames with a median of 3.26 ms and a 95th percentile of 4.96 ms. Run B recorded 86 frames with a median of 3.23 ms and a 95th percentile of 15.26 ms.
+
+In a separate three-cycle run the release passed the earlier target, with median times of 4.824 s for Clock and 5.207 s for Home. With the busier Interactive checkpoint a single round trip took 12.318 s and 14.561 s respectively. That run exercised all six WebGPU rendering paths on 3,489,095 pixels. A 30-event drag test measured a median 0.97 ms for the browser to hand off input to the worker. That figure excludes guest processing and drawing.
+
+Immediately before run B, the same test with the preceding build had medians of 6.169 s for Clock and 4.910 s for Home. Run B had medians of 5.074 s and 3.960 s. Three cycles in each session and the wide variation between cycles leave the effect on end-to-end latency uncertain. Longer intervals between CPU worker synchronizations did not consistently improve interactions, so the existing interval stays in use.
+
+In a separate Chromium comparison the new decoded instruction cache and half-precision helpers reduced the time for 65,536 iterations of an ARM64 conversion, multiply-add and divide loop from 22.4 ms to 4.8 ms. The repeated-lane FP16 reciprocal square root loop went from 5.9 ms to 4.1 ms. The loop tests check the results, including the inexact flag after division. The larger suite compared 253,952 half divisions against the interpreter, including rounding at the smallest normal and largest finite values.
+
+A separate profiling run sampled 2.6 seconds beginning around the tap. Of the sampled non-idle time, only about 0.1% was in the previously identified QuartzCore rendering address range. The rest included ordinary guest code, kernel work, dispatch and translation. This sample covers a subset of graphics routines. It suggests investigating the path from input through SpringBoard and backboardd before the first animation transaction.
+
+Validation passed for 417 Rust library and system tests, 42 native JIT tests and 28 JavaScript tests including the large disk overlay. One separate native benchmark is marked ignored. The display checks exercised WebGPU and software fallback. The pixel comparisons covered 1,048,295 source-over pixels, all 65,536 pairs of 8-bit interpolation weights and 63,488 finite half conversions. The interaction test saw only the one loopback page request and the original guest files kept their timestamps.
+
+### Previous settled Home Screen and WebGPU layers
+
+On this Mac the settled checkpoint met the earlier interaction targets in three successive cycles in one newly started Chromium process. The test used the compact 640 × 1384 display, four ARM64 cores and hardware WebGPU. The page resumed the same guest for all three cycles. It waited two seconds after the first Home frame, then four seconds between actions. The thresholds are below 10 seconds for each action and at least 15 FPS for each layer animation.
+
+| Cycle | Reopen Clock | Swipe Home | Opening layers | Closing layers | Longest pause during closing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 7.791 s | 7.007 s | 49.5 FPS | 33.6 FPS | 0.534 s |
+| 2 | 5.738 s | 6.404 s | 54.5 FPS | 27.7 FPS | 0.551 s |
+| 3 | 4.565 s | 6.375 s | 57.4 FPS | 27.4 FPS | 0.466 s |
+| Median | 5.738 s | 6.404 s | 54.5 FPS | 27.7 FPS | 0.534 s |
+
+Only an actual guest image matching the World Clock view or the Home grid can end an action. The WebGPU rate counts distinct canvas samples between the first and last layer draws. The guest itself renders fewer frames. In cycle 1 the first visible motion took 3.38 seconds after tapping and 1.27 seconds after swiping. The final Home frame arrived 3.51 seconds after the last interpolated draw. Across the three cycles the worker forwarded 103 direct swaps. Median time from the worker post to GPU completion was 1.90 ms. In a separate fresh launcher session, captures confirmed the correct screens at 7.421 and 7.020 seconds, with layer rates of 50.2 and 28.6 FPS.
+
+The guest finished a burst of widget activity before the save. In a separate Chromium session we resumed Home, left the guest running for 168 seconds, opened Clock, swiped Home and saved again after another 6.2 seconds. That first round trip took 8.524 and 7.030 seconds. Nothing in the launcher replays those actions. The private TAB3 save is 1,645,331,782 bytes. The base images are unchanged. Timings depend on the guest state, the browser, and the host. This measures a suspended Clock app. Cold launches, arbitrary apps and a fresh system boot have different costs. An earlier build lost a CPU worker in a longer idle experiment after about 12½ minutes. The cause was not established. Save a private checkpoint before leaving a session running unattended.
+
+The release also passed the full graphics coverage test using the busier Interactive save. That run sent 492 RenderBox matrices, eight vImage half expansions and five packing operations to WebGPU. It took 13.636 seconds to reopen Clock and 16.365 seconds to return Home. Other CPU tests ran concurrently with this coverage check. It demonstrates the extra image operations and shows that the performance thresholds do not apply to every guest state.
+
+In isolated Chromium CPU tests, the earlier and final builds both verified the exact output of 65,536 iterations per sample. The cold integer loop took 9.6 and 8.2 ms. The two-lane FP32 reciprocal square root estimate used in QuartzCore took 24.0 and 2.3 ms. Invalidating an adjacent page in a loop caused one slow load, down from 65,528. Invalidating the actual data page still caused 65,528 slow loads. The kernel copy test ran 160,000 groups of 16 copies across two alternating table bases. Slow loads and stores each fell from 160,000 to two. The emulator checked the complete sum of the 2,560,000 copied values. These CPU figures cannot isolate how much of the Clock speedup came from the code changes and how much came from the quieter guest.
+
+Validation covered 424 Rust CPU, JIT, MMU, platform, machine and system tests plus 42 separate native JIT tests. A standalone benchmark marked ignored by the native suite was skipped. All 23 app tests passed, including large disk overlays. Browser checks included the hardware WebGPU kernels, separate window and background motion, device loss, software fallback, unchanged base-file timestamps and one local HTTP request.
+
+### Earlier browser build with indexed address invalidation
+
+The following measurements use a fresh Chromium process, four WebAssembly cores and the same local Interactive checkpoint at 640 × 1384. Clock is suspended in this checkpoint. The two timing targets require new guest pixels less than ten seconds after each action. The animation test measures distinct WebGPU layer images between the first and last layer draws, including any pauses between them. The 15 FPS target applies in both directions. A normal guest frame still ends the layer presentation.
+
+| Test | Reopen Clock | Swipe Home | Opening layers | Closing layers | Longest pause during closing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Screen capture | 14.905 s | 17.213 s | 51.2 FPS | 15.8 FPS | 3.950 s |
+| Integration run | 15.767 s | 17.201 s | Unmeasured | Unmeasured | Unmeasured |
+| Launcher performance check | 13.947 s | 9.042 s | 54.3 FPS | 25.7 FPS | 2.085 s |
+
+In the launcher check the return and both layer rates met their thresholds. Reopening Clock still exceeded ten seconds. The median of the three runs was 14.905 s to Clock and 17.201 s to Home. These samples do not establish a repeatable sub-ten-second return. All three used the original four-core Interactive checkpoint.
+
+The screen capture recorded 577 RenderBox color-matrix submissions, 20 new SwapEnd frames and a 1.97 ms median from worker submission to completed GPU presentation. The first opening motion started 6.52 s after the tap and closing motion started 2.12 s after the swipe. The Clock capture shows that some tab labels are clipped. The guest also terminated a Stocks widget process during this run.
+
+A separate three-cycle test kept one browser process and guest running. It used the same checkpoint and a four-second pause on Home between trials. Median reopening took 16.678 s and returning took 15.123 s. About 8.5 to 11.8 billion instructions ran across all four guest cores between a tap and the first matching Clock frame. The total includes background services.
+
+| Cycle | Reopen Clock | Swipe Home | Opening layers | Closing layers | Longest pause during closing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 16.678 s | 10.516 s | 57.0 FPS | 20.2 FPS | 2.868 s |
+| 2 | 18.654 s | 15.123 s | 55.2 FPS | 18.0 FPS | 2.867 s |
+| 3 | 14.951 s | 17.616 s | 57.6 FPS | 15.9 FPS | 4.217 s |
+
+A longer idle period did not reliably reduce work. A separate checkpoint made after the icon service settled restored correctly but took 27.805 s to reopen Clock and 23.905 s to return. The launcher does not use this checkpoint.
+
+The isolated page-invalidation test executes 65,536 ARM64 TLBI instructions per timed sample. The median of seven samples fell from 32.3 ms before the memory-management changes to 12.8 ms in this build. A separate randomized CPU test compares the indexed lookup with a full scan across 8,192 operations including block mappings, address spaces and snapshot restore. The threaded browser build allocates 1.5 MiB more jump-cache storage per core than the original 32,768-entry configuration, plus indexing overhead.
+
+### Earlier RenderBox and ARM64 tests
+
+These are two measurements of the same HTML in separate Chromium processes with the four-core Interactive checkpoint at 640 × 1384. Each launch reopens a suspended Clock app. The capture checks the outgoing and incoming screens visually as well as sampling the canvas. The launcher test uses the same input sequence and enforces all the targets in one run.
+
+| Run | Reopen Clock | Return Home | Opening layers | Closing layers | Longest pause during closing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Screen capture | 15.600 s | 18.626 s | 53.7 FPS | 15.9 FPS | 4.218 s |
+| Launcher check | 15.542 s | 19.149 s | 52.9 FPS | 11.1 FPS | 5.267 s |
+
+Both runs missed the ten-second target in each direction. Layer rates count distinct canvas samples over the active animation interval. They exclude the delay until motion starts and the time waiting for the final guest frame. In the launcher test the first visible motion took 6.51 seconds on opening and 2.03 seconds on closing. The guest then needed another 6.40 and 9.75 seconds respectively after the last layer draw. The median time from posting a complete SwapEnd frame to GPU completion was 2.00 ms across 18 frames. These are small samples under variable host load.
+
+The capture submitted 575 RenderBox matrices and the launcher run submitted 532. A submission can still fall back to Wasm. A separate instrumented session checked 402,472 live pixels in 57 jobs against the ARM64 reference with no differences. Another diagnostic left the original PACGA signal path enabled and compared 87,674 completed guest results with the fast implementation. All matched. Diagnostics recorded aggregate counts and are absent from this build.
+
+The browser ARM64 test runs 65,536 iterations of an FP16 reciprocal square root refinement. The median of seven timed samples fell from 39.5 ms in the previous release to 5.5 ms with the helper. The same test checks both output vectors. This measures a short instruction sequence in isolation. It does not predict an equivalent app launch improvement.
+
+### Earlier Core Animation and kernel work
+
+This experiment uses the warmed Home checkpoint with a suspended Clock app, the compact display, four ARM64 workers and fresh desktop Chromium processes. Each run taps the same Clock icon and waits four seconds after a readable World Clock frame before using Swipe up. The timing starts at input. The first matching new guest surface after GPU completion ends it. The launch screen and interpolated frames cannot complete either measurement.
+
+The isolated kernel-mode test checks a sequence of eight paired integer stores, four vector loads, four vector stores and eight paired integer loads. It verifies all 16 output registers both within one page and with the loads or stores crossing a page boundary. On this Mac the median time per 65,536 iterations was 2.7 ms before pair grouping and 1.1 ms with grouping. The measurements used eight timed samples per build. This loop covers just one portion of the emulated workload.
+
+The following measurements used the release HTML. The animation rates count different hashes of a downsampled canvas from the first to the last GPU-completed layer draw during the interaction. They can include long pauses between stages of a gesture. They exclude the wait for the first layer update and for the final guest frame. They are neither guest FPS nor a measurement of every frame reaching the physical display. Readbacks introduce overhead.
+
+| Run | Reopen Clock | Return Home | Opening layers | Closing layers |
+| --- | ---: | ---: | ---: | ---: |
+| Screen capture | 23.531 s | 39.103 s | 47.6 FPS | 9.3 FPS |
+| Launcher check | 58.850 s | 38.656 s | No matching animation | 29.0 FPS |
+
+For the first run, motion began 11.69 seconds after the tap and 3.82 seconds after Swipe up. The compositor showed 123 distinct opening frames over 2.56 seconds. During the return it showed 149 over 15.90 seconds, with a gap of 11.73 seconds. The finished guest display arrived about 19.4 seconds after the last of those frames. Median SwapEnd transport and presentation took 2.58 ms. The launcher check under heavy CPU contention produced no extra opening frames. It recorded 117 distinct closing frames with a maximum gap of 0.57 seconds. The first appeared 20.65 seconds after the swipe. The targets of under 10 seconds per interaction and 15 FPS in both directions have not been reached together.
+
+The build passed 412 Rust tests and 20 component tests. In Chromium, the launch and return checks classify the new guest surfaces independently of the layer pass. The test checks input-file timestamps and restricts page traffic to the loopback document. The display tests also cover the transition to Canvas on device loss, cancelling motion on a swap and reduced motion.
+
+The earlier build had medians of 21.518 s for Clock and 25.406 s for Home in separate tests. The one-minute host load average was about 20 during the first run and exceeded 80 during the launcher run on a Mac with 16 logical CPUs. A separate compilation on the Mac was active during part of testing. The measurements do not establish an end-to-end speedup or a sustained frame rate. A separate trial of a scheduler that slowed other virtual cores took 47.5 s to return Home, so that policy is excluded.
+
+An earlier diagnostic run without the range index visited roughly 304 million software TLB entries on the sampled core. A run with the index visited about 18 million. A comparison of the banked and single kernel caches showed roughly 2 million versus 24 million evictions on root switches. These counters cover different runs with different amounts of guest work. They describe the cache mechanisms and cannot predict app latency.
+
+### Earlier browser graphics comparison
+
+The previous build, the initial QuartzCore translation and the release with row reuse all ran in fresh Chromium processes on the same Apple Silicon Mac. All trials used four Wasm CPU workers, WebGPU at 640 × 1384 and the same private checkpoint. Clock had run before the save. Times start at the tap or swipe and end at GPU queue completion for the first matching guest frame. The four-second hold before the swipe is excluded.
+
+The first two builds ran in pairs. The earlier build ran first in trials 1 and 3. The last three trials measured the release separately, after revising the sampler. Trial 3 of the release used the packaged launcher logic and captured both screens. Each run used one local page request. Only one benchmark guest ran at a time.
+
+| Trial | Previous Clock | Previous Home | Initial Clock | Initial Home | Release Clock | Release Home |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 21.77 s | 25.42 s | 21.49 s | 26.76 s | 23.76 s | 25.41 s |
+| 2 | 24.78 s | 12.96 s | 20.93 s | 25.39 s | 21.52 s | 26.45 s |
+| 3 | 22.23 s | 23.82 s | 19.98 s | 28.03 s | 21.27 s | 24.78 s |
+| Median | 22.23 s | 23.82 s | 20.93 s | 26.76 s | 21.52 s | 25.41 s |
+
+The median wait to reopen Clock was 3.2% shorter than before this graphics change. The wait to return Home was 6.7% longer. The large spread, the small sample and the separate follow-up runs limit what can be inferred about real-world speed. Neither interaction is close to real time. These results cover a warm app and a single swipe, with no cold-launch estimate.
+
+| Trial | Previous GPU pixels | Release GPU pixels | Release pixels from cache | Release swap delivery, median |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 7,550 | 57,968 | 15,112,932 | 1.83 ms |
+| 2 | 6,053 | 61,417 | 14,730,021 | 1.85 ms |
+| 3 | 6,829 | 59,944 | 11,337,784 | 1.87 ms |
+| Median | 6,829 | 59,944 | 14,730,021 | 1.85 ms |
+
+GPU pixels count completed WebGPU image operations, excluding display presentation. Each draw counts its output samples, including repeated draws at the same location. The cache column is the last available worker sample and counts only outputs copied from verified previous GPU results. Most small draws ran in Wasm. Swap delivery measures the interval from a worker posting the finished surface to GPU queue completion. It excludes time spent waiting for the guest to produce the surface.
+
+### QuartzCore and vImage checks
+
+The graphics test runs the real shared-buffer protocol from two browser workers. It compares color and mask spans with an independent weighted-sum reference, checks all 63,488 finite half encodings and checks conversion at all halfway values between adjacent finite halves of either sign. It also covers oversized and unknown jobs, GPU channel shutdown and timeout recovery.
+
+The isolated Wasm tests verify 1,048,295 source-over pixels, all 65,536 pairs of interpolation weights, half conversion, rounding and exception handling. In 2,520 generated spans with forward, reverse and clamped coordinates, the two-row sampler made 979,550 source reads for 3,924,000 neighbor pairs. All sampled bytes matched uncached reads. This is a count of fetch calls in a test workload. It does not measure application latency.
+
+An instrumented development build sampled 1,578 calls during a Clock round trip. It computed the translated result, let the original ARM64 routine write the destination and compared the result and floating-point status on return. All 1,096,572 bytes and all sampled status values matched. The workload exercised five of the six QuartzCore routines and the new vImage pack operation. Separately, a browser test compared all six original QuartzCore routines with WebGPU on 24 generated spans, including affine masks. Every byte matched. These local comparisons used the prepared system's routines. No guest code is distributed with the tests.
+
+### Earlier ARM64 JIT comparison
+
+Each pair ran the previous direct graphics build first and this JIT build second, one at a time in fresh Chromium processes on the same Apple Silicon Mac. Both restored the same four-core Home Screen checkpoint at 640 × 1384. Clock had run before the save. The timer stops at the first matching guest frame after WebGPU queue completion. It excludes the four-second hold before the swipe. Each run required a live SwapEnd surface, both vImage command types, unchanged input modification times and only the initial local page request.
+
+| Pair | Previous Clock | Previous Home | New Clock | New Home |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 26.86 s | 28.51 s | 27.96 s | 31.69 s |
+| 2 | 29.59 s | 28.11 s | 23.39 s | 18.68 s |
+| 3 | 24.52 s | 29.95 s | 25.77 s | 25.90 s |
+| Median | 26.86 s | 28.51 s | 25.77 s | 25.90 s |
+
+Median waits fell by 4.1% for reopening Clock and 9.2% for swiping back Home. These are small-sample observations. The new build was slower on both operations in the first pair and slower for Clock in the third. The workloads are still far from real time. These measurements do not predict the first launch of a new app. On the new build, the three median times for delivering a posted swap to the GPU were 2.04, 2.00 and 1.86 ms. They exclude the work iOS does before it posts the frame.
+
+The isolated ARM64 test changes TTBR0 between groups of 16 stores and loads. It retires 16,000,005 guest instructions in the single-core browser engine and checks the final PC, loop counter, values and sum. In a paired run, both versions returned the correct values. Each type of slow memory callback fell from 2,559,985 to 160,000. Median elapsed time per two million instructions over seven timed samples fell from 22.0 to 5.5 ms. This measures a tight copy loop. Real launches also involve many other guest services, scheduling and software rendering.
+
+A separate drag test sent 30 events on each build. Median browser-to-worker handoff was 0.245 ms before and 0.300 ms after. This interval ends before iOS processes the gesture. An additional check using the one-shot launcher restored a Home frame in 5.34 seconds. A separate launcher round trip reached Clock in 22.54 seconds and Home in 25.11 seconds, with a 1.85 ms median delivery time across 25 direct swaps. These checks are outside the paired comparison.
+
+### Earlier direct graphics measurements
+
+The guest still takes tens of seconds to open an app and return Home. This test shows that the new commands work. It does not establish a consistent end-to-end speedup. The previous build and release build used the same private four-core checkpoint and display size on the same Mac, each in a fresh Chromium process.
+
+| Trial | Reopen World Clock | Swipe back to Home |
+| --- | ---: | ---: |
+| Previous WebGPU display | 30.5 s | 30.7 s |
+| Direct graphics, visual check | 27.1 s | 33.3 s |
+| Direct graphics, launcher check | 23.9 s | 25.3 s |
+| Direct graphics, delivery measurement | 24.9 s | 25.6 s |
+
+During the visual check, the first Home image came over the guest panel in 6.0 seconds. The following 26 swaps reached WebGPU directly, with zero reported panel fallbacks. At the end of the run the guest had used 22 GPU compute calls and 316,757 local Wasm image operations. The two vImage operations were typically narrow strips. The GPU handled every direct swap, while synchronous image readbacks were too costly for most strips.
+
+In the delivery measurement, the median from posting a direct swap in the VM worker to GPU queue completion was 1.91 ms across 20 frames, with a 95th percentile of 3.35 ms. This includes the worker-to-page handoff, upload, shader, test instrumentation and completion callback. It excludes the guest’s drawing work, copying the guest surface into the packet, waiting for the worker to forward it and monitor scanout. This timing is only the last stage of the frame.
+
+Background activity, app state and guest scheduling cause substantial variability. An earlier display-only prototype reached Clock in 21.7 seconds and returned in 24.9 seconds. Development runs with compute translation ranged from 28.1 to 35.8 seconds for Clock and 28.2 to 41.0 seconds for Home. One of those runs overlapped a build. Use repeated trials to evaluate any proposed improvement.
+
+The Clock test opens a previously launched app from the compact Home Screen. Each trial starts a fresh Chromium process, restores the same four-core checkpoint and taps the Clock icon. It waits for the readable World Clock frame, waits four seconds, then sends a timed swipe up. The timing ends when a frame matches the target colors. The GPU test also waits for completion of the submitted GPU work. Display scanout is outside the measurement. Earlier experimental builds included one run that stayed on the Home Screen after the tap. Host load, guest services and compilation can change results substantially.
+
+The browser graphics tests compare GPU results against a reference for 295,696 source-over pixels across two workers and all 63,488 finite half values per worker. They also check odd input lengths, an unavailable or stalled GPU, padded BGRA and half-float images, screen resizing and device loss. A separate local comparison of the Wasm routines covered 1,048,295 pixels across 16 widths, including saturation flags and row tails, and every finite half value.
+
+### Earlier ARM64 measurements
+
+The preceding build used WebGPU for presentation. Across three previous trials, Clock opened in 23.8–25.3 seconds and Home returned in 25.2–29.9 seconds. Background workload varied across sessions.
+
+In a separate threaded Chromium test, 262,144 atomic increments followed by a short spin produced the correct counter in both builds. The previous engine ran 737,808 instructions in the JIT and took 96.8 ms. The revised engine ran 999,935 in the JIT and took 8.6 ms. These timings cover one run each. The single-core register loop also verified the vector-base alignment mask and the read-back values of the fault registers. These isolated loops exercise the changed code paths. They cannot predict the speedup for an iOS application.
+
+### Earlier interactive tests
+
+The interactive build is still much slower than a physical phone. These are elapsed times from a local four-core Chromium test with a single active guest. Each build started in a fresh browser from the same saved Home Screen. Clock had previously been opened and sent to the background. The original build used a copy with the new translation hints removed. The saved machine bytes and disk pages were verified identical.
+
+| Event | Earlier build | Interactive build |
+| --- | ---: | ---: |
+| Restore to first Home frame | 5.1 s | 5.1–5.3 s |
+| Tap to readable World Clock | 35.2 s | 26.2–26.5 s |
+| Swipe up to Home grid | 44.6 s | 24.9–33.1 s |
+
+A separate out-and-back drag produced 30 pointer events per build. The median time from the browser posting an input message to its receipt in the emulator worker fell from 30.84 ms to about 0.3 ms. This measures a single part of the input path. It excludes guest input processing, rendering and presentation.
+
+The app timings use the first matching guest frame painted on the canvas. Clock's black or white launch screen does not count. The Home frame is the point at which the app grid is visible again. Browser scheduling, guest load and JIT warmup can change these times considerably. The earlier column shows one run. The interactive column shows the range over two runs. Background CPU load was not controlled. The guest still has to execute billions of ARM instructions, handle virtual memory and draw the screen in software.
+
+Using the original Home checkpoint, with Clock unopened, the same full-brightness World Clock frame took 104 seconds in the earlier build and 76 seconds in the interactive build. The earlier test overlapped other benchmark work, so these two values only illustrate first-launch cost. Settings, which had not been opened in the warmed checkpoint, first showed its title and account panel 72 seconds after tapping. Text wrapped heavily and overlapped the search field on this compact screen. Opening an app before saving the new checkpoint can improve its next launch. Other apps can take longer or fail to launch. A checkpoint keeps the state of all apps at the time of saving. The base system files are unchanged.
+
+### Cold boot and previous boot tests
+
+A development build with the startup changes reached the compact Home Screen from disk in about nine minutes on this Mac. The browser displayed the Lock Screen after a wake event and accepted a swipe. Some icons were still placeholders. This was a separate run before the last graphics changes. Its one page request and unchanged disk modification times were verified on shutdown. The launcher continues to use the existing settled checkpoint for the interactive measurements.
+
+
+Local tests used Carryseed 0.1.5 with a prepared iPhone OS 27.2.1 system (24B156), an Apple Silicon Mac and desktop Chromium. In compact mode, a four-core run produced the first live frame after about 162 seconds. The earlier single-core build took about 290 seconds. Restoring the four-core boot logo from a 769 MiB checkpoint took 5–8 seconds in separate tests. Both tuning runs reached the Lock Screen. After waking and swiping up, the continuous four-core cold run reached the first Home Screen in about 44 minutes, including manual checks and saves. A fresh browser restored the first 1.6 GiB Home Screen checkpoint in about nine seconds. Some icons were still loading at that point. All 15 app icons and all four dock icons were visible by minute 58. A 1.84 GiB private checkpoint of this fully drawn Home Screen restored its first frame in 6.5 seconds using the Mac launcher. In a separate restored run, a tap on Clock opened World Clock in roughly two and a half minutes. The compact screen can clip text or controls. On a separate Lock Screen checkpoint the Swipe up control took about two minutes to show the grid under load. These are elapsed times on one machine. Guest time can advance far more slowly.
+
+The two iOS tools exited with code 0. The browser check verified the originals' modification times, drag and drop, pause and resume, zero HTTP requests in file mode and one in launcher mode. The stress test exercised 576 MiB of private writes. The live guest reached 591 MiB and kept running. The tests used real browser execution throughout. Separate offline QEMU/HVF diagnostics compared timing and icon loading in temporary overlays. No native VM, native snapshot or display stream participates in the browser app.
+
+On this compact display the Weather and Calendar widgets can be blank or unavailable and some Clock labels are clipped. The guest has no Metal device, Internet bridge, audio playback, raw IPSW importer or IPA installer. The CPU implements a subset of later ARM extensions and approximates address authentication for Carryseed's key-disabled configuration. Individual services can fail. The serial console helps distinguish service startup, a listening display and a guest crash.
+
+## Build and test
+
+This build uses Node 24, npm and the Rust nightly of 2026-10-25 with rust-src. The included build script overrides the older upstream toolchain pin. In the extracted directory run
+
+```sh
+rustup toolchain install nightly-2026-10-25 --profile minimal --component rust-src
+LARGE=1 ./build.sh
+```
+
+This creates Tabphone.html beside the launcher and runs the component tests. LARGE enables the optional capacity test. Run `node app/check-pixels.mjs` to test the Wasm graphics routines without a guest or GPU. It builds an isolated test module under `Vetro/target` with the same Rust toolchain. The additional browser test uses a local Chromium executable and a directory with the three input filenames.
+
+```sh
+export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+node app/check-display.mjs
+node app/check-cadence.mjs
+node app/check-arm64.mjs Tabphone.html
+node app/check-browser.mjs Tabphone.html /path/to/inputs
+```
+
+BOOT=1 waits for launchd, FRAME=1 waits for a guest frame and RESUME=/path/to/Tabphone.tps tests restoring. For parallel execution use the one-shot localhost URL printed by `./Open\ Tabphone.command --serve-test` as the first argument within 60 seconds. The automated test checks pixel delivery. Determining the content of a frame requires visual verification.
+
+The display check requires a hardware WebGPU adapter. The sampling checks cover every finite half-precision component and additional rows of different widths. For the compute comparison, use a fresh launcher URL and run `node app/check-blend.mjs "$LOOPBACK_URL"`. For the RenderBox test, run `node app/check-matrix.mjs "$LOOPBACK_URL"` with another fresh URL and stable Rust installed. It builds a test oracle from Vetro’s ARM floating-point model and compares GPU output words and per-pixel flags. Run `node app/check-tint.mjs "$LOOPBACK_URL"` on another fresh URL to check the BGRA8 transform and its retry path. These checks use generated data only.
+
+The ARM64 check uses the single-core browser engine. It exercises conditional register updates and passes flags through four translated regions. It checks 32 successive instruction pages under matching and unrelated ASID invalidations. It also includes mixed integer and SIMD transfers with writeback, PC-relative SIMD loads, cold and translated integer flag operations, inverse square root estimates and a pair of kernel tests that invalidate the current page or its neighbor. It verifies exception registers and the exact sum of 2,560,000 copy operations with repeated TTBR0 changes. To verify the threaded atomic path without guest files, run the launcher with `--serve-test` and pass the printed URL to `node app/check-atomics.mjs "$LOOPBACK_URL"`. The test uses a memory page accessed only by LDADD, checks for exactly 262,144 increments and reports the number of instructions run by the JIT. For the Rust system tests, run the following from `Vetro`. The system probe checks the interpreter and JIT against the bundled QEMU reference, with the exact ID word adjusted for Tabphone’s existing LSE extension. It also compares branch outcomes, instruction counts and exception registers.
+
+```sh
+export RUSTUP_TOOLCHAIN=nightly-2026-10-25
+cargo test --locked -p vetro-isa-tests --test system_probe
+cargo test --locked -p vetro-machine --lib cold_fetch
+cargo test --locked -p vetro-cpu --lib plain_register_steps
+cargo test --locked --release -p vetro-jit-native --test sys_parity -- mixed_runs tlbi_forgets_grouped conditional_registers
+```
+
+To reproduce the interactive benchmark on the tested compact Home Screen, check first that Clock is at 60% of the width and 42% of the height. The test taps there, looks for the dark World Clock view, waits four seconds and sends Swipe up. It identifies frame candidates by pixel colors specific to this layout. A different app, wallpaper, icon position, appearance or system version can invalidate the result. Inspect the screen separately when adapting the test. The timer for the worker message is independent of the framebuffer measurements. The test does not save guest images or a checkpoint.
+
+```sh
+node app/measure.mjs "$LOOPBACK_URL" /path/to/inputs /path/to/Tabphone.tps
+```
+
+Run the stricter timing check on the settled checkpoint with a fresh launcher URL. It currently reports failures.
+
+```sh
+REALTIME=1 WEBGPU=1 CYCLES=3 node app/measure.mjs "$LOOPBACK_URL" /path/to/inputs /path/to/Tabphone.tps
+```
+
+This checks all three cycles, including the first after resume. The first matching layer change must affect at least 20 sampled pixels outside the status and gesture bars and finish in under 250 ms. A darkening confined to the Clock icon is recorded separately when visible. Only a direct guest swap matching the destination can finish the two-second reopen or one-second return. The animation test requires at least 60 distinct frames per second with no gap over 25 ms between changed samples. The test samples a downscaled canvas on GPU queue completion. It cannot verify physical display scanout. Look at the reported first and last delays as well as the rate between them.
+
+To check the previous milestone, start another fresh launcher URL.
+
+```sh
+MILESTONE=1 WEBGPU=1 CYCLES=3 node app/measure.mjs "$LOOPBACK_URL" /path/to/inputs /path/to/Tabphone.tps
+```
+
+This checks both interaction times, both layer frame rates, WebGPU, delivery of direct swaps and GPU source-over work. For additional graphics coverage run `DIRECT=1 WEBGPU=1 RENDER=1 MATRIX=1 TINT=1 HALF_SPANS=1` on the earlier Interactive checkpoint. It exercises more effects. For example, a settled run passed the timing thresholds in 7.715 and 6.184 seconds but failed the additional coverage check because no half expansion ran on WebGPU. All coverage assertions still apply in that mode.
+
+Add `CYCLES=3` to test three complete round trips in one browser session. The test waits four seconds on Home between taps and reports individual cycles and median wall times. With `MILESTONE=1` every cycle has to meet every target. The guest CPU work estimate uses the nearest previous worker samples and can miss part of the interval. Use a current build to exclude idle core shares. It does not affect the wall-time or frame-rate tests.
+
+Set `LAYERS=1` in the direct WebGPU test to hash 100 × 216 canvas samples and report distinct images, average rate and longest gap from first to last GPU completion separately for opening and closing. The test checks for at least 15 FPS in both directions. Readbacks add work. A missed layer match or long pause can fail this optional performance test.
+
+Set `WEBGPU=1` to require the GPU backend. Set `DIRECT=1` for the tested multi-core configuration to also require a live surface ID, GPU submissions for vImage blending and expansion and direct swap delivery. Set `RENDER=1` together with `DIRECT=1` to require WebGPU color resampling, mask sampling and half packing, and to print the most recent cache counters. Set `MATRIX=1` with `DIRECT=1` to additionally require RenderBox matrix submissions. Use `TINT=1` and `HALF_SPANS=1` with `DIRECT=1` to require both additional QuartzCore pipelines. Set `DRAG=1` for the separate pointer handoff test. It sends a continuous drag below the icon grid, then prints the event count and median. Use a fresh loopback URL for each run.
+
+The Vetro directory contains the Rust workspace and JS files used for this build. The separate changes.patch records the modifications against the pinned upstream tree. Application source lives in app. The standalone HTML is assembled by app/build.mjs.
+
+## Attribution
+
+Modified 15 December 2026. Vetro copyright © 2026 Lucian Medrihan (https://github.com/1vcian/Vetro). The emulator and this integration use AGPL-3.0-only. See LICENSE and Vetro/NOTICE. Changes include Core Animation presentation, kernel translation caches, Wasm register passing, large-disk offsets on wasm32, WebGPU image processing and direct IOSurface presentation, per-core translation hints, in-place register transfer, translated exception register accesses, scalar LSE atomics with checked translation refill in the parallel JIT, jump cache indexing, translation hints, prioritized input handling, support for the guest's arm64e execution mode, scalar and vector half-precision floating point, worker-owned virtual disks, multi-core support for these disks, checkpoint streaming and a new browser frontend. This package contains no Carryseed or iDroid binaries. Independent of Apple, Carryseed and iDroid.

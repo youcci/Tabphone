@@ -1,0 +1,32 @@
+import {chromium} from 'playwright-core';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';
+const b=await chromium.launch({chromiumSandbox:true});
+try{
+ const p=await b.newPage({viewport:{width:1270,height:800}});
+ const errors=[],req=[];
+ p.on('pageerror',e=>errors.push(String(e)));
+ p.on('request',r=>{if(/^https?:/.test(r.url()))req.push(r.url())});
+ const url=fs.readFileSync('isolated-url','utf8').trim();
+ await p.goto(url);
+ assert(await p.evaluate(()=>self.crossOriginIsolated));
+ const folder=fs.readFileSync('links-dir','utf8').trim();
+ await p.setInputFiles('#picker',['Image','data.img','rootfs.img'].map(f=>path.resolve(folder,f)));
+ await p.screenshot({path:'isolated.png',fullPage:true});
+ assert.equal(await p.inputValue('#cores'),'4');
+ await p.click('#tools'); await p.click('#start');
+ await p.waitForSelector('#start',{timeout:45000});
+ console.log(await p.innerText('#status'));
+ assert.match(await p.innerText('#log'), /WEB-EXIT=0/);
+ await p.click('#os');
+ await p.setInputFiles('#picker',path.resolve('four-early.tps'));
+ await p.click('#start');
+ await p.waitForFunction(()=>document.querySelector('#log').innerText.includes('Running 4 parallel'),null,{timeout:35000});
+ await p.click('#pause');
+ await p.waitForTimeout(1400);
+ const t=await p.innerText('#time');
+ await p.waitForTimeout(2000);assert.equal(await p.innerText('#time'),t);
+ await p.click('#pause');
+ await p.waitForFunction(()=>document.querySelector('#log').innerText.includes('Early boot complete'),null,{timeout:110000});
+ console.log('Restored and advanced through early boot.',await p.innerText('#time'),errors,req.length);
+ await p.click('#stop');
+ assert.deepEqual(errors,[]);assert.deepEqual(req,[url]);
+}finally{await b.close()}

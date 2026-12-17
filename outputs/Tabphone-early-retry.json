@@ -1,0 +1,183 @@
+{
+  "limit": 110000,
+  "pairs": 4,
+  "inputsUnchanged": true,
+  "rows": [
+    {
+      "variant": "baseline",
+      "run": 1,
+      "browser": "160.0.8195.19",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "pass": true,
+      "glass": 18,
+      "launch": 2194,
+      "early": 7120,
+      "listen": 10959,
+      "connected": 10974,
+      "frame": 14704,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 14715
+    },
+    {
+      "variant": "foreground",
+      "run": 1,
+      "browser": "160.0.8195.19",
+      "kernel": "9e54a6f871c45b227768be0ba6469fe500eeb90a5bb3547643cfa277786696bb",
+      "pass": true,
+      "glass": 18,
+      "launch": 2145,
+      "early": 6988,
+      "listen": 10817,
+      "connected": 10869,
+      "frame": 15335,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 15351
+    },
+    {
+      "variant": "foreground",
+      "run": 2,
+      "browser": "160.0.8195.19",
+      "kernel": "9e54a6f871c45b227768be0ba6469fe500eeb90a5bb3547643cfa277786696bb",
+      "pass": true,
+      "glass": 18,
+      "launch": 2154,
+      "early": 6899,
+      "listen": 11633,
+      "connected": 11643,
+      "frame": 16410,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 16419
+    },
+    {
+      "variant": "baseline",
+      "run": 2,
+      "browser": "160.0.8195.19",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "pass": true,
+      "glass": 18,
+      "launch": 2155,
+      "early": 7012,
+      "listen": 11327,
+      "connected": 11338,
+      "frame": 16058,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 16067
+    },
+    {
+      "variant": "baseline",
+      "run": 3,
+      "browser": "160.0.8195.19",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "pass": true,
+      "glass": 18,
+      "launch": 2188,
+      "early": 7079,
+      "listen": 10988,
+      "connected": 11016,
+      "frame": 15690,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 15699
+    },
+    {
+      "variant": "foreground",
+      "run": 3,
+      "browser": "160.0.8195.19",
+      "kernel": "9e54a6f871c45b227768be0ba6469fe500eeb90a5bb3547643cfa277786696bb",
+      "pass": true,
+      "glass": 18,
+      "launch": 2184,
+      "early": 7005,
+      "listen": 11635,
+      "connected": 11660,
+      "frame": 15821,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 15831
+    },
+    {
+      "variant": "foreground",
+      "run": 4,
+      "browser": "160.0.8195.19",
+      "kernel": "9e54a6f871c45b227768be0ba6469fe500eeb90a5bb3547643cfa277786696bb",
+      "pass": true,
+      "glass": 18,
+      "launch": 49154,
+      "retried": [
+        {
+          "launch": 2148,
+          "early": 7044,
+          "samples": [
+            {
+              "elapsed": 17159,
+              "cores": 8,
+              "read": 2422,
+              "relay": 502,
+              "updates": 0,
+              "failed": 0,
+              "compiled": 8009
+            },
+            {
+              "elapsed": 32158,
+              "cores": 8,
+              "read": 2429,
+              "relay": 502,
+              "updates": 0,
+              "failed": 0,
+              "compiled": 8081
+            },
+            {
+              "elapsed": 47157,
+              "cores": 8,
+              "read": 2434,
+              "relay": 502,
+              "updates": 0,
+              "failed": 0,
+              "compiled": 8232
+            }
+          ],
+          "lateProcesses": {
+            "S metal-link ?": 1,
+            "S launchd ?": 1,
+            "S SpringBoard ?": 1,
+            "S backboardd ?": 1,
+            "S logd ?": 1,
+            "S notifyd ?": 1,
+            "S cfprefsd ?": 2,
+            "S audiomxd ?": 1,
+            "S chronod ?": 1,
+            "S locationd ?": 1,
+            "S dasd ?": 1
+          }
+        }
+      ],
+      "early": 53965,
+      "listen": 58358,
+      "connected": 58373,
+      "frame": 63297,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 63314
+    },
+    {
+      "variant": "baseline",
+      "run": 4,
+      "browser": "160.0.8195.19",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "pass": true,
+      "glass": 18,
+      "launch": 2160,
+      "early": 6937,
+      "listen": 11379,
+      "connected": 11397,
+      "frame": 15767,
+      "webgpu": true,
+      "shown": 1,
+      "elapsed": 15781
+    }
+  ]
+}

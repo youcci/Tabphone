@@ -1,0 +1,117 @@
+{
+  "limit": 45000,
+  "pairs": 1,
+  "inputsUnchanged": true,
+  "rows": [
+    {
+      "variant": "stats",
+      "run": 1,
+      "browser": "160.0.8195.19",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "pass": true,
+      "glass": 18,
+      "launch": 2276,
+      "early": 7649,
+      "listen": 12677,
+      "connected": 12692,
+      "samples": [
+        {
+          "elapsed": 17297,
+          "cores": 8,
+          "read": 2702,
+          "relay": 648,
+          "updates": 0,
+          "failed": 0,
+          "compiled": 9073
+        },
+        {
+          "elapsed": 32307,
+          "cores": 8,
+          "read": 3523,
+          "relay": 898,
+          "updates": 3,
+          "failed": 0,
+          "compiled": 20660
+        }
+      ],
+      "frame": 18173,
+      "webgpu": true,
+      "shown": 4,
+      "elapsed": 45015,
+      "cpu": {
+        "engine": "35b8d48a5794ae09834ff8c47ab708ff1c907cc32ca66950a48ab9627bf06ab1",
+        "elapsedMs": 29627,
+        "samples": 143,
+        "retired": 42678420814,
+        "compiledInsns": 32581016733,
+        "decoded": 67586456,
+        "revalidated": 219204793,
+        "walkX": 33790040,
+        "retireAll": 4620046,
+        "localInvalidations": 5714571,
+        "remote": {
+          "checks": 0,
+          "overflow": 0,
+          "missing": 0,
+          "tags": 0,
+          "marked": 0
+        }
+      }
+    },
+    {
+      "variant": "bstats",
+      "run": 1,
+      "browser": "160.0.8195.19",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "pass": true,
+      "glass": 18,
+      "launch": 2279,
+      "early": 7792,
+      "listen": 12116,
+      "connected": 12139,
+      "frame": 16439,
+      "samples": [
+        {
+          "elapsed": 17312,
+          "cores": 8,
+          "read": 2338,
+          "relay": 766,
+          "updates": 2,
+          "failed": 0,
+          "compiled": 8678
+        },
+        {
+          "elapsed": 32309,
+          "cores": 8,
+          "read": 3285,
+          "relay": 828,
+          "updates": 3,
+          "failed": 0,
+          "compiled": 19340
+        }
+      ],
+      "webgpu": true,
+      "shown": 4,
+      "elapsed": 45014,
+      "cpu": {
+        "engine": "8d6e8b4c3fafc692bd3a9f6fad3c1c6035416a6413138030f9c10833d757a609",
+        "elapsedMs": 29630,
+        "samples": 147,
+        "retired": 41498227490,
+        "compiledInsns": 31789307379,
+        "decoded": 63974222,
+        "revalidated": 218530362,
+        "walkX": 31975425,
+        "retireAll": 6025646,
+        "localInvalidations": 5665602,
+        "remote": {
+          "checks": 16003334,
+          "overflow": 220294,
+          "missing": 5805352,
+          "tags": 13032294,
+          "marked": 166776
+        }
+      }
+    }
+  ]
+}

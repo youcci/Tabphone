@@ -1,0 +1,252 @@
+{
+  "configuredHz": 60,
+  "clockDivisor": 1,
+  "cpus": 8,
+  "fullHomeSeconds": 153.984,
+  "gridSeconds": 147.632,
+  "clockTaps": 1,
+  "clockMs": 10744,
+  "stopwatchMs": 2024,
+  "returnMs": 2385,
+  "saveMs": 690,
+  "resumePanelMs": 1180,
+  "resumeToStopwatchMs": 3204,
+  "display": {
+    "frames": 497,
+    "peakInOneSecond": 27,
+    "medianGapMs": 101.39750003814697
+  },
+  "bestFiveSeconds": {
+    "startMs": 209682.6549999714,
+    "updates": 55,
+    "perSecond": 11,
+    "largestGapMs": 363.5699999332428
+  },
+  "completedRounds": 1,
+  "totalMs": 255478,
+  "warmClock": {
+    "samples": [
+      2827,
+      2274,
+      1954,
+      3049
+    ],
+    "medianMs": 2550.5
+  },
+  "warmSettings": {
+    "samples": [
+      2442
+    ],
+    "medianMs": 2442
+  },
+  "swipeHome": {
+    "samples": [
+      2385,
+      1818,
+      1593,
+      1799,
+      2797,
+      3355,
+      2717
+    ],
+    "medianMs": 2385
+  },
+  "inputs": [
+    {
+      "control": "swipe",
+      "ms": 133497.91499996185,
+      "firstSubsequentUpdateMs": 120.78499984741211,
+      "frames": 121,
+      "peakInOneSecond": 13,
+      "medianGapMs": 98.86249995231628
+    },
+    {
+      "control": "screen",
+      "ms": 156277.36999988556,
+      "firstSubsequentUpdateMs": 152.95000004768372,
+      "frames": 46,
+      "peakInOneSecond": 27,
+      "medianGapMs": 49.91000008583069
+    },
+    {
+      "control": "snapshot",
+      "ms": 170096.36999988556,
+      "firstSubsequentUpdateMs": null,
+      "frames": 0,
+      "peakInOneSecond": 0,
+      "medianGapMs": null
+    },
+    {
+      "control": "snapshot",
+      "ms": 172380.83499979973,
+      "firstSubsequentUpdateMs": null,
+      "frames": 0,
+      "peakInOneSecond": 0,
+      "medianGapMs": null
+    },
+    {
+      "control": "screen",
+      "ms": 173547.34999990463,
+      "firstSubsequentUpdateMs": 51.924999952316284,
+      "frames": 11,
+      "peakInOneSecond": 8,
+      "medianGapMs": 64.51999998092651
+    },
+    {
+      "control": "swipe",
+      "ms": 177663.16999983788,
+      "firstSubsequentUpdateMs": 173.6050000190735,
+      "frames": 17,
+      "peakInOneSecond": 8,
+      "medianGapMs": 173.4375
+    },
+    {
+      "control": "screen",
+      "ms": 182158.33999991417,
+      "firstSubsequentUpdateMs": 34.08999991416931,
+      "frames": 9,
+      "peakInOneSecond": 4,
+      "medianGapMs": 310.9425001144409
+    },
+    {
+      "control": "swipe",
+      "ms": 187095.91999983788,
+      "firstSubsequentUpdateMs": 176.25500011444092,
+      "frames": 30,
+      "peakInOneSecond": 14,
+      "medianGapMs": 95.83999991416931
+    },
+    {
+      "control": "screen",
+      "ms": 191018.58999991417,
+      "firstSubsequentUpdateMs": 21.670000076293945,
+      "frames": 13,
+      "peakInOneSecond": 9,
+      "medianGapMs": 78.34249997138977
+    },
+    {
+      "control": "swipe",
+      "ms": 195398.34999990463,
+      "firstSubsequentUpdateMs": 170.82500004768372,
+      "frames": 31,
+      "peakInOneSecond": 13,
+      "medianGapMs": 97.05499994754791
+    },
+    {
+      "control": "screen",
+      "ms": 199066.72499990463,
+      "firstSubsequentUpdateMs": 65.24500012397766,
+      "frames": 9,
+      "peakInOneSecond": 5,
+      "medianGapMs": 321.6399999856949
+    },
+    {
+      "control": "swipe",
+      "ms": 203127.81999993324,
+      "firstSubsequentUpdateMs": 183.47499990463257,
+      "frames": 33,
+      "peakInOneSecond": 11,
+      "medianGapMs": 94.0475001335144
+    },
+    {
+      "control": "screen",
+      "ms": 207007.125,
+      "firstSubsequentUpdateMs": 208.75999999046326,
+      "frames": 85,
+      "peakInOneSecond": 16,
+      "medianGapMs": 98.46249997615814
+    },
+    {
+      "control": "screen",
+      "ms": 220003.7649998665,
+      "firstSubsequentUpdateMs": 2707.130000114441,
+      "frames": 13,
+      "peakInOneSecond": 6,
+      "medianGapMs": 175.8949999809265
+    },
+    {
+      "control": "swipe",
+      "ms": 228911.73000001907,
+      "firstSubsequentUpdateMs": 51.984999895095825,
+      "frames": 13,
+      "peakInOneSecond": 8,
+      "medianGapMs": 139.33000004291534
+    },
+    {
+      "control": "swipe",
+      "ms": 232645.03999996185,
+      "firstSubsequentUpdateMs": 325.8199999332428,
+      "frames": 20,
+      "peakInOneSecond": 8,
+      "medianGapMs": 167.0899999141693
+    },
+    {
+      "control": "screen",
+      "ms": 237557.8599998951,
+      "firstSubsequentUpdateMs": 140.34999990463257,
+      "frames": 4,
+      "peakInOneSecond": 2,
+      "medianGapMs": 741.9100000858307
+    },
+    {
+      "control": "swipe",
+      "ms": 242694.16499996185,
+      "firstSubsequentUpdateMs": 152.5550000667572,
+      "frames": 20,
+      "peakInOneSecond": 9,
+      "medianGapMs": 187.0199999809265
+    },
+    {
+      "control": "screen",
+      "ms": 248196.2200000286,
+      "firstSubsequentUpdateMs": 152.57999992370605,
+      "frames": 8,
+      "peakInOneSecond": 5,
+      "medianGapMs": 244.99000000953674
+    },
+    {
+      "control": "swipe",
+      "ms": 252726.47499990463,
+      "firstSubsequentUpdateMs": 1014.2999999523163,
+      "frames": 6,
+      "peakInOneSecond": 3,
+      "medianGapMs": 322.22500014305115
+    }
+  ],
+  "counters": {
+    "ms": 254006.13499999046,
+    "io": {
+      "reads": 33048,
+      "ms": 15168.264995098114,
+      "prefetched": 13841
+    },
+    "jit": {
+      "attempts": 114359,
+      "bytes": 908866720,
+      "sameWorkerEstimate": 3293,
+      "otherWorkerEstimate": 20043,
+      "hits": 8098,
+      "lookupUs": 1566105,
+      "compileUs": 9599365,
+      "shared": 84373,
+      "received": 78727,
+      "remoteHits": 5557,
+      "cloneFailures": 0
+    },
+    "gpu": {
+      "receivedBytes": 7113372877,
+      "sentBytes": 6195391541,
+      "reusedBytes": 7024913754,
+      "runMs": 0,
+      "commandMs": 19786.589999198914,
+      "submissions": 834,
+      "encodeMs": 1056.6549980640411,
+      "uploadMs": 4856.3850021362305,
+      "waitMs": 9306.024999856949,
+      "writebackMs": 4567.524999141693,
+      "headerWaits": 11141,
+      "recycledBytes": 6161188512
+    },
+    "frames": 484
+  }
+}

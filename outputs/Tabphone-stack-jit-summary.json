@@ -1,0 +1,101 @@
+{
+  "browser": "160.0.8195.19",
+  "guestJIT": true,
+  "base": "a0c5096fbc7c7f670ecccf736323acfe09ff8f384ff0be88b8b72983f3f1a96d",
+  "trial": "22eccbf7926c28396c73f096d6e9a480ca0970cb26996fcbbe9efddc1bb65e9a",
+  "results": [
+    {
+      "args": [
+        "bench",
+        "1000000",
+        "2",
+        "25"
+      ],
+      "instructions": 33104671,
+      "pairs": 12,
+      "forwardPercent": -0.22,
+      "reversePercent": -0.2,
+      "combinedPercent": -0.2
+    },
+    {
+      "args": [
+        "kbench",
+        "mem",
+        "3"
+      ],
+      "instructions": 34756502,
+      "pairs": 12,
+      "forwardPercent": 0.39,
+      "reversePercent": 0.13,
+      "combinedPercent": 0.16
+    },
+    {
+      "args": [
+        "kbench",
+        "fib",
+        "29"
+      ],
+      "instructions": 15811811,
+      "pairs": 12,
+      "forwardPercent": 0.13,
+      "reversePercent": 0.89,
+      "combinedPercent": 0.56
+    },
+    {
+      "args": [
+        "kbench",
+        "fp",
+        "4"
+      ],
+      "instructions": 27323415,
+      "pairs": 12,
+      "forwardPercent": 0.13,
+      "reversePercent": 0.44,
+      "combinedPercent": 0.13
+    },
+    {
+      "args": [
+        "kbench",
+        "sha",
+        "1"
+      ],
+      "instructions": 61492688,
+      "pairs": 12,
+      "forwardPercent": 0.62,
+      "reversePercent": -0.29,
+      "combinedPercent": 0.11
+    },
+    {
+      "args": [
+        "kbench",
+        "interp",
+        "3"
+      ],
+      "instructions": 65703339,
+      "pairs": 12,
+      "forwardPercent": -0.33,
+      "reversePercent": 0.73,
+      "combinedPercent": 0.1
+    },
+    {
+      "args": [
+        "stack"
+      ],
+      "instructions": 45088843,
+      "pairs": 12,
+      "forwardPercent": 0.61,
+      "reversePercent": 0.48,
+      "combinedPercent": 0.61
+    },
+    {
+      "args": [
+        "compare"
+      ],
+      "instructions": 29360199,
+      "pairs": 12,
+      "forwardPercent": 0.33,
+      "reversePercent": -0.08,
+      "combinedPercent": 0.12
+    }
+  ]
+}

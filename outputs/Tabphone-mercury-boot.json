@@ -1,0 +1,60 @@
+{
+  "result": "incomplete",
+  "note": "The operator stopped the test after the harness mistook placeholder icons on an incomplete Home screen for the Lock Screen and swiped again. The final file integrity check did not run.",
+  "settings": {
+    "browser": "160.0.8195.19",
+    "guestVersion": "0.3.1",
+    "systemCPUs": 8,
+    "ramMiB": 3840,
+    "engine": "devices",
+    "jitBudget": 65536,
+    "clockDivisor": 1,
+    "combinedCompletions": true,
+    "mercury": true,
+    "reduced": true
+  },
+  "hashes": {
+    "unkernel-system": "e5d589a2fde0d38b521361454fd9308020e4dc284789d123a4cf44e00643f425",
+    "kit": "f53a5392e3448afd5e26e9ce1613d2da37bd4759c70614e6b52a5ca9327df3e0",
+    "compiler": "6e37e17d54d5c27205180af61bb5bef66250aa4841c945a31c9632244fd1b9e7"
+  },
+  "secondsAtFinalSample": 292.004,
+  "metalSubmissions": 804,
+  "mercuryTranslatedPairs": 7,
+  "gpuRejectionsOrFailures": 0,
+  "liveGlassPrograms": [
+    "glass_background_all_lpf",
+    "glass_background_all_lph",
+    "glass_background_c_lpf",
+    "glass_background_c_lph",
+    "glass_background_ce_lpf",
+    "glass_background_ce_lph",
+    "glass_background_cr_lpf",
+    "glass_background_cr_lph",
+    "glass_background_e_lpf",
+    "glass_background_e_lph",
+    "glass_background_minimal_lpf",
+    "glass_background_minimal_lph",
+    "glass_background_r_lpf",
+    "glass_background_r_lph",
+    "glass_background_re_lpf",
+    "glass_background_re_lph",
+    "glass_background_sdf_cr_lph",
+    "glass_foreground_lpf",
+    "glass_foreground_lph"
+  ],
+  "hostSignal9": {
+    "CollectionsPoster": 37,
+    "CalendarWidgetExtension": 3,
+    "MercuryPosterExtension": 23,
+    "PhotosPosterProvider": 12,
+    "StocksWidget": 2,
+    "MusicWidgets": 3,
+    "WeatherWidget": 3,
+    "AdaptiveMusicWidget": 2,
+    "WidgetRenderer_Default": 4,
+    "com.apple.mobilenotes.WidgetExtension": 1
+  },
+  "lastUnlockAttemptSeconds": 270.701,
+  "verifiedHome": false
+}

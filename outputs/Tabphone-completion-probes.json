@@ -1,0 +1,223 @@
+{
+  "pairs": 2,
+  "inputsUnchanged": true,
+  "readbacksMatched": true,
+  "rows": [
+    {
+      "combined": false,
+      "run": 1,
+      "browser": "160.0.8195.19",
+      "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+      "engine": "a2141f3450e483e14fbb241f410cce7d59c34e1b856fc73d2b7ae8a5ad460589",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "probeMs": 1943.97,
+      "readbacks": 18,
+      "submissions": 29,
+      "packets": 504,
+      "completions": 0,
+      "wakes": 0,
+      "transfers": {
+        "writeSmall": {
+          "count": 97,
+          "ms": 4.475
+        },
+        "readSmall": {
+          "count": 58,
+          "ms": 2.955
+        },
+        "readMid": {
+          "count": 30,
+          "ms": 1.97
+        },
+        "writeMid": {
+          "count": 49,
+          "ms": 3.56
+        },
+        "wake": {
+          "count": 29,
+          "ms": 1.39
+        },
+        "readLarge": {
+          "count": 6,
+          "ms": 3.76
+        },
+        "zero": {
+          "count": 4,
+          "ms": 0.455
+        },
+        "gather": {
+          "count": 26,
+          "ms": 2.19
+        },
+        "close": {
+          "count": 1,
+          "ms": 0.78
+        }
+      }
+    },
+    {
+      "combined": true,
+      "run": 1,
+      "browser": "160.0.8195.19",
+      "kit": "f53a5392e3448afd5e26e9ce1613d2da37bd4759c70614e6b52a5ca9327df3e0",
+      "engine": "a2141f3450e483e14fbb241f410cce7d59c34e1b856fc73d2b7ae8a5ad460589",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "probeMs": 1694.33,
+      "readbacks": 18,
+      "submissions": 29,
+      "packets": 419,
+      "completions": 29,
+      "wakes": 28,
+      "transfers": {
+        "writeSmall": {
+          "count": 39,
+          "ms": 2.3
+        },
+        "readSmall": {
+          "count": 29,
+          "ms": 2.31
+        },
+        "readMid": {
+          "count": 30,
+          "ms": 2.44
+        },
+        "writeMid": {
+          "count": 49,
+          "ms": 4.245
+        },
+        "complete": {
+          "count": 29,
+          "ms": 4.32
+        },
+        "readLarge": {
+          "count": 6,
+          "ms": 3.65
+        },
+        "zero": {
+          "count": 4,
+          "ms": 0.46
+        },
+        "wake": {
+          "count": 1,
+          "ms": 0.59
+        },
+        "gather": {
+          "count": 26,
+          "ms": 2.795
+        },
+        "close": {
+          "count": 1,
+          "ms": 0.64
+        }
+      }
+    },
+    {
+      "combined": true,
+      "run": 2,
+      "browser": "160.0.8195.19",
+      "kit": "f53a5392e3448afd5e26e9ce1613d2da37bd4759c70614e6b52a5ca9327df3e0",
+      "engine": "a2141f3450e483e14fbb241f410cce7d59c34e1b856fc73d2b7ae8a5ad460589",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "probeMs": 1637.03,
+      "readbacks": 18,
+      "submissions": 29,
+      "packets": 419,
+      "completions": 29,
+      "wakes": 27,
+      "transfers": {
+        "writeSmall": {
+          "count": 39,
+          "ms": 1.115
+        },
+        "readSmall": {
+          "count": 29,
+          "ms": 1.055
+        },
+        "readMid": {
+          "count": 30,
+          "ms": 0.98
+        },
+        "writeMid": {
+          "count": 49,
+          "ms": 2.01
+        },
+        "complete": {
+          "count": 29,
+          "ms": 1.175
+        },
+        "readLarge": {
+          "count": 6,
+          "ms": 3.325
+        },
+        "zero": {
+          "count": 4,
+          "ms": 0.29
+        },
+        "wake": {
+          "count": 1,
+          "ms": 0.035
+        },
+        "gather": {
+          "count": 26,
+          "ms": 1.245
+        },
+        "close": {
+          "count": 1,
+          "ms": 0.685
+        }
+      }
+    },
+    {
+      "combined": false,
+      "run": 2,
+      "browser": "160.0.8195.19",
+      "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+      "engine": "a2141f3450e483e14fbb241f410cce7d59c34e1b856fc73d2b7ae8a5ad460589",
+      "kernel": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "probeMs": 1715.94,
+      "readbacks": 18,
+      "submissions": 29,
+      "packets": 504,
+      "completions": 0,
+      "wakes": 0,
+      "transfers": {
+        "writeSmall": {
+          "count": 97,
+          "ms": 3.075
+        },
+        "readSmall": {
+          "count": 58,
+          "ms": 2.55
+        },
+        "readMid": {
+          "count": 30,
+          "ms": 1.605
+        },
+        "writeMid": {
+          "count": 49,
+          "ms": 2.78
+        },
+        "wake": {
+          "count": 29,
+          "ms": 2.415
+        },
+        "readLarge": {
+          "count": 6,
+          "ms": 3.595
+        },
+        "zero": {
+          "count": 4,
+          "ms": 0.32
+        },
+        "gather": {
+          "count": 26,
+          "ms": 1.675
+        },
+        "close": {
+          "count": 1,
+          "ms": 0.61
+        }
+      }
+    }
+  ]
+}

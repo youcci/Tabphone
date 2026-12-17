@@ -1,0 +1,3694 @@
+{
+  "options": {
+    "browser": "160.0.8195.19",
+    "guestVersion": "0.3.1",
+    "jitBudget": 32768,
+    "hashes": {
+      "foundation": "03904b846af3563b232d336a5a2463317f965c75dcb653a20e8d7fc70d8cbed5",
+      "ikernel": "ae16a5acf9f5380b63967a465d93310f482f5add26ee41dcf4a61c9b4b8ec354",
+      "ikernel-system": "bc71bcd11e3e3f88b56dd672001e9a8d7ff423fcf86e7b05db824ca6ffe1e803",
+      "kwbox": "65d054279256faf45234ce28ad90742ae69d62ec191ff371076ead2b89c9647b",
+      "probe": "29531b966feb25beb786aa5f58444086717df37106b809dcafbd34ab6a1340c8",
+      "unkernel": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc",
+      "astc": "4d67c90e3640138624e7b921108858c7dd08dadbda105b41876a38966fe55ab7",
+      "vetro": "4cfea5133df0e5a582c793e74ae71c7a9a2d9258f593f728721f822cf113dbd1",
+      "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+      "record": "d5a259c3b7a946a6129b02c6032c854b954f5942631f765233bbcc012d6a0019",
+      "compiler": "66b06486557041d3d68dd4daa5de9dddb508a79a6eb2f806a43665ae870b3fd6"
+    },
+    "profile": false,
+    "systemCPUs": 8,
+    "refresh": 60,
+    "jitV2": false,
+    "wordLookup": true,
+    "mach": false,
+    "batch": true,
+    "pace": false,
+    "timeline": true,
+    "activity": true,
+    "noASTC": false,
+    "scalar": true,
+    "half": false,
+    "rowReads": false,
+    "pool": true,
+    "readAhead": true,
+    "share": true,
+    "moduleKiB": 1024,
+    "latency": false,
+    "asyncMailbox": true,
+    "reduced": false,
+    "clockDivisor": 1,
+    "ramMiB": 3840,
+    "scalarVerified": true,
+    "swipeAt": 160.52,
+    "firstGlass": 160.52,
+    "homeAt": 169.84,
+    "wallpaper": false,
+    "homeFrames": 64,
+    "settled": {
+      "icons": true,
+      "wallpaper": false,
+      "locked": false
+    },
+    "clockTaps": 1,
+    "clockMs": 14288,
+    "stopwatchMs": 1828,
+    "returnMs": 2176,
+    "warmClock1Ms": 3011,
+    "warmReturn1Ms": 1924,
+    "completedCycles": 3,
+    "warmClock2Ms": 2232,
+    "warmReturn2Ms": 2123,
+    "warmClock3Ms": 2033,
+    "warmReturn3Ms": 2060,
+    "totalMs": 277116,
+    "settingsMs": 9745,
+    "panelMs": 6759,
+    "dismissMs": 1824,
+    "settingsHomeMs": 2548,
+    "warmClock4Ms": 3238,
+    "clockHome1Ms": 2972,
+    "warmSettings1Ms": 2880,
+    "backHome1Ms": 3091,
+    "completedRounds": 1,
+    "inputsUnchanged": true
+  },
+  "measurement": {
+    "configuredHz": 60,
+    "clockDivisor": 1,
+    "cpus": 8,
+    "fullHomeSeconds": null,
+    "gridSeconds": 169.84,
+    "clockTaps": 1,
+    "clockMs": 14288,
+    "stopwatchMs": 1828,
+    "returnMs": 2176,
+    "display": {
+      "frames": 604,
+      "peakInOneSecond": 23,
+      "medianGapMs": 97.99000000953674
+    },
+    "bestFiveSeconds": {
+      "startMs": 231262.02500009537,
+      "updates": 63,
+      "perSecond": 12.6,
+      "largestGapMs": 114.99499988555908
+    },
+    "completedRounds": 1,
+    "completedCycles": 3,
+    "totalMs": 277116,
+    "noASTC": false,
+    "warmClock": {
+      "samples": [
+        3011,
+        2232,
+        2033,
+        3238
+      ],
+      "medianMs": 2621.5
+    },
+    "warmSettings": {
+      "samples": [
+        2880
+      ],
+      "medianMs": 2880
+    },
+    "swipeHome": {
+      "samples": [
+        2176,
+        1924,
+        2123,
+        2060,
+        2548,
+        2972,
+        3091
+      ],
+      "medianMs": 2176
+    },
+    "inputs": [
+      {
+        "control": "swipe",
+        "ms": 160897.1400001049,
+        "firstSubsequentUpdateMs": 72.47999978065491,
+        "frames": 126,
+        "peakInOneSecond": 16,
+        "medianGapMs": 99.29999995231628
+      },
+      {
+        "control": "screen",
+        "ms": 178613.81500005722,
+        "firstSubsequentUpdateMs": 34.66499996185303,
+        "frames": 36,
+        "peakInOneSecond": 12,
+        "medianGapMs": 98.20000004768372
+      },
+      {
+        "control": "screen",
+        "ms": 194957.2799999714,
+        "firstSubsequentUpdateMs": 989.829999923706,
+        "frames": 17,
+        "peakInOneSecond": 10,
+        "medianGapMs": 96.67000007629395
+      },
+      {
+        "control": "swipe",
+        "ms": 198876.49499988556,
+        "firstSubsequentUpdateMs": 195.53000020980835,
+        "frames": 24,
+        "peakInOneSecond": 15,
+        "medianGapMs": 75.16000008583069
+      },
+      {
+        "control": "screen",
+        "ms": 203159.4549999237,
+        "firstSubsequentUpdateMs": 40.140000104904175,
+        "frames": 12,
+        "peakInOneSecond": 6,
+        "medianGapMs": 289.52500009536743
+      },
+      {
+        "control": "swipe",
+        "ms": 208278.10500001907,
+        "firstSubsequentUpdateMs": 161.08500003814697,
+        "frames": 40,
+        "peakInOneSecond": 20,
+        "medianGapMs": 55.09000015258789
+      },
+      {
+        "control": "screen",
+        "ms": 212325.94000005722,
+        "firstSubsequentUpdateMs": 31.264999866485596,
+        "frames": 20,
+        "peakInOneSecond": 14,
+        "medianGapMs": 43.99500012397766
+      },
+      {
+        "control": "swipe",
+        "ms": 216677.39499998093,
+        "firstSubsequentUpdateMs": 176.3600001335144,
+        "frames": 36,
+        "peakInOneSecond": 15,
+        "medianGapMs": 95.125
+      },
+      {
+        "control": "screen",
+        "ms": 220898.69000005722,
+        "firstSubsequentUpdateMs": 191.73499989509583,
+        "frames": 22,
+        "peakInOneSecond": 13,
+        "medianGapMs": 57.31500005722046
+      },
+      {
+        "control": "swipe",
+        "ms": 225041.9849998951,
+        "firstSubsequentUpdateMs": 152.2700002193451,
+        "frames": 47,
+        "peakInOneSecond": 23,
+        "medianGapMs": 66.89499998092651
+      },
+      {
+        "control": "screen",
+        "ms": 229207.34999990463,
+        "firstSubsequentUpdateMs": 43.44000005722046,
+        "frames": 94,
+        "peakInOneSecond": 23,
+        "medianGapMs": 98.40000009536743
+      },
+      {
+        "control": "screen",
+        "ms": 241033.9049999714,
+        "firstSubsequentUpdateMs": 2748.6449999809265,
+        "frames": 32,
+        "peakInOneSecond": 15,
+        "medianGapMs": 72.98000001907349
+      },
+      {
+        "control": "swipe",
+        "ms": 249941.11999988556,
+        "firstSubsequentUpdateMs": 224.75500011444092,
+        "frames": 13,
+        "peakInOneSecond": 8,
+        "medianGapMs": 119.54750001430511
+      },
+      {
+        "control": "swipe",
+        "ms": 253856.78500008583,
+        "firstSubsequentUpdateMs": 218.99499988555908,
+        "frames": 24,
+        "peakInOneSecond": 11,
+        "medianGapMs": 126.9300000667572
+      },
+      {
+        "control": "screen",
+        "ms": 258545.125,
+        "firstSubsequentUpdateMs": 32.575000047683716,
+        "frames": 7,
+        "peakInOneSecond": 3,
+        "medianGapMs": 541.1800000667572
+      },
+      {
+        "control": "swipe",
+        "ms": 263907.58500003815,
+        "firstSubsequentUpdateMs": 511.164999961853,
+        "frames": 21,
+        "peakInOneSecond": 6,
+        "medianGapMs": 195.2774999141693
+      },
+      {
+        "control": "screen",
+        "ms": 268979.8250000477,
+        "firstSubsequentUpdateMs": 2368.984999895096,
+        "frames": 8,
+        "peakInOneSecond": 6,
+        "medianGapMs": 211.7149999141693
+      },
+      {
+        "control": "swipe",
+        "ms": 274009.5,
+        "firstSubsequentUpdateMs": 520.4849998950958,
+        "frames": 10,
+        "peakInOneSecond": 6,
+        "medianGapMs": 135.47499990463257
+      }
+    ],
+    "counters": {
+      "ms": 276021.9349999428,
+      "io": {
+        "reads": 34217,
+        "ms": 29160.549988508224,
+        "prefetched": 14964
+      },
+      "jit": {
+        "attempts": 244256,
+        "bytes": 1975916463,
+        "sameWorkerEstimate": 6337,
+        "otherWorkerEstimate": 43603,
+        "hits": 14093,
+        "lookupUs": 1346720,
+        "compileUs": 22238565,
+        "shared": 189810,
+        "received": 178434,
+        "remoteHits": 9911,
+        "cloneFailures": 0
+      },
+      "gpu": {
+        "receivedBytes": 8521283506,
+        "sentBytes": 7512004093,
+        "reusedBytes": 8431703866,
+        "runMs": 0,
+        "commandMs": 20731.649999141693,
+        "submissions": 950,
+        "encodeMs": 1038.8099954128265,
+        "uploadMs": 5566.885002613068,
+        "waitMs": 10710.185000896454,
+        "writebackMs": 3415.770000219345,
+        "transfers": {
+          "writeSmall": {
+            "count": 4290,
+            "ms": 3276.299993276596,
+            "maxMs": 41.174999952316284
+          },
+          "readSmall": {
+            "count": 3560,
+            "ms": 3304.5800054073334,
+            "maxMs": 36.58500003814697
+          },
+          "readMid": {
+            "count": 959,
+            "ms": 1226.7649936676025,
+            "maxMs": 48.77999997138977
+          },
+          "writeMid": {
+            "count": 52,
+            "ms": 2.3550002574920654,
+            "maxMs": 0.25999999046325684
+          },
+          "wake": {
+            "count": 1567,
+            "ms": 980.9599995613098,
+            "maxMs": 24.81500005722046
+          },
+          "readLarge": {
+            "count": 1883,
+            "ms": 3383.6749982833862,
+            "maxMs": 68.68499994277954
+          },
+          "zero": {
+            "count": 94,
+            "ms": 167.2799994945526,
+            "maxMs": 18.509999990463257
+          },
+          "gather": {
+            "count": 851,
+            "ms": 1310.2249975204468,
+            "maxMs": 35.52500009536743
+          },
+          "close": {
+            "count": 4,
+            "ms": 18.690000295639038,
+            "maxMs": 15.78000020980835
+          },
+          "writeLarge": {
+            "count": 1830,
+            "ms": 2593.2100002765656,
+            "maxMs": 42.6949999332428
+          }
+        },
+        "astc": true,
+        "headerWaits": 8120,
+        "lifecycle": {
+          "513": 23,
+          "514": 4,
+          "515": 29,
+          "517": 26,
+          "521": 26,
+          "522": 6,
+          "523": 6,
+          "525": 299,
+          "526": 16,
+          "528": 3,
+          "529": 90,
+          "530": 13,
+          "531": 24,
+          "536": 413,
+          "538": 2,
+          "539": 232
+        },
+        "batches": 3184,
+        "batchedOps": 13425,
+        "recycledBytes": 7478944360,
+        "completionWraps": 1,
+        "shortPads": 1
+      },
+      "frames": 592,
+      "relay": {
+        "serial": 24330,
+        "active": true,
+        "op": 3,
+        "clients": 6,
+        "queues": 5,
+        "buffers": 0,
+        "fences": 0,
+        "waiters": 6,
+        "displayWaits": 0,
+        "staged": 0
+      },
+      "input": {
+        "posted": 164,
+        "sent": 164,
+        "lastWriteMs": 0
+      }
+    }
+  },
+  "timing": {
+    "frames": 604,
+    "workerToPageMs": {
+      "count": 604,
+      "median": 0.06,
+      "p95": 0.5
+    },
+    "samplingMs": {
+      "count": 604,
+      "median": 0.06,
+      "p95": 0.18
+    },
+    "pageToSubmitMs": {
+      "count": 604,
+      "median": 0.55,
+      "p95": 0.94
+    },
+    "fromStopwatch": {
+      "firstWriteMs": {
+        "count": 5,
+        "median": 0.35,
+        "p95": 9.97
+      },
+      "releaseSentMs": {
+        "count": 5,
+        "median": 150.91,
+        "p95": 482.38
+      },
+      "firstUpdateMs": {
+        "count": 5,
+        "median": 175.81,
+        "p95": 510.56
+      },
+      "firstMatchingUpdateMs": {
+        "count": 5,
+        "median": 1986.08,
+        "p95": 2815.27
+      },
+      "updates": {
+        "count": 5,
+        "median": 19,
+        "p95": 26
+      },
+      "transactions": {
+        "count": 5,
+        "median": 663,
+        "p95": 836
+      },
+      "submissions": {
+        "count": 5,
+        "median": 21,
+        "p95": 28
+      },
+      "encodeMs": {
+        "count": 5,
+        "median": 26.64,
+        "p95": 67.69
+      },
+      "uploadMs": {
+        "count": 5,
+        "median": 164.05,
+        "p95": 301.01
+      },
+      "validationAndMapMs": {
+        "count": 5,
+        "median": 274.43,
+        "p95": 331.27
+      },
+      "writebackMs": {
+        "count": 5,
+        "median": 86.96,
+        "p95": 109.83
+      }
+    },
+    "toStopwatch": {
+      "firstWriteMs": {
+        "count": 4,
+        "median": 1.5,
+        "p95": 12.13
+      },
+      "releaseSentMs": {
+        "count": 4,
+        "median": 18.55,
+        "p95": 30.9
+      },
+      "firstUpdateMs": {
+        "count": 4,
+        "median": 35.81,
+        "p95": 191.28
+      },
+      "firstMatchingUpdateMs": {
+        "count": 4,
+        "median": 2503.3,
+        "p95": 3168.72
+      },
+      "updates": {
+        "count": 4,
+        "median": 4,
+        "p95": 5
+      },
+      "transactions": {
+        "count": 4,
+        "median": 211,
+        "p95": 263
+      },
+      "submissions": {
+        "count": 4,
+        "median": 6.5,
+        "p95": 11
+      },
+      "encodeMs": {
+        "count": 4,
+        "median": 9.59,
+        "p95": 40.22
+      },
+      "uploadMs": {
+        "count": 4,
+        "median": 83.88,
+        "p95": 146.5
+      },
+      "validationAndMapMs": {
+        "count": 4,
+        "median": 98.36,
+        "p95": 152.54
+      },
+      "writebackMs": {
+        "count": 4,
+        "median": 36.65,
+        "p95": 68
+      }
+    },
+    "transitions": [
+      {
+        "action": 0,
+        "from": "other",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.24,
+        "releaseSentMs": 148.73,
+        "firstUpdateMs": 71.98,
+        "firstMatchingUpdateMs": 8213.33,
+        "updates": 43,
+        "transactions": 1779,
+        "submissions": 76,
+        "encodeMs": 49.43,
+        "uploadMs": 533.73,
+        "validationAndMapMs": 1001.19,
+        "writebackMs": 303.47
+      },
+      {
+        "action": 1,
+        "from": "home",
+        "to": "clock",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.1,
+        "releaseSentMs": 20.71,
+        "firstUpdateMs": 34.25,
+        "firstMatchingUpdateMs": 14242.58,
+        "updates": 36,
+        "transactions": 1410,
+        "submissions": 57,
+        "encodeMs": 25.13,
+        "uploadMs": 227.02,
+        "validationAndMapMs": 594.72,
+        "writebackMs": 147.44
+      },
+      {
+        "action": 2,
+        "from": "clock",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.09,
+        "releaseSentMs": 16.87,
+        "firstUpdateMs": 988.97,
+        "firstMatchingUpdateMs": 1732.97,
+        "updates": 7,
+        "transactions": 430,
+        "submissions": 13,
+        "encodeMs": 15.62,
+        "uploadMs": 15.28,
+        "validationAndMapMs": 151.46,
+        "writebackMs": 20.66
+      },
+      {
+        "action": 3,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 9.93,
+        "releaseSentMs": 138.11,
+        "firstUpdateMs": 194.99,
+        "firstMatchingUpdateMs": 1986.08,
+        "updates": 18,
+        "transactions": 663,
+        "submissions": 21,
+        "encodeMs": 22.41,
+        "uploadMs": 82.8,
+        "validationAndMapMs": 227.19,
+        "writebackMs": 65.86
+      },
+      {
+        "action": 4,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.08,
+        "releaseSentMs": 16.64,
+        "firstUpdateMs": 39.69,
+        "firstMatchingUpdateMs": 2910.39,
+        "updates": 5,
+        "transactions": 263,
+        "submissions": 7,
+        "encodeMs": 11.19,
+        "uploadMs": 146.5,
+        "validationAndMapMs": 152.54,
+        "writebackMs": 57.32
+      },
+      {
+        "action": 5,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.35,
+        "releaseSentMs": 150.91,
+        "firstUpdateMs": 160.46,
+        "firstMatchingUpdateMs": 1782.34,
+        "updates": 24,
+        "transactions": 801,
+        "submissions": 26,
+        "encodeMs": 26.64,
+        "uploadMs": 81.71,
+        "validationAndMapMs": 237.53,
+        "writebackMs": 105.44
+      },
+      {
+        "action": 6,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 12.13,
+        "releaseSentMs": 30.9,
+        "firstUpdateMs": 30.89,
+        "firstMatchingUpdateMs": 2096.22,
+        "updates": 4,
+        "transactions": 167,
+        "submissions": 6,
+        "encodeMs": 7.99,
+        "uploadMs": 23.82,
+        "validationAndMapMs": 55.17,
+        "writebackMs": 14.44
+      },
+      {
+        "action": 7,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.11,
+        "releaseSentMs": 154.15,
+        "firstUpdateMs": 175.81,
+        "firstMatchingUpdateMs": 1989.15,
+        "updates": 19,
+        "transactions": 658,
+        "submissions": 21,
+        "encodeMs": 19.77,
+        "uploadMs": 301.01,
+        "validationAndMapMs": 274.43,
+        "writebackMs": 86.02
+      },
+      {
+        "action": 8,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.08,
+        "releaseSentMs": 16.64,
+        "firstUpdateMs": 191.28,
+        "firstMatchingUpdateMs": 1913.34,
+        "updates": 4,
+        "transactions": 155,
+        "submissions": 5,
+        "encodeMs": 7.68,
+        "uploadMs": 85.61,
+        "validationAndMapMs": 62.69,
+        "writebackMs": 15.97
+      },
+      {
+        "action": 9,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.13,
+        "releaseSentMs": 146.49,
+        "firstUpdateMs": 151.88,
+        "firstMatchingUpdateMs": 1927.69,
+        "updates": 26,
+        "transactions": 836,
+        "submissions": 28,
+        "encodeMs": 61.64,
+        "uploadMs": 164.05,
+        "validationAndMapMs": 331.27,
+        "writebackMs": 86.96
+      },
+      {
+        "action": 13,
+        "from": "other",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.09,
+        "releaseSentMs": 137.71,
+        "firstUpdateMs": 218.47,
+        "firstMatchingUpdateMs": 2378.01,
+        "updates": 15,
+        "transactions": 501,
+        "submissions": 17,
+        "encodeMs": 55,
+        "uploadMs": 150.16,
+        "validationAndMapMs": 245.16,
+        "writebackMs": 91.95
+      },
+      {
+        "action": 14,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 2.91,
+        "releaseSentMs": 20.46,
+        "firstUpdateMs": 31.94,
+        "firstMatchingUpdateMs": 3168.72,
+        "updates": 4,
+        "transactions": 255,
+        "submissions": 11,
+        "encodeMs": 40.22,
+        "uploadMs": 82.16,
+        "validationAndMapMs": 134.03,
+        "writebackMs": 68
+      },
+      {
+        "action": 15,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 9.97,
+        "releaseSentMs": 482.38,
+        "firstUpdateMs": 510.56,
+        "firstMatchingUpdateMs": 2815.27,
+        "updates": 11,
+        "transactions": 465,
+        "submissions": 13,
+        "encodeMs": 67.69,
+        "uploadMs": 203.86,
+        "validationAndMapMs": 277.13,
+        "writebackMs": 109.83
+      },
+      {
+        "action": 17,
+        "from": "other",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 23.04,
+        "releaseSentMs": 208.03,
+        "firstUpdateMs": 519.52,
+        "firstMatchingUpdateMs": 2880.99,
+        "updates": 8,
+        "transactions": 682,
+        "submissions": 39,
+        "encodeMs": 69.17,
+        "uploadMs": 202.74,
+        "validationAndMapMs": 442.18,
+        "writebackMs": 64.57
+      }
+    ]
+  },
+  "cpu": {
+    "summary": {
+      "beforeFirstInput": {
+        "ms": 160579,
+        "activeCPUs": 7,
+        "userDecodedPct": 48.8,
+        "userCompiledPct": 50.8,
+        "kernelPct": 10.3,
+        "homeCPUs": 0.9,
+        "displayCPUs": 0.1,
+        "clockCPUs": 0,
+        "otherCPUs": 3.4
+      },
+      "cold": {
+        "samples": 1,
+        "complete": {
+          "ms": 14243,
+          "activeCPUs": 4.5,
+          "userDecodedPct": 38.1,
+          "userCompiledPct": 61.5,
+          "kernelPct": 7.8,
+          "jitCompiled": 8879,
+          "compileWorkerMs": 2347,
+          "homeCPUs": 0.5,
+          "displayCPUs": 0.2,
+          "clockCPUs": 0.5,
+          "otherCPUs": 0.9
+        },
+        "pause": {
+          "ms": 8532,
+          "activeCPUs": 4.5,
+          "userDecodedPct": 35.8,
+          "userCompiledPct": 63.7,
+          "kernelPct": 7.7,
+          "jitCompiled": 5845,
+          "compileWorkerMs": 1385,
+          "homeCPUs": 0.5,
+          "displayCPUs": 0.1,
+          "clockCPUs": 0.3,
+          "otherCPUs": 1.2
+        }
+      },
+      "warm": {
+        "samples": 4,
+        "complete": {
+          "ms": 2503,
+          "activeCPUs": 4.1,
+          "userDecodedPct": 52.55,
+          "userCompiledPct": 47.05,
+          "kernelPct": 5.9,
+          "jitCompiled": 1236,
+          "compileWorkerMs": 299,
+          "homeCPUs": 1.8,
+          "displayCPUs": 0.3,
+          "clockCPUs": 0.25,
+          "otherCPUs": 1
+        },
+        "pause": {
+          "ms": 1844,
+          "activeCPUs": 4.05,
+          "userDecodedPct": 53.4,
+          "userCompiledPct": 46.25,
+          "kernelPct": 5.2,
+          "jitCompiled": 964,
+          "compileWorkerMs": 215,
+          "homeCPUs": 1.8,
+          "displayCPUs": 0.2,
+          "clockCPUs": 0.2,
+          "otherCPUs": 1.1
+        }
+      },
+      "back": {
+        "samples": 5,
+        "complete": {
+          "ms": 1986,
+          "activeCPUs": 3.8,
+          "userDecodedPct": 60.4,
+          "userCompiledPct": 39.4,
+          "kernelPct": 8,
+          "jitCompiled": 974,
+          "compileWorkerMs": 260,
+          "homeCPUs": 1.5,
+          "displayCPUs": 0.6,
+          "clockCPUs": 0.2,
+          "otherCPUs": 0.7
+        },
+        "pause": {
+          "ms": 504,
+          "activeCPUs": 5.5,
+          "userDecodedPct": 57.6,
+          "userCompiledPct": 41.9,
+          "kernelPct": 7.4,
+          "jitCompiled": 327,
+          "compileWorkerMs": 95,
+          "homeCPUs": 2,
+          "displayCPUs": 0.5,
+          "clockCPUs": 0.2,
+          "otherCPUs": 1.7
+        }
+      }
+    },
+    "results": [
+      {
+        "action": 0,
+        "from": "other",
+        "to": "home",
+        "complete": {
+          "ms": 8213,
+          "ticks": 6455,
+          "active": 5225,
+          "longestBinMs": 104,
+          "tiers": {
+            "idle": 1230,
+            "compiled": 2435,
+            "decoded": 2337,
+            "kernel": 422,
+            "budget": 18,
+            "reference": 13
+          },
+          "jit": {
+            "compiled": 7223,
+            "freed": 7218,
+            "failed": 0,
+            "compileMs": 2254,
+            "gcNudges": 281
+          },
+          "byProcess": {
+            "other": {
+              "total": 1688,
+              "compiled": 705,
+              "decoded": 831,
+              "kernel": 140,
+              "reference": 4,
+              "budget": 8
+            },
+            "idle": {
+              "total": 1230,
+              "idle": 1230
+            },
+            "SpringBoard": {
+              "total": 910,
+              "compiled": 385,
+              "decoded": 473,
+              "kernel": 49,
+              "budget": 2,
+              "reference": 1
+            },
+            "iconservicesage": {
+              "total": 855,
+              "compiled": 690,
+              "kernel": 99,
+              "decoded": 64,
+              "budget": 1,
+              "reference": 1
+            },
+            "CollectionsPost": {
+              "total": 401,
+              "compiled": 184,
+              "decoded": 196,
+              "kernel": 20,
+              "reference": 1
+            },
+            "backboardd": {
+              "total": 393,
+              "decoded": 246,
+              "compiled": 111,
+              "kernel": 31,
+              "reference": 4,
+              "budget": 1
+            },
+            "PosterBoard": {
+              "total": 369,
+              "compiled": 141,
+              "decoded": 202,
+              "kernel": 24,
+              "budget": 2
+            },
+            "runningboardd": {
+              "total": 250,
+              "kernel": 17,
+              "decoded": 149,
+              "compiled": 81,
+              "reference": 1,
+              "budget": 2
+            },
+            "cfprefsd": {
+              "total": 82,
+              "decoded": 48,
+              "compiled": 32,
+              "kernel": 2
+            },
+            "locationd": {
+              "total": 62,
+              "compiled": 24,
+              "decoded": 28,
+              "kernel": 8,
+              "budget": 1,
+              "reference": 1
+            },
+            "chronod": {
+              "total": 61,
+              "compiled": 30,
+              "decoded": 30,
+              "kernel": 1
+            },
+            "launchd": {
+              "total": 54,
+              "kernel": 5,
+              "compiled": 27,
+              "decoded": 22
+            },
+            "logd": {
+              "total": 37,
+              "decoded": 23,
+              "budget": 1,
+              "compiled": 12,
+              "kernel": 1
+            },
+            "metal-link": {
+              "total": 24,
+              "kernel": 24
+            },
+            "audiomxd": {
+              "total": 24,
+              "decoded": 15,
+              "compiled": 9
+            },
+            "notifyd": {
+              "total": 13,
+              "decoded": 8,
+              "kernel": 1,
+              "compiled": 4
+            },
+            "lsd": {
+              "total": 2,
+              "decoded": 2
+            }
+          }
+        },
+        "gapAfterMs": 5293,
+        "pause": {
+          "ms": 2153,
+          "ticks": 1683,
+          "active": 1483,
+          "longestBinMs": 81,
+          "tiers": {
+            "decoded": 720,
+            "compiled": 630,
+            "idle": 200,
+            "kernel": 126,
+            "reference": 4,
+            "budget": 3
+          },
+          "jit": {
+            "compiled": 1900,
+            "freed": 1857,
+            "failed": 0,
+            "compileMs": 567,
+            "gcNudges": 52
+          },
+          "byProcess": {
+            "other": {
+              "total": 564,
+              "compiled": 201,
+              "decoded": 318,
+              "kernel": 44,
+              "budget": 1
+            },
+            "SpringBoard": {
+              "total": 262,
+              "decoded": 127,
+              "compiled": 123,
+              "kernel": 11,
+              "reference": 1
+            },
+            "idle": {
+              "total": 200,
+              "idle": 200
+            },
+            "CollectionsPost": {
+              "total": 189,
+              "compiled": 81,
+              "kernel": 8,
+              "decoded": 99,
+              "reference": 1
+            },
+            "iconservicesage": {
+              "total": 187,
+              "compiled": 119,
+              "decoded": 20,
+              "kernel": 46,
+              "budget": 1,
+              "reference": 1
+            },
+            "backboardd": {
+              "total": 84,
+              "decoded": 48,
+              "compiled": 27,
+              "reference": 1,
+              "kernel": 8
+            },
+            "runningboardd": {
+              "total": 84,
+              "compiled": 30,
+              "kernel": 4,
+              "decoded": 49,
+              "budget": 1
+            },
+            "chronod": {
+              "total": 56,
+              "compiled": 28,
+              "decoded": 27,
+              "kernel": 1
+            },
+            "cfprefsd": {
+              "total": 23,
+              "decoded": 11,
+              "compiled": 12
+            },
+            "audiomxd": {
+              "total": 10,
+              "decoded": 7,
+              "compiled": 3
+            },
+            "launchd": {
+              "total": 6,
+              "decoded": 5,
+              "compiled": 1
+            },
+            "logd": {
+              "total": 6,
+              "decoded": 3,
+              "compiled": 2,
+              "kernel": 1
+            },
+            "notifyd": {
+              "total": 4,
+              "decoded": 3,
+              "compiled": 1
+            },
+            "metal-link": {
+              "total": 3,
+              "kernel": 3
+            },
+            "PosterBoard": {
+              "total": 2,
+              "compiled": 2
+            },
+            "lsd": {
+              "total": 2,
+              "decoded": 2
+            },
+            "locationd": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 1,
+        "from": "home",
+        "to": "clock",
+        "complete": {
+          "ms": 14243,
+          "ticks": 10655,
+          "active": 6002,
+          "longestBinMs": 101,
+          "tiers": {
+            "idle": 4653,
+            "kernel": 466,
+            "compiled": 3403,
+            "decoded": 2108,
+            "reference": 11,
+            "budget": 14
+          },
+          "jit": {
+            "compiled": 8879,
+            "freed": 8812,
+            "failed": 0,
+            "compileMs": 2347,
+            "gcNudges": 298
+          },
+          "byProcess": {
+            "idle": {
+              "total": 4653,
+              "idle": 4653
+            },
+            "iconservicesage": {
+              "total": 1600,
+              "compiled": 1394,
+              "kernel": 139,
+              "decoded": 65,
+              "reference": 1,
+              "budget": 1
+            },
+            "other": {
+              "total": 1231,
+              "kernel": 137,
+              "decoded": 391,
+              "compiled": 694,
+              "reference": 5,
+              "budget": 4
+            },
+            "CollectionsPost": {
+              "total": 1091,
+              "compiled": 613,
+              "decoded": 407,
+              "reference": 2,
+              "kernel": 64,
+              "budget": 5
+            },
+            "SpringBoard": {
+              "total": 683,
+              "compiled": 227,
+              "decoded": 425,
+              "kernel": 28,
+              "budget": 3
+            },
+            "MobileTimer": {
+              "total": 671,
+              "compiled": 227,
+              "decoded": 419,
+              "kernel": 23,
+              "budget": 1,
+              "reference": 1
+            },
+            "backboardd": {
+              "total": 269,
+              "decoded": 150,
+              "kernel": 29,
+              "compiled": 89,
+              "reference": 1
+            },
+            "runningboardd": {
+              "total": 221,
+              "decoded": 128,
+              "kernel": 20,
+              "compiled": 73
+            },
+            "launchd": {
+              "total": 47,
+              "kernel": 5,
+              "compiled": 17,
+              "decoded": 25
+            },
+            "locationd": {
+              "total": 46,
+              "decoded": 26,
+              "compiled": 15,
+              "kernel": 5
+            },
+            "audiomxd": {
+              "total": 37,
+              "kernel": 2,
+              "compiled": 10,
+              "decoded": 25
+            },
+            "logd": {
+              "total": 36,
+              "compiled": 16,
+              "decoded": 17,
+              "kernel": 2,
+              "reference": 1
+            },
+            "cfprefsd": {
+              "total": 30,
+              "compiled": 11,
+              "decoded": 19
+            },
+            "chronod": {
+              "total": 12,
+              "compiled": 7,
+              "decoded": 4,
+              "kernel": 1
+            },
+            "metal-link": {
+              "total": 11,
+              "kernel": 11
+            },
+            "notifyd": {
+              "total": 10,
+              "compiled": 6,
+              "decoded": 4
+            },
+            "lsd": {
+              "total": 6,
+              "compiled": 4,
+              "decoded": 2
+            },
+            "PosterBoard": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 248,
+        "pause": {
+          "ms": 8532,
+          "ticks": 6470,
+          "active": 3631,
+          "longestBinMs": 101,
+          "tiers": {
+            "kernel": 279,
+            "idle": 2839,
+            "compiled": 2135,
+            "decoded": 1199,
+            "reference": 9,
+            "budget": 9
+          },
+          "jit": {
+            "compiled": 5845,
+            "freed": 5761,
+            "failed": 0,
+            "compileMs": 1385,
+            "gcNudges": 199
+          },
+          "byProcess": {
+            "idle": {
+              "total": 2839,
+              "idle": 2839
+            },
+            "other": {
+              "total": 999,
+              "compiled": 631,
+              "decoded": 279,
+              "kernel": 81,
+              "reference": 5,
+              "budget": 3
+            },
+            "iconservicesage": {
+              "total": 976,
+              "compiled": 846,
+              "kernel": 93,
+              "decoded": 35,
+              "reference": 1,
+              "budget": 1
+            },
+            "CollectionsPost": {
+              "total": 627,
+              "decoded": 286,
+              "compiled": 291,
+              "kernel": 47,
+              "reference": 1,
+              "budget": 2
+            },
+            "SpringBoard": {
+              "total": 406,
+              "compiled": 132,
+              "decoded": 260,
+              "kernel": 12,
+              "budget": 2
+            },
+            "MobileTimer": {
+              "total": 232,
+              "compiled": 94,
+              "decoded": 126,
+              "kernel": 11,
+              "budget": 1
+            },
+            "runningboardd": {
+              "total": 150,
+              "kernel": 13,
+              "decoded": 82,
+              "compiled": 55
+            },
+            "backboardd": {
+              "total": 79,
+              "decoded": 42,
+              "compiled": 30,
+              "reference": 1,
+              "kernel": 6
+            },
+            "locationd": {
+              "total": 42,
+              "compiled": 14,
+              "decoded": 24,
+              "kernel": 4
+            },
+            "launchd": {
+              "total": 27,
+              "kernel": 3,
+              "compiled": 10,
+              "decoded": 14
+            },
+            "logd": {
+              "total": 25,
+              "compiled": 9,
+              "decoded": 13,
+              "kernel": 2,
+              "reference": 1
+            },
+            "cfprefsd": {
+              "total": 25,
+              "decoded": 17,
+              "compiled": 8
+            },
+            "audiomxd": {
+              "total": 23,
+              "kernel": 2,
+              "compiled": 7,
+              "decoded": 14
+            },
+            "notifyd": {
+              "total": 7,
+              "compiled": 3,
+              "decoded": 4
+            },
+            "metal-link": {
+              "total": 5,
+              "kernel": 5
+            },
+            "chronod": {
+              "total": 4,
+              "compiled": 3,
+              "decoded": 1
+            },
+            "lsd": {
+              "total": 3,
+              "compiled": 2,
+              "decoded": 1
+            },
+            "PosterBoard": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 2,
+        "from": "clock",
+        "to": "stopwatch",
+        "complete": {
+          "ms": 1733,
+          "ticks": 1229,
+          "active": 622,
+          "longestBinMs": 83,
+          "tiers": {
+            "idle": 607,
+            "compiled": 280,
+            "decoded": 226,
+            "kernel": 116
+          },
+          "jit": {
+            "compiled": 1213,
+            "freed": 1141,
+            "failed": 0,
+            "compileMs": 279,
+            "gcNudges": 57
+          },
+          "byProcess": {
+            "idle": {
+              "total": 607,
+              "idle": 607
+            },
+            "iconservicesage": {
+              "total": 272,
+              "decoded": 20,
+              "compiled": 164,
+              "kernel": 88
+            },
+            "MobileTimer": {
+              "total": 222,
+              "compiled": 80,
+              "decoded": 137,
+              "kernel": 5
+            },
+            "backboardd": {
+              "total": 75,
+              "decoded": 50,
+              "compiled": 23,
+              "kernel": 2
+            },
+            "other": {
+              "total": 22,
+              "compiled": 3,
+              "kernel": 16,
+              "decoded": 3
+            },
+            "SpringBoard": {
+              "total": 21,
+              "compiled": 8,
+              "decoded": 12,
+              "kernel": 1
+            },
+            "metal-link": {
+              "total": 5,
+              "kernel": 4,
+              "decoded": 1
+            },
+            "launchd": {
+              "total": 3,
+              "compiled": 1,
+              "decoded": 2
+            },
+            "lsd": {
+              "total": 1,
+              "compiled": 1
+            },
+            "logd": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 0,
+        "pause": {
+          "ms": 989,
+          "ticks": 643,
+          "active": 329,
+          "longestBinMs": 83,
+          "tiers": {
+            "idle": 314,
+            "compiled": 153,
+            "decoded": 116,
+            "kernel": 60
+          },
+          "jit": {
+            "compiled": 713,
+            "freed": 644,
+            "failed": 0,
+            "compileMs": 153,
+            "gcNudges": 48
+          },
+          "byProcess": {
+            "idle": {
+              "total": 314,
+              "idle": 314
+            },
+            "iconservicesage": {
+              "total": 145,
+              "decoded": 13,
+              "compiled": 92,
+              "kernel": 40
+            },
+            "MobileTimer": {
+              "total": 128,
+              "compiled": 44,
+              "decoded": 81,
+              "kernel": 3
+            },
+            "backboardd": {
+              "total": 20,
+              "decoded": 13,
+              "compiled": 6,
+              "kernel": 1
+            },
+            "other": {
+              "total": 18,
+              "compiled": 2,
+              "kernel": 13,
+              "decoded": 3
+            },
+            "SpringBoard": {
+              "total": 13,
+              "compiled": 7,
+              "decoded": 5,
+              "kernel": 1
+            },
+            "launchd": {
+              "total": 2,
+              "compiled": 1,
+              "decoded": 1
+            },
+            "metal-link": {
+              "total": 2,
+              "kernel": 2
+            },
+            "lsd": {
+              "total": 1,
+              "compiled": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 3,
+        "from": "stopwatch",
+        "to": "home",
+        "complete": {
+          "ms": 1986,
+          "ticks": 1522,
+          "active": 890,
+          "longestBinMs": 86,
+          "tiers": {
+            "compiled": 407,
+            "kernel": 91,
+            "idle": 632,
+            "decoded": 392
+          },
+          "jit": {
+            "compiled": 1217,
+            "freed": 1327,
+            "failed": 0,
+            "compileMs": 308,
+            "gcNudges": 57
+          },
+          "byProcess": {
+            "idle": {
+              "total": 632,
+              "idle": 632
+            },
+            "SpringBoard": {
+              "total": 285,
+              "decoded": 165,
+              "compiled": 112,
+              "kernel": 8
+            },
+            "iconservicesage": {
+              "total": 239,
+              "compiled": 180,
+              "kernel": 39,
+              "decoded": 20
+            },
+            "other": {
+              "total": 122,
+              "kernel": 12,
+              "decoded": 65,
+              "compiled": 45
+            },
+            "backboardd": {
+              "total": 117,
+              "decoded": 74,
+              "compiled": 34,
+              "kernel": 9
+            },
+            "runningboardd": {
+              "total": 58,
+              "decoded": 37,
+              "compiled": 13,
+              "kernel": 8
+            },
+            "MobileTimer": {
+              "total": 31,
+              "decoded": 15,
+              "compiled": 16
+            },
+            "metal-link": {
+              "total": 11,
+              "kernel": 11
+            },
+            "logd": {
+              "total": 10,
+              "decoded": 6,
+              "kernel": 2,
+              "compiled": 2
+            },
+            "chronod": {
+              "total": 5,
+              "compiled": 2,
+              "decoded": 3
+            },
+            "audiomxd": {
+              "total": 5,
+              "compiled": 2,
+              "decoded": 3
+            },
+            "launchd": {
+              "total": 4,
+              "kernel": 2,
+              "decoded": 2
+            },
+            "cfprefsd": {
+              "total": 2,
+              "decoded": 1,
+              "compiled": 1
+            },
+            "locationd": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 1245,
+        "pause": {
+          "ms": 602,
+          "ticks": 437,
+          "active": 299,
+          "longestBinMs": 67,
+          "tiers": {
+            "idle": 138,
+            "decoded": 144,
+            "compiled": 133,
+            "kernel": 22
+          },
+          "jit": {
+            "compiled": 386,
+            "freed": 372,
+            "failed": 0,
+            "compileMs": 95,
+            "gcNudges": 49
+          },
+          "byProcess": {
+            "idle": {
+              "total": 138,
+              "idle": 138
+            },
+            "SpringBoard": {
+              "total": 118,
+              "decoded": 66,
+              "compiled": 49,
+              "kernel": 3
+            },
+            "other": {
+              "total": 56,
+              "decoded": 35,
+              "compiled": 17,
+              "kernel": 4
+            },
+            "iconservicesage": {
+              "total": 52,
+              "compiled": 51,
+              "decoded": 1
+            },
+            "runningboardd": {
+              "total": 34,
+              "decoded": 21,
+              "compiled": 6,
+              "kernel": 7
+            },
+            "backboardd": {
+              "total": 25,
+              "decoded": 13,
+              "compiled": 9,
+              "kernel": 3
+            },
+            "logd": {
+              "total": 6,
+              "kernel": 2,
+              "decoded": 3,
+              "compiled": 1
+            },
+            "metal-link": {
+              "total": 2,
+              "kernel": 2
+            },
+            "chronod": {
+              "total": 2,
+              "decoded": 2
+            },
+            "audiomxd": {
+              "total": 2,
+              "decoded": 2
+            },
+            "locationd": {
+              "total": 1,
+              "decoded": 1
+            },
+            "launchd": {
+              "total": 1,
+              "kernel": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 4,
+        "from": "home",
+        "to": "stopwatch",
+        "complete": {
+          "ms": 2910,
+          "ticks": 2007,
+          "active": 1130,
+          "longestBinMs": 82,
+          "tiers": {
+            "idle": 877,
+            "kernel": 62,
+            "decoded": 400,
+            "compiled": 663,
+            "budget": 5
+          },
+          "jit": {
+            "compiled": 1517,
+            "freed": 1509,
+            "failed": 0,
+            "compileMs": 362,
+            "gcNudges": 129
+          },
+          "byProcess": {
+            "idle": {
+              "total": 877,
+              "idle": 877
+            },
+            "SpringBoard": {
+              "total": 396,
+              "decoded": 171,
+              "compiled": 206,
+              "kernel": 15,
+              "budget": 4
+            },
+            "iconservicesage": {
+              "total": 317,
+              "kernel": 7,
+              "compiled": 303,
+              "budget": 1,
+              "decoded": 6
+            },
+            "other": {
+              "total": 251,
+              "kernel": 26,
+              "decoded": 133,
+              "compiled": 92
+            },
+            "backboardd": {
+              "total": 68,
+              "decoded": 42,
+              "kernel": 6,
+              "compiled": 20
+            },
+            "MobileTimer": {
+              "total": 46,
+              "decoded": 22,
+              "compiled": 24
+            },
+            "runningboardd": {
+              "total": 26,
+              "decoded": 15,
+              "compiled": 10,
+              "kernel": 1
+            },
+            "logd": {
+              "total": 12,
+              "compiled": 3,
+              "decoded": 7,
+              "kernel": 2
+            },
+            "audiomxd": {
+              "total": 5,
+              "compiled": 3,
+              "decoded": 2
+            },
+            "launchd": {
+              "total": 3,
+              "kernel": 2,
+              "decoded": 1
+            },
+            "metal-link": {
+              "total": 3,
+              "kernel": 3
+            },
+            "chronod": {
+              "total": 1,
+              "compiled": 1
+            },
+            "PosterBoard": {
+              "total": 1,
+              "compiled": 1
+            },
+            "CollectionsPost": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 634,
+        "pause": {
+          "ms": 1952,
+          "ticks": 1336,
+          "active": 755,
+          "longestBinMs": 82,
+          "tiers": {
+            "idle": 581,
+            "decoded": 273,
+            "kernel": 36,
+            "compiled": 443,
+            "budget": 3
+          },
+          "jit": {
+            "compiled": 1083,
+            "freed": 1104,
+            "failed": 0,
+            "compileMs": 246,
+            "gcNudges": 82
+          },
+          "byProcess": {
+            "idle": {
+              "total": 581,
+              "idle": 581
+            },
+            "SpringBoard": {
+              "total": 272,
+              "compiled": 142,
+              "decoded": 119,
+              "kernel": 9,
+              "budget": 2
+            },
+            "iconservicesage": {
+              "total": 211,
+              "compiled": 200,
+              "budget": 1,
+              "decoded": 6,
+              "kernel": 4
+            },
+            "other": {
+              "total": 198,
+              "kernel": 16,
+              "decoded": 109,
+              "compiled": 73
+            },
+            "backboardd": {
+              "total": 27,
+              "decoded": 14,
+              "kernel": 2,
+              "compiled": 11
+            },
+            "runningboardd": {
+              "total": 18,
+              "compiled": 6,
+              "decoded": 11,
+              "kernel": 1
+            },
+            "MobileTimer": {
+              "total": 12,
+              "decoded": 6,
+              "compiled": 6
+            },
+            "logd": {
+              "total": 10,
+              "compiled": 2,
+              "decoded": 6,
+              "kernel": 2
+            },
+            "audiomxd": {
+              "total": 3,
+              "compiled": 2,
+              "decoded": 1
+            },
+            "launchd": {
+              "total": 2,
+              "decoded": 1,
+              "kernel": 1
+            },
+            "chronod": {
+              "total": 1,
+              "compiled": 1
+            },
+            "metal-link": {
+              "total": 1,
+              "kernel": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 5,
+        "from": "stopwatch",
+        "to": "home",
+        "complete": {
+          "ms": 1782,
+          "ticks": 1377,
+          "active": 626,
+          "longestBinMs": 70,
+          "tiers": {
+            "idle": 751,
+            "decoded": 345,
+            "compiled": 221,
+            "kernel": 58,
+            "budget": 1,
+            "reference": 1
+          },
+          "jit": {
+            "compiled": 974,
+            "freed": 1084,
+            "failed": 0,
+            "compileMs": 260,
+            "gcNudges": 48
+          },
+          "byProcess": {
+            "idle": {
+              "total": 751,
+              "idle": 751
+            },
+            "SpringBoard": {
+              "total": 270,
+              "decoded": 143,
+              "compiled": 114,
+              "kernel": 12,
+              "budget": 1
+            },
+            "backboardd": {
+              "total": 128,
+              "decoded": 79,
+              "compiled": 39,
+              "kernel": 10
+            },
+            "other": {
+              "total": 116,
+              "compiled": 32,
+              "kernel": 20,
+              "decoded": 63,
+              "reference": 1
+            },
+            "runningboardd": {
+              "total": 53,
+              "decoded": 35,
+              "kernel": 4,
+              "compiled": 14
+            },
+            "MobileTimer": {
+              "total": 26,
+              "decoded": 12,
+              "compiled": 13,
+              "kernel": 1
+            },
+            "audiomxd": {
+              "total": 8,
+              "decoded": 7,
+              "compiled": 1
+            },
+            "metal-link": {
+              "total": 7,
+              "kernel": 7
+            },
+            "locationd": {
+              "total": 6,
+              "kernel": 2,
+              "decoded": 2,
+              "compiled": 2
+            },
+            "logd": {
+              "total": 4,
+              "kernel": 2,
+              "compiled": 1,
+              "decoded": 1
+            },
+            "launchd": {
+              "total": 3,
+              "compiled": 1,
+              "decoded": 2
+            },
+            "chronod": {
+              "total": 3,
+              "compiled": 2,
+              "decoded": 1
+            },
+            "notifyd": {
+              "total": 2,
+              "compiled": 2
+            }
+          }
+        },
+        "gapAfterMs": 1233,
+        "pause": {
+          "ms": 292,
+          "ticks": 214,
+          "active": 167,
+          "longestBinMs": 68,
+          "tiers": {
+            "idle": 47,
+            "kernel": 14,
+            "compiled": 61,
+            "decoded": 91,
+            "budget": 1
+          },
+          "jit": {
+            "compiled": 327,
+            "freed": 342,
+            "failed": 0,
+            "compileMs": 83,
+            "gcNudges": 8
+          },
+          "byProcess": {
+            "SpringBoard": {
+              "total": 66,
+              "kernel": 3,
+              "compiled": 29,
+              "decoded": 33,
+              "budget": 1
+            },
+            "idle": {
+              "total": 47,
+              "idle": 47
+            },
+            "other": {
+              "total": 47,
+              "decoded": 27,
+              "kernel": 7,
+              "compiled": 13
+            },
+            "runningboardd": {
+              "total": 24,
+              "decoded": 17,
+              "compiled": 5,
+              "kernel": 2
+            },
+            "backboardd": {
+              "total": 13,
+              "decoded": 6,
+              "kernel": 2,
+              "compiled": 5
+            },
+            "MobileTimer": {
+              "total": 10,
+              "decoded": 5,
+              "compiled": 5
+            },
+            "notifyd": {
+              "total": 2,
+              "compiled": 2
+            },
+            "audiomxd": {
+              "total": 2,
+              "decoded": 1,
+              "compiled": 1
+            },
+            "logd": {
+              "total": 1,
+              "decoded": 1
+            },
+            "chronod": {
+              "total": 1,
+              "compiled": 1
+            },
+            "launchd": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 6,
+        "from": "home",
+        "to": "stopwatch",
+        "complete": {
+          "ms": 2096,
+          "ticks": 1404,
+          "active": 636,
+          "longestBinMs": 83,
+          "tiers": {
+            "idle": 768,
+            "compiled": 257,
+            "decoded": 336,
+            "kernel": 40,
+            "budget": 2,
+            "reference": 1
+          },
+          "jit": {
+            "compiled": 954,
+            "freed": 1033,
+            "failed": 0,
+            "compileMs": 210,
+            "gcNudges": 21
+          },
+          "byProcess": {
+            "idle": {
+              "total": 768,
+              "idle": 768
+            },
+            "SpringBoard": {
+              "total": 355,
+              "compiled": 156,
+              "kernel": 10,
+              "decoded": 188,
+              "budget": 1
+            },
+            "other": {
+              "total": 93,
+              "kernel": 13,
+              "compiled": 30,
+              "decoded": 50
+            },
+            "backboardd": {
+              "total": 78,
+              "compiled": 30,
+              "decoded": 40,
+              "kernel": 8
+            },
+            "MobileTimer": {
+              "total": 62,
+              "compiled": 20,
+              "decoded": 37,
+              "kernel": 3,
+              "budget": 1,
+              "reference": 1
+            },
+            "runningboardd": {
+              "total": 25,
+              "decoded": 10,
+              "compiled": 13,
+              "kernel": 2
+            },
+            "audiomxd": {
+              "total": 6,
+              "decoded": 3,
+              "compiled": 3
+            },
+            "launchd": {
+              "total": 4,
+              "decoded": 3,
+              "compiled": 1
+            },
+            "CollectionsPost": {
+              "total": 3,
+              "compiled": 1,
+              "kernel": 1,
+              "decoded": 1
+            },
+            "notifyd": {
+              "total": 2,
+              "decoded": 1,
+              "compiled": 1
+            },
+            "PosterBoard": {
+              "total": 2,
+              "kernel": 1,
+              "decoded": 1
+            },
+            "locationd": {
+              "total": 2,
+              "decoded": 1,
+              "kernel": 1
+            },
+            "chronod": {
+              "total": 2,
+              "decoded": 1,
+              "compiled": 1
+            },
+            "logd": {
+              "total": 2,
+              "compiled": 1,
+              "kernel": 1
+            }
+          }
+        },
+        "gapAfterMs": 192,
+        "pause": {
+          "ms": 1736,
+          "ticks": 1119,
+          "active": 502,
+          "longestBinMs": 83,
+          "tiers": {
+            "idle": 617,
+            "decoded": 269,
+            "compiled": 203,
+            "kernel": 28,
+            "budget": 2
+          },
+          "jit": {
+            "compiled": 845,
+            "freed": 922,
+            "failed": 0,
+            "compileMs": 183,
+            "gcNudges": 20
+          },
+          "byProcess": {
+            "idle": {
+              "total": 617,
+              "idle": 617
+            },
+            "SpringBoard": {
+              "total": 295,
+              "decoded": 164,
+              "compiled": 122,
+              "kernel": 8,
+              "budget": 1
+            },
+            "other": {
+              "total": 77,
+              "compiled": 26,
+              "decoded": 42,
+              "kernel": 9
+            },
+            "backboardd": {
+              "total": 44,
+              "compiled": 19,
+              "decoded": 22,
+              "kernel": 3
+            },
+            "MobileTimer": {
+              "total": 40,
+              "compiled": 15,
+              "decoded": 21,
+              "kernel": 3,
+              "budget": 1
+            },
+            "runningboardd": {
+              "total": 25,
+              "decoded": 10,
+              "compiled": 13,
+              "kernel": 2
+            },
+            "audiomxd": {
+              "total": 6,
+              "decoded": 3,
+              "compiled": 3
+            },
+            "launchd": {
+              "total": 3,
+              "decoded": 2,
+              "compiled": 1
+            },
+            "CollectionsPost": {
+              "total": 3,
+              "compiled": 1,
+              "kernel": 1,
+              "decoded": 1
+            },
+            "notifyd": {
+              "total": 2,
+              "decoded": 1,
+              "compiled": 1
+            },
+            "PosterBoard": {
+              "total": 2,
+              "kernel": 1,
+              "decoded": 1
+            },
+            "locationd": {
+              "total": 2,
+              "decoded": 1,
+              "kernel": 1
+            },
+            "chronod": {
+              "total": 2,
+              "decoded": 1,
+              "compiled": 1
+            },
+            "logd": {
+              "total": 1,
+              "compiled": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 7,
+        "from": "stopwatch",
+        "to": "home",
+        "complete": {
+          "ms": 1989,
+          "ticks": 1504,
+          "active": 711,
+          "longestBinMs": 87,
+          "tiers": {
+            "idle": 793,
+            "decoded": 406,
+            "compiled": 246,
+            "kernel": 56,
+            "budget": 1,
+            "reference": 2
+          },
+          "jit": {
+            "compiled": 929,
+            "freed": 1079,
+            "failed": 0,
+            "compileMs": 260,
+            "gcNudges": 26
+          },
+          "byProcess": {
+            "idle": {
+              "total": 793,
+              "idle": 793
+            },
+            "SpringBoard": {
+              "total": 295,
+              "decoded": 176,
+              "compiled": 109,
+              "kernel": 10
+            },
+            "other": {
+              "total": 151,
+              "compiled": 44,
+              "decoded": 89,
+              "kernel": 18
+            },
+            "backboardd": {
+              "total": 116,
+              "compiled": 33,
+              "decoded": 68,
+              "kernel": 14,
+              "budget": 1
+            },
+            "runningboardd": {
+              "total": 60,
+              "decoded": 30,
+              "compiled": 28,
+              "kernel": 2
+            },
+            "locationd": {
+              "total": 29,
+              "decoded": 12,
+              "compiled": 11,
+              "kernel": 4,
+              "reference": 2
+            },
+            "MobileTimer": {
+              "total": 28,
+              "decoded": 16,
+              "compiled": 12
+            },
+            "audiomxd": {
+              "total": 11,
+              "compiled": 5,
+              "kernel": 2,
+              "decoded": 4
+            },
+            "chronod": {
+              "total": 7,
+              "decoded": 5,
+              "kernel": 1,
+              "compiled": 1
+            },
+            "logd": {
+              "total": 5,
+              "decoded": 4,
+              "compiled": 1
+            },
+            "metal-link": {
+              "total": 5,
+              "kernel": 5
+            },
+            "cfprefsd": {
+              "total": 2,
+              "compiled": 1,
+              "decoded": 1
+            },
+            "launchd": {
+              "total": 2,
+              "decoded": 1,
+              "compiled": 1
+            }
+          }
+        },
+        "gapAfterMs": 1485,
+        "pause": {
+          "ms": 504,
+          "ticks": 421,
+          "active": 266,
+          "longestBinMs": 71,
+          "tiers": {
+            "idle": 155,
+            "compiled": 96,
+            "decoded": 152,
+            "kernel": 18
+          },
+          "jit": {
+            "compiled": 282,
+            "freed": 295,
+            "failed": 0,
+            "compileMs": 96,
+            "gcNudges": 11
+          },
+          "byProcess": {
+            "idle": {
+              "total": 155,
+              "idle": 155
+            },
+            "SpringBoard": {
+              "total": 107,
+              "compiled": 45,
+              "decoded": 58,
+              "kernel": 4
+            },
+            "other": {
+              "total": 91,
+              "compiled": 26,
+              "decoded": 57,
+              "kernel": 8
+            },
+            "runningboardd": {
+              "total": 31,
+              "compiled": 14,
+              "decoded": 16,
+              "kernel": 1
+            },
+            "backboardd": {
+              "total": 25,
+              "decoded": 13,
+              "compiled": 8,
+              "kernel": 4
+            },
+            "audiomxd": {
+              "total": 5,
+              "kernel": 1,
+              "decoded": 3,
+              "compiled": 1
+            },
+            "chronod": {
+              "total": 4,
+              "compiled": 1,
+              "decoded": 3
+            },
+            "logd": {
+              "total": 2,
+              "decoded": 2
+            },
+            "launchd": {
+              "total": 1,
+              "compiled": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 8,
+        "from": "home",
+        "to": "stopwatch",
+        "complete": {
+          "ms": 1913,
+          "ticks": 1334,
+          "active": 609,
+          "longestBinMs": 118,
+          "tiers": {
+            "idle": 725,
+            "compiled": 286,
+            "decoded": 284,
+            "kernel": 36,
+            "reference": 2,
+            "budget": 1
+          },
+          "jit": {
+            "compiled": 955,
+            "freed": 949,
+            "failed": 0,
+            "compileMs": 236,
+            "gcNudges": 45
+          },
+          "byProcess": {
+            "idle": {
+              "total": 725,
+              "idle": 725
+            },
+            "SpringBoard": {
+              "total": 326,
+              "compiled": 165,
+              "decoded": 152,
+              "kernel": 9
+            },
+            "other": {
+              "total": 160,
+              "kernel": 16,
+              "compiled": 73,
+              "decoded": 69,
+              "budget": 1,
+              "reference": 1
+            },
+            "backboardd": {
+              "total": 51,
+              "decoded": 28,
+              "compiled": 18,
+              "kernel": 5
+            },
+            "MobileTimer": {
+              "total": 26,
+              "decoded": 11,
+              "compiled": 14,
+              "kernel": 1
+            },
+            "runningboardd": {
+              "total": 24,
+              "compiled": 6,
+              "decoded": 16,
+              "kernel": 2
+            },
+            "launchd": {
+              "total": 8,
+              "compiled": 5,
+              "decoded": 3
+            },
+            "audiomxd": {
+              "total": 5,
+              "reference": 1,
+              "decoded": 3,
+              "compiled": 1
+            },
+            "logd": {
+              "total": 3,
+              "compiled": 3
+            },
+            "metal-link": {
+              "total": 3,
+              "kernel": 3
+            },
+            "chronod": {
+              "total": 1,
+              "compiled": 1
+            },
+            "cfprefsd": {
+              "total": 1,
+              "decoded": 1
+            },
+            "CollectionsPost": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 221,
+        "pause": {
+          "ms": 1432,
+          "ticks": 961,
+          "active": 432,
+          "longestBinMs": 118,
+          "tiers": {
+            "idle": 529,
+            "compiled": 197,
+            "decoded": 212,
+            "kernel": 21,
+            "budget": 1,
+            "reference": 1
+          },
+          "jit": {
+            "compiled": 752,
+            "freed": 754,
+            "failed": 0,
+            "compileMs": 184,
+            "gcNudges": 23
+          },
+          "byProcess": {
+            "idle": {
+              "total": 529,
+              "idle": 529
+            },
+            "SpringBoard": {
+              "total": 242,
+              "compiled": 117,
+              "decoded": 119,
+              "kernel": 6
+            },
+            "other": {
+              "total": 122,
+              "compiled": 57,
+              "decoded": 55,
+              "kernel": 8,
+              "budget": 1,
+              "reference": 1
+            },
+            "backboardd": {
+              "total": 23,
+              "decoded": 14,
+              "compiled": 7,
+              "kernel": 2
+            },
+            "runningboardd": {
+              "total": 21,
+              "compiled": 6,
+              "decoded": 13,
+              "kernel": 2
+            },
+            "MobileTimer": {
+              "total": 8,
+              "decoded": 3,
+              "compiled": 4,
+              "kernel": 1
+            },
+            "launchd": {
+              "total": 7,
+              "decoded": 3,
+              "compiled": 4
+            },
+            "audiomxd": {
+              "total": 3,
+              "decoded": 3
+            },
+            "metal-link": {
+              "total": 2,
+              "kernel": 2
+            },
+            "chronod": {
+              "total": 1,
+              "compiled": 1
+            },
+            "cfprefsd": {
+              "total": 1,
+              "decoded": 1
+            },
+            "logd": {
+              "total": 1,
+              "compiled": 1
+            },
+            "CollectionsPost": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 9,
+        "from": "stopwatch",
+        "to": "home",
+        "complete": {
+          "ms": 1928,
+          "ticks": 1424,
+          "active": 590,
+          "longestBinMs": 87,
+          "tiers": {
+            "idle": 834,
+            "decoded": 328,
+            "compiled": 214,
+            "kernel": 47,
+            "reference": 1
+          },
+          "jit": {
+            "compiled": 924,
+            "freed": 993,
+            "failed": 0,
+            "compileMs": 217,
+            "gcNudges": 23
+          },
+          "byProcess": {
+            "idle": {
+              "total": 834,
+              "idle": 834
+            },
+            "SpringBoard": {
+              "total": 258,
+              "compiled": 96,
+              "decoded": 157,
+              "kernel": 4,
+              "reference": 1
+            },
+            "backboardd": {
+              "total": 112,
+              "decoded": 63,
+              "compiled": 38,
+              "kernel": 11
+            },
+            "other": {
+              "total": 106,
+              "decoded": 56,
+              "kernel": 13,
+              "compiled": 37
+            },
+            "runningboardd": {
+              "total": 38,
+              "kernel": 4,
+              "decoded": 20,
+              "compiled": 14
+            },
+            "MobileTimer": {
+              "total": 28,
+              "decoded": 15,
+              "compiled": 12,
+              "kernel": 1
+            },
+            "locationd": {
+              "total": 11,
+              "kernel": 4,
+              "decoded": 2,
+              "compiled": 5
+            },
+            "audiomxd": {
+              "total": 10,
+              "decoded": 4,
+              "kernel": 1,
+              "compiled": 5
+            },
+            "logd": {
+              "total": 9,
+              "decoded": 5,
+              "compiled": 4
+            },
+            "metal-link": {
+              "total": 8,
+              "kernel": 8
+            },
+            "chronod": {
+              "total": 6,
+              "decoded": 5,
+              "kernel": 1
+            },
+            "launchd": {
+              "total": 2,
+              "compiled": 2
+            },
+            "cfprefsd": {
+              "total": 2,
+              "compiled": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 1161,
+        "pause": {
+          "ms": 386,
+          "ticks": 318,
+          "active": 220,
+          "longestBinMs": 84,
+          "tiers": {
+            "idle": 98,
+            "decoded": 118,
+            "compiled": 90,
+            "kernel": 12
+          },
+          "jit": {
+            "compiled": 314,
+            "freed": 344,
+            "failed": 0,
+            "compileMs": 69,
+            "gcNudges": 6
+          },
+          "byProcess": {
+            "idle": {
+              "total": 98,
+              "idle": 98
+            },
+            "SpringBoard": {
+              "total": 78,
+              "decoded": 45,
+              "compiled": 32,
+              "kernel": 1
+            },
+            "other": {
+              "total": 60,
+              "decoded": 31,
+              "kernel": 5,
+              "compiled": 24
+            },
+            "runningboardd": {
+              "total": 28,
+              "compiled": 10,
+              "decoded": 16,
+              "kernel": 2
+            },
+            "backboardd": {
+              "total": 26,
+              "decoded": 11,
+              "compiled": 12,
+              "kernel": 3
+            },
+            "MobileTimer": {
+              "total": 8,
+              "compiled": 4,
+              "decoded": 4
+            },
+            "audiomxd": {
+              "total": 8,
+              "compiled": 5,
+              "decoded": 3
+            },
+            "logd": {
+              "total": 5,
+              "compiled": 2,
+              "decoded": 3
+            },
+            "chronod": {
+              "total": 4,
+              "decoded": 4
+            },
+            "cfprefsd": {
+              "total": 2,
+              "compiled": 1,
+              "decoded": 1
+            },
+            "metal-link": {
+              "total": 1,
+              "kernel": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 13,
+        "from": "other",
+        "to": "home",
+        "complete": {
+          "ms": 2378,
+          "ticks": 1903,
+          "active": 1389,
+          "longestBinMs": 83,
+          "tiers": {
+            "idle": 514,
+            "decoded": 736,
+            "compiled": 541,
+            "reference": 3,
+            "kernel": 106,
+            "budget": 3
+          },
+          "jit": {
+            "compiled": 2047,
+            "freed": 2143,
+            "failed": 0,
+            "compileMs": 570,
+            "gcNudges": 36
+          },
+          "byProcess": {
+            "other": {
+              "total": 582,
+              "decoded": 294,
+              "compiled": 233,
+              "reference": 2,
+              "kernel": 52,
+              "budget": 1
+            },
+            "idle": {
+              "total": 514,
+              "idle": 514
+            },
+            "SpringBoard": {
+              "total": 327,
+              "decoded": 196,
+              "kernel": 13,
+              "compiled": 116,
+              "budget": 2
+            },
+            "Preferences": {
+              "total": 181,
+              "decoded": 92,
+              "compiled": 81,
+              "kernel": 8
+            },
+            "backboardd": {
+              "total": 116,
+              "compiled": 38,
+              "decoded": 63,
+              "kernel": 15
+            },
+            "runningboardd": {
+              "total": 88,
+              "decoded": 48,
+              "compiled": 36,
+              "kernel": 4
+            },
+            "launchd": {
+              "total": 41,
+              "decoded": 20,
+              "kernel": 5,
+              "compiled": 15,
+              "reference": 1
+            },
+            "logd": {
+              "total": 15,
+              "decoded": 8,
+              "compiled": 6,
+              "kernel": 1
+            },
+            "audiomxd": {
+              "total": 13,
+              "compiled": 9,
+              "decoded": 4
+            },
+            "lsd": {
+              "total": 6,
+              "compiled": 2,
+              "decoded": 4
+            },
+            "cfprefsd": {
+              "total": 6,
+              "compiled": 2,
+              "kernel": 1,
+              "decoded": 3
+            },
+            "chronod": {
+              "total": 5,
+              "kernel": 1,
+              "compiled": 3,
+              "decoded": 1
+            },
+            "metal-link": {
+              "total": 4,
+              "kernel": 4
+            },
+            "locationd": {
+              "total": 3,
+              "kernel": 2,
+              "decoded": 1
+            },
+            "notifyd": {
+              "total": 1,
+              "decoded": 1
+            },
+            "MobileTimer": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 1845,
+        "pause": {
+          "ms": 533,
+          "ticks": 416,
+          "active": 377,
+          "longestBinMs": 79,
+          "tiers": {
+            "compiled": 149,
+            "decoded": 209,
+            "idle": 39,
+            "kernel": 17,
+            "budget": 1,
+            "reference": 1
+          },
+          "jit": {
+            "compiled": 529,
+            "freed": 536,
+            "failed": 0,
+            "compileMs": 164,
+            "gcNudges": 16
+          },
+          "byProcess": {
+            "other": {
+              "total": 154,
+              "compiled": 61,
+              "decoded": 83,
+              "kernel": 9,
+              "reference": 1
+            },
+            "SpringBoard": {
+              "total": 83,
+              "decoded": 52,
+              "compiled": 28,
+              "budget": 1,
+              "kernel": 2
+            },
+            "Preferences": {
+              "total": 64,
+              "decoded": 35,
+              "compiled": 27,
+              "kernel": 2
+            },
+            "runningboardd": {
+              "total": 42,
+              "decoded": 18,
+              "compiled": 22,
+              "kernel": 2
+            },
+            "idle": {
+              "total": 39,
+              "idle": 39
+            },
+            "backboardd": {
+              "total": 19,
+              "compiled": 6,
+              "decoded": 12,
+              "kernel": 1
+            },
+            "audiomxd": {
+              "total": 6,
+              "compiled": 3,
+              "decoded": 3
+            },
+            "chronod": {
+              "total": 3,
+              "decoded": 1,
+              "compiled": 2
+            },
+            "logd": {
+              "total": 2,
+              "decoded": 2
+            },
+            "launchd": {
+              "total": 2,
+              "decoded": 2
+            },
+            "metal-link": {
+              "total": 1,
+              "kernel": 1
+            },
+            "cfprefsd": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 14,
+        "from": "home",
+        "to": "stopwatch",
+        "complete": {
+          "ms": 3169,
+          "ticks": 2547,
+          "active": 1945,
+          "longestBinMs": 89,
+          "tiers": {
+            "idle": 602,
+            "kernel": 114,
+            "decoded": 1017,
+            "compiled": 810,
+            "budget": 3,
+            "reference": 1
+          },
+          "jit": {
+            "compiled": 2442,
+            "freed": 2533,
+            "failed": 0,
+            "compileMs": 668,
+            "gcNudges": 99
+          },
+          "byProcess": {
+            "other": {
+              "total": 877,
+              "kernel": 58,
+              "decoded": 434,
+              "compiled": 383,
+              "budget": 2
+            },
+            "idle": {
+              "total": 602,
+              "idle": 602
+            },
+            "SpringBoard": {
+              "total": 403,
+              "kernel": 10,
+              "decoded": 210,
+              "compiled": 182,
+              "budget": 1
+            },
+            "Preferences": {
+              "total": 233,
+              "decoded": 116,
+              "kernel": 12,
+              "compiled": 105
+            },
+            "runningboardd": {
+              "total": 127,
+              "decoded": 77,
+              "kernel": 3,
+              "compiled": 47
+            },
+            "backboardd": {
+              "total": 102,
+              "decoded": 59,
+              "compiled": 34,
+              "kernel": 9
+            },
+            "MobileTimer": {
+              "total": 81,
+              "decoded": 51,
+              "compiled": 24,
+              "kernel": 6
+            },
+            "locationd": {
+              "total": 32,
+              "decoded": 19,
+              "compiled": 11,
+              "kernel": 2
+            },
+            "launchd": {
+              "total": 28,
+              "decoded": 13,
+              "compiled": 11,
+              "kernel": 3,
+              "reference": 1
+            },
+            "logd": {
+              "total": 18,
+              "kernel": 3,
+              "decoded": 13,
+              "compiled": 2
+            },
+            "audiomxd": {
+              "total": 16,
+              "compiled": 5,
+              "decoded": 9,
+              "kernel": 2
+            },
+            "lsd": {
+              "total": 13,
+              "kernel": 1,
+              "decoded": 7,
+              "compiled": 5
+            },
+            "chronod": {
+              "total": 5,
+              "compiled": 1,
+              "kernel": 1,
+              "decoded": 3
+            },
+            "metal-link": {
+              "total": 4,
+              "kernel": 4
+            },
+            "cfprefsd": {
+              "total": 4,
+              "decoded": 4
+            },
+            "PosterBoard": {
+              "total": 2,
+              "decoded": 2
+            }
+          }
+        },
+        "gapAfterMs": 234,
+        "pause": {
+          "ms": 2219,
+          "ticks": 1752,
+          "active": 1334,
+          "longestBinMs": 89,
+          "tiers": {
+            "idle": 418,
+            "compiled": 562,
+            "decoded": 696,
+            "kernel": 74,
+            "budget": 1,
+            "reference": 1
+          },
+          "jit": {
+            "compiled": 1757,
+            "freed": 1846,
+            "failed": 0,
+            "compileMs": 474,
+            "gcNudges": 57
+          },
+          "byProcess": {
+            "other": {
+              "total": 591,
+              "compiled": 257,
+              "decoded": 297,
+              "kernel": 37
+            },
+            "idle": {
+              "total": 418,
+              "idle": 418
+            },
+            "SpringBoard": {
+              "total": 274,
+              "compiled": 118,
+              "decoded": 148,
+              "budget": 1,
+              "kernel": 7
+            },
+            "Preferences": {
+              "total": 205,
+              "decoded": 103,
+              "compiled": 93,
+              "kernel": 9
+            },
+            "runningboardd": {
+              "total": 76,
+              "decoded": 44,
+              "compiled": 31,
+              "kernel": 1
+            },
+            "MobileTimer": {
+              "total": 56,
+              "decoded": 36,
+              "compiled": 16,
+              "kernel": 4
+            },
+            "backboardd": {
+              "total": 52,
+              "decoded": 27,
+              "kernel": 6,
+              "compiled": 19
+            },
+            "locationd": {
+              "total": 31,
+              "decoded": 18,
+              "compiled": 11,
+              "kernel": 2
+            },
+            "launchd": {
+              "total": 20,
+              "decoded": 6,
+              "compiled": 11,
+              "kernel": 2,
+              "reference": 1
+            },
+            "audiomxd": {
+              "total": 12,
+              "compiled": 4,
+              "decoded": 6,
+              "kernel": 2
+            },
+            "logd": {
+              "total": 9,
+              "kernel": 2,
+              "decoded": 6,
+              "compiled": 1
+            },
+            "chronod": {
+              "total": 3,
+              "compiled": 1,
+              "kernel": 1,
+              "decoded": 1
+            },
+            "cfprefsd": {
+              "total": 2,
+              "decoded": 2
+            },
+            "PosterBoard": {
+              "total": 1,
+              "decoded": 1
+            },
+            "lsd": {
+              "total": 1,
+              "decoded": 1
+            },
+            "metal-link": {
+              "total": 1,
+              "kernel": 1
+            }
+          }
+        }
+      },
+      {
+        "action": 15,
+        "from": "stopwatch",
+        "to": "home",
+        "complete": {
+          "ms": 2815,
+          "ticks": 2234,
+          "active": 1703,
+          "longestBinMs": 80,
+          "tiers": {
+            "kernel": 124,
+            "decoded": 897,
+            "compiled": 675,
+            "idle": 531,
+            "reference": 4,
+            "budget": 3
+          },
+          "jit": {
+            "compiled": 2265,
+            "freed": 2356,
+            "failed": 0,
+            "compileMs": 654,
+            "gcNudges": 61
+          },
+          "byProcess": {
+            "other": {
+              "total": 858,
+              "kernel": 66,
+              "decoded": 400,
+              "compiled": 387,
+              "reference": 3,
+              "budget": 2
+            },
+            "idle": {
+              "total": 531,
+              "idle": 531
+            },
+            "SpringBoard": {
+              "total": 363,
+              "decoded": 215,
+              "compiled": 137,
+              "kernel": 11
+            },
+            "backboardd": {
+              "total": 154,
+              "decoded": 101,
+              "kernel": 13,
+              "compiled": 39,
+              "reference": 1
+            },
+            "runningboardd": {
+              "total": 129,
+              "compiled": 40,
+              "decoded": 71,
+              "kernel": 17,
+              "budget": 1
+            },
+            "Preferences": {
+              "total": 77,
+              "decoded": 47,
+              "compiled": 24,
+              "kernel": 6
+            },
+            "MobileTimer": {
+              "total": 41,
+              "decoded": 28,
+              "kernel": 2,
+              "compiled": 11
+            },
+            "launchd": {
+              "total": 30,
+              "kernel": 1,
+              "decoded": 11,
+              "compiled": 18
+            },
+            "audiomxd": {
+              "total": 13,
+              "decoded": 6,
+              "compiled": 7
+            },
+            "logd": {
+              "total": 11,
+              "kernel": 1,
+              "compiled": 6,
+              "decoded": 4
+            },
+            "lsd": {
+              "total": 8,
+              "decoded": 4,
+              "compiled": 4
+            },
+            "metal-link": {
+              "total": 7,
+              "kernel": 6,
+              "decoded": 1
+            },
+            "chronod": {
+              "total": 5,
+              "decoded": 4,
+              "kernel": 1
+            },
+            "cfprefsd": {
+              "total": 4,
+              "compiled": 2,
+              "decoded": 2
+            },
+            "locationd": {
+              "total": 2,
+              "decoded": 2
+            },
+            "notifyd": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        },
+        "gapAfterMs": 1945,
+        "pause": {
+          "ms": 661,
+          "ticks": 527,
+          "active": 469,
+          "longestBinMs": 75,
+          "tiers": {
+            "kernel": 35,
+            "compiled": 182,
+            "decoded": 250,
+            "idle": 58,
+            "budget": 2
+          },
+          "jit": {
+            "compiled": 500,
+            "freed": 551,
+            "failed": 0,
+            "compileMs": 158,
+            "gcNudges": 4
+          },
+          "byProcess": {
+            "other": {
+              "total": 213,
+              "kernel": 14,
+              "compiled": 87,
+              "decoded": 111,
+              "budget": 1
+            },
+            "SpringBoard": {
+              "total": 111,
+              "decoded": 57,
+              "compiled": 50,
+              "kernel": 4
+            },
+            "runningboardd": {
+              "total": 61,
+              "compiled": 18,
+              "decoded": 33,
+              "kernel": 9,
+              "budget": 1
+            },
+            "idle": {
+              "total": 58,
+              "idle": 58
+            },
+            "backboardd": {
+              "total": 27,
+              "decoded": 17,
+              "compiled": 10
+            },
+            "Preferences": {
+              "total": 26,
+              "decoded": 14,
+              "kernel": 5,
+              "compiled": 7
+            },
+            "MobileTimer": {
+              "total": 14,
+              "decoded": 9,
+              "compiled": 5
+            },
+            "audiomxd": {
+              "total": 5,
+              "compiled": 4,
+              "decoded": 1
+            },
+            "launchd": {
+              "total": 3,
+              "decoded": 3
+            },
+            "chronod": {
+              "total": 3,
+              "kernel": 1,
+              "decoded": 2
+            },
+            "metal-link": {
+              "total": 2,
+              "kernel": 2
+            },
+            "logd": {
+              "total": 2,
+              "compiled": 1,
+              "decoded": 1
+            },
+            "cfprefsd": {
+              "total": 2,
+              "decoded": 2
+            }
+          }
+        }
+      },
+      {
+        "action": 17,
+        "from": "other",
+        "to": "home",
+        "complete": {
+          "ms": 2881,
+          "ticks": 2286,
+          "active": 1683,
+          "longestBinMs": 87,
+          "tiers": {
+            "compiled": 652,
+            "decoded": 913,
+            "kernel": 110,
+            "idle": 603,
+            "reference": 2,
+            "budget": 6
+          },
+          "jit": {
+            "compiled": 2382,
+            "freed": 2278,
+            "failed": 0,
+            "compileMs": 662,
+            "gcNudges": 73
+          },
+          "byProcess": {
+            "idle": {
+              "total": 603,
+              "idle": 603
+            },
+            "other": {
+              "total": 577,
+              "compiled": 222,
+              "decoded": 298,
+              "kernel": 55,
+              "reference": 1,
+              "budget": 1
+            },
+            "SpringBoard": {
+              "total": 397,
+              "compiled": 154,
+              "decoded": 230,
+              "kernel": 10,
+              "budget": 2,
+              "reference": 1
+            },
+            "Preferences": {
+              "total": 359,
+              "compiled": 164,
+              "decoded": 181,
+              "kernel": 12,
+              "budget": 2
+            },
+            "runningboardd": {
+              "total": 139,
+              "decoded": 73,
+              "compiled": 57,
+              "kernel": 8,
+              "budget": 1
+            },
+            "backboardd": {
+              "total": 118,
+              "kernel": 14,
+              "decoded": 79,
+              "compiled": 25
+            },
+            "launchd": {
+              "total": 33,
+              "decoded": 17,
+              "compiled": 11,
+              "kernel": 5
+            },
+            "audiomxd": {
+              "total": 16,
+              "decoded": 9,
+              "compiled": 6,
+              "kernel": 1
+            },
+            "logd": {
+              "total": 16,
+              "decoded": 8,
+              "compiled": 8
+            },
+            "chronod": {
+              "total": 9,
+              "compiled": 2,
+              "decoded": 7
+            },
+            "cfprefsd": {
+              "total": 5,
+              "kernel": 1,
+              "compiled": 1,
+              "decoded": 3
+            },
+            "locationd": {
+              "total": 4,
+              "compiled": 1,
+              "decoded": 3
+            },
+            "lsd": {
+              "total": 4,
+              "decoded": 2,
+              "compiled": 1,
+              "kernel": 1
+            },
+            "metal-link": {
+              "total": 3,
+              "kernel": 3
+            },
+            "notifyd": {
+              "total": 3,
+              "decoded": 3
+            }
+          }
+        },
+        "gapAfterMs": 1127,
+        "pause": {
+          "ms": 1456,
+          "ticks": 1133,
+          "active": 791,
+          "longestBinMs": 81,
+          "tiers": {
+            "idle": 342,
+            "kernel": 43,
+            "compiled": 321,
+            "decoded": 423,
+            "reference": 1,
+            "budget": 3
+          },
+          "jit": {
+            "compiled": 1175,
+            "freed": 1097,
+            "failed": 0,
+            "compileMs": 311,
+            "gcNudges": 23
+          },
+          "byProcess": {
+            "idle": {
+              "total": 342,
+              "idle": 342
+            },
+            "other": {
+              "total": 240,
+              "compiled": 91,
+              "kernel": 19,
+              "decoded": 130
+            },
+            "SpringBoard": {
+              "total": 222,
+              "decoded": 119,
+              "compiled": 96,
+              "kernel": 5,
+              "reference": 1,
+              "budget": 1
+            },
+            "Preferences": {
+              "total": 200,
+              "compiled": 95,
+              "decoded": 95,
+              "kernel": 8,
+              "budget": 2
+            },
+            "runningboardd": {
+              "total": 65,
+              "decoded": 37,
+              "compiled": 25,
+              "kernel": 3
+            },
+            "backboardd": {
+              "total": 37,
+              "kernel": 6,
+              "decoded": 26,
+              "compiled": 5
+            },
+            "launchd": {
+              "total": 9,
+              "compiled": 4,
+              "decoded": 5
+            },
+            "audiomxd": {
+              "total": 7,
+              "decoded": 5,
+              "compiled": 2
+            },
+            "logd": {
+              "total": 5,
+              "decoded": 3,
+              "compiled": 2
+            },
+            "chronod": {
+              "total": 3,
+              "compiled": 1,
+              "decoded": 2
+            },
+            "metal-link": {
+              "total": 1,
+              "kernel": 1
+            },
+            "lsd": {
+              "total": 1,
+              "kernel": 1
+            },
+            "notifyd": {
+              "total": 1,
+              "decoded": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "browser": "160.0.8195.19",
+  "hashes": {
+    "base": "222066842b3b1bf0375b54730271a42cd6279a2285686b16f273238e3805f679",
+    "trial": "613f1db56780cd281b0b33f2c51a83a3c8507e2b26c641bebed84f2526f1df44",
+    "bench.elf": "162a8582e67fe31b5ceacb4fc689cffe710a455f379dade91a1c4c9d40f3fe03",
+    "kbench.elf": "7e5d3cdad4f3b2c5b2ee3a43eaf9f33b483dc5f26a0013f65cbeb86a2a068a8d",
+    "stack.elf": "05d387b3f90b31bd20df2a4dee2a50b1588a235e6b8907845e59d50a96ebf863",
+    "compare.elf": "11809a8d80c01b31c22a4f793af9bafea61d000a5802ef2c6abc4cd728ca9196"
+  },
+  "guestJIT": false,
+  "warmupPairs": 2,
+  "measuredPairs": 6,
+  "order": "alternating, baseline first in pair one",
+  "runs": [
+    {
+      "args": [
+        "bench",
+        "1000000",
+        "2",
+        "25"
+      ],
+      "instructions": 33104671,
+      "checksum": "primes below 1000000: 78498 (2 rounds)\nfib: 75025",
+      "mips": [
+        [
+          590.4,
+          594
+        ],
+        [
+          583.5,
+          588.7
+        ],
+        [
+          582.5,
+          585.9
+        ],
+        [
+          584.2,
+          583.8
+        ],
+        [
+          586.5,
+          586.8
+        ],
+        [
+          583.4,
+          588
+        ]
+      ],
+      "base": 583.85,
+      "trial": 587.4,
+      "pairedMedianPercent": 0.6
+    },
+    {
+      "args": [
+        "kbench",
+        "mem",
+        "3"
+      ],
+      "instructions": 34756502,
+      "checksum": "mem: 2c9248edb54",
+      "mips": [
+        [
+          629.2,
+          634.6
+        ],
+        [
+          632.5,
+          631.8
+        ],
+        [
+          632.3,
+          628.9
+        ],
+        [
+          632.4,
+          632.9
+        ],
+        [
+          634,
+          633.6
+        ],
+        [
+          632.6,
+          633.2
+        ]
+      ],
+      "base": 632.45,
+      "trial": 633.05,
+      "pairedMedianPercent": 0.01
+    },
+    {
+      "args": [
+        "kbench",
+        "fib",
+        "29"
+      ],
+      "instructions": 15811811,
+      "checksum": "fib: 7d8b5",
+      "mips": [
+        [
+          535.1,
+          533.6
+        ],
+        [
+          540.6,
+          534.5
+        ],
+        [
+          527.2,
+          535.6
+        ],
+        [
+          538.8,
+          535.5
+        ],
+        [
+          553.2,
+          537.8
+        ],
+        [
+          532.2,
+          532.9
+        ]
+      ],
+      "base": 536.95,
+      "trial": 535,
+      "pairedMedianPercent": -0.45
+    },
+    {
+      "args": [
+        "kbench",
+        "fp",
+        "4"
+      ],
+      "instructions": 27323415,
+      "checksum": "fp: 26bc1c",
+      "mips": [
+        [
+          203.2,
+          202.3
+        ],
+        [
+          203.8,
+          203.7
+        ],
+        [
+          204.8,
+          203.3
+        ],
+        [
+          205.8,
+          203.1
+        ],
+        [
+          203.9,
+          205.8
+        ],
+        [
+          208.2,
+          207.2
+        ]
+      ],
+      "base": 204.35000000000002,
+      "trial": 203.5,
+      "pairedMedianPercent": -0.46
+    },
+    {
+      "args": [
+        "kbench",
+        "sha",
+        "1"
+      ],
+      "instructions": 61492688,
+      "checksum": "sha: 9793984391a1e8d7",
+      "mips": [
+        [
+          617.6,
+          619
+        ],
+        [
+          627,
+          630.7
+        ],
+        [
+          629.5,
+          615.9
+        ],
+        [
+          605.2,
+          615.5
+        ],
+        [
+          613.9,
+          623.1
+        ],
+        [
+          619,
+          613.1
+        ]
+      ],
+      "base": 618.3,
+      "trial": 617.45,
+      "pairedMedianPercent": 0.41
+    },
+    {
+      "args": [
+        "kbench",
+        "interp",
+        "3"
+      ],
+      "instructions": 65703339,
+      "checksum": "interp: 25fbf7620438c9b1",
+      "mips": [
+        [
+          533.1,
+          517.9
+        ],
+        [
+          521.7,
+          510.2
+        ],
+        [
+          524.1,
+          509.9
+        ],
+        [
+          525,
+          511.6
+        ],
+        [
+          525.8,
+          514.3
+        ],
+        [
+          530.1,
+          511
+        ]
+      ],
+      "base": 525.4,
+      "trial": 511.3,
+      "pairedMedianPercent": -2.63
+    },
+    {
+      "args": [
+        "stack"
+      ],
+      "instructions": 45088843,
+      "checksum": "57671680",
+      "mips": [
+        [
+          634.8,
+          698.5
+        ],
+        [
+          631.6,
+          702.4
+        ],
+        [
+          634.8,
+          709.2
+        ],
+        [
+          634.7,
+          707.7
+        ],
+        [
+          623.6,
+          684.9
+        ],
+        [
+          641.6,
+          685.1
+        ]
+      ],
+      "base": 634.75,
+      "trial": 700.45,
+      "pairedMedianPercent": 10.62
+    },
+    {
+      "args": [
+        "compare"
+      ],
+      "instructions": 29360199,
+      "checksum": "116391936",
+      "mips": [
+        [
+          730,
+          713.3
+        ],
+        [
+          717.8,
+          708.5
+        ],
+        [
+          733.6,
+          719.3
+        ],
+        [
+          729.4,
+          716.5
+        ],
+        [
+          732.5,
+          712.6
+        ],
+        [
+          728,
+          704.8
+        ]
+      ],
+      "base": 729.7,
+      "trial": 712.95,
+      "pairedMedianPercent": -2.12
+    }
+  ]
+}

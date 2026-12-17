@@ -1,0 +1,14 @@
+mov x0,#0x40100000
+mov x1,#0x40200000
+mov x3,#65536
+mov x2,#0
+mov x4,#256
+mov x6,x1
+sbfx x5,x2,#14,#18
+and x5,x5,#-4
+ldr w5,[x0,x5]
+add w2,w2,w3
+str w5,[x6],#4
+subs w4,w4,#1
+b.ne #-24
+b #-40

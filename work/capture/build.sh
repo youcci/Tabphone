@@ -1,0 +1,6 @@
+set -eu
+cd Vetro
+export RUSTUP_TOOLCHAIN=nightly-2026-10-25 CARGO_NET_OFFLINE=true CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+VETRO_JC_ENTRIES=131072 sh tools/wasm-threads.sh
+cd ..
+node app/build.mjs

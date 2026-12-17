@@ -1,0 +1,31 @@
+.text
+start:
+ mov x9,x1
+ stp x3,x4,[x9,#-80]!
+ strb w5,[x9,#17]
+ str w6,[x9,#20]
+ str d0,[x9,#24]
+ stp q1,q2,[x9,#32]
+ stp w3,w4,[x9,#64]
+ strh w6,[x9,#72]
+ ldrsb x7,[x9,#17]
+ ldr s1,[x9,#20]
+ ldp d2,d3,[x9,#24]
+ ldr q4,[x9,#48]
+ ldpsw x11,x12,[x9,#64]
+ ldrh w13,[x9,#72]
+ ldp x14,x15,[x9],#80
+ stp q1,q2,[x9,#-80]!
+ str q3,[x9,#32]
+ str q4,[x9,#48]
+ str x9,[x9,#64]
+ ldp x16,x17,[x9],#16
+ ldr x18,[x9],#8
+ ldr w20,[x9,#8]
+ ldp x21,x22,[x9,#16]
+ ldp x23,x24,[x9,#24]
+ ldr x25,[x9,#40]
+ add x3,x3,#3
+ sub x19,x19,#1
+ cbnz x19,start
+ b .

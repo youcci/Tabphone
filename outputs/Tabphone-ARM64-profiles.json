@@ -1,0 +1,1157 @@
+{
+  "browser": "Chromium 160.0.8195.19",
+  "host": "Apple M4 Max",
+  "guest": "Carryseed 0.3.1",
+  "ramMiB": 3840,
+  "display": [
+    1170,
+    2532
+  ],
+  "kernelBundle": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc",
+  "hz": 50,
+  "instructionsPerSample": 5000003,
+  "clockDivisor": 1,
+  "notes": [
+    "The profiles are cumulative from the start of the VM.",
+    "The host had varying concurrent workloads. These single runs are diagnostic observations.",
+    "The baseline and the first, abandoned accelerated attempt overlapped for about one minute starting after 250 seconds.",
+    "The 8-worker run also uses the updated input queue, 8-second pause before the Clock tap and one possible retry.",
+    "Guest shutdown and timeout counts are lower bounds from the visible console."
+  ],
+  "boots": [
+    {
+      "variant": "original",
+      "workers": 4,
+      "jitBudget": 131072,
+      "ikernel": "490eb1fa13badaac0fc0987c4a17ed44ea091bd11dee6d89f0eb762076dfb15d",
+      "snapshots": [
+        {
+          "durationMs": 12069,
+          "totals": {
+            "user": 300,
+            "kernel": 182,
+            "idle": 936,
+            "insns": 284,
+            "dropped": 0,
+            "ticks": 2340,
+            "missed": 921
+          },
+          "tiers": {
+            "compiled": 146,
+            "decoded": 153,
+            "budget": 1
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 612,
+            "live": 527,
+            "maxLive": 527,
+            "freed": 85,
+            "failed": 0,
+            "compileMs": 259.39000248908997,
+            "maxCompileMs": 1.9699997901916504,
+            "bytes": 4832495,
+            "collected": 16,
+            "retained": 69,
+            "maxRetained": 85,
+            "gcNudges": 0,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 128,
+          "ikernelPctOfUserspace": 42.7,
+          "approxArmMips": 118
+        },
+        {
+          "durationMs": 60098,
+          "totals": {
+            "user": 4983,
+            "kernel": 2692,
+            "idle": 1870,
+            "insns": 4791,
+            "dropped": 0,
+            "ticks": 11944,
+            "missed": 2399
+          },
+          "tiers": {
+            "compiled": 2630,
+            "decoded": 2314,
+            "reference": 15,
+            "budget": 23,
+            "entry": 1
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 6150,
+            "live": 2150,
+            "maxLive": 2258,
+            "freed": 4000,
+            "failed": 0,
+            "compileMs": 2245.8600087165833,
+            "maxCompileMs": 5.690000057220459,
+            "bytes": 48542513,
+            "collected": 3550,
+            "retained": 450,
+            "maxRetained": 1017,
+            "gcNudges": 120,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 1654,
+          "ikernelPctOfUserspace": 33.2,
+          "approxArmMips": 399
+        },
+        {
+          "durationMs": 120098,
+          "totals": {
+            "user": 13490,
+            "kernel": 6061,
+            "idle": 1895,
+            "insns": 10856,
+            "dropped": 0,
+            "ticks": 23940,
+            "missed": 2494
+          },
+          "tiers": {
+            "decoded": 7004,
+            "compiled": 6397,
+            "reference": 37,
+            "budget": 51,
+            "entry": 1
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 11763,
+            "live": 2067,
+            "maxLive": 2292,
+            "freed": 9696,
+            "failed": 0,
+            "compileMs": 4531.185017108917,
+            "maxCompileMs": 5.690000057220459,
+            "bytes": 97944246,
+            "collected": 9170,
+            "retained": 526,
+            "maxRetained": 1114,
+            "gcNudges": 196,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 4085,
+          "ikernelPctOfUserspace": 30.3,
+          "approxArmMips": 452
+        },
+        {
+          "durationMs": 180105,
+          "totals": {
+            "user": 22118,
+            "kernel": 9381,
+            "idle": 1911,
+            "insns": 17504,
+            "dropped": 0,
+            "ticks": 35944,
+            "missed": 2534
+          },
+          "tiers": {
+            "reference": 62,
+            "decoded": 11522,
+            "compiled": 10457,
+            "budget": 74,
+            "entry": 3
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 18280,
+            "live": 2025,
+            "maxLive": 2448,
+            "freed": 16255,
+            "failed": 0,
+            "compileMs": 6982.335008382797,
+            "maxCompileMs": 5.690000057220459,
+            "bytes": 155600488,
+            "collected": 15949,
+            "retained": 306,
+            "maxRetained": 1114,
+            "gcNudges": 257,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 6613,
+          "ikernelPctOfUserspace": 29.9,
+          "approxArmMips": 486
+        },
+        {
+          "durationMs": 240149,
+          "totals": {
+            "user": 30702,
+            "kernel": 12702,
+            "idle": 1925,
+            "insns": 23637,
+            "dropped": 0,
+            "ticks": 47948,
+            "missed": 2619
+          },
+          "tiers": {
+            "reference": 87,
+            "decoded": 16040,
+            "compiled": 14477,
+            "budget": 94,
+            "entry": 4
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 24040,
+            "live": 2050,
+            "maxLive": 2526,
+            "freed": 21990,
+            "failed": 0,
+            "compileMs": 9368.905020952225,
+            "maxCompileMs": 5.690000057220459,
+            "bytes": 209417953,
+            "collected": 21450,
+            "retained": 540,
+            "maxRetained": 1114,
+            "gcNudges": 304,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 9135,
+          "ikernelPctOfUserspace": 29.8,
+          "approxArmMips": 492
+        },
+        {
+          "durationMs": 300169,
+          "totals": {
+            "user": 39237,
+            "kernel": 15949,
+            "idle": 1951,
+            "insns": 28706,
+            "dropped": 0,
+            "ticks": 59944,
+            "missed": 2807
+          },
+          "tiers": {
+            "reference": 117,
+            "decoded": 20325,
+            "compiled": 18666,
+            "entry": 5,
+            "budget": 124
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 27549,
+            "live": 2288,
+            "maxLive": 2542,
+            "freed": 25261,
+            "failed": 0,
+            "compileMs": 11038.730032205582,
+            "maxCompileMs": 10.020000219345093,
+            "bytes": 240169340,
+            "collected": 24667,
+            "retained": 594,
+            "maxRetained": 1114,
+            "gcNudges": 327,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 11587,
+          "ikernelPctOfUserspace": 29.5,
+          "approxArmMips": 478
+        },
+        {
+          "durationMs": 360466,
+          "totals": {
+            "user": 46974,
+            "kernel": 19390,
+            "idle": 2069,
+            "insns": 33453,
+            "dropped": 0,
+            "ticks": 71808,
+            "missed": 3375
+          },
+          "tiers": {
+            "reference": 143,
+            "decoded": 24030,
+            "compiled": 22638,
+            "entry": 10,
+            "budget": 153
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 31303,
+            "live": 2345,
+            "maxLive": 2630,
+            "freed": 28958,
+            "failed": 0,
+            "compileMs": 12954.960025310516,
+            "maxCompileMs": 10.020000219345093,
+            "bytes": 270926452,
+            "collected": 28536,
+            "retained": 422,
+            "maxRetained": 1114,
+            "gcNudges": 364,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 14073,
+          "ikernelPctOfUserspace": 30.0,
+          "approxArmMips": 464
+        },
+        {
+          "durationMs": 420181,
+          "totals": {
+            "user": 55196,
+            "kernel": 22677,
+            "idle": 2119,
+            "insns": 38101,
+            "dropped": 0,
+            "ticks": 83704,
+            "missed": 3712
+          },
+          "tiers": {
+            "reference": 171,
+            "decoded": 28175,
+            "compiled": 26653,
+            "entry": 13,
+            "budget": 184
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 35734,
+            "live": 2079,
+            "maxLive": 2630,
+            "freed": 33655,
+            "failed": 0,
+            "compileMs": 15223.855026245117,
+            "maxCompileMs": 75.95499992370605,
+            "bytes": 307432606,
+            "collected": 33046,
+            "retained": 609,
+            "maxRetained": 1114,
+            "gcNudges": 409,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 16566,
+          "ikernelPctOfUserspace": 30.0,
+          "approxArmMips": 453
+        },
+        {
+          "durationMs": 480145,
+          "totals": {
+            "user": 63617,
+            "kernel": 26048,
+            "idle": 2172,
+            "insns": 44925,
+            "dropped": 0,
+            "ticks": 95624,
+            "missed": 3787
+          },
+          "tiers": {
+            "reference": 195,
+            "decoded": 32777,
+            "compiled": 30418,
+            "entry": 13,
+            "budget": 214
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 40157,
+            "live": 2082,
+            "maxLive": 2630,
+            "freed": 38075,
+            "failed": 0,
+            "compileMs": 16955.640030384064,
+            "maxCompileMs": 75.95499992370605,
+            "bytes": 346891540,
+            "collected": 37660,
+            "retained": 415,
+            "maxRetained": 1114,
+            "gcNudges": 458,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 18941,
+          "ikernelPctOfUserspace": 29.8,
+          "approxArmMips": 468
+        },
+        {
+          "durationMs": 540136,
+          "totals": {
+            "user": 72333,
+            "kernel": 29284,
+            "idle": 2216,
+            "insns": 51943,
+            "dropped": 0,
+            "ticks": 107624,
+            "missed": 3791
+          },
+          "tiers": {
+            "reference": 221,
+            "decoded": 37504,
+            "compiled": 34351,
+            "entry": 14,
+            "budget": 243
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 46304,
+            "live": 2063,
+            "maxLive": 2633,
+            "freed": 44241,
+            "failed": 0,
+            "compileMs": 19148.935042142868,
+            "maxCompileMs": 75.95499992370605,
+            "bytes": 401821631,
+            "collected": 43792,
+            "retained": 449,
+            "maxRetained": 1114,
+            "gcNudges": 520,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 21387,
+          "ikernelPctOfUserspace": 29.6,
+          "approxArmMips": 481
+        },
+        {
+          "durationMs": 600154,
+          "totals": {
+            "user": 80905,
+            "kernel": 32635,
+            "idle": 2269,
+            "insns": 59570,
+            "dropped": 0,
+            "ticks": 119624,
+            "missed": 3815
+          },
+          "tiers": {
+            "reference": 244,
+            "decoded": 42085,
+            "compiled": 38295,
+            "entry": 14,
+            "budget": 267
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 51576,
+            "live": 2206,
+            "maxLive": 2633,
+            "freed": 49370,
+            "failed": 0,
+            "compileMs": 21046.235047101974,
+            "maxCompileMs": 75.95499992370605,
+            "bytes": 448175129,
+            "collected": 48920,
+            "retained": 450,
+            "maxRetained": 1114,
+            "gcNudges": 570,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 23923,
+          "ikernelPctOfUserspace": 29.6,
+          "approxArmMips": 496
+        },
+        {
+          "durationMs": 660159,
+          "totals": {
+            "user": 89057,
+            "kernel": 36009,
+            "idle": 2730,
+            "insns": 68028,
+            "dropped": 0,
+            "ticks": 131624,
+            "missed": 3828
+          },
+          "tiers": {
+            "reference": 263,
+            "decoded": 45320,
+            "compiled": 43161,
+            "entry": 16,
+            "budget": 297
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 58723,
+            "live": 2475,
+            "maxLive": 2686,
+            "freed": 56248,
+            "failed": 0,
+            "compileMs": 23148.68504714966,
+            "maxCompileMs": 75.95499992370605,
+            "bytes": 502306268,
+            "collected": 55565,
+            "retained": 683,
+            "maxRetained": 1114,
+            "gcNudges": 630,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 26113,
+          "ikernelPctOfUserspace": 29.3,
+          "approxArmMips": 515
+        }
+      ],
+      "observedWidgetTimeouts": 22,
+      "observedPosterTimeouts": {
+        "scene-create": 1,
+        "process-launch": 1
+      },
+      "chronodBreakpoint": true,
+      "backlightWatchdog": true,
+      "outcome": "Stopped after the SpringBoard backlight watchdog and an early swipe on the spinner. No measured Home time."
+    },
+    {
+      "variant": "accelerated",
+      "workers": 4,
+      "jitBudget": 65536,
+      "ikernel": "5a36a183a06d786ce5937e033051a3bf56383ba1f4b64774a9a1e6f0593d13bb",
+      "snapshots": [
+        {
+          "durationMs": 12044,
+          "totals": {
+            "user": 498,
+            "kernel": 215,
+            "idle": 924,
+            "insns": 934,
+            "dropped": 0,
+            "ticks": 2380,
+            "missed": 743
+          },
+          "tiers": {
+            "compiled": 289,
+            "decoded": 207,
+            "budget": 2
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 2612,
+            "live": 1865,
+            "maxLive": 1865,
+            "freed": 747,
+            "failed": 0,
+            "compileMs": 530.2350006103516,
+            "maxCompileMs": 1.5049998760223389,
+            "bytes": 18957324,
+            "collected": 324,
+            "retained": 423,
+            "maxRetained": 701,
+            "gcNudges": 67,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 102,
+          "ikernelPctOfUserspace": 20.5,
+          "approxArmMips": 388
+        },
+        {
+          "durationMs": 60071,
+          "totals": {
+            "user": 8688,
+            "kernel": 1552,
+            "idle": 981,
+            "insns": 7171,
+            "dropped": 0,
+            "ticks": 11984,
+            "missed": 763
+          },
+          "tiers": {
+            "decoded": 4705,
+            "compiled": 3924,
+            "reference": 22,
+            "budget": 35,
+            "entry": 2
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 16641,
+            "live": 2435,
+            "maxLive": 2908,
+            "freed": 14206,
+            "failed": 0,
+            "compileMs": 4380.560009717941,
+            "maxCompileMs": 2.570000171661377,
+            "bytes": 125537785,
+            "collected": 13684,
+            "retained": 522,
+            "maxRetained": 1167,
+            "gcNudges": 464,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 1056,
+          "ikernelPctOfUserspace": 12.2,
+          "approxArmMips": 597
+        },
+        {
+          "durationMs": 120077,
+          "totals": {
+            "user": 19423,
+            "kernel": 2758,
+            "idle": 1003,
+            "insns": 12939,
+            "dropped": 0,
+            "ticks": 23980,
+            "missed": 796
+          },
+          "tiers": {
+            "decoded": 10905,
+            "compiled": 8406,
+            "reference": 41,
+            "budget": 68,
+            "entry": 3
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 30008,
+            "live": 2470,
+            "maxLive": 2908,
+            "freed": 27538,
+            "failed": 0,
+            "compileMs": 9051.195023059845,
+            "maxCompileMs": 3.319999933242798,
+            "bytes": 234784135,
+            "collected": 27067,
+            "retained": 471,
+            "maxRetained": 1167,
+            "gcNudges": 628,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 2203,
+          "ikernelPctOfUserspace": 11.3,
+          "approxArmMips": 539
+        },
+        {
+          "durationMs": 180086,
+          "totals": {
+            "user": 30415,
+            "kernel": 3757,
+            "idle": 1014,
+            "insns": 20187,
+            "dropped": 0,
+            "ticks": 35984,
+            "missed": 798
+          },
+          "tiers": {
+            "decoded": 17041,
+            "compiled": 13177,
+            "reference": 78,
+            "budget": 114,
+            "entry": 5
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 45637,
+            "live": 2695,
+            "maxLive": 2908,
+            "freed": 42942,
+            "failed": 0,
+            "compileMs": 13979.615016460419,
+            "maxCompileMs": 3.319999933242798,
+            "bytes": 360416493,
+            "collected": 42310,
+            "retained": 632,
+            "maxRetained": 1167,
+            "gcNudges": 862,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 3509,
+          "ikernelPctOfUserspace": 11.5,
+          "approxArmMips": 560
+        },
+        {
+          "durationMs": 240096,
+          "totals": {
+            "user": 41376,
+            "kernel": 4768,
+            "idle": 1035,
+            "insns": 25763,
+            "dropped": 0,
+            "ticks": 47980,
+            "missed": 801
+          },
+          "tiers": {
+            "decoded": 23483,
+            "compiled": 17624,
+            "reference": 102,
+            "budget": 160,
+            "entry": 7
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 58602,
+            "live": 2499,
+            "maxLive": 2908,
+            "freed": 56103,
+            "failed": 0,
+            "compileMs": 19044.200001955032,
+            "maxCompileMs": 27.299999952316284,
+            "bytes": 466281836,
+            "collected": 55622,
+            "retained": 481,
+            "maxRetained": 1167,
+            "gcNudges": 1017,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 4601,
+          "ikernelPctOfUserspace": 11.1,
+          "approxArmMips": 537
+        },
+        {
+          "durationMs": 300125,
+          "totals": {
+            "user": 51307,
+            "kernel": 6103,
+            "idle": 1508,
+            "insns": 30416,
+            "dropped": 0,
+            "ticks": 59832,
+            "missed": 914
+          },
+          "tiers": {
+            "decoded": 28842,
+            "compiled": 22142,
+            "reference": 125,
+            "budget": 189,
+            "entry": 9
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 69269,
+            "live": 2514,
+            "maxLive": 2908,
+            "freed": 66755,
+            "failed": 0,
+            "compileMs": 23804.31499671936,
+            "maxCompileMs": 122.22499990463257,
+            "bytes": 554429337,
+            "collected": 66139,
+            "retained": 616,
+            "maxRetained": 1167,
+            "gcNudges": 1141,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 6062,
+          "ikernelPctOfUserspace": 11.8,
+          "approxArmMips": 507
+        },
+        {
+          "durationMs": 360170,
+          "totals": {
+            "user": 62084,
+            "kernel": 7221,
+            "idle": 1574,
+            "insns": 34789,
+            "dropped": 0,
+            "ticks": 71832,
+            "missed": 953
+          },
+          "tiers": {
+            "decoded": 34391,
+            "compiled": 27320,
+            "reference": 150,
+            "budget": 213,
+            "entry": 10
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 78241,
+            "live": 2573,
+            "maxLive": 2908,
+            "freed": 75668,
+            "failed": 0,
+            "compileMs": 28005.92497944832,
+            "maxCompileMs": 122.22499990463257,
+            "bytes": 629712159,
+            "collected": 75173,
+            "retained": 495,
+            "maxRetained": 1167,
+            "gcNudges": 1237,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 7375,
+          "ikernelPctOfUserspace": 11.9,
+          "approxArmMips": 483
+        },
+        {
+          "durationMs": 420142,
+          "totals": {
+            "user": 72915,
+            "kernel": 8279,
+            "idle": 1623,
+            "insns": 39197,
+            "dropped": 0,
+            "ticks": 83804,
+            "missed": 987
+          },
+          "tiers": {
+            "decoded": 40292,
+            "compiled": 32193,
+            "reference": 180,
+            "budget": 240,
+            "entry": 10
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 86321,
+            "live": 2578,
+            "maxLive": 2908,
+            "freed": 83743,
+            "failed": 0,
+            "compileMs": 31715.314975976944,
+            "maxCompileMs": 122.22499990463257,
+            "bytes": 696690037,
+            "collected": 83411,
+            "retained": 332,
+            "maxRetained": 1167,
+            "gcNudges": 1322,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 8711,
+          "ikernelPctOfUserspace": 11.9,
+          "approxArmMips": 466
+        },
+        {
+          "durationMs": 480147,
+          "totals": {
+            "user": 82754,
+            "kernel": 9512,
+            "idle": 2545,
+            "insns": 47719,
+            "dropped": 0,
+            "ticks": 95808,
+            "missed": 997
+          },
+          "tiers": {
+            "decoded": 44171,
+            "compiled": 38072,
+            "reference": 218,
+            "budget": 280,
+            "entry": 13
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 102943,
+            "live": 2621,
+            "maxLive": 2943,
+            "freed": 100322,
+            "failed": 0,
+            "compileMs": 36875.32497763634,
+            "maxCompileMs": 122.22499990463257,
+            "bytes": 833827558,
+            "collected": 100021,
+            "retained": 301,
+            "maxRetained": 1167,
+            "gcNudges": 1628,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 10514,
+          "ikernelPctOfUserspace": 12.7,
+          "approxArmMips": 497
+        },
+        {
+          "durationMs": 540120,
+          "totals": {
+            "user": 90646,
+            "kernel": 10037,
+            "idle": 5964,
+            "insns": 58418,
+            "dropped": 0,
+            "ticks": 107744,
+            "missed": 1097
+          },
+          "tiers": {
+            "decoded": 46929,
+            "compiled": 43152,
+            "reference": 245,
+            "budget": 307,
+            "entry": 13
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 111145,
+            "live": 2331,
+            "maxLive": 2945,
+            "freed": 108814,
+            "failed": 0,
+            "compileMs": 39995.40498161316,
+            "maxCompileMs": 122.22499990463257,
+            "bytes": 902259745,
+            "collected": 108246,
+            "retained": 568,
+            "maxRetained": 1167,
+            "gcNudges": 1755,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 11082,
+          "ikernelPctOfUserspace": 12.2,
+          "approxArmMips": 541
+        }
+      ],
+      "observedWidgetTimeouts": 8,
+      "observedPosterTimeouts": {
+        "scene-create": 8,
+        "process-launch": 1
+      },
+      "chronodBreakpoint": true,
+      "backlightWatchdog": false,
+      "lockAt": 293.611,
+      "homeAt": 369.694,
+      "wallpaper": false,
+      "outcome": "No visible Clock within 180 seconds of one tap."
+    },
+    {
+      "variant": "accelerated",
+      "workers": 8,
+      "jitBudget": 65536,
+      "ikernel": "5a36a183a06d786ce5937e033051a3bf56383ba1f4b64774a9a1e6f0593d13bb",
+      "snapshots": [
+        {
+          "durationMs": 12365,
+          "totals": {
+            "user": 745,
+            "kernel": 257,
+            "idle": 1769,
+            "insns": 1206,
+            "dropped": 0,
+            "ticks": 4896,
+            "missed": 2125
+          },
+          "tiers": {
+            "decoded": 360,
+            "compiled": 380,
+            "reference": 4,
+            "budget": 1
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 3848,
+            "live": 2900,
+            "maxLive": 2900,
+            "freed": 948,
+            "failed": 0,
+            "compileMs": 741.9750068187714,
+            "maxCompileMs": 2.615000009536743,
+            "bytes": 28670904,
+            "collected": 360,
+            "retained": 588,
+            "maxRetained": 829,
+            "gcNudges": 151,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 133,
+          "ikernelPctOfUserspace": 17.9,
+          "approxArmMips": 488
+        },
+        {
+          "durationMs": 60085,
+          "totals": {
+            "user": 15431,
+            "kernel": 2733,
+            "idle": 3461,
+            "insns": 9498,
+            "dropped": 0,
+            "ticks": 23968,
+            "missed": 2343
+          },
+          "tiers": {
+            "decoded": 8120,
+            "compiled": 7240,
+            "reference": 27,
+            "budget": 42,
+            "entry": 2
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 26500,
+            "live": 5359,
+            "maxLive": 5673,
+            "freed": 21141,
+            "failed": 0,
+            "compileMs": 8707.30500459671,
+            "maxCompileMs": 9.204999923706055,
+            "bytes": 200492802,
+            "collected": 19961,
+            "retained": 1180,
+            "maxRetained": 2360,
+            "gcNudges": 974,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 1803,
+          "ikernelPctOfUserspace": 11.7,
+          "approxArmMips": 790
+        },
+        {
+          "durationMs": 120094,
+          "totals": {
+            "user": 33672,
+            "kernel": 5600,
+            "idle": 5306,
+            "insns": 17037,
+            "dropped": 0,
+            "ticks": 47776,
+            "missed": 3198
+          },
+          "tiers": {
+            "decoded": 17760,
+            "compiled": 15740,
+            "reference": 71,
+            "budget": 97,
+            "entry": 4
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 46795,
+            "live": 5142,
+            "maxLive": 5719,
+            "freed": 41653,
+            "failed": 0,
+            "compileMs": 18042.079995393753,
+            "maxCompileMs": 62.03500008583069,
+            "bytes": 358637923,
+            "collected": 40363,
+            "retained": 1290,
+            "maxRetained": 2438,
+            "gcNudges": 1213,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 3919,
+          "ikernelPctOfUserspace": 11.6,
+          "approxArmMips": 709
+        },
+        {
+          "durationMs": 180092,
+          "totals": {
+            "user": 53285,
+            "kernel": 7988,
+            "idle": 7082,
+            "insns": 25195,
+            "dropped": 0,
+            "ticks": 71688,
+            "missed": 3333
+          },
+          "tiers": {
+            "decoded": 28869,
+            "compiled": 24162,
+            "reference": 102,
+            "budget": 145,
+            "entry": 7
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 66633,
+            "live": 5267,
+            "maxLive": 5723,
+            "freed": 61366,
+            "failed": 0,
+            "compileMs": 26544.490003585815,
+            "maxCompileMs": 62.03500008583069,
+            "bytes": 514149939,
+            "collected": 60384,
+            "retained": 982,
+            "maxRetained": 2438,
+            "gcNudges": 1441,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 6057,
+          "ikernelPctOfUserspace": 11.4,
+          "approxArmMips": 700
+        },
+        {
+          "durationMs": 240121,
+          "totals": {
+            "user": 66746,
+            "kernel": 10036,
+            "idle": 14422,
+            "insns": 31897,
+            "dropped": 0,
+            "ticks": 95680,
+            "missed": 4475
+          },
+          "tiers": {
+            "decoded": 35243,
+            "compiled": 31160,
+            "reference": 130,
+            "budget": 204,
+            "entry": 9
+          },
+          "jit": {
+            "enabled": true,
+            "requested": true,
+            "compiled": 82601,
+            "live": 5006,
+            "maxLive": 5807,
+            "freed": 77595,
+            "failed": 0,
+            "compileMs": 33518.114998817444,
+            "maxCompileMs": 62.03500008583069,
+            "bytes": 645505841,
+            "collected": 76931,
+            "retained": 664,
+            "maxRetained": 2438,
+            "gcNudges": 1658,
+            "refused": 0
+          },
+          "ikernelTimeSamples": 8127,
+          "ikernelPctOfUserspace": 12.2,
+          "approxArmMips": 664
+        }
+      ],
+      "observedWidgetTimeouts": 3,
+      "observedPosterTimeouts": {
+        "scene-create": 1,
+        "process-launch": 1
+      },
+      "chronodBreakpoint": true,
+      "backlightWatchdog": false,
+      "interactionTest": {
+        "browser": "160.0.8195.19",
+        "guestVersion": "0.3.1",
+        "jitBudget": 65536,
+        "hashes": {
+          "foundation": "03904b846af3563b232d336a5a2463317f965c75dcb653a20e8d7fc70d8cbed5",
+          "ikernel": "ae16a5acf9f5380b63967a465d93310f482f5add26ee41dcf4a61c9b4b8ec354",
+          "ikernel-system": "5a36a183a06d786ce5937e033051a3bf56383ba1f4b64774a9a1e6f0593d13bb",
+          "kwbox": "65d054279256faf45234ce28ad90742ae69d62ec191ff371076ead2b89c9647b",
+          "probe": "29531b966feb25beb786aa5f58444086717df37106b809dcafbd34ab6a1340c8",
+          "unkernel": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc",
+          "vetro": "4cfea5133df0e5a582c793e74ae71c7a9a2d9258f593f728721f822cf113dbd1",
+          "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+          "record": "d5a259c3b7a946a6129b02c6032c854b954f5942631f765233bbcc012d6a0019",
+          "compiler": "66b06486557041d3d68dd4daa5de9dddb508a79a6eb2f806a43665ae870b3fd6"
+        },
+        "profile": true,
+        "systemCPUs": 8,
+        "clockDivisor": 1,
+        "ramMiB": 3840,
+        "swipeAt": 258.517,
+        "firstGlass": 242.691,
+        "homeAt": 268.984,
+        "wallpaper": true,
+        "homeFrames": 52,
+        "settled": {
+          "icons": true,
+          "wallpaper": true,
+          "locked": false
+        },
+        "clockTaps": 1,
+        "clockMs": 9269,
+        "stopwatchMs": 2085,
+        "returnMs": 1732,
+        "inputsUnchanged": true
+      }
+    }
+  ]
+}

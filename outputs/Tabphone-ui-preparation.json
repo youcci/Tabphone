@@ -1,0 +1,952 @@
+{
+  "options": {
+    "browser": "160.0.8195.19",
+    "guestVersion": "0.3.1",
+    "jitBudget": 65536,
+    "hashes": {
+      "foundation": "03904b846af3563b232d336a5a2463317f965c75dcb653a20e8d7fc70d8cbed5",
+      "ikernel": "ae16a5acf9f5380b63967a465d93310f482f5add26ee41dcf4a61c9b4b8ec354",
+      "ikernel-system": "f3676a47bdc12325e3f9e5e5f6a48fa99f1e9becc4af5e4220aebfeebe948b7d",
+      "kwbox": "65d054279256faf45234ce28ad90742ae69d62ec191ff371076ead2b89c9647b",
+      "probe": "29531b966feb25beb786aa5f58444086717df37106b809dcafbd34ab6a1340c8",
+      "unkernel": "0433c03a3d55a6357aaedfffe247c34807026c90a97af46254509e02863c02cc",
+      "astc": "4d67c90e3640138624e7b921108858c7dd08dadbda105b41876a38966fe55ab7",
+      "vetro": "4cfea5133df0e5a582c793e74ae71c7a9a2d9258f593f728721f822cf113dbd1",
+      "kit": "2f11e682c74f3d3166b912808d1fffd8779dc0716049ce6c5d6ebbbb1bf33a0d",
+      "record": "d5a259c3b7a946a6129b02c6032c854b954f5942631f765233bbcc012d6a0019",
+      "compiler": "66b06486557041d3d68dd4daa5de9dddb508a79a6eb2f806a43665ae870b3fd6"
+    },
+    "profile": false,
+    "systemCPUs": 8,
+    "refresh": 60,
+    "visitor": false,
+    "hostProfile": false,
+    "sweep": false,
+    "motionRate": 0,
+    "scanout": true,
+    "catchup": false,
+    "libraries": false,
+    "timestamps": false,
+    "engine": "stock",
+    "jitV2": false,
+    "wordLookup": true,
+    "mach": false,
+    "batch": true,
+    "pace": false,
+    "timeline": true,
+    "activity": false,
+    "parallelIO": false,
+    "caAsync": false,
+    "noASTC": false,
+    "scalar": true,
+    "half": false,
+    "rowReads": false,
+    "pool": true,
+    "readAhead": true,
+    "share": true,
+    "moduleKiB": 1024,
+    "foreground": false,
+    "latency": false,
+    "asyncMailbox": true,
+    "reduced": false,
+    "clockDivisor": 1,
+    "ramMiB": 3840,
+    "staticExport": true,
+    "preparedUI": 191,
+    "scalarVerified": true,
+    "swipeAt": 100.3,
+    "firstGlass": 100.3,
+    "homeAt": 110.493,
+    "wallpaper": false,
+    "homeFrames": 56,
+    "fullAt": 115.145,
+    "settled": {
+      "icons": true,
+      "wallpaper": true,
+      "locked": false
+    },
+    "clockTaps": 1,
+    "clockMs": 8817,
+    "stopwatchMs": 1684,
+    "returnMs": 1830,
+    "warmClock1Ms": 1580,
+    "warmReturn1Ms": 1538,
+    "completedCycles": 3,
+    "warmClock2Ms": 1668,
+    "warmReturn2Ms": 1489,
+    "warmClock3Ms": 1526,
+    "warmReturn3Ms": 1646,
+    "totalMs": 213864,
+    "settingsMs": 8370,
+    "panelMs": 4344,
+    "dismissMs": 1157,
+    "settingsHomeMs": 2094,
+    "warmClock4Ms": 2037,
+    "clockHome1Ms": 1773,
+    "warmSettings1Ms": 1516,
+    "backHome1Ms": 1650,
+    "completedRounds": 1,
+    "motion": {
+      "start": 200714.57500004768,
+      "moves": 518,
+      "end": 209730.62000012398,
+      "cancelled": false
+    },
+    "afterDrag": {
+      "icons": true,
+      "wallpaper": true,
+      "locked": false
+    },
+    "movement": {
+      "moves": 518,
+      "writes": 439,
+      "display": {
+        "measuredMs": 7800,
+        "longestSampleGapMs": 229,
+        "presents": 62,
+        "clears": 0,
+        "staged": 33,
+        "hardware": 33,
+        "unstaged": 29,
+        "sameSurface": 0,
+        "panelFrames": 3,
+        "removed": 0,
+        "release": 0,
+        "overwritten": 0
+      },
+      "durationMs": 9016,
+      "windowMs": 8000,
+      "updates": 37,
+      "offGrid": 27,
+      "changed": 31,
+      "perSecond": [
+        3,
+        2,
+        1,
+        7,
+        11,
+        0,
+        2,
+        5
+      ],
+      "average": 3.875,
+      "largestGapMs": 1496.84
+    },
+    "inputsUnchanged": true
+  },
+  "measurement": {
+    "configuredHz": 60,
+    "clockDivisor": 1,
+    "cpus": 8,
+    "fullHomeSeconds": 115.145,
+    "gridSeconds": 110.493,
+    "clockTaps": 1,
+    "clockMs": 8817,
+    "stopwatchMs": 1684,
+    "returnMs": 1830,
+    "display": {
+      "frames": 819,
+      "peakInOneSecond": 26,
+      "medianGapMs": 80.95749998092651
+    },
+    "bestFiveSeconds": {
+      "startMs": 146954.35000014305,
+      "updates": 72,
+      "perSecond": 14.4,
+      "largestGapMs": 1011.5299999713898
+    },
+    "completedRounds": 1,
+    "completedCycles": 3,
+    "totalMs": 213864,
+    "noASTC": false,
+    "warmClock": {
+      "samples": [
+        1580,
+        1668,
+        1526,
+        2037
+      ],
+      "medianMs": 1624
+    },
+    "warmSettings": {
+      "samples": [
+        1516
+      ],
+      "medianMs": 1516
+    },
+    "swipeHome": {
+      "samples": [
+        1830,
+        1538,
+        1489,
+        1646,
+        2094,
+        1773,
+        1650
+      ],
+      "medianMs": 1650
+    },
+    "inputs": [
+      {
+        "control": "swipe",
+        "ms": 100687.62000012398,
+        "firstSubsequentUpdateMs": 167.61999988555908,
+        "frames": 131,
+        "peakInOneSecond": 15,
+        "medianGapMs": 98.89999985694885
+      },
+      {
+        "control": "screen",
+        "ms": 119075.75500011444,
+        "firstSubsequentUpdateMs": 232.7699999809265,
+        "frames": 41,
+        "peakInOneSecond": 26,
+        "medianGapMs": 35.6324999332428
+      },
+      {
+        "control": "screen",
+        "ms": 129958.17499995232,
+        "firstSubsequentUpdateMs": 897.3850002288818,
+        "frames": 23,
+        "peakInOneSecond": 15,
+        "medianGapMs": 79.88250005245209
+      },
+      {
+        "control": "swipe",
+        "ms": 133734.4650001526,
+        "firstSubsequentUpdateMs": 224.06499981880188,
+        "frames": 23,
+        "peakInOneSecond": 10,
+        "medianGapMs": 76.91750001907349
+      },
+      {
+        "control": "screen",
+        "ms": 137668.60000014305,
+        "firstSubsequentUpdateMs": 591.3699998855591,
+        "frames": 29,
+        "peakInOneSecond": 23,
+        "medianGapMs": 32.16000008583069
+      },
+      {
+        "control": "swipe",
+        "ms": 141353.06500005722,
+        "firstSubsequentUpdateMs": 143.63499999046326,
+        "frames": 49,
+        "peakInOneSecond": 24,
+        "medianGapMs": 58.49750006198883
+      },
+      {
+        "control": "screen",
+        "ms": 144990.0600001812,
+        "firstSubsequentUpdateMs": 35.97999978065491,
+        "frames": 30,
+        "peakInOneSecond": 23,
+        "medianGapMs": 43.144999980926514
+      },
+      {
+        "control": "swipe",
+        "ms": 148770.20500016212,
+        "firstSubsequentUpdateMs": 143.09499979019165,
+        "frames": 53,
+        "peakInOneSecond": 25,
+        "medianGapMs": 47.22750008106232
+      },
+      {
+        "control": "screen",
+        "ms": 152352.88000011444,
+        "firstSubsequentUpdateMs": 147.11500000953674,
+        "frames": 29,
+        "peakInOneSecond": 22,
+        "medianGapMs": 22.49500012397766
+      },
+      {
+        "control": "swipe",
+        "ms": 155986.31500005722,
+        "firstSubsequentUpdateMs": 168.25,
+        "frames": 31,
+        "peakInOneSecond": 14,
+        "medianGapMs": 87.08750009536743
+      },
+      {
+        "control": "screen",
+        "ms": 159740.70500016212,
+        "firstSubsequentUpdateMs": 170.63499999046326,
+        "frames": 84,
+        "peakInOneSecond": 26,
+        "medianGapMs": 97.21499991416931
+      },
+      {
+        "control": "screen",
+        "ms": 170215.44500017166,
+        "firstSubsequentUpdateMs": 88.89499998092651,
+        "frames": 25,
+        "peakInOneSecond": 14,
+        "medianGapMs": 74.89749991893768
+      },
+      {
+        "control": "swipe",
+        "ms": 176682.95500016212,
+        "firstSubsequentUpdateMs": 386.34499979019165,
+        "frames": 15,
+        "peakInOneSecond": 12,
+        "medianGapMs": 48.24750006198883
+      },
+      {
+        "control": "swipe",
+        "ms": 179933.55500006676,
+        "firstSubsequentUpdateMs": 364.55999994277954,
+        "frames": 31,
+        "peakInOneSecond": 15,
+        "medianGapMs": 86.17000007629395
+      },
+      {
+        "control": "screen",
+        "ms": 184152.90000009537,
+        "firstSubsequentUpdateMs": 224.30999994277954,
+        "frames": 7,
+        "peakInOneSecond": 4,
+        "medianGapMs": 338.0549999475479
+      },
+      {
+        "control": "swipe",
+        "ms": 188298.07500004768,
+        "firstSubsequentUpdateMs": 364.7300000190735,
+        "frames": 28,
+        "peakInOneSecond": 11,
+        "medianGapMs": 98.52499985694885
+      },
+      {
+        "control": "screen",
+        "ms": 192176.8400001526,
+        "firstSubsequentUpdateMs": 140.7649998664856,
+        "frames": 26,
+        "peakInOneSecond": 20,
+        "medianGapMs": 31.450000047683716
+      },
+      {
+        "control": "swipe",
+        "ms": 195814.30500006676,
+        "firstSubsequentUpdateMs": 254.65499997138977,
+        "frames": 59,
+        "peakInOneSecond": 23,
+        "medianGapMs": 91.39999997615814
+      },
+      {
+        "control": "screen",
+        "ms": 200714.55500006676,
+        "firstSubsequentUpdateMs": 21.420000076293945,
+        "frames": 96,
+        "peakInOneSecond": 26,
+        "medianGapMs": 60.580000162124634
+      }
+    ],
+    "afterClockTap": {
+      "frames": 679,
+      "peakInOneSecond": 26,
+      "medianGapMs": 73.01749992370605,
+      "bestFiveSeconds": {
+        "startMs": 146954.35000014305,
+        "updates": 72,
+        "perSecond": 14.4,
+        "largestGapMs": 1011.5299999713898
+      }
+    },
+    "counters": {
+      "ms": 212007.44500017166,
+      "io": {
+        "reads": 32159,
+        "ms": 14505.90001988411,
+        "prefetched": 13957
+      },
+      "jit": {
+        "attempts": 111888,
+        "bytes": 907292845,
+        "sameWorkerEstimate": 3250,
+        "otherWorkerEstimate": 19055,
+        "hits": 7749,
+        "lookupUs": 501775,
+        "compileUs": 7760100,
+        "shared": 80580,
+        "received": 75178,
+        "remoteHits": 5383,
+        "cloneFailures": 0
+      },
+      "gpu": {
+        "receivedBytes": 11548910503,
+        "sentBytes": 9827775181,
+        "reusedBytes": 11454639151,
+        "runMs": 0,
+        "commandMs": 21452.79500222206,
+        "submissions": 1175,
+        "encodeMs": 1162.4950025081635,
+        "uploadMs": 4624.865000247955,
+        "waitMs": 12722.279996395111,
+        "writebackMs": 2943.1550030708313,
+        "transfers": {
+          "writeSmall": {
+            "count": 5445,
+            "ms": 2859.550017595291,
+            "maxMs": 35.92500019073486
+          },
+          "readSmall": {
+            "count": 4477,
+            "ms": 3247.0149931907654,
+            "maxMs": 37.27999997138977
+          },
+          "readMid": {
+            "count": 1195,
+            "ms": 1000.8699994087219,
+            "maxMs": 40.34500002861023
+          },
+          "writeMid": {
+            "count": 52,
+            "ms": 8.410000562667847,
+            "maxMs": 4.664999961853027
+          },
+          "wake": {
+            "count": 2009,
+            "ms": 903.3850011825562,
+            "maxMs": 23.424999952316284
+          },
+          "readLarge": {
+            "count": 2435,
+            "ms": 2531.0000038146973,
+            "maxMs": 46.9300000667572
+          },
+          "zero": {
+            "count": 112,
+            "ms": 165.14000129699707,
+            "maxMs": 23.204999923706055
+          },
+          "gather": {
+            "count": 1259,
+            "ms": 996.6600027084351,
+            "maxMs": 25.920000076293945
+          },
+          "close": {
+            "count": 2,
+            "ms": 11.085000276565552,
+            "maxMs": 10.380000114440918
+          },
+          "writeLarge": {
+            "count": 2394,
+            "ms": 2065.765005350113,
+            "maxMs": 31.805000066757202
+          }
+        },
+        "astc": true,
+        "headerWaits": 8759,
+        "lifecycle": {
+          "513": 28,
+          "514": 4,
+          "515": 33,
+          "517": 31,
+          "521": 31,
+          "522": 6,
+          "523": 6,
+          "525": 306,
+          "526": 16,
+          "528": 3,
+          "529": 90,
+          "530": 13,
+          "531": 24,
+          "536": 523,
+          "538": 2,
+          "539": 272
+        },
+        "batches": 3833,
+        "batchedOps": 18175,
+        "recycledBytes": 9806570224,
+        "scanout": {
+          "presents": 890,
+          "clears": 1,
+          "staged": 776,
+          "hardware": 774,
+          "unstaged": 116,
+          "sameSurface": 0,
+          "panelFrames": 15,
+          "removed": 1,
+          "release": 1,
+          "overwritten": 1
+        },
+        "completionWraps": 1
+      },
+      "frames": 774,
+      "relay": {
+        "serial": 30829,
+        "active": true,
+        "op": 0,
+        "clients": 7,
+        "queues": 5,
+        "buffers": 1,
+        "fences": 0,
+        "waiters": 7,
+        "displayWaits": 0,
+        "staged": 0
+      },
+      "input": {
+        "posted": 662,
+        "sent": 662,
+        "lastWriteMs": 0
+      }
+    }
+  },
+  "timing": {
+    "frames": 819,
+    "workerToPageMs": {
+      "count": 819,
+      "median": 0.04,
+      "p95": 0.25
+    },
+    "samplingMs": {
+      "count": 819,
+      "median": 0.06,
+      "p95": 0.18
+    },
+    "pageToSubmitMs": {
+      "count": 819,
+      "median": 0.56,
+      "p95": 0.98
+    },
+    "fromStopwatch": {
+      "firstWriteMs": {
+        "count": 5,
+        "median": 0.22,
+        "p95": 0.55
+      },
+      "releaseSentMs": {
+        "count": 5,
+        "median": 149.55,
+        "p95": 180.91
+      },
+      "firstUpdateMs": {
+        "count": 5,
+        "median": 167.6,
+        "p95": 364.15
+      },
+      "firstMatchingUpdateMs": {
+        "count": 5,
+        "median": 1481.2,
+        "p95": 1703.73
+      },
+      "updates": {
+        "count": 5,
+        "median": 11,
+        "p95": 27
+      },
+      "firstMatchingSubmitMs": {
+        "count": 5,
+        "median": 1481.73,
+        "p95": 1704.25
+      },
+      "largestSubmitGapMs": {
+        "count": 5,
+        "median": 488.58,
+        "p95": 562.61
+      },
+      "updatesPerSecond": {
+        "count": 5,
+        "median": 6.45,
+        "p95": 19.05
+      },
+      "transactions": {
+        "count": 5,
+        "median": 461,
+        "p95": 869
+      },
+      "submissions": {
+        "count": 5,
+        "median": 13,
+        "p95": 29
+      },
+      "encodeMs": {
+        "count": 5,
+        "median": 20.83,
+        "p95": 46.72
+      },
+      "uploadMs": {
+        "count": 5,
+        "median": 74.35,
+        "p95": 88.65
+      },
+      "validationAndMapMs": {
+        "count": 5,
+        "median": 171.78,
+        "p95": 252.32
+      },
+      "writebackMs": {
+        "count": 5,
+        "median": 37,
+        "p95": 91.45
+      }
+    },
+    "toStopwatch": {
+      "firstWriteMs": {
+        "count": 4,
+        "median": 1.17,
+        "p95": 17.21
+      },
+      "releaseSentMs": {
+        "count": 4,
+        "median": 39.14,
+        "p95": 64.51
+      },
+      "firstUpdateMs": {
+        "count": 4,
+        "median": 185.15,
+        "p95": 590.66
+      },
+      "firstMatchingUpdateMs": {
+        "count": 4,
+        "median": 1512.74,
+        "p95": 1958.26
+      },
+      "updates": {
+        "count": 4,
+        "median": 3.5,
+        "p95": 4
+      },
+      "firstMatchingSubmitMs": {
+        "count": 4,
+        "median": 1513.26,
+        "p95": 1958.79
+      },
+      "largestSubmitGapMs": {
+        "count": 4,
+        "median": 1153.02,
+        "p95": 1338.05
+      },
+      "updatesPerSecond": {
+        "count": 4,
+        "median": 2.4,
+        "p95": 2.66
+      },
+      "transactions": {
+        "count": 4,
+        "median": 181,
+        "p95": 237
+      },
+      "submissions": {
+        "count": 4,
+        "median": 6,
+        "p95": 11
+      },
+      "encodeMs": {
+        "count": 4,
+        "median": 8.91,
+        "p95": 65.54
+      },
+      "uploadMs": {
+        "count": 4,
+        "median": 50.2,
+        "p95": 145.3
+      },
+      "validationAndMapMs": {
+        "count": 4,
+        "median": 109.87,
+        "p95": 196.61
+      },
+      "writebackMs": {
+        "count": 4,
+        "median": 26.2,
+        "p95": 95.94
+      }
+    },
+    "transitions": [
+      {
+        "action": 0,
+        "from": "other",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 20.17,
+        "releaseSentMs": 306.88,
+        "firstUpdateMs": 166.46,
+        "firstMatchingUpdateMs": 9444.91,
+        "updates": 40,
+        "firstMatchingSubmitMs": 9445.58,
+        "largestSubmitGapMs": 2560.47,
+        "updatesPerSecond": 4.23,
+        "transactions": 1782,
+        "submissions": 74,
+        "encodeMs": 153.56,
+        "uploadMs": 595.65,
+        "validationAndMapMs": 1717.42,
+        "writebackMs": 341.05
+      },
+      {
+        "action": 1,
+        "from": "home",
+        "to": "clock",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.08,
+        "releaseSentMs": 17.23,
+        "firstUpdateMs": 232.21,
+        "firstMatchingUpdateMs": 8777.56,
+        "updates": 41,
+        "firstMatchingSubmitMs": 8778.13,
+        "largestSubmitGapMs": 5053.07,
+        "updatesPerSecond": 4.67,
+        "transactions": 1446,
+        "submissions": 57,
+        "encodeMs": 20.13,
+        "uploadMs": 220.14,
+        "validationAndMapMs": 375.63,
+        "writebackMs": 153.55
+      },
+      {
+        "action": 2,
+        "from": "clock",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.07,
+        "releaseSentMs": 51.1,
+        "firstUpdateMs": 896.63,
+        "firstMatchingUpdateMs": 1601.01,
+        "updates": 8,
+        "firstMatchingSubmitMs": 1601.63,
+        "largestSubmitGapMs": 897.38,
+        "updatesPerSecond": 4.99,
+        "transactions": 449,
+        "submissions": 14,
+        "encodeMs": 14,
+        "uploadMs": 18.84,
+        "validationAndMapMs": 171.31,
+        "writebackMs": 27.35
+      },
+      {
+        "action": 3,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.12,
+        "releaseSentMs": 149.55,
+        "firstUpdateMs": 223.53,
+        "firstMatchingUpdateMs": 1703.73,
+        "updates": 11,
+        "firstMatchingSubmitMs": 1704.25,
+        "largestSubmitGapMs": 555.18,
+        "updatesPerSecond": 6.45,
+        "transactions": 461,
+        "submissions": 13,
+        "encodeMs": 29.18,
+        "uploadMs": 47.75,
+        "validationAndMapMs": 145.68,
+        "writebackMs": 28.54
+      },
+      {
+        "action": 4,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 17.21,
+        "releaseSentMs": 60.01,
+        "firstUpdateMs": 590.66,
+        "firstMatchingUpdateMs": 1503.53,
+        "updates": 4,
+        "firstMatchingSubmitMs": 1504.13,
+        "largestSubmitGapMs": 690.49,
+        "updatesPerSecond": 2.66,
+        "transactions": 213,
+        "submissions": 7,
+        "encodeMs": 9.42,
+        "uploadMs": 145.3,
+        "validationAndMapMs": 196.61,
+        "writebackMs": 95.94
+      },
+      {
+        "action": 5,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.55,
+        "releaseSentMs": 155.49,
+        "firstUpdateMs": 142.92,
+        "firstMatchingUpdateMs": 1461.84,
+        "updates": 26,
+        "firstMatchingSubmitMs": 1462.32,
+        "largestSubmitGapMs": 275.61,
+        "updatesPerSecond": 17.78,
+        "transactions": 863,
+        "submissions": 28,
+        "encodeMs": 20.83,
+        "uploadMs": 88.65,
+        "validationAndMapMs": 227.52,
+        "writebackMs": 64.61
+      },
+      {
+        "action": 6,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.07,
+        "releaseSentMs": 18.27,
+        "firstUpdateMs": 35.52,
+        "firstMatchingUpdateMs": 1521.95,
+        "updates": 4,
+        "firstMatchingSubmitMs": 1522.38,
+        "largestSubmitGapMs": 1227.15,
+        "updatesPerSecond": 2.63,
+        "transactions": 149,
+        "submissions": 5,
+        "encodeMs": 5.08,
+        "uploadMs": 13.5,
+        "validationAndMapMs": 93.67,
+        "writebackMs": 40.89
+      },
+      {
+        "action": 7,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.45,
+        "releaseSentMs": 121.65,
+        "firstUpdateMs": 142.3,
+        "firstMatchingUpdateMs": 1416.59,
+        "updates": 27,
+        "firstMatchingSubmitMs": 1417.17,
+        "largestSubmitGapMs": 221.29,
+        "updatesPerSecond": 19.05,
+        "transactions": 869,
+        "submissions": 29,
+        "encodeMs": 18.09,
+        "uploadMs": 74.35,
+        "validationAndMapMs": 252.32,
+        "writebackMs": 91.45
+      },
+      {
+        "action": 8,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 0.14,
+        "releaseSentMs": 18.28,
+        "firstUpdateMs": 146.59,
+        "firstMatchingUpdateMs": 1383,
+        "updates": 3,
+        "firstMatchingSubmitMs": 1383.46,
+        "largestSubmitGapMs": 1078.88,
+        "updatesPerSecond": 2.17,
+        "transactions": 138,
+        "submissions": 5,
+        "encodeMs": 8.41,
+        "uploadMs": 14.25,
+        "validationAndMapMs": 66.33,
+        "writebackMs": 11.21
+      },
+      {
+        "action": 9,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.22,
+        "releaseSentMs": 119.13,
+        "firstUpdateMs": 167.6,
+        "firstMatchingUpdateMs": 1481.2,
+        "updates": 9,
+        "firstMatchingSubmitMs": 1481.73,
+        "largestSubmitGapMs": 562.61,
+        "updatesPerSecond": 6.07,
+        "transactions": 401,
+        "submissions": 11,
+        "encodeMs": 19.83,
+        "uploadMs": 62.18,
+        "validationAndMapMs": 171.78,
+        "writebackMs": 26.11
+      },
+      {
+        "action": 13,
+        "from": "other",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.09,
+        "releaseSentMs": 372.27,
+        "firstUpdateMs": 364.01,
+        "firstMatchingUpdateMs": 1948.47,
+        "updates": 17,
+        "firstMatchingSubmitMs": 1949.12,
+        "largestSubmitGapMs": 541.82,
+        "updatesPerSecond": 8.72,
+        "transactions": 581,
+        "submissions": 19,
+        "encodeMs": 24.09,
+        "uploadMs": 182.48,
+        "validationAndMapMs": 291.82,
+        "writebackMs": 117.15
+      },
+      {
+        "action": 14,
+        "from": "home",
+        "to": "stopwatch",
+        "control": "screen",
+        "inputPackets": 2,
+        "firstWriteMs": 2.2,
+        "releaseSentMs": 64.51,
+        "firstUpdateMs": 223.71,
+        "firstMatchingUpdateMs": 1958.26,
+        "updates": 3,
+        "firstMatchingSubmitMs": 1958.79,
+        "largestSubmitGapMs": 1338.05,
+        "updatesPerSecond": 1.53,
+        "transactions": 237,
+        "submissions": 11,
+        "encodeMs": 65.54,
+        "uploadMs": 86.14,
+        "validationAndMapMs": 126.06,
+        "writebackMs": 11.51
+      },
+      {
+        "action": 15,
+        "from": "stopwatch",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 0.11,
+        "releaseSentMs": 180.91,
+        "firstUpdateMs": 364.15,
+        "firstMatchingUpdateMs": 1637.08,
+        "updates": 7,
+        "firstMatchingSubmitMs": 1637.58,
+        "largestSubmitGapMs": 488.58,
+        "updatesPerSecond": 4.27,
+        "transactions": 323,
+        "submissions": 9,
+        "encodeMs": 46.72,
+        "uploadMs": 82.84,
+        "validationAndMapMs": 155.33,
+        "writebackMs": 37
+      },
+      {
+        "action": 17,
+        "from": "other",
+        "to": "home",
+        "control": "swipe",
+        "inputPackets": 14,
+        "firstWriteMs": 10.5,
+        "releaseSentMs": 299.03,
+        "firstUpdateMs": 253.98,
+        "firstMatchingUpdateMs": 1500.37,
+        "updates": 25,
+        "firstMatchingSubmitMs": 1500.87,
+        "largestSubmitGapMs": 254.63,
+        "updatesPerSecond": 16.66,
+        "transactions": 793,
+        "submissions": 27,
+        "encodeMs": 29.13,
+        "uploadMs": 116.57,
+        "validationAndMapMs": 245.24,
+        "writebackMs": 64.39
+      }
+    ]
+  }
+}

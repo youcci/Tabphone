@@ -1,0 +1,140 @@
+{
+  "notes": [
+    "Only the SpringBoard (home) and backboardd (display) thread group leaders are traced here. A futex wait does not identify a dependency or show a deadlock.",
+    "Times are rounded to the closest millisecond on the scheduler clock. The optional affinity command runs during the second guest status poll, roughly 60 seconds after starting launchd."
+  ],
+  "failures": [
+    {
+      "engine": "sched",
+      "hash": "a3f5a9df7e2defa6b3d9ed33fac4c22c13542e1fb3773081b494e7b624381558",
+      "homeCPU": null,
+      "verified": null,
+      "failure": "Timed out waiting for the guest display service",
+      "displayTimeoutMs": 115000,
+      "frames": 0,
+      "inputs": 0,
+      "quality": {
+        "records": 3560,
+        "participants": 2,
+        "invalidIntervals": 0,
+        "reversedTimestamps": 63,
+        "largestCorrectionMs": 0.01,
+        "totalCorrectionMs": 0.207
+      },
+      "observedUntilMs": 115087,
+      "home": {
+        "records": 2869,
+        "firstMs": 8360,
+        "lastMs": 9852,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 105235
+      },
+      "display": {
+        "records": 691,
+        "firstMs": 8556,
+        "lastMs": 9607,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 105480
+      }
+    },
+    {
+      "engine": "sched",
+      "hash": "a3f5a9df7e2defa6b3d9ed33fac4c22c13542e1fb3773081b494e7b624381558",
+      "homeCPU": 3,
+      "verified": true,
+      "failure": "Timed out waiting for the guest display service",
+      "displayTimeoutMs": 115000,
+      "frames": 0,
+      "inputs": 0,
+      "quality": {
+        "records": 3270,
+        "participants": 2,
+        "invalidIntervals": 0,
+        "reversedTimestamps": 126,
+        "largestCorrectionMs": 0.005,
+        "totalCorrectionMs": 0.223
+      },
+      "observedUntilMs": 115086,
+      "home": {
+        "records": 2593,
+        "firstMs": 8276,
+        "lastMs": 9763,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 105323
+      },
+      "display": {
+        "records": 677,
+        "firstMs": 8491,
+        "lastMs": 9555,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 105531
+      }
+    },
+    {
+      "engine": "sched",
+      "hash": "a3f5a9df7e2defa6b3d9ed33fac4c22c13542e1fb3773081b494e7b624381558",
+      "homeCPU": 3,
+      "verified": true,
+      "failure": "Timed out waiting for the guest display service",
+      "displayTimeoutMs": 115000,
+      "frames": 0,
+      "inputs": 0,
+      "quality": {
+        "records": 2896,
+        "participants": 2,
+        "invalidIntervals": 0,
+        "reversedTimestamps": 16,
+        "largestCorrectionMs": 0.005,
+        "totalCorrectionMs": 0.038
+      },
+      "observedUntilMs": 115238,
+      "home": {
+        "records": 2209,
+        "firstMs": 8076,
+        "lastMs": 9325,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 105913
+      },
+      "display": {
+        "records": 687,
+        "firstMs": 8250,
+        "lastMs": 9369,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 105869
+      }
+    },
+    {
+      "engine": "sched",
+      "hash": "a3f5a9df7e2defa6b3d9ed33fac4c22c13542e1fb3773081b494e7b624381558",
+      "homeCPU": 3,
+      "verified": null,
+      "failure": "Timed out waiting for the guest display service",
+      "displayTimeoutMs": 60000,
+      "frames": 0,
+      "inputs": 0,
+      "quality": {
+        "records": 3326,
+        "participants": 2,
+        "invalidIntervals": 0,
+        "reversedTimestamps": 23,
+        "largestCorrectionMs": 0.01,
+        "totalCorrectionMs": 0.073
+      },
+      "observedUntilMs": 60787,
+      "home": {
+        "records": 2639,
+        "firstMs": 8100,
+        "lastMs": 9728,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 51059
+      },
+      "display": {
+        "records": 687,
+        "firstMs": 8294,
+        "lastMs": 9378,
+        "finalEvent": "futex sleep",
+        "noLaterEventsMs": 51409
+      }
+    }
+  ]
+}

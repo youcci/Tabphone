@@ -1,0 +1,10 @@
+mov x3,x1
+mov x2,#2049
+stp q7,q7,[x3]
+stp q7,q7,[x3,#32]
+add x3,x3,#64
+subs x2,x2,#64
+b.hi #-16
+adc x7,x7,xzr
+b #-32
+ldr q7,[x0]

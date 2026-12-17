@@ -1,0 +1,1014 @@
+{
+  "browser": "160.0.8195.19",
+  "hashes": {
+    "base": "ce63a01b10426f8189b18b27f2e8457b0001eaf80835d58a7fe65791e6fedf47",
+    "trial": "a0c5096fbc7c7f670ecccf736323acfe09ff8f384ff0be88b8b72983f3f1a96d",
+    "jit.js": "3aa4c55e2c73d04eb81749d6689727d5ea7ae74440e7c379eb533cdb8fec5e93",
+    "bench.elf": "162a8582e67fe31b5ceacb4fc689cffe710a455f379dade91a1c4c9d40f3fe03",
+    "kbench.elf": "7e5d3cdad4f3b2c5b2ee3a43eaf9f33b483dc5f26a0013f65cbeb86a2a068a8d",
+    "stack.elf": "05d387b3f90b31bd20df2a4dee2a50b1588a235e6b8907845e59d50a96ebf863",
+    "compare.elf": "11809a8d80c01b31c22a4f793af9bafea61d000a5802ef2c6abc4cd728ca9196",
+    "neighbors.elf": "74728f71386efd3335f3d5f875ba403f97ed1653508bfea991c915d729f770a6",
+    "departing.elf": "e57b7b5c01fcff418f92a6f3ff8ed04d7f349dbb5f098012d6b68d20c6ad54db"
+  },
+  "guestJIT": true,
+  "regions": true,
+  "warmupPairs": 2,
+  "measuredPairs": 6,
+  "order": "alternating, baseline first in pair one",
+  "runs": [
+    {
+      "args": [
+        "bench",
+        "1000000",
+        "2",
+        "25"
+      ],
+      "instructions": 33104671,
+      "checksum": "primes below 1000000: 78498 (2 rounds)\nfib: 75025",
+      "mips": [
+        [
+          1711.7,
+          1690.7
+        ],
+        [
+          1704.2,
+          1668.2
+        ],
+        [
+          1710.4,
+          1689.9
+        ],
+        [
+          1691.2,
+          1695.5
+        ],
+        [
+          1720.2,
+          1683.9
+        ],
+        [
+          1717.5,
+          1695.5
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 5,
+            "bytes": 6503
+          },
+          {
+            "modules": 5,
+            "bytes": 6027
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 6503
+          },
+          {
+            "modules": 5,
+            "bytes": 6027
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 6503
+          },
+          {
+            "modules": 5,
+            "bytes": 6027
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 6503
+          },
+          {
+            "modules": 5,
+            "bytes": 6027
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 6503
+          },
+          {
+            "modules": 5,
+            "bytes": 6027
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 6503
+          },
+          {
+            "modules": 5,
+            "bytes": 6027
+          }
+        ]
+      ],
+      "base": 1711.0500000000002,
+      "trial": 1690.3000000000002,
+      "pairedMedianPercent": -1.25
+    },
+    {
+      "args": [
+        "kbench",
+        "mem",
+        "3"
+      ],
+      "instructions": 34756502,
+      "checksum": "mem: 2c9248edb54",
+      "mips": [
+        [
+          2005.6,
+          2003.3
+        ],
+        [
+          2015.5,
+          2026
+        ],
+        [
+          2006.7,
+          1991.8
+        ],
+        [
+          1984.4,
+          1975.9
+        ],
+        [
+          1997.5,
+          1979.3
+        ],
+        [
+          1985,
+          1912.9
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 4,
+            "bytes": 4073
+          },
+          {
+            "modules": 4,
+            "bytes": 4073
+          }
+        ],
+        [
+          {
+            "modules": 4,
+            "bytes": 4073
+          },
+          {
+            "modules": 4,
+            "bytes": 4073
+          }
+        ],
+        [
+          {
+            "modules": 4,
+            "bytes": 4073
+          },
+          {
+            "modules": 4,
+            "bytes": 4073
+          }
+        ],
+        [
+          {
+            "modules": 4,
+            "bytes": 4073
+          },
+          {
+            "modules": 4,
+            "bytes": 4073
+          }
+        ],
+        [
+          {
+            "modules": 4,
+            "bytes": 4073
+          },
+          {
+            "modules": 4,
+            "bytes": 4073
+          }
+        ],
+        [
+          {
+            "modules": 4,
+            "bytes": 4073
+          },
+          {
+            "modules": 4,
+            "bytes": 4073
+          }
+        ]
+      ],
+      "base": 2001.55,
+      "trial": 1985.55,
+      "pairedMedianPercent": -0.59
+    },
+    {
+      "args": [
+        "kbench",
+        "fib",
+        "29"
+      ],
+      "instructions": 15811811,
+      "checksum": "fib: 7d8b5",
+      "mips": [
+        [
+          2102.6,
+          1654.8
+        ],
+        [
+          2106.8,
+          1655.7
+        ],
+        [
+          2133.8,
+          1677.6
+        ],
+        [
+          2116.7,
+          1674.1
+        ],
+        [
+          2101.2,
+          1650.5
+        ],
+        [
+          2087.4,
+          1692.9
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 3,
+            "bytes": 6859
+          },
+          {
+            "modules": 7,
+            "bytes": 14156
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 6859
+          },
+          {
+            "modules": 7,
+            "bytes": 14156
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 6859
+          },
+          {
+            "modules": 7,
+            "bytes": 14156
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 6859
+          },
+          {
+            "modules": 7,
+            "bytes": 14156
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 6859
+          },
+          {
+            "modules": 7,
+            "bytes": 14156
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 6859
+          },
+          {
+            "modules": 7,
+            "bytes": 14156
+          }
+        ]
+      ],
+      "base": 2104.7,
+      "trial": 1664.9,
+      "pairedMedianPercent": -21.34
+    },
+    {
+      "args": [
+        "kbench",
+        "fp",
+        "4"
+      ],
+      "instructions": 27323415,
+      "checksum": "fp: 26bc1c",
+      "mips": [
+        [
+          455.9,
+          446.1
+        ],
+        [
+          456.8,
+          453
+        ],
+        [
+          458.8,
+          452.9
+        ],
+        [
+          444.5,
+          445.4
+        ],
+        [
+          444.5,
+          450.4
+        ],
+        [
+          445.6,
+          450.1
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 5,
+            "bytes": 57073
+          },
+          {
+            "modules": 5,
+            "bytes": 57073
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 57073
+          },
+          {
+            "modules": 5,
+            "bytes": 57073
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 57073
+          },
+          {
+            "modules": 5,
+            "bytes": 57073
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 57073
+          },
+          {
+            "modules": 5,
+            "bytes": 57073
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 57073
+          },
+          {
+            "modules": 5,
+            "bytes": 57073
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 57073
+          },
+          {
+            "modules": 5,
+            "bytes": 57073
+          }
+        ]
+      ],
+      "base": 450.75,
+      "trial": 450.25,
+      "pairedMedianPercent": -0.31
+    },
+    {
+      "args": [
+        "kbench",
+        "sha",
+        "1"
+      ],
+      "instructions": 61492688,
+      "checksum": "sha: 9793984391a1e8d7",
+      "mips": [
+        [
+          3328.4,
+          3345.6
+        ],
+        [
+          3339.3,
+          3389.9
+        ],
+        [
+          3349.3,
+          3307.8
+        ],
+        [
+          3333.8,
+          3326.6
+        ],
+        [
+          3373.2,
+          3411.5
+        ],
+        [
+          3367.6,
+          3388
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 5,
+            "bytes": 11893
+          },
+          {
+            "modules": 5,
+            "bytes": 11893
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 11893
+          },
+          {
+            "modules": 5,
+            "bytes": 11893
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 11893
+          },
+          {
+            "modules": 5,
+            "bytes": 11893
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 11893
+          },
+          {
+            "modules": 5,
+            "bytes": 11893
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 11893
+          },
+          {
+            "modules": 5,
+            "bytes": 11893
+          }
+        ],
+        [
+          {
+            "modules": 5,
+            "bytes": 11893
+          },
+          {
+            "modules": 5,
+            "bytes": 11893
+          }
+        ]
+      ],
+      "base": 3344.3,
+      "trial": 3366.8,
+      "pairedMedianPercent": 0.56
+    },
+    {
+      "args": [
+        "kbench",
+        "interp",
+        "3"
+      ],
+      "instructions": 65703339,
+      "checksum": "interp: 25fbf7620438c9b1",
+      "mips": [
+        [
+          2989.9,
+          2979.1
+        ],
+        [
+          2998.1,
+          3004.3
+        ],
+        [
+          3004.3,
+          2969
+        ],
+        [
+          2995.4,
+          2991.3
+        ],
+        [
+          3025,
+          3043.9
+        ],
+        [
+          3077.4,
+          3052.4
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 1,
+            "bytes": 8577
+          },
+          {
+            "modules": 1,
+            "bytes": 8577
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 8577
+          },
+          {
+            "modules": 1,
+            "bytes": 8577
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 8577
+          },
+          {
+            "modules": 1,
+            "bytes": 8577
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 8577
+          },
+          {
+            "modules": 1,
+            "bytes": 8577
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 8577
+          },
+          {
+            "modules": 1,
+            "bytes": 8577
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 8577
+          },
+          {
+            "modules": 1,
+            "bytes": 8577
+          }
+        ]
+      ],
+      "base": 3001.2,
+      "trial": 2997.8,
+      "pairedMedianPercent": -0.25
+    },
+    {
+      "args": [
+        "stack"
+      ],
+      "instructions": 45088843,
+      "checksum": "57671680",
+      "mips": [
+        [
+          3460.4,
+          3380
+        ],
+        [
+          3400.4,
+          3381.2
+        ],
+        [
+          3471,
+          3430.1
+        ],
+        [
+          3402.9,
+          3408.1
+        ],
+        [
+          3428.8,
+          3440.6
+        ],
+        [
+          3457.7,
+          3449.8
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 1,
+            "bytes": 2986
+          },
+          {
+            "modules": 1,
+            "bytes": 2986
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 2986
+          },
+          {
+            "modules": 1,
+            "bytes": 2986
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 2986
+          },
+          {
+            "modules": 1,
+            "bytes": 2986
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 2986
+          },
+          {
+            "modules": 1,
+            "bytes": 2986
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 2986
+          },
+          {
+            "modules": 1,
+            "bytes": 2986
+          }
+        ],
+        [
+          {
+            "modules": 1,
+            "bytes": 2986
+          },
+          {
+            "modules": 1,
+            "bytes": 2986
+          }
+        ]
+      ],
+      "base": 3443.25,
+      "trial": 3419.1,
+      "pairedMedianPercent": -0.4
+    },
+    {
+      "args": [
+        "compare"
+      ],
+      "instructions": 29360199,
+      "checksum": "116391936",
+      "mips": [
+        [
+          4724.1,
+          4686.4
+        ],
+        [
+          4716.5,
+          4724.1
+        ],
+        [
+          4724.1,
+          4686.4
+        ],
+        [
+          4731.7,
+          4724.1
+        ],
+        [
+          4727.9,
+          4716.5
+        ],
+        [
+          4708.9,
+          4678.9
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 3,
+            "bytes": 4215
+          },
+          {
+            "modules": 3,
+            "bytes": 4215
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 4215
+          },
+          {
+            "modules": 3,
+            "bytes": 4215
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 4215
+          },
+          {
+            "modules": 3,
+            "bytes": 4215
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 4215
+          },
+          {
+            "modules": 3,
+            "bytes": 4215
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 4215
+          },
+          {
+            "modules": 3,
+            "bytes": 4215
+          }
+        ],
+        [
+          {
+            "modules": 3,
+            "bytes": 4215
+          },
+          {
+            "modules": 3,
+            "bytes": 4215
+          }
+        ]
+      ],
+      "base": 4724.1,
+      "trial": 4701.45,
+      "pairedMedianPercent": -0.44
+    },
+    {
+      "args": [
+        "neighbors"
+      ],
+      "instructions": 35389599,
+      "checksum": "26542080",
+      "mips": [
+        [
+          796.9,
+          716.5
+        ],
+        [
+          795.8,
+          712.9
+        ],
+        [
+          801.1,
+          719.4
+        ],
+        [
+          798.2,
+          702.2
+        ],
+        [
+          799.2,
+          723.8
+        ],
+        [
+          798.3,
+          718.9
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 42,
+            "bytes": 121739
+          },
+          {
+            "modules": 49,
+            "bytes": 51380
+          }
+        ],
+        [
+          {
+            "modules": 42,
+            "bytes": 121739
+          },
+          {
+            "modules": 49,
+            "bytes": 51380
+          }
+        ],
+        [
+          {
+            "modules": 42,
+            "bytes": 121739
+          },
+          {
+            "modules": 49,
+            "bytes": 51380
+          }
+        ],
+        [
+          {
+            "modules": 42,
+            "bytes": 121739
+          },
+          {
+            "modules": 49,
+            "bytes": 51380
+          }
+        ],
+        [
+          {
+            "modules": 42,
+            "bytes": 121739
+          },
+          {
+            "modules": 49,
+            "bytes": 51380
+          }
+        ],
+        [
+          {
+            "modules": 42,
+            "bytes": 121739
+          },
+          {
+            "modules": 49,
+            "bytes": 51380
+          }
+        ]
+      ],
+      "base": 798.25,
+      "trial": 717.7,
+      "pairedMedianPercent": -10.14
+    },
+    {
+      "args": [
+        "departing"
+      ],
+      "instructions": 26935455,
+      "checksum": "19169280",
+      "mips": [
+        [
+          723.6,
+          754
+        ],
+        [
+          745.8,
+          759.1
+        ],
+        [
+          736.6,
+          757.5
+        ],
+        [
+          734.2,
+          732.2
+        ],
+        [
+          722.7,
+          734.3
+        ],
+        [
+          716.3,
+          724.1
+        ]
+      ],
+      "compiled": [
+        [
+          {
+            "modules": 37,
+            "bytes": 105299
+          },
+          {
+            "modules": 49,
+            "bytes": 54170
+          }
+        ],
+        [
+          {
+            "modules": 37,
+            "bytes": 105299
+          },
+          {
+            "modules": 49,
+            "bytes": 54170
+          }
+        ],
+        [
+          {
+            "modules": 37,
+            "bytes": 105299
+          },
+          {
+            "modules": 49,
+            "bytes": 54170
+          }
+        ],
+        [
+          {
+            "modules": 37,
+            "bytes": 105299
+          },
+          {
+            "modules": 49,
+            "bytes": 54170
+          }
+        ],
+        [
+          {
+            "modules": 37,
+            "bytes": 105299
+          },
+          {
+            "modules": 49,
+            "bytes": 54170
+          }
+        ],
+        [
+          {
+            "modules": 37,
+            "bytes": 105299
+          },
+          {
+            "modules": 49,
+            "bytes": 54170
+          }
+        ]
+      ],
+      "base": 728.9000000000001,
+      "trial": 744.15,
+      "pairedMedianPercent": 1.69
+    }
+  ]
+}

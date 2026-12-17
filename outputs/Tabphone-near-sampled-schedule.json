@@ -1,0 +1,741 @@
+{
+  "browser": "160.0.8195.19",
+  "systemCPUs": 16,
+  "jitBudget": 262144,
+  "kernel": "646a8db9857266570c21afa799ff7352a7541842063993bc719381b997b3e4eb",
+  "quality": {
+    "records": 89727,
+    "participants": 5,
+    "invalidIntervals": 0,
+    "reversedTimestamps": 7630,
+    "largestCorrectionMs": 0.015,
+    "totalCorrectionMs": 41.925
+  },
+  "notes": [
+    "Times are milliseconds for process leaders on the guest Linux scheduler. Roles are SpringBoard, backboardd, MobileTimer, Preferences and iconservicesagent.",
+    "Running includes Linux, emulation, and any delay while the browser worker held the virtual CPU. Ready means runnable and awaiting dispatch. Sleep ends at runnable wakeup.",
+    "Retired ARM64 instructions and scheduled MIPS use only whole matched CPU slices. ExcludedEdgeInstructions counts the entire slices clipped by a window boundary once, without estimating their contribution.",
+    "Wait groups use the Linux system call at switch-out. Wakers label the context requesting wakeup. Neither proves which guest service caused a wait. WakePending is part of sleep.",
+    "The reader checks the record sequence. Invalid transitions and intervals without two boundaries contribute no time to known states. Reversed timestamps of at most 1 ms are aligned to the preceding event on that task.",
+    "Transitions use the first worker input write through the worker frame matching the target. Each pause group adds the longest inter-frame gap per action, including the first update. Drag uses changes in the sampled icon rows during the central eight seconds."
+  ],
+  "coldClock": {
+    "all": {
+      "durationMs": 5897.785,
+      "windows": 1,
+      "home": {
+        "running": 2955.407,
+        "ready": 41.451,
+        "sleep": 2900.927,
+        "unknown": 0,
+        "slices": 438,
+        "completeScheduledMs": 2955.407,
+        "retired": 568556179,
+        "scheduledMips": 192.378,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 7.12,
+        "longestSleep": 204.78,
+        "waits": {
+          "futex": 2889.591,
+          "outsideSyscall": 11.331,
+          "read": 0.005
+        },
+        "wakers": {
+          "sameProcess": 2628.351,
+          "interrupt": 11.331,
+          "other": 240.56,
+          "unobserved": 0.145,
+          "display": 20.525,
+          "clock": 0.015
+        },
+        "wakePending": 21.746
+      },
+      "display": {
+        "running": 0.83,
+        "ready": 0,
+        "sleep": 5896.955,
+        "unknown": 0,
+        "slices": 2,
+        "completeScheduledMs": 0.83,
+        "retired": 41140,
+        "scheduledMips": 49.576,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0,
+        "longestSleep": 4792.4,
+        "waits": {
+          "futex": 5896.955
+        },
+        "wakers": {
+          "sameProcess": 5896.955
+        },
+        "wakePending": 0.02
+      },
+      "clock": {
+        "running": 3696.267,
+        "ready": 34.194,
+        "sleep": 1873.759,
+        "unknown": 293.565,
+        "slices": 1108,
+        "completeScheduledMs": 3696.267,
+        "retired": 750254133,
+        "scheduledMips": 202.976,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 5.1,
+        "longestSleep": 469.595,
+        "waits": {
+          "read": 3.281,
+          "outsideSyscall": 134.538,
+          "otherSyscall": 7.841,
+          "futex": 1728.099
+        },
+        "wakers": {
+          "interrupt": 145.615,
+          "other": 133.565,
+          "sameProcess": 1573.219,
+          "display": 17.125,
+          "unobserved": 0.035,
+          "home": 4.2
+        },
+        "wakePending": 12.017
+      }
+    },
+    "largestGapPerGesture": {
+      "durationMs": 2003.685,
+      "windows": 1,
+      "home": {
+        "running": 1515.72,
+        "ready": 25.225,
+        "sleep": 462.74,
+        "unknown": 0,
+        "slices": 136,
+        "completeScheduledMs": 1498.49,
+        "retired": 319307138,
+        "scheduledMips": 213.086,
+        "excludedEdgeInstructions": 3942441,
+        "longestReady": 7.12,
+        "longestSleep": 204.78,
+        "waits": {
+          "outsideSyscall": 5.185,
+          "futex": 457.549,
+          "read": 0.005
+        },
+        "wakers": {
+          "interrupt": 5.185,
+          "unobserved": 0.095,
+          "sameProcess": 222.505,
+          "other": 232.075,
+          "display": 2.88
+        },
+        "wakePending": 15.979
+      },
+      "display": {
+        "running": 0.83,
+        "ready": 0,
+        "sleep": 2002.855,
+        "unknown": 0,
+        "slices": 2,
+        "completeScheduledMs": 0.83,
+        "retired": 41140,
+        "scheduledMips": 49.576,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0,
+        "longestSleep": 1060.075,
+        "waits": {
+          "futex": 2002.855
+        },
+        "wakers": {
+          "sameProcess": 2002.855
+        },
+        "wakePending": 0.02
+      },
+      "clock": {
+        "running": 766.959,
+        "ready": 18.309,
+        "sleep": 1086.627,
+        "unknown": 131.79,
+        "slices": 746,
+        "completeScheduledMs": 735.179,
+        "retired": 189454738,
+        "scheduledMips": 257.699,
+        "excludedEdgeInstructions": 6869692,
+        "longestReady": 4.99,
+        "longestSleep": 454.825,
+        "waits": {
+          "read": 1.265,
+          "outsideSyscall": 41.771,
+          "otherSyscall": 6.826,
+          "futex": 1036.765
+        },
+        "wakers": {
+          "interrupt": 49.817,
+          "other": 58.774,
+          "sameProcess": 967.036,
+          "display": 10.99,
+          "unobserved": 0.01
+        },
+        "wakePending": 4.665
+      }
+    }
+  },
+  "reopen": {
+    "all": {
+      "durationMs": 5853.98,
+      "windows": 4,
+      "home": {
+        "running": 5215.746,
+        "ready": 57.94,
+        "sleep": 580.293,
+        "unknown": 0,
+        "slices": 351,
+        "completeScheduledMs": 5195.071,
+        "retired": 1066782856,
+        "scheduledMips": 205.345,
+        "excludedEdgeInstructions": 4836731,
+        "longestReady": 6.485,
+        "longestSleep": 16.765,
+        "waits": {
+          "futex": 568.253,
+          "otherSyscall": 0.075,
+          "outsideSyscall": 11.965
+        },
+        "wakers": {
+          "sameProcess": 454.472,
+          "other": 98.04,
+          "display": 27.761,
+          "unobserved": 0.02
+        },
+        "wakePending": 2.777
+      },
+      "display": {
+        "running": 2.335,
+        "ready": 10.435,
+        "sleep": 5841.209,
+        "unknown": 0,
+        "slices": 8,
+        "completeScheduledMs": 2.335,
+        "retired": 112583,
+        "scheduledMips": 48.211,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 8.535,
+        "longestSleep": 1449.415,
+        "waits": {
+          "futex": 5841.209
+        },
+        "wakers": {
+          "sameProcess": 5841.209
+        },
+        "wakePending": 0.025
+      },
+      "clock": {
+        "running": 1211.865,
+        "ready": 16.86,
+        "sleep": 4625.255,
+        "unknown": 0,
+        "slices": 148,
+        "completeScheduledMs": 1173.699,
+        "retired": 215376227,
+        "scheduledMips": 183.502,
+        "excludedEdgeInstructions": 32777553,
+        "longestReady": 3.085,
+        "longestSleep": 1185.695,
+        "waits": {
+          "futex": 4621.479,
+          "outsideSyscall": 3.776
+        },
+        "wakers": {
+          "sameProcess": 4510.004,
+          "interrupt": 3.776,
+          "display": 14.175,
+          "unobserved": 0.1,
+          "home": 13.105,
+          "other": 84.095
+        },
+        "wakePending": 0.415
+      },
+      "settings": {
+        "running": 35.9,
+        "ready": 0.29,
+        "sleep": 1583.76,
+        "unknown": 4234.03,
+        "slices": 5,
+        "completeScheduledMs": 31.13,
+        "retired": 6694383,
+        "scheduledMips": 215.045,
+        "excludedEdgeInstructions": 8023825,
+        "longestReady": 0.245,
+        "longestSleep": 1583.725,
+        "waits": {
+          "futex": 1583.76
+        },
+        "wakers": {
+          "unobserved": 0.035,
+          "sameProcess": 1583.725
+        },
+        "wakePending": 0
+      }
+    },
+    "largestGapPerGesture": {
+      "durationMs": 4563.99,
+      "windows": 4,
+      "home": {
+        "running": 4393.075,
+        "ready": 32.419,
+        "sleep": 138.495,
+        "unknown": 0,
+        "slices": 216,
+        "completeScheduledMs": 4280.71,
+        "retired": 878889402,
+        "scheduledMips": 205.314,
+        "excludedEdgeInstructions": 33370184,
+        "longestReady": 2.47,
+        "longestSleep": 16.765,
+        "waits": {
+          "futex": 138.42,
+          "otherSyscall": 0.075
+        },
+        "wakers": {
+          "sameProcess": 24.775,
+          "other": 86.075,
+          "display": 27.635,
+          "unobserved": 0.01
+        },
+        "wakePending": 1.154
+      },
+      "display": {
+        "running": 2.335,
+        "ready": 10.435,
+        "sleep": 4551.219,
+        "unknown": 0,
+        "slices": 8,
+        "completeScheduledMs": 2.335,
+        "retired": 112583,
+        "scheduledMips": 48.211,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 8.535,
+        "longestSleep": 1066.255,
+        "waits": {
+          "futex": 4551.219
+        },
+        "wakers": {
+          "sameProcess": 4551.219
+        },
+        "wakePending": 0.025
+      },
+      "clock": {
+        "running": 456.611,
+        "ready": 4.685,
+        "sleep": 4102.694,
+        "unknown": 0,
+        "slices": 45,
+        "completeScheduledMs": 405.84,
+        "retired": 67258001,
+        "scheduledMips": 165.725,
+        "excludedEdgeInstructions": 18445533,
+        "longestReady": 0.925,
+        "longestSleep": 1047.39,
+        "waits": {
+          "futex": 4102.694
+        },
+        "wakers": {
+          "sameProcess": 4079.794,
+          "home": 6.56,
+          "display": 0.89,
+          "other": 15.45
+        },
+        "wakePending": 0.244
+      },
+      "settings": {
+        "running": 35.9,
+        "ready": 0.29,
+        "sleep": 1254.4,
+        "unknown": 3273.4,
+        "slices": 5,
+        "completeScheduledMs": 31.13,
+        "retired": 6694383,
+        "scheduledMips": 215.045,
+        "excludedEdgeInstructions": 8023825,
+        "longestReady": 0.245,
+        "longestSleep": 1254.365,
+        "waits": {
+          "futex": 1254.4
+        },
+        "wakers": {
+          "unobserved": 0.035,
+          "sameProcess": 1254.365
+        },
+        "wakePending": 0
+      }
+    }
+  },
+  "returnHome": {
+    "all": {
+      "durationMs": 6857.47,
+      "windows": 5,
+      "home": {
+        "running": 6648.973,
+        "ready": 25.944,
+        "sleep": 182.553,
+        "unknown": 0,
+        "slices": 357,
+        "completeScheduledMs": 6530.807,
+        "retired": 1300251321,
+        "scheduledMips": 199.095,
+        "excludedEdgeInstructions": 57289895,
+        "longestReady": 7.585,
+        "longestSleep": 12.85,
+        "waits": {
+          "futex": 181.263,
+          "outsideSyscall": 1.29
+        },
+        "wakers": {
+          "other": 24.09,
+          "sameProcess": 126.738,
+          "display": 30.29,
+          "interrupt": 1.29,
+          "unobserved": 0.145
+        },
+        "wakePending": 3.532
+      },
+      "display": {
+        "running": 0.355,
+        "ready": 0.01,
+        "sleep": 6857.105,
+        "unknown": 0,
+        "slices": 1,
+        "completeScheduledMs": 0.355,
+        "retired": 10937,
+        "scheduledMips": 30.81,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0.01,
+        "longestSleep": 1471.78,
+        "waits": {
+          "futex": 6857.105
+        },
+        "wakers": {
+          "sameProcess": 6857.105
+        },
+        "wakePending": 0.02
+      },
+      "clock": {
+        "running": 902.049,
+        "ready": 29.712,
+        "sleep": 5925.709,
+        "unknown": 0,
+        "slices": 215,
+        "completeScheduledMs": 902.049,
+        "retired": 153817247,
+        "scheduledMips": 170.52,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 11.79,
+        "longestSleep": 457.32,
+        "waits": {
+          "futex": 5925.614,
+          "outsideSyscall": 0.095
+        },
+        "wakers": {
+          "sameProcess": 5903.854,
+          "interrupt": 0.095,
+          "unobserved": 0.065,
+          "other": 21.695
+        },
+        "wakePending": 1.847
+      },
+      "settings": {
+        "running": 1361.68,
+        "ready": 6.71,
+        "sleep": 6.275,
+        "unknown": 5482.805,
+        "slices": 34,
+        "completeScheduledMs": 1160.66,
+        "retired": 265687215,
+        "scheduledMips": 228.91,
+        "excludedEdgeInstructions": 99815927,
+        "longestReady": 3.31,
+        "longestSleep": 3.85,
+        "waits": {
+          "futex": 6.275
+        },
+        "wakers": {
+          "sameProcess": 2.205,
+          "display": 4.07
+        },
+        "wakePending": 0.226
+      }
+    },
+    "largestGapPerGesture": {
+      "durationMs": 1576.505,
+      "windows": 5,
+      "home": {
+        "running": 1530.61,
+        "ready": 12.206,
+        "sleep": 33.689,
+        "unknown": 0,
+        "slices": 56,
+        "completeScheduledMs": 1196.365,
+        "retired": 232686559,
+        "scheduledMips": 194.495,
+        "excludedEdgeInstructions": 98101034,
+        "longestReady": 7.585,
+        "longestSleep": 10.33,
+        "waits": {
+          "outsideSyscall": 0.325,
+          "futex": 33.364
+        },
+        "wakers": {
+          "interrupt": 0.325,
+          "unobserved": 0.045,
+          "sameProcess": 27.134,
+          "display": 4.045,
+          "other": 2.14
+        },
+        "wakePending": 0.246
+      },
+      "display": {
+        "running": 0.355,
+        "ready": 0.01,
+        "sleep": 1576.14,
+        "unknown": 0,
+        "slices": 1,
+        "completeScheduledMs": 0.355,
+        "retired": 10937,
+        "scheduledMips": 30.81,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0.01,
+        "longestSleep": 596.28,
+        "waits": {
+          "futex": 1576.14
+        },
+        "wakers": {
+          "sameProcess": 1576.14
+        },
+        "wakePending": 0.02
+      },
+      "clock": {
+        "running": 272.531,
+        "ready": 4.036,
+        "sleep": 1299.939,
+        "unknown": 0,
+        "slices": 64,
+        "completeScheduledMs": 265.67,
+        "retired": 41210656,
+        "scheduledMips": 155.119,
+        "excludedEdgeInstructions": 1152858,
+        "longestReady": 3.095,
+        "longestSleep": 420.825,
+        "waits": {
+          "futex": 1299.939
+        },
+        "wakers": {
+          "sameProcess": 1299.934,
+          "unobserved": 0.005
+        },
+        "wakePending": 0.694
+      },
+      "settings": {
+        "running": 589.991,
+        "ready": 0.165,
+        "sleep": 6.125,
+        "unknown": 980.225,
+        "slices": 26,
+        "completeScheduledMs": 323.885,
+        "retired": 126352316,
+        "scheduledMips": 390.114,
+        "excludedEdgeInstructions": 71871423,
+        "longestReady": 0.08,
+        "longestSleep": 3.85,
+        "waits": {
+          "futex": 6.125
+        },
+        "wakers": {
+          "sameProcess": 2.055,
+          "display": 4.07
+        },
+        "wakePending": 0.226
+      }
+    }
+  },
+  "drag": {
+    "all": {
+      "durationMs": 8000,
+      "windows": 1,
+      "home": {
+        "running": 7692.838,
+        "ready": 12.114,
+        "sleep": 295.048,
+        "unknown": 0,
+        "slices": 318,
+        "completeScheduledMs": 7606.903,
+        "retired": 1903292532,
+        "scheduledMips": 250.206,
+        "excludedEdgeInstructions": 37094985,
+        "longestReady": 0.825,
+        "longestSleep": 225.74,
+        "waits": {
+          "futex": 64.758,
+          "outsideSyscall": 228.57,
+          "otherSyscall": 1.415,
+          "read": 0.305
+        },
+        "wakers": {
+          "sameProcess": 240.472,
+          "interrupt": 4.55,
+          "other": 12.965,
+          "display": 37,
+          "unobserved": 0.06
+        },
+        "wakePending": 2.359
+      },
+      "display": {
+        "running": 0.3,
+        "ready": 0,
+        "sleep": 7999.7,
+        "unknown": 0,
+        "slices": 1,
+        "completeScheduledMs": 0.3,
+        "retired": 10937,
+        "scheduledMips": 36.451,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0,
+        "longestSleep": 4530.68,
+        "waits": {
+          "futex": 7999.7
+        },
+        "wakers": {
+          "sameProcess": 7999.7
+        },
+        "wakePending": 0.03
+      },
+      "clock": {
+        "running": 36.745,
+        "ready": 0.25,
+        "sleep": 7963.005,
+        "unknown": 0,
+        "slices": 14,
+        "completeScheduledMs": 36.745,
+        "retired": 6718461,
+        "scheduledMips": 182.84,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0.085,
+        "longestSleep": 1001.48,
+        "waits": {
+          "futex": 7963.005
+        },
+        "wakers": {
+          "sameProcess": 7962.985,
+          "home": 0.02
+        },
+        "wakePending": 0.11
+      },
+      "settings": {
+        "running": 1966.235,
+        "ready": 26.27,
+        "sleep": 6007.495,
+        "unknown": 0,
+        "slices": 68,
+        "completeScheduledMs": 1514.534,
+        "retired": 277108372,
+        "scheduledMips": 182.966,
+        "excludedEdgeInstructions": 124779248,
+        "longestReady": 19.03,
+        "longestSleep": 3164.01,
+        "waits": {
+          "futex": 6006.79,
+          "outsideSyscall": 0.705
+        },
+        "wakers": {
+          "sameProcess": 6001.081,
+          "display": 5.695,
+          "home": 0.015,
+          "interrupt": 0.705
+        },
+        "wakePending": 0.219
+      }
+    },
+    "largestGapPerGesture": {
+      "durationMs": 1399.085,
+      "windows": 1,
+      "home": {
+        "running": 1392.805,
+        "ready": 0.145,
+        "sleep": 6.136,
+        "unknown": 0,
+        "slices": 34,
+        "completeScheduledMs": 1358.07,
+        "retired": 257462004,
+        "scheduledMips": 189.579,
+        "excludedEdgeInstructions": 32062087,
+        "longestReady": 0.1,
+        "longestSleep": 3.355,
+        "waits": {
+          "futex": 6.136
+        },
+        "wakers": {
+          "sameProcess": 0.666,
+          "other": 2.115,
+          "display": 3.355
+        },
+        "wakePending": 0.404
+      },
+      "display": {
+        "running": 0,
+        "ready": 0,
+        "sleep": 1399.085,
+        "unknown": 0,
+        "slices": 0,
+        "completeScheduledMs": 0,
+        "retired": 0,
+        "scheduledMips": null,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0,
+        "longestSleep": 1399.085,
+        "waits": {
+          "futex": 1399.085
+        },
+        "wakers": {
+          "sameProcess": 1399.085
+        },
+        "wakePending": 0
+      },
+      "clock": {
+        "running": 0.97,
+        "ready": 0,
+        "sleep": 1398.115,
+        "unknown": 0,
+        "slices": 1,
+        "completeScheduledMs": 0.97,
+        "retired": 46829,
+        "scheduledMips": 48.279,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0,
+        "longestSleep": 889.255,
+        "waits": {
+          "futex": 1398.115
+        },
+        "wakers": {
+          "sameProcess": 1398.115
+        },
+        "wakePending": 0.01
+      },
+      "settings": {
+        "running": 0,
+        "ready": 0,
+        "sleep": 1399.085,
+        "unknown": 0,
+        "slices": 0,
+        "completeScheduledMs": 0,
+        "retired": 0,
+        "scheduledMips": null,
+        "excludedEdgeInstructions": 0,
+        "longestReady": 0,
+        "longestSleep": 1399.085,
+        "waits": {
+          "futex": 1399.085
+        },
+        "wakers": {
+          "sameProcess": 1399.085
+        },
+        "wakePending": 0
+      }
+    }
+  }
+}

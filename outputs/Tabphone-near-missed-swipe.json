@@ -1,0 +1,839 @@
+{
+  "description": "All app-to-Home gestures from one incomplete session. Times in ms. Scheduler windows start at the first browser write and stop before the next action. Writes measure transport only. A matching picture uses the timeline classifier. The separate verification uses the live screen check.",
+  "guestVersion": "0.3.1",
+  "engine": "near-sched",
+  "sha256": "646a8db9857266570c21afa799ff7352a7541842063993bc719381b997b3e4eb",
+  "systemCPUs": 16,
+  "clockDivisor": 1,
+  "firstGlassSeconds": 99.068,
+  "glass": "QuartzCore glass executed: glass_background_cr_lph",
+  "wallpaper": true,
+  "homeSeconds": 106.054,
+  "clockMs": 5920,
+  "settingsMs": 8261,
+  "warmSettingsMs": 2970,
+  "failure": "backHome1 did not appear",
+  "actionTimeoutMs": 90000,
+  "inputRecords": 164,
+  "quality": {
+    "records": 90619,
+    "participants": 5,
+    "invalidIntervals": 0,
+    "reversedTimestamps": 1382,
+    "largestCorrectionMs": 0.01,
+    "totalCorrectionMs": 5.391
+  },
+  "actions": [
+    {
+      "gesture": "return",
+      "verifiedHomeMs": 1829,
+      "stamped": 14,
+      "phases": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writeStartMs": [
+        0.15,
+        9.935,
+        16.92,
+        26.025,
+        33.085,
+        40.95,
+        48.6,
+        58.715,
+        66.35,
+        74.14,
+        81.315,
+        89.33,
+        97.22,
+        106.385
+      ],
+      "ageAtSendMs": [
+        0.305,
+        2.09,
+        1.075,
+        2.18,
+        1.24,
+        1.105,
+        0.755,
+        2.87,
+        2.505,
+        2.295,
+        1.47,
+        1.485,
+        1.375,
+        2.54
+      ],
+      "writtenByMs": 106.46,
+      "previousActionMs": 3589.94,
+      "previousPictureMs": 1003.07,
+      "firstFollowingPictureMs": 159.23,
+      "firstMatchingHomePictureMs": 1657.85,
+      "picturesUntilNextActionOrEnd": 45,
+      "windows": [
+        {
+          "durationMs": 1000,
+          "submitted": 20,
+          "home": {
+            "running": 982.831,
+            "ready": 7.3,
+            "sleep": 9.87,
+            "unknown": 0,
+            "retired": 167377776,
+            "completeScheduledMs": 939.77
+          },
+          "display": {
+            "running": 0.325,
+            "ready": 0,
+            "sleep": 999.675,
+            "unknown": 0,
+            "retired": 10937,
+            "completeScheduledMs": 0.325
+          }
+        },
+        {
+          "durationMs": 2000,
+          "submitted": 26,
+          "home": {
+            "running": 1936.555,
+            "ready": 9.899,
+            "sleep": 53.546,
+            "unknown": 0,
+            "retired": 323591047,
+            "completeScheduledMs": 1919.99
+          },
+          "display": {
+            "running": 0.325,
+            "ready": 0,
+            "sleep": 1999.675,
+            "unknown": 0,
+            "retired": 10937,
+            "completeScheduledMs": 0.325
+          }
+        }
+      ]
+    },
+    {
+      "gesture": "warmReturn1",
+      "verifiedHomeMs": 1742,
+      "stamped": 14,
+      "phases": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writeStartMs": [
+        0.17,
+        9.03,
+        16.27,
+        25.015,
+        33.98,
+        41.115,
+        48.45,
+        57.085,
+        65.245,
+        73.485,
+        82.085,
+        89.185,
+        96.94,
+        105.115
+      ],
+      "ageAtSendMs": [
+        0.525,
+        1.385,
+        0.625,
+        1.37,
+        2.335,
+        1.47,
+        0.805,
+        1.44,
+        1.6,
+        1.84,
+        2.44,
+        1.54,
+        1.295,
+        1.47
+      ],
+      "writtenByMs": 105.165,
+      "previousActionMs": 3631.325,
+      "previousPictureMs": 801.48,
+      "firstFollowingPictureMs": 134.245,
+      "firstMatchingHomePictureMs": 1547.73,
+      "picturesUntilNextActionOrEnd": 58,
+      "windows": [
+        {
+          "durationMs": 1000,
+          "submitted": 27,
+          "home": {
+            "running": 984.944,
+            "ready": 0.556,
+            "sleep": 14.5,
+            "unknown": 0,
+            "retired": 177935263,
+            "completeScheduledMs": 939.474
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 1000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        },
+        {
+          "durationMs": 2000,
+          "submitted": 37,
+          "home": {
+            "running": 1840.563,
+            "ready": 1.041,
+            "sleep": 158.396,
+            "unknown": 0,
+            "retired": 382256798,
+            "completeScheduledMs": 1827.358
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 2000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        }
+      ]
+    },
+    {
+      "gesture": "warmReturn2",
+      "verifiedHomeMs": 1376,
+      "stamped": 14,
+      "phases": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writeStartMs": [
+        0.26,
+        9.85,
+        17.385,
+        25.18,
+        34.075,
+        42.37,
+        50.52,
+        57.385,
+        64.915,
+        73.805,
+        81.57,
+        89.855,
+        96.135,
+        105.735
+      ],
+      "ageAtSendMs": [
+        0.555,
+        2.145,
+        1.68,
+        1.475,
+        2.37,
+        2.665,
+        2.815,
+        1.68,
+        1.21,
+        2.1,
+        1.865,
+        2.15,
+        0.43,
+        2.03
+      ],
+      "writtenByMs": 105.78,
+      "previousActionMs": 3585.505,
+      "previousPictureMs": 718.32,
+      "firstFollowingPictureMs": 120.125,
+      "firstMatchingHomePictureMs": 1304.725,
+      "picturesUntilNextActionOrEnd": 55,
+      "windows": [
+        {
+          "durationMs": 1000,
+          "submitted": 27,
+          "home": {
+            "running": 984.095,
+            "ready": 0.765,
+            "sleep": 15.14,
+            "unknown": 0,
+            "retired": 179485846,
+            "completeScheduledMs": 947.325
+          },
+          "display": {
+            "running": 0.355,
+            "ready": 0.025,
+            "sleep": 999.62,
+            "unknown": 0,
+            "retired": 10937,
+            "completeScheduledMs": 0.355
+          }
+        },
+        {
+          "durationMs": 2000,
+          "submitted": 41,
+          "home": {
+            "running": 1700.561,
+            "ready": 8.34,
+            "sleep": 291.099,
+            "unknown": 0,
+            "retired": 331299168,
+            "completeScheduledMs": 1694.556
+          },
+          "display": {
+            "running": 0.355,
+            "ready": 0.025,
+            "sleep": 1999.62,
+            "unknown": 0,
+            "retired": 10937,
+            "completeScheduledMs": 0.355
+          }
+        }
+      ]
+    },
+    {
+      "gesture": "warmReturn3",
+      "verifiedHomeMs": 2651,
+      "stamped": 14,
+      "phases": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writeStartMs": [
+        0.19,
+        9.17,
+        17.35,
+        25.225,
+        33.57,
+        41.365,
+        50.295,
+        57.945,
+        65.335,
+        73.78,
+        80.85,
+        89.195,
+        96.605,
+        105.4
+      ],
+      "ageAtSendMs": [
+        0.39,
+        1.37,
+        1.55,
+        1.425,
+        1.77,
+        1.565,
+        2.495,
+        2.145,
+        1.535,
+        1.98,
+        1.05,
+        1.395,
+        0.805,
+        1.6
+      ],
+      "writtenByMs": 105.48,
+      "previousActionMs": 3574.65,
+      "previousPictureMs": 561.985,
+      "firstFollowingPictureMs": 229.54,
+      "firstMatchingHomePictureMs": 2416.66,
+      "picturesUntilNextActionOrEnd": 35,
+      "windows": [
+        {
+          "durationMs": 1000,
+          "submitted": 1,
+          "home": {
+            "running": 977.895,
+            "ready": 2.875,
+            "sleep": 19.23,
+            "unknown": 0,
+            "retired": 85617417,
+            "completeScheduledMs": 976.61
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 1000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        },
+        {
+          "durationMs": 2000,
+          "submitted": 5,
+          "home": {
+            "running": 1966.305,
+            "ready": 3.96,
+            "sleep": 29.735,
+            "unknown": 0,
+            "retired": 179208339,
+            "completeScheduledMs": 1914.705
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 2000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        }
+      ]
+    },
+    {
+      "gesture": "settingsHome",
+      "verifiedHomeMs": 2112,
+      "stamped": 14,
+      "phases": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writeStartMs": [
+        0.105,
+        9.225,
+        17.51,
+        26.24,
+        32.975,
+        40.19,
+        49.145,
+        57.18,
+        65.555,
+        74.425,
+        82.535,
+        89.19,
+        97.45,
+        105.195
+      ],
+      "ageAtSendMs": [
+        0.21,
+        1.33,
+        1.615,
+        2.345,
+        1.08,
+        0.295,
+        1.25,
+        1.285,
+        1.66,
+        2.53,
+        2.64,
+        1.295,
+        1.555,
+        1.3
+      ],
+      "writtenByMs": 105.245,
+      "previousActionMs": 3299.115,
+      "previousPictureMs": 1350.84,
+      "firstFollowingPictureMs": 1030.09,
+      "firstMatchingHomePictureMs": 1941.67,
+      "picturesUntilNextActionOrEnd": 20,
+      "windows": [
+        {
+          "durationMs": 1000,
+          "submitted": 0,
+          "home": {
+            "running": 963.746,
+            "ready": 15.864,
+            "sleep": 20.39,
+            "unknown": 0,
+            "retired": 143648961,
+            "completeScheduledMs": 960.251
+          },
+          "settings": {
+            "running": 145.465,
+            "ready": 3.625,
+            "sleep": 850.91,
+            "unknown": 0,
+            "retired": 20399664,
+            "completeScheduledMs": 145.465
+          },
+          "display": {
+            "running": 0.455,
+            "ready": 0.005,
+            "sleep": 999.54,
+            "unknown": 0,
+            "retired": 30289,
+            "completeScheduledMs": 0.455
+          }
+        },
+        {
+          "durationMs": 2000,
+          "submitted": 7,
+          "home": {
+            "running": 1899.247,
+            "ready": 24.514,
+            "sleep": 76.24,
+            "unknown": 0,
+            "retired": 281086397,
+            "completeScheduledMs": 1894.601
+          },
+          "settings": {
+            "running": 661.29,
+            "ready": 15.545,
+            "sleep": 1323.165,
+            "unknown": 0,
+            "retired": 71166773,
+            "completeScheduledMs": 536.885
+          },
+          "display": {
+            "running": 0.455,
+            "ready": 0.005,
+            "sleep": 1999.54,
+            "unknown": 0,
+            "retired": 30289,
+            "completeScheduledMs": 0.455
+          }
+        }
+      ]
+    },
+    {
+      "gesture": "clockHome1",
+      "verifiedHomeMs": 2585,
+      "stamped": 14,
+      "phases": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writeStartMs": [
+        64.95,
+        65.12,
+        65.16,
+        65.26,
+        65.3,
+        65.33,
+        65.36,
+        65.39,
+        65.415,
+        78.075,
+        81.53,
+        89.855,
+        98,
+        105.185
+      ],
+      "ageAtSendMs": [
+        65.135,
+        57.305,
+        49.345,
+        41.445,
+        33.485,
+        25.515,
+        17.545,
+        9.575,
+        1.6,
+        6.26,
+        1.715,
+        2.04,
+        2.185,
+        1.37
+      ],
+      "writtenByMs": 105.25,
+      "previousActionMs": 4519.105,
+      "previousPictureMs": 600.27,
+      "firstFollowingPictureMs": 184.785,
+      "firstMatchingHomePictureMs": 2385.465,
+      "picturesUntilNextActionOrEnd": 21,
+      "windows": [
+        {
+          "durationMs": 1000,
+          "submitted": 1,
+          "home": {
+            "running": 956.934,
+            "ready": 30.645,
+            "sleep": 12.42,
+            "unknown": 0,
+            "retired": 138783092,
+            "completeScheduledMs": 956.934
+          },
+          "settings": {
+            "running": 397.14,
+            "ready": 4.78,
+            "sleep": 598.08,
+            "unknown": 0,
+            "retired": 48592848,
+            "completeScheduledMs": 377.57
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 1000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        },
+        {
+          "durationMs": 2000,
+          "submitted": 2,
+          "home": {
+            "running": 1911.215,
+            "ready": 39.314,
+            "sleep": 49.471,
+            "unknown": 0,
+            "retired": 268411104,
+            "completeScheduledMs": 1906.56
+          },
+          "settings": {
+            "running": 397.755,
+            "ready": 4.79,
+            "sleep": 1597.455,
+            "unknown": 0,
+            "retired": 48625859,
+            "completeScheduledMs": 378.185
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 2000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        }
+      ]
+    },
+    {
+      "gesture": "backHome1",
+      "verifiedHomeMs": null,
+      "stamped": 14,
+      "phases": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writeStartMs": [
+        10.32,
+        10.405,
+        16.575,
+        31.17,
+        34.355,
+        40.845,
+        48.31,
+        56.61,
+        65.225,
+        74.25,
+        81.53,
+        89.535,
+        97.57,
+        104.08
+      ],
+      "ageAtSendMs": [
+        10.54,
+        2.625,
+        0.795,
+        7.39,
+        2.575,
+        1.065,
+        0.53,
+        0.83,
+        1.445,
+        2.47,
+        1.75,
+        1.755,
+        1.79,
+        0.3
+      ],
+      "writtenByMs": 104.155,
+      "previousActionMs": 5132.865,
+      "previousPictureMs": 691.265,
+      "firstFollowingPictureMs": 1559.525,
+      "firstMatchingHomePictureMs": null,
+      "picturesUntilNextActionOrEnd": 20,
+      "windows": [
+        {
+          "durationMs": 1000,
+          "submitted": 0,
+          "home": {
+            "running": 958.068,
+            "ready": 7.296,
+            "sleep": 34.635,
+            "unknown": 0,
+            "retired": 84269377,
+            "completeScheduledMs": 918.259
+          },
+          "settings": {
+            "running": 993.8,
+            "ready": 6.2,
+            "sleep": 0,
+            "unknown": 0,
+            "retired": 65366918,
+            "completeScheduledMs": 868.615
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 1000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        },
+        {
+          "durationMs": 2000,
+          "submitted": 3,
+          "home": {
+            "running": 1457.118,
+            "ready": 37.817,
+            "sleep": 505.066,
+            "unknown": 0,
+            "retired": 125331390,
+            "completeScheduledMs": 1430.413
+          },
+          "settings": {
+            "running": 1929.73,
+            "ready": 23.185,
+            "sleep": 47.085,
+            "unknown": 0,
+            "retired": 174231869,
+            "completeScheduledMs": 1906.8
+          },
+          "display": {
+            "running": 0,
+            "ready": 0,
+            "sleep": 2000,
+            "unknown": 0,
+            "retired": 0,
+            "completeScheduledMs": 0
+          }
+        },
+        {
+          "durationMs": 5000,
+          "submitted": 17,
+          "home": {
+            "running": 1600.939,
+            "ready": 44.416,
+            "sleep": 3354.645,
+            "unknown": 0,
+            "retired": 133596039,
+            "completeScheduledMs": 1574.234
+          },
+          "settings": {
+            "running": 2878.206,
+            "ready": 25.55,
+            "sleep": 2096.245,
+            "unknown": 0,
+            "retired": 255484848,
+            "completeScheduledMs": 2855.275
+          },
+          "display": {
+            "running": 0.53,
+            "ready": 0,
+            "sleep": 4999.47,
+            "unknown": 0,
+            "retired": 10937,
+            "completeScheduledMs": 0.53
+          }
+        },
+        {
+          "durationMs": 10000,
+          "submitted": 17,
+          "home": {
+            "running": 1761.888,
+            "ready": 45.032,
+            "sleep": 8193.08,
+            "unknown": 0,
+            "retired": 144248099,
+            "completeScheduledMs": 1735.183
+          },
+          "settings": {
+            "running": 2886.926,
+            "ready": 25.57,
+            "sleep": 7087.505,
+            "unknown": 0,
+            "retired": 255844172,
+            "completeScheduledMs": 2863.995
+          },
+          "display": {
+            "running": 0.97,
+            "ready": 0,
+            "sleep": 9999.03,
+            "unknown": 0,
+            "retired": 21874,
+            "completeScheduledMs": 0.97
+          }
+        }
+      ]
+    }
+  ]
+}

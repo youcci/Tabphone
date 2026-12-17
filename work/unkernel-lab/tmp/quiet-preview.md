@@ -1,0 +1,24 @@
+### Recognizing a stalled launch before the normal retry
+
+The existing local startup monitor allows one restart before the first panel connection. It usually reaches its decision at the third status update, about 47 seconds into a stalled launch. The optional `LAB_QUICK_RETRY=1` experiment also examines the two-second telemetry. It looks for six consecutive polls with no GPU clients, no queued work, no change in graphics messages or submissions, and minimal disk and compiler activity. The live monitor also checks the previous regular status, original Metal readback tests and launchd startup marker. It retains the original exclusions for user input, an active display, graphics errors, cancellation and repeated starts.
+
+I used 125 earlier trial directories, excluding 19 with missing, short or discontinuous telemetry. In the [retrospective replay](Tabphone-early-observations.json), the worker signaled a quiet interval about 28 seconds into all seven confirmed display timeouts and four other runs with no recorded frame. It did so in zero of the 95 sessions that eventually showed a picture. The latest first positive frame poll came after 48.05 s. The traces were used to design the check, and the historical data cannot reproduce every live safeguard. These counts are descriptive and do not establish an error rate on new boots.
+
+#### Live recovery tests
+
+In the first full test the guest connected slowly and the monitor left it running. In the second the graphics message count stopped at 502 with no display. The monitor allowed a single retry. The two worker boot markers were 27.87 seconds apart, including teardown and preparation. The earlier failed test using the regular monitor had a gap of 46.97 seconds. This is a difference of 19.10 seconds before the second launch across two separate sessions. A retry costs time and cannot guarantee a successful boot.
+
+Both full tests used two-plane support and the ordinary guest clock. Times to Home include the failed start when applicable. Reopen is the median of four Clock reopens. Swipe is the median of all seven verified Home returns. The graphics counts measure visible differences in the app grid over eight seconds.
+
+| CPU | Starts | Home with wallpaper | First Clock | First Settings | Reopen | Swipe | Changes | Longest pause |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Additional ARM64 blocks](Tabphone-near-420-quick.json) | 1 | 137.06 s | 7.07 s | 8.69 s | 1.64 s | 1.51 s | [31](Tabphone-near-420-quick-motion.json) | 1.82 s |
+| [Control](Tabphone-near-420-quick-control.json) | 2 | 150.46 s | 6.21 s | 8.74 s | 1.60 s | 1.56 s | [29](Tabphone-near-420-quick-control-motion.json) | 1.82 s |
+
+The browser verified a live QuartzCore glass draw and returned to Home after dragging on both the [experimental CPU](Tabphone-near-420-quick-return.png) and the [control](Tabphone-near-420-quick-control-return.png). During the separate widget exercise, the [first run](Tabphone-near-420-quick-widgets.png) logged three 750 × 500 420f descriptors and three validated submissions with conversion. The [recovered run](Tabphone-near-420-quick-control-widgets.png) logged two descriptors and two validated submissions. Both displayed thumbnails. Weather remained unavailable. Both sessions lost a CollectionsPoster process during startup, then Settings and SetStoreUpdateService during the widget test, all to signal 9. Neither reported a Metal rejection. The input file sizes and modification times were unchanged.
+
+I also ran four [first-picture checks](Tabphone-near-launches.json) in order, stopping immediately after the browser displayed a frame or reported failure. The experimental CPU connected on its first attempt in 15.39 s, the control failed twice in one session, then the control and experimental CPU connected on their first attempts in 17.24 s and 17.21 s. In the failed session, the two launch markers were 27.91 seconds apart. The second launch still had 502 graphics messages and zero presentations after 47 seconds. These four tests supply no Home or interaction timings.
+
+The earlier retry remains optional. To try it from the prepared output folder, run `LAB_QUICK_RETRY=1 bash "Open Tabphone WebGPU Lab.command"`. The two live restarts show that we can shorten the wait before a retry. The underlying startup failure remains unresolved. The CPU comparisons varied too much to establish a consistent overall improvement. The tested guest still takes several seconds to open a new app and more than a second to return Home.
+
+I rebuilt the test sites from a fresh extraction of the [lab source](Tabphone-lab-source.zip) with the prepared binaries. The WebGPU image test, 82 RenderBox cases, early startup replay and visitor files matched. The archive has 1,012 entries and SHA-256 `13f659c1d2de2ac7e76e1a6bb17b8f7c92546f0ece3521b4eaffd4a5f7758181`. It excludes the guest disks, translated shader libraries and private session captures.

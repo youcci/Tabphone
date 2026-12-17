@@ -1,0 +1,112 @@
+{
+  "engine": "reasons",
+  "kernel": "387043f0e7bdf500fbcef52ed198257a1e14b37b754aedea3bde1ce1fafe4ac1",
+  "browser": "160.0.8195.19",
+  "systemCPUs": 16,
+  "jitBudget": 262144,
+  "quality": {
+    "records": 92077,
+    "participants": 5,
+    "invalidIntervals": 0,
+    "reversedTimestamps": 772,
+    "largestCorrectionMs": 0.01,
+    "totalCorrectionMs": 2.259
+  },
+  "notes": [
+    "The process leader is SpringBoard. Scheduled time can include host stalls and guest kernel work.",
+    "Instructions and MIPS use only complete scheduler slices on a single virtual CPU. User samples count complete bins inside the same windows. Other includes tiers outside decoded or compiled.",
+    "Global JIT counters include all workers. The differences exclude gaps between reported bins. Compile time across concurrent workers can exceed elapsed time. Cache lookups can reuse previously compiled browser modules."
+  ],
+  "coldClock": {
+    "windows": 1,
+    "durationMs": 8723.345,
+    "scheduledMs": 3764.84,
+    "completeMs": 3762.605,
+    "retired": 582813125,
+    "edgeInstructions": 254898,
+    "scheduledMips": 154.896,
+    "sampledMs": 8645,
+    "user": 351,
+    "compiled": 77,
+    "decoded": 270,
+    "decodedPercent": 76.92,
+    "other": 4,
+    "globalJit": {
+      "coveredMs": 8595.41,
+      "compiled": 723,
+      "freed": 761,
+      "failed": 0,
+      "compileMs": 238,
+      "modulesPerSecond": 84.11
+    }
+  },
+  "reopen": {
+    "windows": 4,
+    "durationMs": 7188.06,
+    "scheduledMs": 6469.917,
+    "completeMs": 6394.737,
+    "retired": 1148920907,
+    "edgeInstructions": 11406490,
+    "scheduledMips": 179.667,
+    "sampledMs": 7013,
+    "user": 628,
+    "compiled": 151,
+    "decoded": 475,
+    "decodedPercent": 75.64,
+    "other": 2,
+    "globalJit": {
+      "coveredMs": 6972.12,
+      "compiled": 483,
+      "freed": 477,
+      "failed": 0,
+      "compileMs": 128,
+      "modulesPerSecond": 69.28
+    }
+  },
+  "returnHome": {
+    "windows": 5,
+    "durationMs": 7563.585,
+    "scheduledMs": 7319.831,
+    "completeMs": 7219.457,
+    "retired": 1263157469,
+    "edgeInstructions": 49145113,
+    "scheduledMips": 174.966,
+    "sampledMs": 7276,
+    "user": 699,
+    "compiled": 171,
+    "decoded": 521,
+    "decodedPercent": 74.54,
+    "other": 7,
+    "globalJit": {
+      "coveredMs": 7276.06,
+      "compiled": 295,
+      "freed": 403,
+      "failed": 0,
+      "compileMs": 106,
+      "modulesPerSecond": 40.54
+    }
+  },
+  "drag": {
+    "windows": 1,
+    "durationMs": 8000,
+    "scheduledMs": 7890.222,
+    "completeMs": 7886.167,
+    "retired": 1107445246,
+    "edgeInstructions": 3779531,
+    "scheduledMips": 140.429,
+    "sampledMs": 7949,
+    "user": 774,
+    "compiled": 225,
+    "decoded": 546,
+    "decodedPercent": 70.54,
+    "other": 3,
+    "globalJit": {
+      "coveredMs": 7949.14,
+      "compiled": 648,
+      "freed": 612,
+      "failed": 0,
+      "compileMs": 234,
+      "modulesPerSecond": 81.52
+    }
+  }
+}

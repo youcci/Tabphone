@@ -1,0 +1,522 @@
+import {xrLayout} from './metal-xr.mjs';
+import {addressFlags,fragmentSampling} from './metal-sampling.mjs';
+import {materialProfile,materialPrelude} from './metal-material.mjs';
+import {brimProfile,brimPrelude} from './metal-brim.mjs';
+import {blurProfile,blurPrelude} from './metal-blur.mjs';
+import {mapProfile,mapPrelude} from './metal-maps.mjs';
+import {compatibleViews,newTextureView} from './metal-view.mjs';
+import {siriProfile,siriPrelude} from './metal-siri.mjs';
+// The virtual device binds the application's own resources. It has no
+// dependency on the display or the software renderer's shape scanner.
+import {view,u32,u64,check} from './metal-wire.mjs';
+
+// Keep the fragment order in sync with metal-bridge/src/lib.rs.
+// The half-precision programs read a different uniform layout.
+const glassModes=['r','minimal','cr','c','e','re','ce','all'];
+function glassStages(vs,fs){
+  if(vs==='sdf_filter_vert_lph'||vs==='sdf_filter_vert_lpf'){
+    const half=vs.endsWith('_lph'),suffix=half?'_lph':'_lpf',vertex=half?118:128;
+    const foreground=fs==='glass_foreground_sdf'+suffix;
+    const mode=foreground?8:glassModes.findIndex(m=>fs==='glass_background_sdf_'+m+suffix);
+    if(mode>=0)return {vertex,fragment:vertex+1+mode,half,foreground,analytic:true};
+    return;
+  }
+  const half=vs==='variable_blur_vert_lph';
+  if(!half&&vs!=='variable_blur_vert_lpf')return;
+  if(fs===(half?'glass_foreground_lph':'glass_foreground_lpf'))
+    return {vertex:half?96:4,fragment:half?110:109,half,foreground:true};
+  const mode=glassModes.findIndex(m=>fs==='glass_background_'+m+(half?'_lph':'_lpf'));
+  if(mode<0)return;
+  return {vertex:half?96:4,fragment:half?97+mode:mode<4?5+mode:101+mode,half};
+}
+export function glassPrelude(analytic){return `
+struct AirVertex {
+  @builtin(position) position:vec4f,
+  @location(0) uv:vec2f,
+  @location(1) sdf:vec2f
+}
+@group(0) @binding(0) var<uniform> metalData:array<vec4u,${analytic?32:29}>;
+@group(0) @binding(1) var sourceTexture:texture_2d<f32>;
+@group(0) @binding(2) var sdfTexture:texture_2d<f32>;
+@group(0) @binding(3) var linearFilter:sampler;
+fn airSource(uv:vec2f,lod:f32)->vec4f {
+  return textureSampleLevel(sourceTexture,linearFilter,uv,lod);
+}
+fn airSdf(uv:vec2f,unused:u32)->vec4f {
+  return textureSampleLevel(sdfTexture,linearFilter,uv,0.0);
+}
+@vertex fn vs(@location(0) position:vec4f,@location(1) uv:vec2f,@location(2) sdf:vec2f)->AirVertex {
+  return airVertex(position,uv,sdf);
+}
+@fragment fn fs(v:AirVertex)->@location(0) vec4f {
+  let footprint=${analytic?'0.0':'fwidth(airSdf(v.sdf,0u).x)'};
+  return airGlass(v.position,v.uv,v.sdf,0u,footprint);
+}
+`;}
+// Metal's [[color(0)]] input must observe earlier fragments in this
+// attachment. A pass split in Render.end supplies its read-only view.
+const lumaPrelude=`
+struct AirVertex {
+  @builtin(position) position:vec4f,
+  @location(0) color:vec4f,
+  @location(1) uv:vec2f
+}
+@group(0) @binding(0) var<uniform> metalData:array<vec4u,29>;
+@group(0) @binding(1) var lumaTable:texture_2d<f32>;
+@group(0) @binding(2) var linearFilter:sampler;
+@group(0) @binding(3) var prior:texture_2d<f32>;
+@vertex fn vs(@location(0) p:vec4f,@location(1) uv:vec2f,@location(3) c:vec4f)->AirVertex {
+  return airVertex(p,uv,quantizeToF16(c));
+}
+@fragment fn fs(v:AirVertex)->@location(0) vec4f {
+  let background=textureLoad(prior,vec2i(v.position.xy),0);
+  return airLuma(v.position,v.color,v.uv,quantizeToF16(background));
+}
+`;
+const colorPrelude=(textured,fetchColor,readMask,compact,colorBytes,interpolation)=>`
+struct AirVertex {
+  @builtin(position) position:vec4f,
+  @location(0) @interpolate(${interpolation}, center) color:vec4f,
+  @location(1) @interpolate(${interpolation}, center) uv:vec2f,
+  @location(2) @interpolate(${interpolation}, center) uv1:vec2f
+}
+@group(0) @binding(0) var<uniform> metalData:array<vec4u,${colorBytes?37:29}>;
+@group(0) @binding(9) var<storage,read> gammaTables:array<u32,32768>;
+@group(0) @binding(1) var sourceTexture:texture_2d<f32>;
+@group(0) @binding(2) var imageSampler:sampler;
+@group(0) @binding(3) var prior:texture_2d<f32>;
+@group(0) @binding(4) var noiseTexture:texture_2d<f32>;
+@group(0) @binding(5) var noiseSampler:sampler;
+@group(0) @binding(6) var auxTexture:texture_2d<f32>;
+@group(0) @binding(7) var auxSampler:sampler;
+@group(0) @binding(8) var maskTexture:texture_2d<f32>;
+@vertex fn vs(@location(0) p:vec4f,${compact?'':'@location(1) uv:vec2f,@location(2) st:vec2f,'}@location(3) c:vec4f)->AirVertex {
+  return airVertex(p,${compact?'vec2f(0),vec2f(0)':'uv,st'},quantizeToF16(c));
+}
+@fragment fn fs(v:AirVertex)->@location(0) vec4f {
+  let background=${fetchColor?'quantizeToF16(textureLoad(prior,vec2i(v.position.xy),0))':'vec4f(0)'};
+  let mask=${readMask?'quantizeToF16(textureLoad(maskTexture,vec2i(v.position.xy),0))':'vec4f(0)'};
+  return ${textured?'airTextured(quantizeToF16(v.color),v.uv,v.uv1,v.position,background,mask)':'airColor(quantizeToF16(v.color),v.position,background,mask)'};
+}
+`;
+// MTLPixelFormat raw values and byte widths. Only the four-channel
+// normalized / float targets below are supported by the glass shader ABI.
+const formats=new Map([
+  [1,['r8unorm',1]],[10,['r8unorm',1]],[13,['r8uint',1]],[14,['r8sint',1]],
+  [23,['r16uint',2]],[24,['r16sint',2]],[25,['r16float',2]],
+  [30,['rg8unorm',2]],[33,['rg8uint',2]],[34,['rg8sint',2]],
+  // BGR5A1 has no WebGPU equivalent. Preserve the packed bits for
+  // transfers only. Reject binding as a sampled or renderable texture.
+  [43,['r16uint',2]],
+  [53,['r32uint',4]],[54,['r32sint',4]],[55,['r32float',4]],
+  [63,['rg16uint',4]],[64,['rg16sint',4]],[65,['rg16float',4]],
+  [70,['rgba8unorm',4]],[71,['rgba8unorm-srgb',4]],[80,['bgra8unorm',4]],
+  [81,['bgra8unorm-srgb',4]],[90,['rgb10a2unorm',4]],[103,['rg32uint',8]],[105,['rg32float',8]],
+  // ASTC uses 16 bytes per 4 x 4 block, including partial edge blocks.
+  [186,['astc-4x4-unorm-srgb',16]],[204,['astc-4x4-unorm',16]],
+  [550,['rgba16float',8]],[554,['rgba16float',8]],[115,['rgba16float',8]],[125,['rgba32float',16]],
+  [250,['depth16unorm',2]],[252,['depth32float',4]],[253,['stencil8',1]],
+  [255,['depth24plus-stencil8',4]],[260,['depth32float-stencil8',8]]
+]);
+export const storageFormats=new Set(['rgba8unorm','rgba16float','rgba32float','r32float','rg32float']);
+const glassFormats=new Set([70,71,80,81,90,115,550,554]);
+const vertexFormats=new Map([[9,'unorm8x4'],[25,'float16x2'],[27,'float16x4'],[29,'float32x2'],[30,'float32x3'],[31,'float32x4']]);
+const set=(v,p,x)=>v.setUint32(p,x,true);
+function event(type,seq,n){
+  const bytes=new Uint8Array(n),v=view(bytes);
+  set(v,0,type);set(v,4,n);v.setBigUint64(8,BigInt(seq),true);
+  return bytes;
+}
+export function completion(seq,status){
+  const bytes=event(256,seq,24);set(view(bytes),16,status);return bytes;
+}
+
+export async function uploadLibrary(cmd,op,id,bytes,seq){
+  const v=view(bytes);
+  if(op===531)return completion(seq,4); // no persistent shader cache
+  const stream=op===530;
+  const n=u64(v,stream?32:24),total=stream?u64(v,40):n,start=stream?u64(v,48):0;
+  check(total>0&&total<=32<<20&&n>0&&start+n<=total,'library span '+start+'+'+n+'/'+total);
+  let lib=cmd.objects.get(id);
+  if(!start){
+    check(!lib&&cmd.allocated+total<=cmd.capacity,'library allocation');
+    lib={kind:'library',size:total,bytes:new Uint8Array(total),next:0};
+    cmd.allocated+=total;cmd.objects.set(id,lib);
+  }
+  check(lib?.kind==='library'&&lib.next===start&&lib.size===total,'library sequence');
+  if(stream){
+    lib.bytes.set(await cmd.memory.read(u64(v,24),n),start);
+    await cmd.memory.write(u64(v,56),bytes.subarray(64,72));
+  }else{
+    check(bytes.length>=72+n,'inline library');lib.bytes.set(bytes.subarray(72,72+n));
+  }
+  lib.next+=n;
+  if(lib.next===total){
+    cmd.log('Guest library received ('+total+' bytes)');
+    return completion(seq,0);
+  }
+}
+// Keep successful immutable translations local to this compiler/device.
+// Limit both the number of GPU objects and the size of retained strings.
+class Recent {
+  entries=new Map();
+  units=0;
+  hits=0;
+  requests=0;
+  get(key){
+    this.requests++;
+    const value=this.entries.get(key);
+    if(value){
+      this.hits++;
+      this.entries.delete(key);
+      this.entries.set(key,value);
+      return value.result;
+    }
+  }
+  put(key,result,units=key.length){
+    if(units>524288||this.entries.has(key))return;
+    this.entries.set(key,{result,units});
+    this.units+=units;
+    while(this.entries.size>192||this.units>4*1024*1024){
+      const oldest=this.entries.keys().next().value;
+      this.units-=this.entries.get(oldest).units;
+      this.entries.delete(oldest);
+    }
+  }
+}
+const stages=new WeakMap(),libraries=new WeakMap(),pipelines=new WeakMap();
+export function translationStats(device){
+  const counts=cache=>(cache?.hits??0)+'/'+(cache?.requests??0);
+  return 'reused stages '+counts(stages.get(device.compiler))+
+    ', render pipelines '+counts(pipelines.get(device.gpu));
+}
+let nextLibrary=0;
+function recent(table,owner){
+  let cache=table.get(owner);
+  if(!cache)table.set(owner,cache=new Recent());
+  return cache;
+}
+export function compile(api,lib,profile,constants=new Uint8Array()){
+  const specialized=constants.length>0;
+  check(lib?.kind==='library'&&lib.next===lib.size,'incomplete library');
+  // A library is immutable after its final upload. An ID can be reused
+  // by a different client or a later library, so key by object identity.
+  if(!libraries.has(lib))libraries.set(lib,++nextLibrary);
+  const cache=recent(stages,api);
+  const key=constants.length<=8192?
+    libraries.get(lib)+'/'+profile+'/'+String.fromCharCode(...constants):null;
+  const hit=key&&cache.get(key);
+  if(hit)return hit;
+  const ptr=api.reserve(lib.size+constants.length);
+  check(ptr,'library memory');
+  new Uint8Array(api.memory.buffer,ptr,lib.size).set(lib.bytes);
+  if(specialized)new Uint8Array(api.memory.buffer,ptr+lib.size,constants.length).set(constants);
+  const n=api.compile_with_constants(profile,constants.length);
+  if(n<0&&n>=-80)throw Error('AIR '+profile+' '+new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result(),-n)));
+  check(n>0&&n<=262144,'unsupported AIR program '+profile);
+  const code=new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result(),n));
+  const stage={code,textured:!!api.textured_stage(),resources:(profile===9||profile===10)?api.fixed_bindings():0};
+  if(key)cache.put(key,stage,key.length+code.length);
+  return stage;
+}
+
+// RGFX preserves Metal's enum values. Color and alpha equations are
+// independent, and the Metal write-mask bits run in the opposite order.
+export function colorTarget(v,format){
+  const mask=u32(v,160);
+  check(mask<=15,'color mask');
+  const writeMask=(mask&1)*8+(mask&2)*2+(mask&4)/2+(mask&8)/8;
+  if(!u32(v,132))return {format,writeMask};
+  const factors=['zero','one','src','one-minus-src','src-alpha','one-minus-src-alpha',
+    'dst','one-minus-dst','dst-alpha','one-minus-dst-alpha','src-alpha-saturated',
+    'constant','one-minus-constant','constant','one-minus-constant'];
+  const component=at=>{
+    const operation=['add','subtract','reverse-subtract','min','max'][u32(v,at+8)];
+    check(operation,'blend operation');
+    if(operation==='min'||operation==='max')return {operation,srcFactor:'one',dstFactor:'one'};
+    if(at===136)check(u32(v,at)<13&&u32(v,at+4)<13,'unsupported blend factors for RGB');
+    const srcFactor=factors[u32(v,at)],dstFactor=factors[u32(v,at+4)];
+    check(srcFactor&&dstFactor,'blend factors');
+    return {operation,srcFactor,dstFactor};
+  };
+  return {format,writeMask,blend:{color:component(136),alpha:component(148)}};
+}
+
+export async function pipeline(cmd,id,bytes,seq){
+  const reply=event(1026,seq,80),result=view(reply),v=view(bytes);
+  result.setBigUint64(16,BigInt(id),true);
+  const str=p=>{
+    const a=u32(v,p),n=u32(v,p+4);
+    check(a>=496&&n>0&&n<256&&a+n<=bytes.length,'function range');
+    return new TextDecoder().decode(bytes.subarray(a,a+n)).replace(/\0$/,'');
+  };
+  let label="descriptor";
+  try{
+    const vs=str(40),fs=str(48),glass=glassStages(vs,fs);
+    label=(vs+' + '+fs).replace(/[^a-zA-Z0-9.:_ +]/g,'?').slice(0,84);
+    const path=vs==='path_blit_vert_lph'&&fs==='attachment_clear_frag_lph';
+    const material=materialProfile(vs,fs);
+    const brim=brimProfile(vs,fs),blur=blurProfile(vs,fs),standard=vs==='std_vert1_lph';
+    const maps=mapProfile(vs,fs);
+    const siri=siriProfile(vs,fs);
+    const fixed=vs==='fixed_vert_lph_spc'&&fs==='fixed_frag_lph_cph';
+    const luma=vs==='std_vert1_lph'&&fs==='luma_boost_lph';
+    if(!path&&!material&&!brim&&!blur&&!maps&&!siri&&!luma&&!fixed&&!glass){
+      cmd.log('Requested '+u32(v,68)+' vertex constants, '+u32(v,76)+' fragment constants, '+
+        u32(v,92)+' attributes, '+u32(v,100)+' color slots');
+      throw Error('unsupported function');
+    }
+    const slot=(path||fixed)&&u32(v,100)>1&&u32(v,200)?1:0;
+    const target=u32(v,128+slot*40);
+    const integer=brim===111||brim===112;
+    const valid=integer?(target===63||target===103)&&!u32(v,132):glassFormats.has(target)||siri===68&&target===10;
+    const format=valid&&formats.get(target)[0];
+    const slots=u32(v,100);
+    const samples=u32(v,96),depth=u32(v,104),stencil=u32(v,108),flags=u32(v,112);
+    const depthFormat=depth||stencil?formats.get(depth||stencil)?.[0]:null;
+    check((!depth||depthFormat?.startsWith('depth'))&&(!stencil||depthFormat?.endsWith('stencil8'))&&
+      (!depth||!stencil||depth===stencil),'pipeline depth-stencil format');
+    check((siri!==70||samples===4)&&format&&(samples===1||samples===4)&&(!(luma||brim)||samples===1)&&slots>=1&&slots<=8
+      &&(flags===4||flags===5&&samples===4),'pipeline state '+[96,100,104,108,112,128].map(p=>u32(v,p)).join('/'));
+    // Unused descriptors can carry the other two framebuffer formats.
+    // The specialized program must only export the selected attachment.
+    for(let i=0;i<slots;i++)check(i===slot||!u32(v,160+40*i),'multiple color writes');
+    const params=p=>{
+      const at=u32(v,p),n=u32(v,p+4);
+      if(!n)return new Uint8Array();
+      check((fixed||siri===72||maps===76&&p===64)&&n<=128&&at>=496&&at+40*n<=bytes.length,'function constants');
+      return bytes.subarray(at,at+40*n);
+    };
+    const bindings=[],buffers=[];
+    const layoutOffset=u32(v,80),attributeOffset=u32(v,88);
+    // QuartzCore shares a four-attribute interleaved layout with the
+    // fixed shaders. A three-input stage ignores the trailing color.
+    const extraColor=path||vs.startsWith('variable_blur_vert_')||vs.startsWith('sdf_filter_vert_');
+    const compact=fixed&&u32(v,92)===2;
+    const count=compact?2:extraColor&&u32(v,92)===4?4:siri?0:maps?(maps===78?2:1):fixed||standard||blur||material===115||material===116?4:3;
+    check((siri||u32(v,84)>0)&&u32(v,84)<=count&&u32(v,92)===count,'vertex layout');
+    for(let i=0;i<u32(v,84);i++){
+      const p=layoutOffset+i*16,slot=u32(v,p),arrayStride=u32(v,p+4);
+      check(slot<31&&arrayStride>0&&arrayStride<=2048&&u32(v,p+8)===1&&u32(v,p+12)===1,'vertex stride');
+      bindings.push(slot);buffers.push({arrayStride,attributes:[]});
+    }
+    for(let i=0;i<count;i++){
+      const p=attributeOffset+i*16,shaderLocation=u32(v,p),format=vertexFormats.get(u32(v,p+4));
+      const b=buffers[bindings.indexOf(u32(v,p+12))];
+      check(b&&(compact?shaderLocation===0||shaderLocation===3:shaderLocation<count)&&format,'vertex format '+u32(v,p+4));
+      b.attributes.push({shaderLocation,format,offset:u32(v,p+8)});
+    }
+    if(path){
+      bindings.splice(0,bindings.length,1);
+      buffers.splice(0,buffers.length,{arrayStride:24,stepMode:'instance',attributes:[
+        {shaderLocation:0,format:'float32x4',offset:0},{shaderLocation:1,format:'float16x4',offset:16}]});
+    }
+    const color=colorTarget(new DataView(v.buffer,v.byteOffset+40*slot,v.byteLength-40*slot),format);
+    const api=cmd.compiler;
+    const vertexParams=params(64);
+    // Grid's function constant 1 enables the additional tile buffer.
+    if(maps===76)check(vertexParams.length===40&&u32(view(vertexParams),0)===1&&
+      u32(view(vertexParams),4)===53&&vertexParams[8]<=1,'grid specialization');
+    const spline=maps===76&&!!vertexParams[8];
+    let vertexProfile=glass?.vertex,fragmentProfile=glass?.fragment;
+    if(path){vertexProfile=141;fragmentProfile=142;}else if(maps||siri){
+      vertexProfile=maps||siri;
+      fragmentProfile=vertexProfile+1;
+    }else if(material){
+      vertexProfile=standard?11:material===117||material===148?96:80;
+      fragmentProfile=material;
+    }else if(brim){
+      vertexProfile=brim===111?11:96;
+      fragmentProfile=brim;
+    }else if(blur){
+      vertexProfile=standard?11:blur===93?92:80;
+      fragmentProfile=blur;
+    }else if(fixed||luma){
+      vertexProfile=fixed?9:11;
+      fragmentProfile=vertexProfile+1;
+    }
+    const vert=compile(api,cmd.objects.get(u64(v,24)),vertexProfile,vertexParams);
+    const frag=compile(api,cmd.objects.get(u64(v,32)),fragmentProfile,params(72));
+    if(fixed)check(compact===!!(vert.resources&0x10000000),'fixed vertex layout');
+    if(fixed)check((frag.resources>>7&1)===slot,'fixed attachment');
+    const perspective=!!(frag.resources&0x40000000);
+    if(fixed)check(perspective===!!(vert.resources&0x40000000),'mixed interpolation');
+    const textured=frag.textured;
+    check(!textured||vert.textured,'mismatched stage varyings');
+    // fixed_bindings encodes buffer 1 in bytes (bits 8..16) and buffer
+    // 4 in half4 vectors (bits 17..23). Only snapshot live AIR loads.
+    const fixedBytes=(frag.resources>>>8)&511,colorBytes=((frag.resources>>>17)&127)*8;
+    const gamma=!!(frag.resources&0x20000000);
+    const readMask=!!(frag.resources&0x1000000),uvMatrix=vert.textured,sampled=!!(frag.resources&2),lodBias=!!(frag.resources&4);
+    const fetchColor=luma||!!(frag.resources&8),noiseScale=!!(frag.resources&16),noise=!!(frag.resources&32);
+    check(!fetchColor||samples===1,'multisample framebuffer input');
+    const gpu=cmd.gpu;
+    const prelude=path?'':material?materialPrelude(standard,material):
+      brim?brimPrelude(brim):blur?blurPrelude(standard,blur):
+      maps?mapPrelude(maps):siri?siriPrelude(siri):luma?lumaPrelude:
+      fixed?colorPrelude(textured,fetchColor,readMask,compact,colorBytes,perspective?'perspective':'linear'):
+      glassPrelude(glass.analytic);
+    const code=((fixed||blur||maps===78)?fragmentSampling:'')+prelude+vert.code+frag.code;
+    const cache=recent(pipelines,gpu);
+    // Include all dynamic descriptor fields, even when shader text is
+    // identical. Bind groups, resources and dynamic raster state stay local.
+    const key=JSON.stringify([buffers,color,samples,flags,depthFormat])+code;
+    let baked=cache.get(key);
+    if(!baked){
+      gpu.pushErrorScope('validation');
+      let ready,error,descriptor;
+      try{
+        const module=gpu.createShaderModule({
+          label:maps?'Guest VectorKit':siri?'Guest SiriUICore':'Guest QuartzCore',code});
+        descriptor={layout:'auto',vertex:{module,entryPoint:'vs',buffers},
+          fragment:{module,entryPoint:'fs',targets:[color]},primitive:{frontFace:'cw'},
+          multisample:{count:samples,alphaToCoverageEnabled:!!(flags&1)}};
+        if(depthFormat)descriptor.depthStencil={format:depthFormat,depthWriteEnabled:false,depthCompare:'always'};
+        ready=gpu.createRenderPipelineAsync(descriptor);
+      }finally{error=gpu.popErrorScope();}
+      const [handle,failure]=await Promise.all([ready,error]).catch(async cause=>{
+        const info=await descriptor.vertex.module.getCompilationInfo();
+        const first=info.messages.find(m=>m.type==='error');
+        if(first)throw Error('WGSL '+first.lineNum+' '+first.message);
+        throw cause;
+      });
+      check(!failure,'pipeline validation');
+      baked={handle,descriptor};
+      cache.put(key,baked);
+    }
+    const {handle,descriptor}=baked;
+    cmd.objects.set(id,{kind:'pipeline',size:0,pipeline:handle,bindings,buffers,format,path,slot,
+      glassProgram:glass?fs:null,analytic:glass?.analytic,halfGlass:glass?.half,foreground:glass?.foreground,
+      fixed,fixedBytes,colorBytes,gamma,readMask,uvMatrix,dualUV:!!(vert.resources&0x2000000),
+      sampled,lodBias,fetchColor,noiseScale,noise,aux:!!(frag.resources&64),
+      secondSampler:!!(frag.resources&0x4000000),secondBias:!!(frag.resources&0x8000000),
+      luma,siri,maps,spline,blur,brim,material,descriptor,depthFormat,samples,variants:new Map()});
+    cmd.log('Translated guest vertex and fragment pair '+vs+' + '+fs+(sampled?' (textured)':''));
+  }catch(e){set(result,68,1);cmd.log('Pipeline rejected: '+label+' ('+e.message.slice(0,110)+')');}
+  return reply;
+}
+
+function textureLayout(cmd,v,base,op){
+  check(v.byteLength>=base+48,'short texture descriptor');
+  const fmt=u32(v,base),[format,bpp]=formats.get(fmt)??[],width=u32(v,base+8),height=u32(v,base+12);
+  check(format&&width&&height&&width<=4096&&height<=4096,'texture size or format '+fmt);
+  const type=u32(v,base+4),depth=u32(v,base+16),mips=u32(v,base+20);
+  const layers=u32(v,base+24),samples=u32(v,base+28);
+  const volume=type===7,multi=type===4,aspect=fmt>=250&&fmt<=260;
+  const xr=fmt===550||fmt===554,astc=fmt===186||fmt===204;
+  if(astc){
+    check(op===519&&type===2&&samples===1&&layers===1,'ASTC texture type');
+    check(cmd.gpu.features.has('texture-compression-astc'),'ASTC unavailable');
+    check(!(width%4||height%4)||cmd.gpu.features.has('texture-compression-unaligned'),'unaligned ASTC unavailable');
+  }
+  if(xr)check((op===521||op===519)&&type===2&&layers===1&&mips===1&&samples===1,'XR10 texture type');
+  const dimension=volume?'3d':'2d';
+  const cube=type===5||type===6,array=type===3||type===6;
+  const slices=cube?layers*6:layers;
+  check((!cube||width===height)&&layers>0&&(array||layers===1)&&
+    (slices===1||op===519&&!aspect&&slices<=cmd.gpu.limits.maxTextureArrayLayers),'texture slices');
+  const limit=volume?cmd.gpu.limits.maxTextureDimension3D:4096;
+  check((type===2||type===0&&height===1&&mips===1||volume||multi||cube||array)&&
+    samples===(multi?4:1)&&depth>0&&(volume||depth===1)&&Math.max(width,height,depth)<=limit&&
+    mips>0&&mips<=1+Math.floor(Math.log2(Math.max(width,height,depth)))&&
+    (!multi||mips===1)&&(!(multi||volume||aspect)||op===519)&&!(volume&&aspect),
+    'texture type '+type+' depth '+depth+' mips '+mips+' layers '+layers+' samples '+samples);
+  check(fmt!==260||cmd.gpu.features.has('depth32float-stencil8'),'depth-stencil format');
+  check(!multi||glassFormats.has(fmt)||aspect||[10,25,30,65].includes(fmt),'multisampled format '+fmt);
+  let size=0;
+  const extent=n=>astc?Math.ceil(Math.max(1,n)/4):Math.max(1,n);
+  for(let mip=0;mip<mips;mip++)size+=extent(width>>mip)*extent(height>>mip)*
+    Math.max(1,depth>>mip)*bpp*samples*slices;
+  return {fmt,format,bpp,width,height,type,depth,mips,samples,volume,multi,aspect,dimension,size,slices,xr,astc};
+}
+
+// Device-local texture placements are logical ranges. The guest allocator
+// and texture creation must agree on every mip, depth slice and sample.
+export function heapTextureSize(cmd,v,seq){
+  check(v.byteLength===72,'heap query length');
+  const {size}=textureLayout(cmd,v,24,519);
+  const bytes=event(1027,seq,40),out=view(bytes);
+  const align=256;
+  out.setBigUint64(24,BigInt(Math.ceil(size/align)*align),true);
+  out.setBigUint64(32,BigInt(align),true);
+  return bytes;
+}
+
+export function texture(cmd,id,v,op){
+  if(op===535)return newTextureView(cmd,id,v,formats);
+  const base=op===521||op===539?64:56;
+  const {fmt,format,bpp,width,height,type,depth,mips,samples,volume,multi,aspect,dimension,size,slices,xr,astc}=textureLayout(cmd,v,base,op);
+  check(cmd.allocated+size<=cmd.capacity,'texture memory limit');
+  let linear,placement;
+  if(op===519){
+    const heap=u64(v,40);
+    if(heap&&(u32(v,base+36)&240)!==48){
+      const owner=cmd.objects.get(heap);
+      check(owner?.kind==='heap'&&!owner.shared,'private texture heap');
+      // Automatic heaps may reuse offsets once makeAliasable is called,
+      // before outstanding command buffers release the old texture ID.
+      // Keep each generation alive on WebGPU until the guest destroys it.
+      // Placement heaps still require explicit non-overlapping ranges.
+      const offset=u64(v,48);
+      if(owner.type===0)check(offset+size<=owner.length,'automatic heap range');
+      else placement=cmd.place(heap,offset,size);
+    }
+  }else{
+    const buffer=u64(v,32),offset=u64(v,40),pitch=u64(v,48),b=cmd.objects.get(buffer);
+    const rowBytes=xr?4:bpp;
+    check(mips===1&&b?.kind==='buffer'&&offset%Math.max(4,rowBytes)===0&&pitch%rowBytes===0&&pitch>=width*rowBytes&&
+      offset+(height-1)*pitch+width*rowBytes<=b.size,'linear texture extent');
+    linear={id:buffer,offset,pitch};
+    if(xr)Object.assign(linear,xrLayout(v,fmt,width,height,offset,pitch,b.size));
+    // The final row may end at its last texel without trailing padding.
+    if(op===539)check(!u64(v,56)||u64(v,56)>=(height-1)*pitch+width*bpp,'linear texture pitch');
+    if(op===521){
+      const surface=u32(v,56),plane=u32(v,60);
+      cmd.log('IOSurface '+surface+' plane '+plane+' '+width+'x'+height+' format '+fmt);
+      if(!plane&&surface){
+        linear.surface=surface;
+        const half=fmt===115;
+        const layout=v.byteLength===120||v.byteLength===160&&u32(v,124)===0&&
+          u32(v,120)===(half?0x52476841:0x42475241)&&u32(v,128)===width&&u32(v,132)===height;
+        if(layout&&type===2&&(half||fmt===80||fmt===81))
+          linear.scanout=half?'rgba16float':'bgra8unorm';
+      }
+    }
+  }
+  const usage=(multi?0:GPUTextureUsage.COPY_SRC|GPUTextureUsage.COPY_DST)|
+    (fmt===43?0:GPUTextureUsage.TEXTURE_BINDING)|
+    (fmt===43||volume||astc?0:GPUTextureUsage.RENDER_ATTACHMENT)|
+    (!multi&&storageFormats.has(format)?GPUTextureUsage.STORAGE_BINDING:0);
+  const handle=cmd.gpu.createTexture({size:[width,height,volume?depth:slices],mipLevelCount:mips,
+    sampleCount:samples,dimension,format,usage,viewFormats:compatibleViews(format)});
+  placement?.heap.placements.add(placement);
+  cmd.objects.set(id,{kind:'texture',size,type,slices,baseSlice:0,baseMip:0,allocation:{refs:1,format},handle,width,height,depth,format,bpp,linear,mips,
+    xr,astc,alphaOnly:fmt===1,packed:fmt===43,placement,aspect,samples,volume,glass:type===2&&(astc||glassFormats.has(fmt))});
+  cmd.allocated+=size;
+}
+
+// MTLSamplerDescriptor values from the guest. The RGFX sampler-state
+// completion carries the guest-owned identity, never a native GPU pointer.
+export function sampler(cmd,id,v,seq){
+  check((v.byteLength===72||(v.byteLength===80&&!u32(v,72)&&!u32(v,76)))&&
+    !(u32(v,68)&~5)&&!u32(v,52),'unsupported sampler');
+  const maxAnisotropy=u32(v,56);
+  const edge='clamp-to-edge',filter=['nearest','linear'],address=[edge,edge,'repeat','mirror-repeat',edge,edge];
+  const minFilter=filter[u32(v,24)],magFilter=filter[u32(v,28)],mips=u32(v,32);
+  const s=u32(v,36),t=u32(v,40),addressModeU=address[s],addressModeV=address[t];
+  check(minFilter&&magFilter&&mips<=2&&addressModeU&&addressModeV,'sampler modes');
+  const lodMinClamp=mips?v.getFloat32(60,true):0,lodMaxClamp=mips?v.getFloat32(64,true):0;
+  check(Number.isFinite(lodMaxClamp)&&lodMinClamp>=0&&lodMinClamp<=lodMaxClamp,'sampler LOD');
+  const normalized=!!(u32(v,68)&1);
+  check(normalized||(!mips&&addressModeU==='clamp-to-edge'&&addressModeV==='clamp-to-edge'&&minFilter===magFilter),'pixel sampler');
+  check(maxAnisotropy===1||maxAnisotropy>1&&maxAnisotropy<=16&&mips===2&&
+    minFilter==='linear'&&magFilter==='linear','anisotropic filtering');
+  const descriptor={addressModeU,addressModeV,minFilter,magFilter,maxAnisotropy,
+    mipmapFilter:mips===2?'linear':'nearest',lodMinClamp,lodMaxClamp};
+  const state=cmd.gpu.createSampler(descriptor);
+  const flags=addressFlags(s,t,u32(v,48),magFilter==='linear');
+  cmd.objects.set(id,{kind:'sampler',state,normalized,mips,descriptor,addressFlags:flags,size:0});
+  const reply=event(1028,seq,32);
+  view(reply).setBigUint64(24,BigInt(id),true);
+  return reply;
+}

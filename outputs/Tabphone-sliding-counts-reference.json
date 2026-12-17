@@ -1,0 +1,121 @@
+{
+  "engine": "stats",
+  "browser": "160.0.8195.19",
+  "cpus": 8,
+  "hash": "35b8d48a5794ae09834ff8c47ab708ff1c907cc32ca66950a48ab9627bf06ab1",
+  "boot": {
+    "windows": 1,
+    "elapsedMs": 135832,
+    "retired": 144181744912,
+    "compiledInsns": 108466013992,
+    "decoded": 261787438,
+    "gone": 105335155,
+    "changed": 366,
+    "host": 163658,
+    "evict": 156259083,
+    "empty": 29177,
+    "nurseryResets": 13624,
+    "tenEvicted": 173077,
+    "compiles": 70504,
+    "perMillion": {
+      "decoded": 1815.68,
+      "gone": 730.57,
+      "evict": 1083.76,
+      "compiles": 0.49
+    },
+    "jitPercent": 75.23,
+    "gonePercent": 40.24
+  },
+  "cold": {
+    "windows": 1,
+    "elapsedMs": 7385,
+    "retired": 4934726600,
+    "compiledInsns": 3703294519,
+    "decoded": 8812244,
+    "gone": 2953371,
+    "changed": 10,
+    "host": 2250,
+    "evict": 5856613,
+    "empty": 0,
+    "nurseryResets": 423,
+    "tenEvicted": 7941,
+    "compiles": 2184,
+    "perMillion": {
+      "decoded": 1785.76,
+      "gone": 598.49,
+      "evict": 1186.82,
+      "compiles": 0.44
+    },
+    "jitPercent": 75.05,
+    "gonePercent": 33.51
+  },
+  "reopen": {
+    "windows": 4,
+    "elapsedMs": 7790,
+    "retired": 7383070809,
+    "compiledInsns": 5875990613,
+    "decoded": 11464088,
+    "gone": 3536136,
+    "changed": 2,
+    "host": 425,
+    "evict": 7927526,
+    "empty": 0,
+    "nurseryResets": 514,
+    "tenEvicted": 4449,
+    "compiles": 1906,
+    "perMillion": {
+      "decoded": 1552.75,
+      "gone": 478.95,
+      "evict": 1073.74,
+      "compiles": 0.26
+    },
+    "jitPercent": 79.59,
+    "gonePercent": 30.85
+  },
+  "swipe": {
+    "windows": 5,
+    "elapsedMs": 8021,
+    "retired": 6710745671,
+    "compiledInsns": 4978845660,
+    "decoded": 13946967,
+    "gone": 4666558,
+    "changed": 2,
+    "host": 5342,
+    "evict": 9275068,
+    "empty": 0,
+    "nurseryResets": 646,
+    "tenEvicted": 5028,
+    "compiles": 1893,
+    "perMillion": {
+      "decoded": 2078.3,
+      "gone": 695.39,
+      "evict": 1382.12,
+      "compiles": 0.28
+    },
+    "jitPercent": 74.19,
+    "gonePercent": 33.46
+  },
+  "drag": {
+    "windows": 1,
+    "elapsedMs": 7804,
+    "retired": 6972729879,
+    "compiledInsns": 4851695652,
+    "decoded": 18305446,
+    "gone": 6375984,
+    "changed": 8,
+    "host": 2308,
+    "evict": 11927146,
+    "empty": 0,
+    "nurseryResets": 843,
+    "tenEvicted": 6651,
+    "compiles": 2864,
+    "perMillion": {
+      "decoded": 2625.29,
+      "gone": 914.42,
+      "evict": 1710.54,
+      "compiles": 0.41
+    },
+    "jitPercent": 69.58,
+    "gonePercent": 34.83
+  }
+}

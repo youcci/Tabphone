@@ -1,0 +1,12 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Use the prepared local build. The guest disk images stay outside the site.
+set -eu
+cd "$(dirname "$0")"
+export LAB_GUEST_VERSION=0.3.1 LAB_SYSTEM_MIB=3840 LAB_CLOCK_DIVISOR=1 LAB_CPUS=16
+export LAB_FAST=1 LAB_FOREGROUND=1 LAB_SCALAR=1 LAB_ENGINE=fold LAB_JIT_BUDGET=262144
+export LAB_ASYNC=1 LAB_READ_AHEAD=1 LAB_POOL=1 LAB_REFRESH_HZ=60 LAB_SHARE=1
+export LAB_MODULE_KIB=1024 LAB_WORDS=1 LAB_BATCH=1 LAB_TELEMETRY=1 LAB_TIMELINE=1
+export LAB_SCANOUT=1 LAB_RECOVER=1 LAB_STAMPS=1 LAB_CATCHUP=1
+export LAB_RENDERBOX=1 LAB_RB_AIR=1 LAB_RB_ICONS=1 LAB_RB_TRACE=0
+exec /bin/bash "./Open Tabphone Lab.command" "$@"

@@ -1,0 +1,3164 @@
+diff --git a/crates/vetro-cpu/src/decode.rs b/crates/vetro-cpu/src/decode.rs
+index f0e06aa..7dd4919 100644
+--- a/crates/vetro-cpu/src/decode.rs
++++ b/crates/vetro-cpu/src/decode.rs
+@@ -163,6 +163,10 @@ pub enum AddrMode {
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum Insn {
++    /// Scalar FEAT_LSE. The interpreter also handles the paired encodings.
++    Lse {
++        word: u32,
++    },
+     AddSubImm {
+         sf: bool,
+         sub: bool,
+@@ -548,6 +552,15 @@ fn branch_sys(w: u32) -> Insn {
+ }
+ 
+ fn branch_reg(w: u32) -> Insn {
++    // Carryseed runs arm64e with address authentication keys inactive.
++    // Interpret the branch target directly without a Linux SIGILL round trip.
++    if matches!(w, 0xd65f0bff | 0xd65f0fff) {
++        return Insn::BranchReg { op: BrOp::Ret, rn: 30 };
++    }
++    let kind = w & 0xffdf_f800;
++    if kind == 0xd71f_0800 || (kind == 0xd61f_0800 && r(w, 0) == 31) {
++        return Insn::BranchReg { op: if bit(w, 21) { BrOp::Blr } else { BrOp::Br }, rn: r(w, 5) };
++    }
+     if w == 0xD69F_03E0 {
+         return Insn::Eret;
+     }
+@@ -657,6 +670,28 @@ fn system(w: u32) -> Insn {
+ }
+ 
+ fn ldst(w: u32) -> Insn {
++    let cas = w & 0x3fa0_7c00 == 0x08a0_7c00;
++    let rmw = w & 0x3f20_0c00 == 0x3820_0000 && (w >> 12 & 15) <= 8;
++    if cas || rmw {
++        return Insn::Lse { word: w };
++    }
++    // LDAPR on one CPU can use LDAR ordering. LDRAA/B with inactive keys
++    // use an ordinary 64-bit load, with a split signed 10-bit displacement.
++    if w & 0x3fff_fc00 == 0x38bf_c000 {
++        return Insn::LoadAcquire { size: (w >> 30) as u8, rt: r(w, 0), rn: r(w, 5) };
++    }
++    if w & 0xff20_0400 == 0xf820_0400 {
++        let offset = sext(((field(w, 22, 22) << 9) | field(w, 20, 12)) as u64, 10) * 8;
++        let index = if bit(w, 11) { Index::Pre } else { Index::Offset };
++        return Insn::LdSt {
++            size: 3,
++            op: MemOp::Load { signed: false, dst64: true },
++            addr: AddrMode::Imm { offset, index },
++            rt: r(w, 0),
++            rn: r(w, 5),
++            unpriv: false,
++        };
++    }
+     if bit(w, 26) {
+         return crate::simd::decode_ldst(w);
+     }
+@@ -796,6 +831,14 @@ fn exclusive(w: u32) -> Insn {
+ }
+ 
+ fn dp_reg(w: u32) -> Insn {
++    // PAC/AUT/XPAC are identities in this guest configuration. PACGA
++    // remains undefined so the guest handles its keyed computation.
++    if w & 0xffff_e000 == 0xdac1_0000
++        || (w & 0xffff_e000 == 0xdac1_2000 && r(w, 5) == 31)
++        || matches!(w & !31, 0xdac1_43e0 | 0xdac1_47e0)
++    {
++        return Insn::Nop;
++    }
+     let sf = bit(w, 31);
+     let (rm, rn, rd) = (r(w, 16), r(w, 5), r(w, 0));
+     let op2 = field(w, 24, 21);
+diff --git a/crates/vetro-cpu/src/exec.rs b/crates/vetro-cpu/src/exec.rs
+index 665644b..c244a72 100644
+--- a/crates/vetro-cpu/src/exec.rs
++++ b/crates/vetro-cpu/src/exec.rs
+@@ -573,12 +573,79 @@ impl Cpu {
+                 crate::simd::SimdInsn::Crypto(c) => crate::simd::exec_crypto(self, c),
+             },
+ 
+-            Insn::Undefined => return Err(Exception::Undefined(raw)),
++            Insn::Lse { word } => self.lse(word, mem)?,
++            Insn::Undefined => self.lse(raw, mem)?,
+             Insn::Unimplemented(what) => return Err(Exception::Unimplemented { raw, what }),
+         }
+         Ok(None)
+     }
+ 
++    // FEAT_LSE on the shared Vetro memory bus. Retry if another core changed
++    // the value. Paired 128-bit CAS uses the board lock shared with STXP.
++    fn lse<M: Memory>(&mut self, w: u32, mem: &mut M) -> Result<(), Exception> {
++        use crate::bits::sext;
++        let rs = (w >> 16 & 31) as u8;
++        let rn = (w >> 5 & 31) as u8;
++        let rt = (w & 31) as u8;
++        let pair = w & 0xbfa0_7c00 == 0x0820_7c00;
++        let cas = w & 0x3fa0_7c00 == 0x08a0_7c00;
++        let op = w >> 12 & 15;
++        let rmw = w & 0x3f20_0c00 == 0x3820_0000 && op <= 8;
++        if !(pair || cas || rmw) || (pair && (rs | rt) & 1 != 0) {
++            return Err(Exception::Undefined(w));
++        }
++        let size = (w >> 30) + if pair { 2 } else { 0 };
++        let bits = 8 << size;
++        let n = (1usize << size) * if pair { 2 } else { 1 };
++        let mask = ones(bits);
++        self.check_sp_alignment(rn)?;
++        let addr = self.xsp(rn);
++        check_aligned(addr, n as u64)?;
++        loop {
++            let old = read_uint(mem, addr, n)?;
++            let a = old as u64;
++            let b = self.xr(rs) & mask;
++            let operand = |r: u8| {
++                let lo = u128::from(self.xr(r) & mask);
++                if pair { lo | (u128::from(self.xr(r + 1) & mask) << bits) } else { lo }
++            };
++            let new = if cas || pair {
++                if old == operand(rs) { operand(rt) } else { old }
++            } else {
++                u128::from(match op {
++                    0 => a.wrapping_add(b),
++                    1 => a & !b,
++                    2 => a ^ b,
++                    3 => a | b,
++                    4 => {
++                        if sext(a, bits) > sext(b, bits) {
++                            a
++                        } else {
++                            b
++                        }
++                    }
++                    5 => {
++                        if sext(a, bits) < sext(b, bits) {
++                            a
++                        } else {
++                            b
++                        }
++                    }
++                    6 => a.max(b),
++                    7 => a.min(b),
++                    _ => b,
++                })
++            };
++            if mem.cmpxchg(addr, &old.to_le_bytes()[..n], &new.to_le_bytes()[..n])? {
++                self.set_x(if rmw { rt } else { rs }, a & mask);
++                if pair {
++                    self.set_x(rs + 1, (old >> bits) as u64);
++                }
++                return Ok(());
++            }
++        }
++    }
++
+     fn set_logic_flags(&mut self, r: u64, sf: bool) {
+         let neg = r >> (datasize(sf) - 1) & 1 != 0;
+         self.set_flags(neg, r == 0, false, false);
+@@ -593,3 +660,106 @@ impl Cpu {
+         r
+     }
+ }
++
++#[cfg(test)]
++mod tabphone {
++    use crate::{Cpu, Exception, Memory, Perm, UserMemory};
++    fn setup() -> (Cpu, UserMemory) {
++        let mut cpu = Cpu::new();
++        cpu.x[8] = 0x1000;
++        let mut mem = UserMemory::new();
++        mem.map_zeroed(0, 8192, Perm::RWX);
++        (cpu, mem)
++    }
++
++    fn step(cpu: &mut Cpu, mem: &mut UserMemory, word: u32) -> Result<(), Exception> {
++        mem.write(cpu.pc, &word.to_le_bytes()).unwrap();
++        cpu.step(mem)
++    }
++
++    fn value(mem: &mut UserMemory) -> u128 {
++        let mut bytes = [0; 16];
++        mem.read(0x1000, &mut bytes).unwrap();
++        u128::from_le_bytes(bytes)
++    }
++
++    #[test]
++    fn casp_and_failed_compare() {
++        let (mut c, mut m) = setup();
++        c.x[0] = 42;
++        c.x[1] = 7;
++        step(&mut c, &mut m, 0x48247d00).unwrap(); // casp x4,x5,x0,x1,[x8] in dyld
++        assert_eq!(value(&mut m), (7u128 << 64) | 42);
++        c.x[0] = 1;
++        step(&mut c, &mut m, 0x48247d00).unwrap();
++        assert_eq!((c.x[4], c.x[5]), (42, 7));
++        assert_eq!(value(&mut m), (7u128 << 64) | 42);
++        step(&mut c, &mut m, 0x88e4fd00).unwrap(); // casal w4,w0,[x8]
++        assert_eq!(value(&mut m), (7u128 << 64) | 1);
++        c.x[8] += 8;
++        assert!(matches!(step(&mut c, &mut m, 0x48247d00), Err(Exception::Alignment { .. })));
++    }
++
++    #[test]
++    fn rmw_width_and_sign() {
++        let (mut c, mut m) = setup();
++        c.x[0] = 0x1234;
++        step(&mut c, &mut m, 0xf8e00101).unwrap(); // ldaddal x0,x1,[x8]
++        assert_eq!(c.x[1], 0);
++        c.x[0] = 0xffff;
++        step(&mut c, &mut m, 0x38208101).unwrap(); // swpb
++        assert_eq!(c.x[1], 0x34);
++        assert_eq!(value(&mut m), 0x12ff);
++        step(&mut c, &mut m, 0x78e05101).unwrap(); // ldsminalh
++        assert_eq!(value(&mut m), 0xffff);
++        assert_eq!(c.x[1], 0x12ff);
++        step(&mut c, &mut m, 0xf8bfc101).unwrap(); // ldapr
++        assert_eq!(c.x[1], 0xffff);
++    }
++
++    #[test]
++    fn arm64e_load_writeback_and_return() {
++        let (mut c, mut m) = setup();
++        m.write(0x1000, &99u64.to_le_bytes()).unwrap();
++        c.x[8] += 16;
++        step(&mut c, &mut m, 0xf87fed01).unwrap(); // ldraa x1, [x8,#-16]!
++        assert_eq!((c.x[1], c.x[8]), (99, 0x1000));
++        c.x[30] = 128;
++        step(&mut c, &mut m, 0xd65f0fff).unwrap();
++        assert_eq!(c.pc, 128);
++    }
++
++    #[test]
++    fn display_half_float_instructions() {
++        let (mut c, mut m) = setup();
++        c.v[0] = 0x3c00;
++        step(&mut c, &mut m, 0x1eee1001).unwrap(); // fmov h1,#1
++        step(&mut c, &mut m, 0x1ee12000).unwrap(); // fcmp h0,h1
++        assert_eq!(c.nzcv >> 28, 6);
++        step(&mut c, &mut m, 0x1ee11001).unwrap(); // fmov h1,#3
++        assert_eq!(c.v[1], 0x4200);
++        step(&mut c, &mut m, 0x1ee12000).unwrap();
++        assert_eq!(c.nzcv >> 28, 8);
++    }
++
++    #[test]
++    fn fp16_icon_vectors() {
++        let (mut c, mut m) = setup();
++        c.v[12] = 0x4000_bc00_0000_3c00;
++        c.v[10] = 0x3c00_bc00_3c00_0000;
++        step(&mut c, &mut m, 0x2eca2580).unwrap(); // fcmgt v0.4h, v12.4h, v10.4h
++        assert_eq!(c.v[0], 0xffff_0000_0000_ffff);
++        c.v[1] = 0x3c00_3c00_3c00_3c00_bc00_4000_4000_0000;
++        c.v[2] = 0x4000_0000_0000_0000_0000_0000_0000_0000;
++        step(&mut c, &mut m, 0x4e421420).unwrap(); // fadd v0.8h, v1.8h, v2.8h
++        assert_eq!(c.v[0], 0x4200_3c00_3c00_3c00_bc00_4000_4000_0000);
++        step(&mut c, &mut m, 0x0f329820).unwrap(); // fmul v0.4h, v1.4h, v2.h[7]
++        assert_eq!(c.v[0], 0xc000_4400_4400_0000);
++        step(&mut c, &mut m, 0x0ef8f820).unwrap(); // fabs v0.4h, v1.4h
++        assert_eq!(c.v[0], 0x3c00_4000_4000_0000);
++        step(&mut c, &mut m, 0x4e30f820).unwrap(); // fmaxv h0, v1.8h
++        assert_eq!(c.v[0], 0x4000);
++        step(&mut c, &mut m, 0x5e30d820).unwrap(); // faddp h0, v1.2h
++        assert_eq!(c.v[0], 0x4000);
++    }
++}
+diff --git a/crates/vetro-cpu/src/simd/fpinsn.rs b/crates/vetro-cpu/src/simd/fpinsn.rs
+index 17187f8..62092fc 100644
+--- a/crates/vetro-cpu/src/simd/fpinsn.rs
++++ b/crates/vetro-cpu/src/simd/fpinsn.rs
+@@ -28,6 +28,8 @@ fn rmode_rounding(rmode: u8) -> Rounding {
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum MovKind {
++    /// FMOV between an H lane and W/X.
++    Half,
+     /// FMOV Wd, Sn / FMOV Sd, Wn
+     W,
+     /// FMOV Xd, Dn / FMOV Dd, Xn
+@@ -118,6 +120,7 @@ pub enum FpInsn {
+     },
+ 
+     VThreeSame {
++        half: bool,
+         scalar: bool,
+         q: bool,
+         u: bool,
+@@ -129,6 +132,7 @@ pub enum FpInsn {
+         rd: u8,
+     },
+     VTwoMisc {
++        half: bool,
+         scalar: bool,
+         q: bool,
+         u: bool,
+@@ -139,12 +143,15 @@ pub enum FpInsn {
+         rd: u8,
+     },
+     VAcross {
++        half: bool,
++        q: bool,
+         a: bool,
+         max_num: bool,
+         rn: u8,
+         rd: u8,
+     },
+     VPairScalar {
++        half: bool,
+         a: bool,
+         sz: bool,
+         opcode: u8,
+@@ -152,6 +159,7 @@ pub enum FpInsn {
+         rd: u8,
+     },
+     VFixed {
++        half: bool,
+         scalar: bool,
+         q: bool,
+         u: bool,
+@@ -162,6 +170,7 @@ pub enum FpInsn {
+         rd: u8,
+     },
+     VIndexed {
++        half: bool,
+         scalar: bool,
+         q: bool,
+         u: bool,
+@@ -196,7 +205,7 @@ pub fn decode(w: u32) -> Insn {
+     // FP <-> fixed point
+     if m(w, 0x5F20_0000, 0x1E00_0000) {
+         let scale = field(w, 15, 10) as u8;
+-        if ty > 1 || !sf && scale < 32 {
++        if ty == 2 || !sf && scale < 32 {
+             return Insn::Undefined;
+         }
+         let fbits = 64 - scale;
+@@ -216,7 +225,7 @@ pub fn decode(w: u32) -> Insn {
+         let rmode = field(w, 20, 19) as u8;
+         let opcode = field(w, 18, 16);
+         return match opcode {
+-            0 | 1 if ty <= 1 => ok(FpInsn::ToInt {
++            0 | 1 if ty != 2 => ok(FpInsn::ToInt {
+                 ty,
+                 sf,
+                 unsigned: opcode == 1,
+@@ -225,10 +234,10 @@ pub fn decode(w: u32) -> Insn {
+                 rn,
+                 rd,
+             }),
+-            2 | 3 if ty <= 1 && rmode == 0 => {
++            2 | 3 if ty != 2 && rmode == 0 => {
+                 ok(FpInsn::FromInt { ty, sf, unsigned: opcode == 3, fbits: 0, rn, rd })
+             }
+-            4 | 5 if ty <= 1 && rmode == 0 => ok(FpInsn::ToInt {
++            4 | 5 if ty != 2 && rmode == 0 => ok(FpInsn::ToInt {
+                 ty,
+                 sf,
+                 unsigned: opcode == 5,
+@@ -239,10 +248,11 @@ pub fn decode(w: u32) -> Insn {
+             }),
+             6 | 7 => {
+                 let kind = match (sf, ty, rmode) {
++                    (_, 3, 0) => MovKind::Half,
+                     (false, 0, 0) => MovKind::W,
+                     (true, 1, 0) => MovKind::X,
+                     (true, 2, 1) => MovKind::Top,
+-                    _ => return Insn::Undefined, // half-precision FMOV, FJCVTZS: not on v8.0
++                    _ => return Insn::Undefined, // FJCVTZS: not on v8.0
+                 };
+                 if opcode == 6 {
+                     ok(FpInsn::MovToGp { kind, rn, rd })
+@@ -254,7 +264,7 @@ pub fn decode(w: u32) -> Insn {
+         };
+     }
+     if m(w, 0x5F00_0000, 0x1F00_0000) {
+-        if ty > 1 {
++        if ty == 2 {
+             return Insn::Undefined;
+         }
+         let (o1, o0) = (bit(w, 21), bit(w, 15));
+@@ -265,7 +275,7 @@ pub fn decode(w: u32) -> Insn {
+     }
+     match field(w, 11, 10) {
+         0b01 => {
+-            if ty > 1 {
++            if ty == 2 {
+                 return Insn::Undefined;
+             }
+             ok(FpInsn::CondCmp {
+@@ -279,27 +289,27 @@ pub fn decode(w: u32) -> Insn {
+         }
+         0b10 => {
+             let opcode = field(w, 15, 12) as u8;
+-            if ty > 1 || opcode > 8 {
++            if ty == 2 || opcode > 8 {
+                 return Insn::Undefined;
+             }
+             ok(FpInsn::Dp2 { ty, opcode, rm, rn, rd })
+         }
+         0b11 => {
+-            if ty > 1 {
++            if ty == 2 {
+                 return Insn::Undefined;
+             }
+             ok(FpInsn::CondSel { ty, cond: field(w, 15, 12) as u8, rm, rn, rd })
+         }
+         _ => {
+             if field(w, 12, 10) == 0b100 {
+-                if ty > 1 || field(w, 9, 5) != 0 {
++                if ty == 2 || field(w, 9, 5) != 0 {
+                     return Insn::Undefined;
+                 }
+                 let imm = fp::expand_imm(fmt_of(ty), field(w, 20, 13) as u64);
+                 return ok(FpInsn::Imm { ty, imm, rd });
+             }
+             if field(w, 13, 10) == 0b1000 {
+-                if ty > 1 || field(w, 15, 14) != 0 || field(w, 2, 0) != 0 {
++                if ty == 2 || field(w, 15, 14) != 0 || field(w, 2, 0) != 0 {
+                     return Insn::Undefined;
+                 }
+                 let zero = bit(w, 3);
+@@ -308,7 +318,7 @@ pub fn decode(w: u32) -> Insn {
+             if field(w, 14, 10) == 0b10000 {
+                 let opcode = field(w, 20, 15) as u8;
+                 let valid = match opcode {
+-                    0..=3 | 8..=12 | 14 | 15 => ty <= 1,
++                    0..=3 | 8..=12 | 14 | 15 => ty != 2,
+                     4..=7 => {
+                         let to = opcode & 3;
+                         to != 2 && to != ty && ty != 2
+@@ -336,7 +346,6 @@ pub fn decode_vec(w: u32) -> Insn {
+     let scalar = field(w, 31, 30) == 0b01 && bit(w, 28);
+     let a = bit(w, 23);
+     let sz = bit(w, 22);
+-    let vec_ok = scalar || !(sz && !q);
+ 
+     // Shift by immediate: SCVTF/UCVTF and FCVTZS/FCVTZU in fixed point.
+     if m(w, 0x9F80_0400, 0x0F00_0400) || m(w, 0xDF80_0400, 0x5F00_0400) {
+@@ -346,25 +355,31 @@ pub fn decode_vec(w: u32) -> Insn {
+             (true, 64)
+         } else if immh & 0b0100 != 0 {
+             (false, 32)
++        } else if immh & 2 != 0 {
++            (false, 16)
+         } else {
+-            return Insn::Undefined; // half precision (FP16)
++            return Insn::Undefined;
+         };
+         if !scalar && sz && !q {
+             return Insn::Undefined;
+         }
++        let half = esize == 16;
+         let fbits = (2 * esize - immhb) as u8;
+         let to_int = field(w, 15, 11) == 0b11111;
+-        return ok(FpInsn::VFixed { scalar, q, u, sz, fbits, to_int, rn, rd });
++        return ok(FpInsn::VFixed { half, scalar, q, u, sz, fbits, to_int, rn, rd });
+     }
+     // Indexed element: FMLA, FMLS, FMUL, FMULX.
+     if m(w, 0x9F00_0400, 0x0F00_0000) || m(w, 0xDF00_0400, 0x5F00_0000) {
+         let opcode = field(w, 15, 12) as u8;
+-        if !a || u && opcode != 0b1001 {
++        if !a && sz || u && opcode != 0b1001 {
+             return Insn::Undefined;
+         }
+         let (h, l, mb) = (field(w, 11, 11), field(w, 21, 21), field(w, 20, 20));
+-        let rm = ((mb << 4) | field(w, 19, 16)) as u8;
+-        let index = if sz {
++        let half = !a;
++        let rm = (field(w, 19, 16) | if half { 0 } else { mb << 4 }) as u8;
++        let index = if half {
++            (h << 2) | (l << 1) | mb
++        } else if sz {
+             if l != 0 || !scalar && !q {
+                 return Insn::Undefined;
+             }
+@@ -372,12 +387,13 @@ pub fn decode_vec(w: u32) -> Insn {
+         } else {
+             (h << 1) | l
+         };
+-        return ok(FpInsn::VIndexed { scalar, q, u, sz, index: index as u8, opcode, rm, rn, rd });
++        return ok(FpInsn::VIndexed { half, scalar, q, u, sz, index: index as u8, opcode, rm, rn, rd });
+     }
+     // Reduction across lanes or scalar pairwise (class 11000 ... 10).
+     if field(w, 21, 17) == 0b11000 && field(w, 11, 10) == 0b10 {
+         let opcode = field(w, 16, 12) as u8;
+-        if !u {
++        let half = !u;
++        if half && sz {
+             return Insn::Undefined;
+         }
+         if scalar {
+@@ -385,16 +401,22 @@ pub fn decode_vec(w: u32) -> Insn {
+             if !valid {
+                 return Insn::Undefined;
+             }
+-            return ok(FpInsn::VPairScalar { a, sz, opcode, rn, rd });
++            return ok(FpInsn::VPairScalar { half, a, sz, opcode, rn, rd });
+         }
+-        if sz || !q || !matches!(opcode, 0b01100 | 0b01111) {
++        if sz || !q && !half || !matches!(opcode, 0b01100 | 0b01111) {
+             return Insn::Undefined;
+         }
+-        return ok(FpInsn::VAcross { a, max_num: opcode == 0b01100, rn, rd });
++        return ok(FpInsn::VAcross { half, q, a, max_num: opcode == 0b01100, rn, rd });
+     }
++    // FP16 uses separate class encodings but the same operations.
++    let three_h = m(w, 0x0060_c400, 0x0040_0400);
++    let two_h = m(w, 0x007e_0c00, 0x0078_0800);
++    let half = three_h || two_h;
++    let sz = sz && !half;
++    let vec_ok = scalar || !sz || q;
+     // Three same (opcode 11xxx).
+-    if bit(w, 21) && bit(w, 10) {
+-        let opcode = field(w, 15, 11) as u8;
++    if three_h || bit(w, 21) && bit(w, 10) {
++        let opcode = field(w, 15, 11) as u8 | if three_h { 0b11000 } else { 0 };
+         let valid = if scalar {
+             matches!(
+                 (u, a, opcode),
+@@ -415,11 +437,14 @@ pub fn decode_vec(w: u32) -> Insn {
+         if !valid || !vec_ok {
+             return Insn::Undefined;
+         }
+-        return ok(FpInsn::VThreeSame { scalar, q, u, a, sz, opcode, rm, rn, rd });
++        return ok(FpInsn::VThreeSame { half, scalar, q, u, a, sz, opcode, rm, rn, rd });
+     }
+     // Two-reg misc.
+-    if field(w, 21, 17) == 0b10000 && field(w, 11, 10) == 0b10 {
++    if two_h || field(w, 21, 17) == 0b10000 && field(w, 11, 10) == 0b10 {
+         let opcode = field(w, 16, 12) as u8;
++        if two_h && (matches!(opcode, 0b10110 | 0b10111) || a && opcode == 0b11100) {
++            return Insn::Undefined;
++        }
+         let valid = match (u, a, opcode) {
+             (false, false, 0b10110 | 0b10111) => !scalar, // FCVTN, FCVTL
+             (true, false, 0b10110) => sz,                 // FCVTXN
+@@ -436,7 +461,7 @@ pub fn decode_vec(w: u32) -> Insn {
+         if !valid {
+             return Insn::Undefined;
+         }
+-        return ok(FpInsn::VTwoMisc { scalar, q, u, a, sz, opcode, rn, rd });
++        return ok(FpInsn::VTwoMisc { half, scalar, q, u, a, sz, opcode, rn, rd });
+     }
+     Insn::Undefined
+ }
+@@ -583,6 +608,7 @@ fn exec_inner(cpu: &mut Cpu, i: FpInsn, ctx: &mut Ctx) {
+         FpInsn::MovToGp { kind, rn, rd } => {
+             let v = cpu.v[rn as usize];
+             let x = match kind {
++                MovKind::Half => v as u16 as u64,
+                 MovKind::W => v as u32 as u64,
+                 MovKind::X => v as u64,
+                 MovKind::Top => (v >> 64) as u64,
+@@ -592,13 +618,20 @@ fn exec_inner(cpu: &mut Cpu, i: FpInsn, ctx: &mut Ctx) {
+         FpInsn::MovFromGp { kind, rn, rd } => {
+             let x = cpu.xr(rn);
+             cpu.v[rd as usize] = match kind {
++                MovKind::Half => x as u16 as u128,
+                 MovKind::W => x as u32 as u128,
+                 MovKind::X => x as u128,
+                 MovKind::Top => (cpu.v[rd as usize] & u64::MAX as u128) | ((x as u128) << 64),
+             };
+         }
+-        FpInsn::VThreeSame { scalar, q, u, a, sz, opcode, rm, rn, rd } => {
+-            let f = if sz { D } else { S };
++        FpInsn::VThreeSame { half, scalar, q, u, a, sz, opcode, rm, rn, rd } => {
++            let f = if half {
++                H
++            } else if sz {
++                D
++            } else {
++                S
++            };
+             let datasize = if scalar {
+                 f.n
+             } else if q {
+@@ -622,8 +655,14 @@ fn exec_inner(cpu: &mut Cpu, i: FpInsn, ctx: &mut Ctx) {
+             }
+             cpu.v[rd as usize] = r;
+         }
+-        FpInsn::VPairScalar { a, sz, opcode, rn, rd } => {
+-            let f = if sz { D } else { S };
++        FpInsn::VPairScalar { half, a, sz, opcode, rn, rd } => {
++            let f = if half {
++                H
++            } else if sz {
++                D
++            } else {
++                S
++            };
+             let v = cpu.v[rn as usize];
+             let (x, y) = (elem(v, 0, f.n), elem(v, 1, f.n));
+             let r = match (a, opcode) {
+@@ -635,17 +674,30 @@ fn exec_inner(cpu: &mut Cpu, i: FpInsn, ctx: &mut Ctx) {
+             };
+             put(cpu, rd, r);
+         }
+-        FpInsn::VAcross { a, max_num, rn, rd } => {
+-            // Tree reduction: (e0 op e1) op (e2 op e3), like Reduce().
++        FpInsn::VAcross { half, q, a, max_num, rn, rd } => {
++            // Reduce adjacent pairs, then the two half-vectors.
+             let v = cpu.v[rn as usize];
+-            let op = |x, y, ctx: &mut Ctx| fp::max_min(S, x, y, !a, max_num, ctx);
+-            let lo = op(elem(v, 0, 32), elem(v, 1, 32), ctx);
+-            let hi = op(elem(v, 2, 32), elem(v, 3, 32), ctx);
+-            let r = op(lo, hi, ctx);
++            let f = if half { H } else { S };
++            let op = |x, y, ctx: &mut Ctx| fp::max_min(f, x, y, !a, max_num, ctx);
++            let four = |i, ctx: &mut Ctx| {
++                let lo = op(elem(v, i, f.n), elem(v, i + 1, f.n), ctx);
++                let hi = op(elem(v, i + 2, f.n), elem(v, i + 3, f.n), ctx);
++                op(lo, hi, ctx)
++            };
++            let mut r = four(0, ctx);
++            if q && half {
++                r = op(r, four(4, ctx), ctx);
++            }
+             put(cpu, rd, r);
+         }
+-        FpInsn::VFixed { scalar, q, u, sz, fbits, to_int, rn, rd } => {
+-            let f = if sz { D } else { S };
++        FpInsn::VFixed { half, scalar, q, u, sz, fbits, to_int, rn, rd } => {
++            let f = if half {
++                H
++            } else if sz {
++                D
++            } else {
++                S
++            };
+             let datasize = if scalar {
+                 f.n
+             } else if q {
+@@ -666,8 +718,14 @@ fn exec_inner(cpu: &mut Cpu, i: FpInsn, ctx: &mut Ctx) {
+             }
+             cpu.v[rd as usize] = r;
+         }
+-        FpInsn::VIndexed { scalar, q, u, sz, index, opcode, rm, rn, rd } => {
+-            let f = if sz { D } else { S };
++        FpInsn::VIndexed { half, scalar, q, u, sz, index, opcode, rm, rn, rd } => {
++            let f = if half {
++                H
++            } else if sz {
++                D
++            } else {
++                S
++            };
+             let datasize = if scalar {
+                 f.n
+             } else if q {
+@@ -691,8 +749,8 @@ fn exec_inner(cpu: &mut Cpu, i: FpInsn, ctx: &mut Ctx) {
+             }
+             cpu.v[rd as usize] = r;
+         }
+-        FpInsn::VTwoMisc { scalar, q, u, a, sz, opcode, rn, rd } => {
+-            two_misc(cpu, scalar, q, u, a, sz, opcode, rn, rd, ctx)
++        FpInsn::VTwoMisc { half, scalar, q, u, a, sz, opcode, rn, rd } => {
++            two_misc(cpu, scalar, q, u, a, half, sz, opcode, rn, rd, ctx)
+         }
+     }
+ }
+@@ -704,6 +762,7 @@ fn two_misc(
+     q: bool,
+     u: bool,
+     a: bool,
++    half: bool,
+     sz: bool,
+     opcode: u8,
+     rn: u8,
+@@ -746,7 +805,13 @@ fn two_misc(
+         }
+         _ => {}
+     }
+-    let f = if sz { D } else { S };
++    let f = if half {
++        H
++    } else if sz {
++        D
++    } else {
++        S
++    };
+     let datasize = if scalar {
+         f.n
+     } else if q {
+diff --git a/crates/vetro-cpu/src/simd/int.rs b/crates/vetro-cpu/src/simd/int.rs
+index 5dd3575..3f3407a 100644
+--- a/crates/vetro-cpu/src/simd/int.rs
++++ b/crates/vetro-cpu/src/simd/int.rs
+@@ -211,6 +211,10 @@ pub fn decode(w: u32) -> Insn {
+     if field(w, 28, 24) & 0b01111 != 0b01110 {
+         return Insn::Undefined;
+     }
++    // FP16 three same and two-register miscellaneous encodings.
++    if m(w, 0x0060_c400, 0x0040_0400) || m(w, 0x007e_0c00, 0x0078_0800) {
++        return fpinsn::decode_vec(w);
++    }
+     if bit(w, 21) && bit(w, 10) {
+         return three_same(w, scalar, q, u, size, rm, rn, rd);
+     }
+@@ -225,7 +229,7 @@ pub fn decode(w: u32) -> Insn {
+         if scalar {
+             return match (u, opcode) {
+                 (false, 0b11011) if size == 3 => ok(IntInsn::AddpScalar { rn, rd }),
+-                (true, 0b01100 | 0b01101 | 0b01111) => fpinsn::decode_vec(w),
++                (_, 0b01100 | 0b01101 | 0b01111) => fpinsn::decode_vec(w),
+                 _ => Insn::Undefined,
+             };
+         }
+@@ -267,8 +271,8 @@ fn copy(w: u32, scalar: bool, q: bool, rn: u8, rd: u8) -> Insn {
+ fn mod_imm(w: u32, q: bool, rd: u8) -> Insn {
+     let op = bit(w, 29);
+     let cmode = field(w, 15, 12);
+-    if bit(w, 11) {
+-        return Insn::Undefined; // o2: FMOV (vector, half precision) requires FP16
++    if bit(w, 11) && (op || cmode != 15) {
++        return Insn::Undefined;
+     }
+     let imm8 = ((field(w, 18, 16) << 5) | field(w, 9, 5)) as u64;
+     let rep = |v: u64, esize: u32| crate::bits::replicate(v, esize, 64);
+@@ -297,6 +301,7 @@ fn mod_imm(w: u32, q: bool, rd: u8) -> Insn {
+                 }
+                 v
+             }
++            (1, false) if bit(w, 11) => rep(super::fp::expand_imm(super::fp::H, imm8), 16),
+             (1, false) => {
+                 let b = |n: u32| (imm8 >> n) & 1;
+                 let f = (b(7) << 31)
+diff --git a/crates/vetro-cpu/src/sys/id.rs b/crates/vetro-cpu/src/sys/id.rs
+index c777a85..38d2305 100644
+--- a/crates/vetro-cpu/src/sys/id.rs
++++ b/crates/vetro-cpu/src/sys/id.rs
+@@ -1,7 +1,7 @@
+ //! Values of the Cortex-A53 identification and reset registers.
+ //!
+ //! Read from `qemu-system-aarch64 -M virt,gic-version=3 -cpu cortex-a53`
+-//! (QEMU 10.0.13) with a bare-metal program. Only intended difference:
++//! (QEMU 10.0.13) with a bare-metal program. The Wasm iOS build adds FEAT_LSE.
+ //! ID_AA64PFR0_EL1.EL0/EL1 declare AArch64 only (1) instead of AArch64 and
+ //! AArch32 (2), because Vetro does not implement AArch32 (ADR 0005 and 0009).
+ 
+@@ -42,7 +42,7 @@ pub fn id_reg(index: u8, gicv3: bool) -> u64 {
+         26 => 0x0000_0043,             // MVFR2_EL1
+         32 => 0x0000_0011 | gic << 24, // ID_AA64PFR0_EL1: EL0/EL1 AArch64 only, FP and AdvSIMD
+         40 => 0x1030_5106,             // ID_AA64DFR0_EL1: 6 breakpoints, 4 watchpoints, PMUv3
+-        48 => 0x0001_1120,             // ID_AA64ISAR0_EL1: AES+PMULL, SHA1, SHA256, CRC32
++        48 => 0x0021_1120,             // ID_AA64ISAR0_EL1: LSE, AES+PMULL, SHA1, SHA256, CRC32
+         56 => 0x0000_1122,             // ID_AA64MMFR0_EL1: PA 40 bits, ASID 16 bits, 4K and 64K
+         _ => 0,
+     }
+diff --git a/crates/vetro-cpu/src/sys/tests.rs b/crates/vetro-cpu/src/sys/tests.rs
+index c35621f..73eb14d 100644
+--- a/crates/vetro-cpu/src/sys/tests.rs
++++ b/crates/vetro-cpu/src/sys/tests.rs
+@@ -220,7 +220,7 @@ fn stato_di_reset_e_registri_id() {
+     assert_eq!(x[1], 0x410f_d034);
+     assert_eq!(x[2], 0x8000_0000);
+     assert_eq!(x[3], 0x0100_0011, "EL0/EL1 AArch64 only, GICv3");
+-    assert_eq!(x[4], 0x0001_1120);
++    assert_eq!(x[4], 0x0021_1120);
+     assert_eq!(x[5], 0x3c0);
+     assert_eq!(x[6], 1);
+     assert_eq!(x[7], 0x00c5_0838);
+diff --git a/crates/vetro-jit/src/state.rs b/crates/vetro-jit/src/state.rs
+index 691cc96..143ec26 100644
+--- a/crates/vetro-jit/src/state.rs
++++ b/crates/vetro-jit/src/state.rs
+@@ -52,7 +52,7 @@ pub struct JitState {
+     pub entry: u32,
+     /// PSTATE.DAIF (bits 9:6, like `SysState::daif`).
+     pub daif: u32,
+-    /// ELR_EL1 and SPSR_EL1 (MRS/MSR at EL1), ESR_EL1 and FAR_EL1 (MRS only).
++    /// ELR_EL1 and SPSR_EL1 (MRS/MSR at EL1), ESR_EL1 and FAR_EL1 (MRS/MSR at EL1).
+     pub elr_el1: u64,
+     pub spsr_el1: u64,
+     pub esr_el1: u64,
+@@ -205,9 +205,10 @@ pub mod area {
+     /// `NEXT` exits of the regions by kind (`translate::Exit`, u64 each, ADR
+     /// 0049), with `SysJitConfig::names`.
+     pub const EXITS: u32 = CHAIN_CALLS + 8;
+-    /// Total bytes of the area: the software TLB tables, the clock of several
+-    /// cores, the chain and exit counters.
+-    pub const SIZE: u32 = EXITS + 8 * 8;
++    /// Keep the system-only exception vector outside the 1024-byte user
++    /// register file. Exceptions and interrupts are delivered after leave.
++    pub const VBAR_EL1: u32 = EXITS + 8 * 8;
++    pub const SIZE: u32 = VBAR_EL1 + 16;
+ 
+     /// Slot of `va` in every software TLB table: `(va >> 12) & (TLB_ENTRIES -
+     /// 1)`. (Folding higher bits in took fewer conflicts but grew every
+@@ -239,25 +240,87 @@ pub mod area {
+ }
+ 
+ impl JitState {
++    /// Borrow the active register file in place. Avoid clearing and copying
++    /// the 512-byte vector bank on scalar-only runs. The first SIMD access
++    /// calls vsync_in before reading that bank. The engine is not running
++    /// while this borrow is live.
++    #[cfg(target_endian = "little")]
++    fn in_place(mem: &mut [u8], at: usize) -> Option<&mut Self> {
++        let ptr = mem[at..at + off::SIZE].as_mut_ptr().cast::<Self>();
++        if !ptr.is_aligned() {
++            return None;
++        }
++        // SAFETY: JitState contains only unsigned integers and arrays, every
++        // bit pattern is valid. The slice covers exactly the repr(C) object
++        // and the pointer is aligned. The borrow cannot outlive the slice.
++        const { assert!(size_of::<JitState>() == off::SIZE) };
++        Some(unsafe { &mut *ptr })
++    }
++
++    pub(crate) fn enter(mem: &mut [u8], at: usize, cpu: &Cpu, ctx: u32, limit: u64) {
++        write_u64(mem, at, area::VBAR_EL1, cpu.sys.vbar_el1);
++        #[cfg(target_endian = "little")]
++        if let Some(s) = Self::in_place(mem, at) {
++            s.set_scalar(cpu, ctx, limit);
++            return;
++        }
++        let mut s = Self::default();
++        s.set_scalar(cpu, ctx, limit);
++        s.store(mem, at);
++    }
++
++    pub(crate) fn leave(mem: &mut [u8], at: usize, cpu: &mut Cpu) {
++        cpu.sys.vbar_el1 = read_u64(mem, at, area::VBAR_EL1);
++        #[cfg(target_endian = "little")]
++        if let Some(s) = Self::in_place(mem, at) {
++            s.to_cpu_sys(cpu);
++            return;
++        }
++        Self::load(mem, at).to_cpu_sys(cpu);
++    }
++
++    fn set_scalar(&mut self, cpu: &Cpu, ctx: u32, limit: u64) {
++        self.ctx = ctx;
++        self.limit = limit;
++        self.steps = 0;
++        self.exit_detail = 0;
++        self.entry = 0;
++        self.v_valid = 0;
++        self.fk = 0;
++        self.fa = 0;
++        self.fb = 0;
++        self.fr = 0;
++        self.time_base = 0;
++        self.cntvoff = 0;
++        self.time_ok = 0;
++        self.utlb = 0;
++        self.dispatches = 0;
++        self.copy_core(cpu);
++        self.copy_system(cpu);
++    }
++
+     pub fn from_cpu(cpu: &Cpu) -> Self {
++        let mut s = Self::default();
++        s.copy_core(cpu);
++        s
++    }
++
++    fn copy_core(&mut self, cpu: &Cpu) {
+         let (mon_valid, mon_bytes, mon_addr, mon_lo, mon_hi) = match cpu.monitor {
+             Some(m) => (1, m.bytes, m.addr, m.value as u64, (m.value >> 64) as u64),
+             None => (0, 0, 0, 0, 0),
+         };
+-        JitState {
+-            x: cpu.x,
+-            sp: cpu.sp,
+-            pc: cpu.pc,
+-            nzcv: cpu.nzcv,
+-            fpcr: cpu.fpcr,
+-            fpsr: cpu.fpsr,
+-            mon_addr,
+-            mon_lo,
+-            mon_hi,
+-            mon_valid,
+-            mon_bytes,
+-            ..Default::default()
+-        }
++        self.x = cpu.x;
++        self.sp = cpu.sp;
++        self.pc = cpu.pc;
++        self.nzcv = cpu.nzcv;
++        self.fpcr = cpu.fpcr;
++        self.fpsr = cpu.fpsr;
++        self.mon_addr = mon_addr;
++        self.mon_lo = mon_lo;
++        self.mon_hi = mon_hi;
++        self.mon_valid = mon_valid;
++        self.mon_bytes = mon_bytes;
+     }
+ 
+     /// Copies back into the `Cpu` the fields that the blocks can change (the
+@@ -282,26 +345,29 @@ impl JitState {
+ 
+     /// Like [`from_cpu`](Self::from_cpu), with the system-mode fields.
+     pub fn from_cpu_sys(cpu: &Cpu) -> Self {
++        let mut s = Self::default();
++        s.set_scalar(cpu, 0, 0);
++        s
++    }
++
++    fn copy_system(&mut self, cpu: &Cpu) {
+         let s = &cpu.sys;
+         let dzp = s.el == 0 && s.sctlr_el1 & sctlr::DZE == 0;
+-        JitState {
+-            el: s.el as u32,
+-            tpidr_el0: cpu.tpidr_el0,
+-            tpidrro_el0: cpu.tpidrro_el0,
+-            tpidr_el1: s.tpidr_el1,
+-            sp_el0: s.sp_el[0],
+-            tcr: s.tcr_el1,
+-            dczid: id::DCZID_BS | (dzp as u64) << 4,
+-            daif: s.daif,
+-            elr_el1: s.elr_el1,
+-            spsr_el1: s.spsr_el1,
+-            esr_el1: s.esr_el1,
+-            far_el1: s.far_el1,
+-            ttbr0: s.ttbr0_el1,
+-            ttbr1: s.ttbr1_el1,
+-            contextidr: s.contextidr_el1,
+-            ..Self::from_cpu(cpu)
+-        }
++        self.el = s.el as u32;
++        self.tpidr_el0 = cpu.tpidr_el0;
++        self.tpidrro_el0 = cpu.tpidrro_el0;
++        self.tpidr_el1 = s.tpidr_el1;
++        self.sp_el0 = s.sp_el[0];
++        self.tcr = s.tcr_el1;
++        self.dczid = id::DCZID_BS | (dzp as u64) << 4;
++        self.daif = s.daif;
++        self.elr_el1 = s.elr_el1;
++        self.spsr_el1 = s.spsr_el1;
++        self.esr_el1 = s.esr_el1;
++        self.far_el1 = s.far_el1;
++        self.ttbr0 = s.ttbr0_el1;
++        self.ttbr1 = s.ttbr1_el1;
++        self.contextidr = s.contextidr_el1;
+     }
+ 
+     /// Like [`to_cpu`](Self::to_cpu), with the system-mode fields
+@@ -315,6 +381,8 @@ impl JitState {
+         cpu.sys.daif = self.daif;
+         cpu.sys.elr_el1 = self.elr_el1;
+         cpu.sys.spsr_el1 = self.spsr_el1;
++        cpu.sys.far_el1 = self.far_el1;
++        cpu.sys.esr_el1 = self.esr_el1;
+         cpu.sys.ttbr0_el1 = self.ttbr0;
+         cpu.sys.ttbr1_el1 = self.ttbr1;
+         cpu.sys.contextidr_el1 = self.contextidr;
+@@ -627,6 +695,38 @@ mod tests {
+         assert_eq!(read_u32(&mem, 16, off::NZCV), 0x6000_0000);
+     }
+ 
++    #[test]
++    fn scalar_entry_invalidates_stale_vectors_and_preserves_cpu_state() {
++        let mut cpu = Cpu::new();
++        cpu.x[20] = 123;
++        cpu.sys.ttbr1_el1 = 0xfe00;
++        cpu.v[14] = u128::MAX;
++        cpu.nzcv = 0xf000_0000;
++        cpu.sys.daif = 0x3c0;
++        cpu.monitor = Some(Monitor { addr: 0x1000, bytes: 16, value: u128::MAX - 7 });
++        for at in [0, 1, 16] {
++            let mut mem = vec![0x55; at + area::SIZE as usize];
++            JitState::enter(&mut mem, at, &cpu, 42, 1000);
++            let mut want = JitState::from_cpu_sys(&cpu);
++            want.ctx = 42;
++            want.limit = 1000;
++            let mut got = JitState::load(&mem, at);
++            got.v = want.v;
++            assert_eq!(got, want);
++            let mut back = cpu.clone();
++            back.x[20] = 0;
++            back.sys.vbar_el1 = 0x1000;
++            back.sys.far_el1 = 1;
++            back.sys.esr_el1 = 2;
++            JitState::leave(&mut mem, at, &mut back);
++            assert_eq!(back, cpu);
++            vsync_in(&mut mem, at, &cpu.v);
++            back.v[14] = 0;
++            JitState::leave(&mut mem, at, &mut back);
++            assert_eq!(back.v[14], u128::MAX);
++        }
++    }
++
+     #[test]
+     fn cpu_roundtrip() {
+         let mut cpu = Cpu::new();
+diff --git a/crates/vetro-jit/src/sys.rs b/crates/vetro-jit/src/sys.rs
+index 8113e47..72c7a1e 100644
+--- a/crates/vetro-jit/src/sys.rs
++++ b/crates/vetro-jit/src/sys.rs
+@@ -126,6 +126,38 @@ impl PhysMemory for RamOnly<'_> {
+     }
+ }
+ 
++// Interpreter boundaries used by the optional browser display bridge.
++pub const VIMAGE_EXPAND: u64 = 0x247a7e3b8;
++pub const VIMAGE_OVER: u64 = 0x247c1a6d8;
++pub const QC_RGB_ROW: u64 = 0x18459b73c;
++pub const QC_RGB_AFFINE: u64 = 0x18459b7f0;
++pub const QC_MASK_ROW: u64 = 0x1845a0620;
++pub const QC_MASK_AFFINE: u64 = 0x1845a06f8;
++pub const QC_RGB_EDGE: u64 = 0x18459b8a8;
++pub const QC_MASK_EDGE: u64 = 0x1845a07d4;
++pub const VIMAGE_PACK: u64 = 0x247a7e48c;
++pub const PANEL_BEGIN: u64 = 0x45f824;
++pub const PANEL_CHANGED: u64 = 0x45f9e4;
++
++/// Entry points that must pass through the display bridge, even on a
++/// cold straight-line run. All other code stays on its usual JIT path.
++pub fn display_boundary(pc: u64) -> bool {
++    matches!(
++        pc,
++        PANEL_BEGIN
++            | PANEL_CHANGED
++            | VIMAGE_OVER
++            | VIMAGE_EXPAND
++            | VIMAGE_PACK
++            | QC_RGB_ROW
++            | QC_RGB_EDGE
++            | QC_RGB_AFFINE
++            | QC_MASK_ROW
++            | QC_MASK_EDGE
++            | QC_MASK_AFFINE
++    )
++}
++
+ /// CPU translation registers (like `Cpu::translation_regs`).
+ pub fn translation_regs(cpu: &Cpu) -> TranslationRegs {
+     let s = &cpu.sys;
+@@ -548,17 +580,24 @@ impl<M> Default for Entry<M> {
+ /// A slot of [`Cache::front`]: a cold key and its entries so far.
+ #[derive(Clone, Copy)]
+ struct FrontSlot {
+-    key: Key,
++    pc: u64,
+     seen: u32,
++    fl: u8,
+ }
+ 
+ impl FrontSlot {
+     /// No key: the flags of a real key are below 0x80 ([`flags`]).
+-    const EMPTY: FrontSlot = FrontSlot { key: (0, 0xff), seen: 0 };
++    const EMPTY: FrontSlot = FrontSlot { pc: 0, fl: 0xff, seen: 0 };
++
++    fn key(self) -> Key {
++        (self.pc, self.fl)
++    }
+ }
+ 
+-/// Slots of [`Cache::front`] (24 bytes each).
+-const FRONT_SLOTS: usize = 1 << 14;
++/// 16 bytes each. A larger front keeps cold addresses from repeatedly
++/// moving into the (much larger) map during application startup.
++const FRONT_SLOTS: usize = 1 << 16;
++const ONE_SLOTS: usize = 1024;
+ 
+ fn front_index(key: Key) -> usize {
+     let h = ((key.0 >> 2) ^ (key.1 as u64) << 57).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+@@ -599,15 +638,72 @@ enum Look {
+     Cold,
+ }
+ 
++// Group jump cache pairs by VA range. A TLBI used to inspect all
++// 32K slots for each address invalidation, on every virtual CPU.
++// One bit per pair covers both ways, even when install_jc moves one
++// into the other way. Hash collisions add candidates, never misses.
++struct JumpIndex(Box<[u64]>);
++
++impl JumpIndex {
++    const WORDS: usize = area::JC_ENTRIES as usize / 128;
++    const BUCKETS: usize = 256;
++
++    fn new() -> Self {
++        Self(vec![0; Self::WORDS * Self::BUCKETS].into_boxed_slice())
++    }
++
++    fn bucket(va: u64) -> usize {
++        let v = (va & RANGE) >> 30;
++        ((v ^ (v >> 8) ^ (v >> 16) ^ (v >> 24)) as usize) & (Self::BUCKETS - 1)
++    }
++
++    fn insert(&mut self, pc: u64) {
++        let pair = ((pc >> 3) as usize) & (area::JC_ENTRIES as usize / 2 - 1);
++        self.0[Self::bucket(pc) * Self::WORDS + pair / 64] |= 1u64 << (pair & 63);
++    }
++
++    fn invalidate(&mut self, range: u64, mem: &mut [u8], base: usize) {
++        let bucket = Self::bucket(range);
++        let at = bucket * Self::WORDS;
++        for (i, bits) in self.0[at..at + Self::WORDS].iter_mut().enumerate() {
++            let mut candidates = *bits;
++            while candidates != 0 {
++                let j = candidates.trailing_zeros() as usize;
++                candidates &= candidates - 1;
++                let pair = base + (64 * i + j) * 32;
++                let mut keep = false;
++                for e in [pair, pair + 16] {
++                    if state::read_u32(mem, e, 8) != 0 {
++                        let va = state::read_u64(mem, e, 0);
++                        if va & RANGE == range {
++                            mem[e..e + 16].fill(0);
++                        } else if Self::bucket(va) == bucket {
++                            keep = true;
++                        }
++                    }
++                }
++                if !keep {
++                    *bits &= !(1u64 << j);
++                }
++            }
++        }
++    }
++}
++
+ /// The known blocks, separate from the engine: the host consults them
+ /// (`resolve`) while the engine runs the dispatcher.
+ struct Cache<M> {
++    jump_index: JumpIndex,
+     blocks: FastMap<Key, Entry<M>>,
+     /// The cold front of `blocks`: the counts of recently entered cold code
+     /// (no variant, below the hot threshold), direct-mapped and small enough
+     /// to stay in the host's caches. A key is in the front or in the map,
+     /// never both; together they count exactly what the map alone would.
+     front: Box<[FrontSlot]>,
++    /// Untranslated first instructions by PC, complete context and
++    /// translation generation. A hit still executes the real instruction
++    /// in the interpreter, including its fetch and permission checks.
++    one: Box<[(u64, u32, u32)]>,
+     /// Physical page → keys with variants in that page.
+     pages: FastMap<u64, Vec<Key>>,
+     /// Modules compiled by (key, instructions): the same code at the
+@@ -627,10 +723,10 @@ struct Cache<M> {
+     retired: Vec<(std::rc::Weak<Mod<M>>, u32)>,
+     /// Modules compiled since the last [`SysJit::refresh_marks`].
+     since_sweep: u32,
+-    /// Context numbers of the jump cache: one per (EL, TTBR0 base, TTBR1
+-    /// base) since the last [`SysJit::new_epoch`], which clears them (ADR
+-    /// 0035).
+-    ids: FastMap<(u8, u64, u64), u32>,
++    /// One instruction-fetch context per (EL, address half, selected
++    /// table base). Data access still checks both tables independently.
++    ids: FastMap<(u8, u64), u32>,
++    last_ctx: [Option<(u64, u32)>; 4],
+     /// Last context number handed out.
+     next_id: u32,
+     /// Generation of the partial TLBIs (by VA): a remembered fetch
+@@ -657,8 +753,10 @@ struct Cache<M> {
+ impl<M> Cache<M> {
+     fn new(hot_threshold: u32, at: usize) -> Self {
+         Cache {
++            jump_index: JumpIndex::new(),
+             blocks: FastMap::default(),
+             front: vec![FrontSlot::EMPTY; FRONT_SLOTS].into_boxed_slice(),
++            one: vec![(0, 0, 0); ONE_SLOTS].into_boxed_slice(),
+             pages: FastMap::default(),
+             compiled: HashMap::new(),
+             pending: Vec::new(),
+@@ -670,6 +768,7 @@ impl<M> Cache<M> {
+             since_sweep: 0,
+             ids: FastMap::default(),
+             next_id: 0,
++            last_ctx: [None; 4],
+             inval_gen: 0,
+             lo: 0,
+             hi: 0,
+@@ -683,6 +782,79 @@ impl<M> Cache<M> {
+         }
+     }
+ 
++    /// Empties TLB group `g` (`el * 2 + half`): the entries it filled, or,
++    /// if it lost count, every entry of its EL whose page is in its half.
++    fn flush_group(&mut self, m: &mut [u8], g: usize, writes_only: bool) -> u64 {
++        let at = self.at;
++        // In place: the list keeps its allocation (ADR 0041: with the software
++        // PAN's TTBR0 switches followed within the run, this runs at every
++        // kernel entry and exit).
++        let group = &mut self.groups[g];
++        let victims = &mut self.victims;
++        let mut n = 0u64;
++        let mut scanned = 0u64;
++        let is_write = |e: usize| ((e - at - area::TLB as usize) / area::TLB_SIZE as usize) & 1 == 1;
++        let invalid = area::TLB_INVALID.to_le_bytes();
++        if group.overflow {
++            let (el, h) = ((g / 2) as u8, (g % 2) as u8);
++            for write in [false, true] {
++                if writes_only && !write {
++                    continue;
++                }
++                for t in [area::tlb(el, write), area::tlb_u(el, write), area::tlb2(el, write)] {
++                    scanned += area::TLB_ENTRIES as u64;
++                    for i in 0..area::TLB_ENTRIES as usize {
++                        let e = at + t as usize + i * 16;
++                        let tag = state::read_u64(m, e, 0);
++                        if tag != area::TLB_INVALID && half(tag) == h {
++                            m[e..e + 8].copy_from_slice(&invalid);
++                            victims[(e - at - area::TLB as usize) / 16] = tag;
++                            n += 1;
++                        }
++                    }
++                }
++            }
++            // The read tables were not looked at: the count stays lost.
++            group.overflow = writes_only;
++            group.filled.clear();
++        } else {
++            let TlbGroup { filled, listed, .. } = group;
++            scanned += filled.len() as u64;
++            filled.retain(|&e| {
++                let e = e as usize;
++                if writes_only && !is_write(e) {
++                    true
++                } else {
++                    let i = (e - at - area::TLB as usize) / 16;
++                    let tag = state::read_u64(m, e, 0);
++                    if tag != area::TLB_INVALID {
++                        victims[i] = tag;
++                        n += 1;
++                    }
++                    m[e..e + 8].copy_from_slice(&invalid);
++                    listed[i / 64] &= !(1 << (i % 64));
++                    false
++                }
++            });
++        }
++        self.stats.flushed_entries += n;
++        self.stats.tlb_scanned += scanned;
++        n
++    }
++
++    /// Rebind only on a real access. Linux often changes TTBR0 briefly
++    /// on a kernel transition. Flushing all the user entries on each
++    /// transition wastes translations even when no user data is touched.
++    fn bind_tables(&mut self, mem: &mut [u8], el: usize) {
++        for (h, key) in [self.lo, self.hi].into_iter().enumerate() {
++            let g = el * 2 + h;
++            if self.groups[g].key != Some(key) {
++                self.stats.flushed_base += self.flush_group(mem, g, false);
++                self.groups[g].key = Some(key);
++            }
++        }
++    }
++
+     /// The EL0 software TLB groups were filled under the current table bases:
+     /// their entries give what an access with EL0 permissions gives now, so
+     /// LDTR/STTR at EL1 may use them and fill them (ADR 0041).
+@@ -690,20 +862,28 @@ impl<M> Cache<M> {
+         self.groups[0].key == Some(self.lo) && self.groups[1].key == Some(self.hi)
+     }
+ 
+-    /// Context of the jump cache entries valid now for the
+-    /// parameters `fl` ([`flags`]: EL, TBI, SPSel, FP). The fetch
+-    /// translation depends on the table bases and on what
+-    /// [`SysJit::sync_regime`] compares: the number is the same whenever the
+-    /// regime comes back to the same bases, so the entries survive the
+-    /// TTBR0 switches of every kernel entry and exit (Linux's software PAN:
+-    /// the kernel runs with the reserved TTBR0, user code with its own).
+-    fn ctx(&mut self, fl: u8) -> u32 {
+-        let key = (fl & 1, self.lo, self.hi);
++    /// A valid fetch only depends on the table selected by PC[55].
++    /// In particular, changing TTBR0 for a user copy need not evict
++    /// kernel jump targets in TTBR1. The dispatcher stays in one half
++    /// until resolve returns to the outer loop. Regime changes and TLBIs
++    /// still invalidate the corresponding fetches as before.
++    #[inline]
++    fn ctx(&mut self, fl: u8, pc: u64) -> u32 {
++        let h = half(pc);
++        let slot = (fl & 1) * 2 + h;
++        let base = if h == 0 { self.lo } else { self.hi };
++        if let Some((tag, id)) = self.last_ctx[slot as usize]
++            && tag == base
++        {
++            return id << CTX_SHIFT | fl as u32;
++        }
++        let key = (slot, base);
+         let next = &mut self.next_id;
+         let id = *self.ids.entry(key).or_insert_with(|| {
+             *next += 1;
+             *next
+         });
++        self.last_ctx[slot as usize] = Some((base, id));
+         id << CTX_SHIFT | fl as u32
+     }
+ 
+@@ -738,7 +918,7 @@ impl<M> Cache<M> {
+         let mut seen = 0;
+         if threshold > 1 {
+             let f = &mut self.front[front_index(key)];
+-            if f.key == key {
++            if f.key() == key {
+                 if f.seen + 1 < threshold {
+                     f.seen += 1;
+                     self.stats.look_cold += 1;
+@@ -750,6 +930,11 @@ impl<M> Cache<M> {
+                 *f = FrontSlot::EMPTY;
+             }
+         }
++        let one = front_index(key) & (ONE_SLOTS - 1);
++        if self.one[one] == (pc, ctx, generation) {
++            self.stats.look_one += 1;
++            return Look::One;
++        }
+         let e = match self.blocks.entry(key) {
+             std::collections::hash_map::Entry::Occupied(o) => {
+                 let e = o.get();
+@@ -817,6 +1002,7 @@ impl<M> Cache<M> {
+                     Look::Hot(w)
+                 }
+                 None => {
++                    self.one[one] = (pc, ctx, generation);
+                     stats.look_one += 1;
+                     Look::One
+                 }
+@@ -841,7 +1027,7 @@ impl<M> Cache<M> {
+         for &key in keys {
+             // A key is in the front or in the map, never both.
+             let f = &mut self.front[front_index(key)];
+-            let seen = if f.key == key { std::mem::replace(f, FrontSlot::EMPTY).seen } else { 0 };
++            let seen = if f.key() == key { std::mem::replace(f, FrontSlot::EMPTY).seen } else { 0 };
+             let e = self.blocks.entry(key).or_default();
+             e.seen = e.seen.max(seen).max(threshold - 1);
+         }
+@@ -851,9 +1037,9 @@ impl<M> Cache<M> {
+     /// the key it replaces goes to the map with its count.
+     fn put_front(&mut self, key: Key, seen: u32) {
+         let f = &mut self.front[front_index(key)];
+-        let old = std::mem::replace(f, FrontSlot { key, seen });
+-        if old.key != FrontSlot::EMPTY.key {
+-            let prev = self.blocks.insert(old.key, Entry { seen: old.seen, ..Entry::default() });
++        let old = std::mem::replace(f, FrontSlot { pc: key.0, fl: key.1, seen });
++        if old.key() != FrontSlot::EMPTY.key() {
++            let prev = self.blocks.insert(old.key(), Entry { seen: old.seen, ..Entry::default() });
+             debug_assert!(prev.is_none(), "a key in the front is not in the map");
+         }
+     }
+@@ -861,7 +1047,7 @@ impl<M> Cache<M> {
+     /// The count of `key` in the front, which it leaves (0 if not there).
+     fn take_front(&mut self, key: Key) -> u32 {
+         let f = &mut self.front[front_index(key)];
+-        if f.key == key { std::mem::replace(f, FrontSlot::EMPTY).seen } else { 0 }
++        if f.key() == key { std::mem::replace(f, FrontSlot::EMPTY).seen } else { 0 }
+     }
+ 
+     /// Maximum steps of the jump cache entry of `pc`, if it is valid for `ctx`.
+@@ -884,6 +1070,7 @@ impl<M> Cache<M> {
+     /// entry it replaces, if for another `pc`, moves to the second (2-way,
+     /// ADR 0041).
+     fn install_jc(&mut self, mem: &mut [u8], pc: u64, ctx: u32, w: u32) {
++        self.jump_index.insert(pc);
+         let (e, second) = self.jc_ways(pc);
+         if state::read_u64(mem, e, 0) != pc {
+             // Context 0 is never handed out: a zeroed entry is free.
+@@ -920,6 +1107,7 @@ impl<M> Cache<M> {
+     }
+ 
+     fn record(&mut self, key: Key, pa: u64, block: Option<Rc<Compiled<M>>>) {
++        self.one[front_index(key) & (ONE_SLOTS - 1)] = (0, 0, 0);
+         let seen = self.take_front(key);
+         let e = self.blocks.entry(key).or_insert_with(|| Entry { seen, ..Entry::default() });
+         e.variants.retain(|v| v.pa != pa);
+@@ -1009,10 +1197,22 @@ struct SysHost<'a, M> {
+     regs: TranslationRegs,
+     el: u8,
+     fl: u8,
++    dispatch_half: u8,
+     ram: Option<(u64, u32, u64)>,
+ }
+ 
+ impl<M> SysHost<'_, M> {
++    /// LDTR/STTR are used by EL1 for long copies. The first slow access
++    /// checked EL0 permissions in the current regime. Bring the two user
++    /// TLB groups into that regime before filling them and let the rest
++    /// of this very dispatch hit the generated Wasm path.
++    fn enable_user_access(&mut self, mem: &mut [u8]) {
++        if self.el == 1 && self.regs.sctlr & (sctlr::EE | sctlr::E0E) == 0 && !self.cache.utlb_ok() {
++            self.cache.bind_tables(mem, 0);
++            state::write_u32(mem, self.cache.at, off::UTLB, 1);
++        }
++    }
++
+     /// Translation of a data access of `size` bytes (1, 2, 4, 8, or
+     /// [`ZVA_BYTES`] for DC ZVA).
+     /// Also returns whether the access was aligned.
+@@ -1080,14 +1280,14 @@ impl<M> SysHost<'_, M> {
+     /// Software TLB entries for the page of `va` (translated to `pa`):
+     /// after a successful unaligned access (`aligned` false) the page is
+     /// Normal and SCTLR_EL1.A is 0, and it is valid for unaligned ones too.
+-    fn fill(&mut self, mem: &mut [u8], va: u64, pa: u64, write: bool, aligned: bool, el: u8) {
+-        let Some((base, addr, len)) = self.ram else { return };
++    fn fill(&mut self, mem: &mut [u8], va: u64, pa: u64, write: bool, aligned: bool, el: u8) -> bool {
++        let Some((base, addr, len)) = self.ram else { return false };
+         let page = pa & !0xfff;
+         if page < base
+             || page + 0x1000 > base + len
+             || (write && (self.phys.is_watched(pa >> 12) || self.phys.write_trapped(pa >> 12)))
+         {
+-            return;
++            return false;
+         }
+         let host = addr as u64 + (page - base);
+         let vpage = va & !0xfff;
+@@ -1114,12 +1314,35 @@ impl<M> SysHost<'_, M> {
+                 .note(e as u32, (e - at - area::TLB as usize) / 16);
+         }
+         self.cache.stats.tlb_fills += 1;
++        true
++    }
++
++    /// Check both permissions and alignment before giving Wasm a write
++    /// translation. ram_read services lazy RAM and never reads a device.
++    /// No write, reservation change or compare occurs until the generated
++    /// atomic instruction runs. The interpreter retains all fault paths.
++    fn prepare_atomic(&mut self, mem: &mut [u8], va: u64, n: u32) -> Result<u64, ()> {
++        if self.ram.is_none() || !matches!(n, 1 | 2 | 4 | 8) || va & (n as u64 - 1) != 0 {
++            return Err(());
++        }
++        let (pa, true) = self.translate(va, n, Access::Read).map_err(|_| ())? else { return Err(()) };
++        let (dst, true) = self.translate(va, n, Access::Write).map_err(|_| ())? else { return Err(()) };
++        if pa != dst || !self.phys.ram_read(pa, &mut [0; 8][..n as usize]) {
++            return Err(());
++        }
++        if !self.fill(mem, va, pa, false, true, self.el) || !self.fill(mem, va, pa, true, true, self.el) {
++            return Err(());
++        }
++        Ok(0)
+     }
+ }
+ 
+ impl<M> Host for SysHost<'_, M> {
+     fn ld(&mut self, mem: &mut [u8], va: u64, size: u32) -> Result<u64, ()> {
+         self.cache.stats.host_lds += 1;
++        if size & translate::SIZE_RMW != 0 {
++            return self.prepare_atomic(mem, va, size & !translate::SIZE_RMW);
++        }
+         let unpriv = size & translate::SIZE_UNPRIV != 0;
+         if self.el == 0 || unpriv {
+             self.cache.stats.ld_el0 += 1;
+@@ -1137,13 +1360,16 @@ impl<M> Host for SysHost<'_, M> {
+             self.cache.stats.ld_why[Why::Mmio as usize] += 1;
+             return Err(());
+         }
++        if unpriv {
++            self.enable_user_access(mem);
++        }
+         // Checked with the permissions of EL0: an entry of the EL0 tables,
+         // if they belong to the current table bases (ADR 0041).
+         let w = if !unpriv {
+             let w = self.why(mem, va, pa, false, aligned, self.el);
+             self.fill(mem, va, pa, false, aligned, self.el);
+             w
+-        } else if self.cache.utlb_ok() {
++        } else if self.cache.utlb_ok() && self.regs.sctlr & (sctlr::EE | sctlr::E0E) == 0 {
+             let w = self.why(mem, va, pa, false, aligned, 0);
+             self.fill(mem, va, pa, false, aligned, 0);
+             w
+@@ -1180,6 +1406,9 @@ impl<M> Host for SysHost<'_, M> {
+             }
+             return r;
+         }
++        if unpriv {
++            self.enable_user_access(mem);
++        }
+         let el = if unpriv { 0 } else { self.el };
+         let w = if unpriv && !self.cache.utlb_ok() {
+             Why::Unpriv
+@@ -1199,7 +1428,7 @@ impl<M> Host for SysHost<'_, M> {
+                 self.cache.stats.st_why[w as usize] += 1;
+                 if !unpriv {
+                     self.fill(mem, va, pa, true, aligned, self.el);
+-                } else if self.cache.utlb_ok() {
++                } else if self.cache.utlb_ok() && self.regs.sctlr & (sctlr::EE | sctlr::E0E) == 0 {
+                     self.fill(mem, va, pa, true, aligned, 0);
+                 }
+                 Ok(false)
+@@ -1218,6 +1447,12 @@ impl<M> Host for SysHost<'_, M> {
+         let at = self.cache.at;
+         let pc = state::read_u64(mem, at, off::PC);
+         let ctx = state::read_u32(mem, at, off::CTX);
++        // No jump entry for the other half can match this context.
++        // Leave PC intact and let run select the proper context before
++        // looking up or installing a target there.
++        if half(pc) != self.dispatch_half {
++            return false;
++        }
+         self.cache.stats.resolves += 1;
+         // Counted like the lookup of `SysJit::run` that follows a miss: the
+         // dispatcher returns at once and the run takes this outcome.
+@@ -1506,65 +1741,8 @@ impl<E: Engine> SysJit<E> {
+         self.cache.stats.tlb_flushes += 1;
+     }
+ 
+-    /// Empties TLB group `g` (`el * 2 + half`): the entries it filled, or,
+-    /// if it lost count, every entry of its EL whose page is in its half.
+     fn flush_group(&mut self, g: usize, writes_only: bool) -> u64 {
+-        let at = self.cache.at;
+-        // In place: the list keeps its allocation (ADR 0041: with the software
+-        // PAN's TTBR0 switches followed within the run, this runs at every
+-        // kernel entry and exit).
+-        let group = &mut self.cache.groups[g];
+-        let victims = &mut self.cache.victims;
+-        let mut n = 0u64;
+-        let mut scanned = 0u64;
+-        let m = self.engine.memory();
+-        let is_write = |e: usize| ((e - at - area::TLB as usize) / area::TLB_SIZE as usize) & 1 == 1;
+-        let invalid = area::TLB_INVALID.to_le_bytes();
+-        if group.overflow {
+-            let (el, h) = ((g / 2) as u8, (g % 2) as u8);
+-            for write in [false, true] {
+-                if writes_only && !write {
+-                    continue;
+-                }
+-                for t in [area::tlb(el, write), area::tlb_u(el, write), area::tlb2(el, write)] {
+-                    scanned += area::TLB_ENTRIES as u64;
+-                    for i in 0..area::TLB_ENTRIES as usize {
+-                        let e = at + t as usize + i * 16;
+-                        let tag = state::read_u64(m, e, 0);
+-                        if tag != area::TLB_INVALID && half(tag) == h {
+-                            m[e..e + 8].copy_from_slice(&invalid);
+-                            victims[(e - at - area::TLB as usize) / 16] = tag;
+-                            n += 1;
+-                        }
+-                    }
+-                }
+-            }
+-            // The read tables were not looked at: the count stays lost.
+-            group.overflow = writes_only;
+-            group.filled.clear();
+-        } else {
+-            let TlbGroup { filled, listed, .. } = group;
+-            scanned += filled.len() as u64;
+-            filled.retain(|&e| {
+-                let e = e as usize;
+-                if writes_only && !is_write(e) {
+-                    true
+-                } else {
+-                    let i = (e - at - area::TLB as usize) / 16;
+-                    let tag = state::read_u64(m, e, 0);
+-                    if tag != area::TLB_INVALID {
+-                        victims[i] = tag;
+-                        n += 1;
+-                    }
+-                    m[e..e + 8].copy_from_slice(&invalid);
+-                    listed[i / 64] &= !(1 << (i % 64));
+-                    false
+-                }
+-            });
+-        }
+-        self.cache.stats.flushed_entries += n;
+-        self.cache.stats.tlb_scanned += scanned;
+-        n
++        self.cache.flush_group(self.engine.memory(), g, writes_only)
+     }
+ 
+     /// After TLBIs by VA: forgets the software TLB entries and the jump cache
+@@ -1572,6 +1750,9 @@ impl<E: Engine> SysJit<E> {
+     fn invalidate_ranges(&mut self, ranges: &[u64]) {
+         // The fetch translations remembered by the lookups may be among them.
+         self.cache.inval_gen = self.cache.inval_gen.wrapping_add(1);
++        if self.cache.inval_gen == 0 {
++            self.new_epoch();
++        }
+         let at = self.cache.at;
+         let m = self.engine.memory();
+         let hit = |va: u64| ranges.contains(&(va & RANGE));
+@@ -1615,22 +1796,23 @@ impl<E: Engine> SysJit<E> {
+                 }
+             }
+         }
+-        for i in 0..area::JC_ENTRIES as usize {
+-            let e = at + area::JC as usize + i * 16;
+-            // Context 0 is never handed out: a zeroed entry matches nothing.
+-            if state::read_u32(m, e, 8) != 0 && hit(state::read_u64(m, e, 0)) {
+-                m[e..e + 16].fill(0);
+-            }
++        for &range in ranges {
++            self.cache.jump_index.invalidate(range, m, at + area::JC as usize);
+         }
+     }
+ 
+     /// New epoch: the jump cache entries are no longer valid.
+     fn new_epoch(&mut self) {
+         self.cache.ids.clear();
++        self.cache.last_ctx = [None; 4];
+         self.cache.stats.epochs += 1;
+         if self.cache.next_id >= (1 << (32 - CTX_SHIFT)) - 1024 {
+             let at = self.cache.at + area::JC as usize;
+             self.engine.memory()[at..at + area::JC_ENTRIES as usize * 16].fill(0);
++            for entry in self.cache.blocks.values_mut() {
++                entry.memo = None;
++            }
++            self.cache.one.fill((0, 0, 0));
+             self.cache.next_id = 0;
+         }
+     }
+@@ -1720,13 +1902,9 @@ impl<E: Engine> SysJit<E> {
+             self.cache.hi = hi;
+         }
+         let el = cpu.sys.el.min(1) as usize;
+-        for h in 0..2 {
+-            let g = el * 2 + h;
+-            let key = if h == 0 { lo } else { hi };
+-            if self.cache.groups[g].key != Some(key) {
+-                self.cache.stats.flushed_base += self.flush_group(g, false);
+-                self.cache.groups[g].key = Some(key);
+-            }
++        let g = el * 2;
++        if self.cache.groups[g].key != Some(lo) || self.cache.groups[g + 1].key != Some(hi) {
++            self.cache.bind_tables(self.engine.memory(), el);
+         }
+     }
+ 
+@@ -1767,23 +1945,19 @@ impl<E: Engine> SysJit<E> {
+             }
+             // The dispatcher stopped at a resolve that found no region: its
+             // lookup's outcome (no jump cache entry for `pc`).
+-            let ctx = self.cache.ctx(fl);
++            let ctx = self.cache.ctx(fl, pc);
+             let missed = self.cache.missed.take().filter(|m| m.0 == pc && m.1 == ctx).map(|m| m.2);
+             // A valid jump cache entry for `pc` names the region the lookup
+             // would find (same guarantee the dispatcher relies on): no
+             // lookup, no fetch translation.
+             if missed.is_none() && self.dispatcher.is_some() {
+-                let ctx = self.cache.ctx(fl);
+                 if let Some(max) = self.cache.probe_jc(self.engine.memory(), pc, ctx) {
+                     if max as u64 > budget - done {
+                         break Next::One;
+                     }
+                     let m = self.engine.memory();
+                     if !in_jit {
+-                        let mut s = JitState::from_cpu_sys(cpu);
+-                        s.ctx = ctx;
+-                        s.limit = budget - done;
+-                        s.store(m, at);
++                        JitState::enter(m, at, cpu, ctx, budget - done);
+                         in_jit = true;
+                     } else {
+                         state::write_u64(m, at, off::STEPS, 0);
+@@ -1821,7 +1995,7 @@ impl<E: Engine> SysJit<E> {
+                     // Compiling may reset the engine and its
+                     // memory: first the state goes back into the Cpu.
+                     if in_jit {
+-                        JitState::load(self.engine.memory(), at).to_cpu_sys(cpu);
++                        JitState::leave(self.engine.memory(), at, cpu);
+                         in_jit = false;
+                     }
+                     match self.install(pc, fl, sys, pa, phys) {
+@@ -1840,20 +2014,17 @@ impl<E: Engine> SysJit<E> {
+             }
+             if self.dispatcher.is_none() {
+                 if in_jit {
+-                    JitState::load(self.engine.memory(), at).to_cpu_sys(cpu);
++                    JitState::leave(self.engine.memory(), at, cpu);
+                     in_jit = false;
+                 }
+                 self.compile_dispatcher();
+             }
+             // The epoch may have changed (compilation, reset).
+-            let ctx = self.cache.ctx(fl);
++            let ctx = self.cache.ctx(fl, pc);
+             let m = self.engine.memory();
+             self.cache.install_jc(m, pc, ctx, w);
+             if !in_jit {
+-                let mut s = JitState::from_cpu_sys(cpu);
+-                s.ctx = ctx;
+-                s.limit = budget - done;
+-                s.store(m, at);
++                JitState::enter(m, at, cpu, ctx, budget - done);
+                 in_jit = true;
+             } else {
+                 state::write_u64(m, at, off::STEPS, 0);
+@@ -1874,7 +2045,7 @@ impl<E: Engine> SysJit<E> {
+             }
+         };
+         if in_jit {
+-            JitState::load(self.engine.memory(), at).to_cpu_sys(cpu);
++            JitState::leave(self.engine.memory(), at, cpu);
+         }
+         match next {
+             Next::Cold => self.cache.stats.run_cold += 1,
+@@ -1916,7 +2087,7 @@ impl<E: Engine> SysJit<E> {
+         pc: &mut u64,
+     ) -> (u64, Flow) {
+         let at = self.cache.at;
+-        let utlb = el == 1 && self.cache.utlb_ok();
++        let utlb = el == 1 && regs.sctlr & (sctlr::EE | sctlr::E0E) == 0 && self.cache.utlb_ok();
+         let m = self.engine.memory();
+         // LDTR/STTR at EL1 through the EL0 tables (ADR 0041).
+         state::write_u32(m, at, off::UTLB, utlb as u32);
+@@ -1944,8 +2115,17 @@ impl<E: Engine> SysJit<E> {
+         }
+         let code = {
+             let v = &cpu.v;
+-            let mut host =
+-                SysHost { cache: &mut self.cache, mmu, phys, v, regs: *regs, el, fl, ram: self.ram };
++            let mut host = SysHost {
++                cache: &mut self.cache,
++                mmu,
++                phys,
++                v,
++                regs: *regs,
++                el,
++                fl,
++                dispatch_half: half(*pc),
++                ram: self.ram,
++            };
+             let d = self.dispatcher.as_ref().expect("dispatcher compiled");
+             self.engine.run(d, 0, self.cfg.state_addr, &mut host)
+         };
+@@ -2023,7 +2203,9 @@ impl<E: Engine> SysJit<E> {
+         }
+         let stops = &self.stops;
+         let found = translate::discover(pc, Some(sys), MAX_REGION, |a| {
+-            if stops.contains(&a) {
++            if stops.contains(&a)
++                || (cfg!(target_arch = "wasm32") && sys.parallel && sys.el == 0 && display_boundary(a))
++            {
+                 return None;
+             }
+             let mut w = [0u8; 4];
+@@ -2511,6 +2693,207 @@ mod tests {
+         fn take_code_dirty(&mut self, _out: &mut Vec<u64>) {}
+     }
+ 
++    struct TestRam;
++    impl PhysMemory for TestRam {
++        fn read(&mut self, _: u64, _: &mut [u8]) -> Result<(), BusError> {
++            panic!("unexpected device read")
++        }
++        fn write(&mut self, _: u64, _: &[u8]) -> Result<(), BusError> {
++            panic!("probe must not write memory")
++        }
++    }
++    impl SysPhys for TestRam {
++        fn ram_read(&mut self, pa: u64, buf: &mut [u8]) -> bool {
++            buf.fill(0xa5);
++            (0x1000..0x4000).contains(&pa)
++        }
++        fn ram_write(&mut self, _: u64, _: &[u8]) -> Option<bool> {
++            panic!("probe must not write RAM")
++        }
++        fn watch_code(&mut self, _: u64) -> bool {
++            false
++        }
++        fn is_watched(&self, page: u64) -> bool {
++            page == 2
++        }
++        fn write_trapped(&self, page: u64) -> bool {
++            page == 3
++        }
++        fn take_code_dirty(&mut self, _: &mut Vec<u64>) {}
++    }
++    #[test]
++    fn user_copy_rebinds_only_after_a_valid_access_and_drops_stale_entries() {
++        let mut cpu = Cpu::new();
++        cpu.reset_system(SysConfig::default());
++        let mut c: Cache<()> = Cache::new(1, 16);
++        let mut mem = vec![0; 16 + area::SIZE as usize];
++        let mut host = SysHost {
++            cache: &mut c,
++            mmu: &mut Mmu::new(Mmu::PA_BITS_CORTEX_A53),
++            phys: &mut TestRam,
++            v: &cpu.v,
++            regs: translation_regs(&cpu),
++            el: 1,
++            fl: 1,
++            dispatch_half: 0,
++            ram: Some((0x1000, 0x8000, 0x5000)),
++        };
++        let at = 16;
++        let old = at + area::tlb(0, false) as usize + area::tlb_slot(0x1000) * 16;
++        let new = at + area::tlb(0, false) as usize + area::tlb_slot(0x2000) * 16;
++        let load = translate::SIZE_UNPRIV | 8;
++        assert!(host.ld(&mut mem, 0x1fff, load).is_err());
++        assert!(!host.cache.utlb_ok());
++        assert_eq!(state::read_u32(&mem, at, off::UTLB), 0);
++        assert!(host.ld(&mut mem, 0x1000, load).is_ok());
++        assert!(host.cache.utlb_ok());
++        assert_eq!(state::read_u32(&mem, at, off::UTLB), 1);
++        assert_eq!(state::read_u64(&mem, old, 0), 0x1000);
++
++        host.cache.lo = 0x3000;
++        host.regs.ttbr0 = 0x3000;
++        state::write_u32(&mut mem, at, off::UTLB, 0);
++        host.regs.sctlr |= sctlr::E0E;
++        assert!(host.ld(&mut mem, 0x2000, load).is_ok());
++        assert!(!host.cache.utlb_ok());
++        assert_eq!(state::read_u32(&mem, at, off::UTLB), 0);
++        host.regs.sctlr &= !sctlr::E0E;
++        assert!(host.ld(&mut mem, 0x2000, load).is_ok());
++        assert_eq!(state::read_u64(&mem, old, 0), area::TLB_INVALID);
++        assert_eq!(state::read_u64(&mem, new, 0), 0x2000);
++        assert_eq!(state::read_u32(&mem, at, off::UTLB), 1);
++        assert!(!host.fill(&mut mem, 0x2000, 0x2000, true, true, 0));
++        assert!(!host.fill(&mut mem, 0x3000, 0x3000, true, true, 0));
++    }
++
++    #[test]
++    fn cross_half_resolve_returns_to_the_context_selector() {
++        let mut cpu = Cpu::new();
++        cpu.reset_system(SysConfig::default());
++        let mut c: Cache<()> = Cache::new(1, 16);
++        let mut mem = vec![0; 16 + area::SIZE as usize];
++        let mut host = SysHost {
++            cache: &mut c,
++            mmu: &mut Mmu::new(Mmu::PA_BITS_CORTEX_A53),
++            phys: &mut TestRam,
++            v: &cpu.v,
++            regs: translation_regs(&cpu),
++            el: 1,
++            fl: 1,
++            dispatch_half: 0,
++            ram: Some((0x1000, 0x8000, 0x5000)),
++        };
++        state::write_u64(&mut mem, 16, off::PC, 0xffff_0000_0000_0000);
++        assert!(!host.resolve(&mut mem));
++        assert!(host.cache.missed.is_none());
++        assert_eq!(host.cache.stats.lookups, 0);
++    }
++
++    #[test]
++    fn atomic_probe_fills_only_ordinary_aligned_ram_without_writing() {
++        let mut cpu = Cpu::new();
++        cpu.reset_system(SysConfig::default());
++        let mut c: Cache<()> = Cache::new(1, 16);
++        let mut mem = vec![0; 16 + area::SIZE as usize];
++        let mut host = SysHost {
++            cache: &mut c,
++            mmu: &mut Mmu::new(Mmu::PA_BITS_CORTEX_A53),
++            phys: &mut TestRam,
++            v: &cpu.v,
++            regs: translation_regs(&cpu),
++            el: 1,
++            fl: 1,
++            dispatch_half: 0,
++            ram: Some((0x1000, 0x8000, 0x5000)),
++        };
++        let tag = |addr, write| 16 + area::tlb(1, write) as usize + area::tlb_slot(addr) * 16;
++        for addr in [0x1001, 0x1fff, 0x2000, 0x3000, 0x4000] {
++            assert!(host.ld(&mut mem, addr, translate::SIZE_RMW | 8).is_err());
++            assert_eq!(state::read_u64(&mem, tag(addr, true), 0), 0);
++        }
++        for n in [1, 2, 4, 8] {
++            assert_eq!(host.ld(&mut mem, 0x1010, translate::SIZE_RMW | n), Ok(0));
++            for write in [false, true] {
++                assert_eq!(state::read_u64(&mem, tag(0x1010, write), 0), 0x1000);
++                assert_eq!(state::read_u64(&mem, tag(0x1010, write), 8), 0x7000);
++            }
++        }
++    }
++
++    #[test]
++    fn interpreter_cache_respects_remaps_and_replacements() {
++        let mut cpu = Cpu::new();
++        cpu.reset_system(SysConfig::default());
++        let regs = translation_regs(&cpu);
++        let mut mmu = Mmu::new(Mmu::PA_BITS_CORTEX_A53);
++        let mut cache: Cache<()> = Cache::new(1, 16);
++        let pc = 0x2000;
++        let key = (pc, 1);
++        let ctx = cache.ctx(1, pc);
++        let slot = front_index(key) & (ONE_SLOTS - 1);
++        cache.record(key, pc, None);
++        assert_eq!(cache.lookup(pc, 1, ctx, &regs, 1, &mut mmu, &mut NoRam), Look::One);
++        assert_eq!(cache.one[slot], (pc, ctx, 0));
++        cache.blocks.clear();
++        // A new mapping at the same virtual address cannot reuse the hint.
++        cache.lo = 0x4000;
++        let next = cache.ctx(1, pc);
++        assert_ne!(ctx, next);
++        assert_eq!(cache.lookup(pc, 1, next, &regs, 1, &mut mmu, &mut NoRam), Look::Translate(pc));
++        cache.inval_gen += 1;
++        assert_eq!(cache.lookup(pc, 1, ctx, &regs, 1, &mut mmu, &mut NoRam), Look::Translate(pc));
++        cache.record(key, pc, None);
++        assert_eq!(cache.one[slot], (0, 0, 0));
++    }
++
++    #[test]
++    fn fetch_context_tracks_only_the_selected_table_and_preserves_flags() {
++        let mut c: Cache<()> = Cache::new(64, 16);
++        let low = 0x1000;
++        let high = 0xffff_0000_0000_1000;
++        let user = c.ctx(0, low);
++        let kernel = c.ctx(1, high);
++        assert_ne!(c.ctx(1, low) >> CTX_SHIFT, user >> CTX_SHIFT);
++        assert_ne!(c.ctx(1, low), kernel);
++        assert_eq!(c.ctx(2, low), user | 2);
++        c.lo = 0x3000;
++        assert_ne!(c.ctx(0, low), user);
++        assert_eq!(c.ctx(1, high), kernel);
++        c.lo = 0;
++        c.hi = 0x4000;
++        assert_eq!(c.ctx(0, low), user);
++        assert_ne!(c.ctx(1, high), kernel);
++        c.hi = 0;
++        assert_eq!(c.ctx(1, high), kernel);
++    }
++
++    #[test]
++    fn jump_range_index_matches_full_scan() {
++        let mut c: Cache<()> = Cache::new(64, 16);
++        let mut mem = vec![0u8; 16 + area::SIZE as usize];
++        let base = c.at + area::JC as usize;
++        let mut seed = 0xfeeb_d00d_1234_5678u64;
++        for i in 0..96 {
++            for _ in 0..300 {
++                seed ^= seed << 13;
++                seed ^= seed >> 7;
++                seed ^= seed << 17;
++                // Exercise both ways and frequent hash collisions.
++                let pc = ((seed >> 40 & 31) * 257 << 30) | (seed & 0x1_fffc);
++                c.install_jc(&mut mem, pc, 7, 0x103);
++            }
++            let range = ((i & 31) * 257) << 30;
++            let mut reference = mem.clone();
++            for entry in reference[base..base + (area::JC_ENTRIES * 16) as usize].chunks_exact_mut(16) {
++                if state::read_u64(entry, 0, 0) & RANGE == range {
++                    entry.fill(0);
++                }
++            }
++            c.jump_index.invalidate(range, &mut mem, base);
++            assert!(mem == reference, "bad invalidation after round {i}");
++        }
++    }
++
+     /// The cold front counts every entry exactly like the map alone: keys
+     /// that share a front slot push each other out (into the map and back)
+     /// and each still becomes hot at exactly the threshold, also when a
+@@ -2566,7 +2949,7 @@ mod tests {
+                 // A region is recorded for the key in the shared slot (no
+                 // code here: `None`, the interpreter's, at another page)
+                 // while it is in the front.
+-                let r = c.front[slot].key;
++                let r = c.front[slot].key();
+                 assert!(count.get(&r).is_some_and(|&n| n > 1), "test too weak");
+                 c.record(r, 0x1000, None);
+             }
+@@ -2603,7 +2986,7 @@ mod tests {
+         }
+         c.record(in_map, 0x9000, None);
+         c.seed(&[in_front, in_map, fresh, fresh]);
+-        assert_ne!(c.front[front_index(in_front)].key, in_front, "a seeded key left in the front");
++        assert_ne!(c.front[front_index(in_front)].key(), in_front, "a seeded key left in the front");
+         assert_eq!(look(&mut c, in_front), Look::Translate(in_front.0));
+         assert_eq!(look(&mut c, fresh), Look::Translate(fresh.0));
+         // `in_map` has a variant for another page: translated for this one.
+diff --git a/crates/vetro-jit/src/translate.rs b/crates/vetro-jit/src/translate.rs
+index 9b174ea..2cf5777 100644
+--- a/crates/vetro-jit/src/translate.rs
++++ b/crates/vetro-jit/src/translate.rs
+@@ -182,6 +182,7 @@ fn sys_mrs(reg: SysReg, s: SysTarget) -> Option<MrsSrc> {
+         SysReg::Daif if el1 => MrsSrc::State32(off::DAIF),
+         SysReg::ElrEl1 if el1 => MrsSrc::State(off::ELR_EL1),
+         SysReg::SpsrEl1 if el1 => MrsSrc::State(off::SPSR_EL1),
++        SysReg::VbarEl1 if el1 => MrsSrc::State(area::VBAR_EL1),
+         SysReg::EsrEl1 if el1 => MrsSrc::State(off::ESR_EL1),
+         SysReg::FarEl1 if el1 => MrsSrc::State(off::FAR_EL1),
+         SysReg::Ttbr0El1 if el1 => MrsSrc::State(off::TTBR0),
+@@ -206,6 +207,9 @@ fn sys_msr(reg: SysReg, s: SysTarget) -> Option<u32> {
+         SysReg::SpEl0 if el1 && s.spsel => off::SP_EL0,
+         SysReg::ElrEl1 if el1 => off::ELR_EL1,
+         SysReg::SpsrEl1 if el1 => off::SPSR_EL1,
++        SysReg::VbarEl1 if el1 => area::VBAR_EL1,
++        SysReg::FarEl1 if el1 => off::FAR_EL1,
++        SysReg::EsrEl1 if el1 => off::ESR_EL1,
+         // MSR DAIF: separately (it may unmask interrupts).
+         SysReg::Daif if el1 => off::DAIF,
+         // TTBRs: separately (they change the regime: YIELD after them).
+@@ -236,6 +240,14 @@ impl SysTarget {
+ pub fn kind_in(insn: &Insn, sys: Option<SysTarget>) -> Kind {
+     if let Some(s) = sys {
+         match *insn {
++            Insn::Lse { word } if s.parallel => {
++                // Min/max and CASP still use the CPU's compare-and-swap loop.
++                return if word & 0x3fa0_7c00 == 0x08a0_7c00 || matches!(word >> 12 & 15, 0..=3 | 8) {
++                    Kind::Linear
++                } else {
++                    Kind::Unsupported
++                };
++            }
+             Insn::Wfi => return Kind::Unsupported,
+             Insn::Wfe | Insn::Yield if s.yields => return Kind::Unsupported,
+             // In parallel the store-exclusive is an atomic compare-and-exchange
+@@ -763,6 +775,10 @@ pub const SIZE_PART_OF_MISALIGNED: u32 = 0x80;
+ /// of EL1, like `SysMem::read_unpriv`). Never through the software TLB.
+ pub const SIZE_UNPRIV: u32 = 0x100;
+ 
++/// System mode only. Ask env.ld to prepare a RAM page for an atomic
++/// operation, without performing the operation or writing guest data.
++pub const SIZE_RMW: u32 = 0x200;
++
+ fn f_tlb(base: u32, el: u8, bytes: u32) -> u32 {
+     base + el as u32 * 4 + bytes.trailing_zeros()
+ }
+@@ -1360,8 +1376,10 @@ pub fn dispatcher_with(memory: MemoryImport, count: bool) -> Vec<u8> {
+ /// shared tail; inside, with several base blocks, a `loop` with a `br_table`
+ /// on the index of the next base block (`L_NEXT`). The code of the base
+ /// blocks follows address order, so falling through to the next one
+-/// in memory is free; the other internal branches set `L_NEXT` and
+-/// return to the `loop`. Every base block checks before starting that its
++/// in memory is free. Other forward jumps branch straight to the
++/// target's label. Only back edges and external entries go through
++/// the table, which a single-block loop omits entirely.
++/// Every base block checks before starting that its
+ /// steps fit within the limit (`limit`), otherwise it exits with `NEXT` at
+ /// its start: the instruction count stays exact even in loops.
+ pub fn function(r: &Region) -> Func {
+@@ -1475,6 +1493,8 @@ fn function_in(
+     if multi {
+         t.f.loop_(BLOCK_EMPTY);
+         t.loop_depth = t.f.depth;
++    }
++    if n > 1 {
+         for _ in 0..n {
+             t.f.block(BLOCK_EMPTY);
+         }
+@@ -1482,7 +1502,7 @@ fn function_in(
+         t.f.local_get(L_NEXT).br_table(&labels, 0);
+     }
+     for (i, bb) in r.bbs.iter().enumerate() {
+-        if multi {
++        if n > 1 {
+             t.f.end();
+         }
+         t.cur = i;
+@@ -1533,7 +1553,9 @@ fn function_in(
+     }
+     if multi {
+         pro.local_get(L_STATE).i64_load(off::LIMIT).local_set(L_LIMIT);
+-        pro.local_get(L_STATE).i32_load(off::ENTRY).local_set(L_NEXT);
++        if n > 1 {
++            pro.local_get(L_STATE).i32_load(off::ENTRY).local_set(L_NEXT);
++        }
+     }
+     for r in 0..=B_SP {
+         if load & (1 << r) != 0 {
+@@ -1793,9 +1815,18 @@ impl Tx {
+         if fall && j == self.cur + 1 {
+             return;
+         }
+-        f.i32_const(j as i32).local_set(L_NEXT);
+         let rel = f.depth - self.loop_depth;
+-        f.br(rel);
++        let n = self.bb_index.len();
++        if j > self.cur {
++            // Each future block still has an enclosing label. Count from
++            // the loop to include any ifs around this branch.
++            f.br(rel - (n - j) as u32);
++        } else {
++            if n > 1 {
++                f.i32_const(j as i32).local_set(L_NEXT);
++            }
++            f.br(rel);
++        }
+     }
+ 
+     // --- registers ----------------------------------------------------
+@@ -2466,6 +2497,43 @@ impl Tx {
+         f.op(op::I64_EQ);
+     }
+ 
++    /// LDTR/STTR at EL1. Inline only a naturally aligned hit with a
++    /// valid user-table binding. The same runtime helpers handle all
++    /// other translations, watchpoints and fault/stop accounting.
++    fn user_access(&mut self, bytes: u32, write: bool) {
++        let tlb = area::tlb(0, write);
++        if self.inline_tlb {
++            self.tlb_hit(t64(4), bytes, tlb);
++            self.f.local_get(L_STATE).i32_load(off::UTLB).op(op::I32_AND);
++            self.f.if_(if write { BLOCK_EMPTY } else { ValType::I64 as u8 });
++            self.f.local_get(t32(2)).i64_load(tlb + 8).local_get(t64(4)).op(op::I64_ADD);
++            self.f.op(op::I32_WRAP_I64);
++            if write {
++                self.f.local_get(t64(7)).i64_store_n(bytes, 0);
++            } else {
++                self.f.i64_load_n(bytes, 0);
++            }
++            self.f.else_();
++        }
++        let helper = self.rt_opt(f_unpriv(write, bytes));
++        self.f.local_get(L_STATE).local_get(t64(4));
++        if write {
++            self.f.local_get(t64(7));
++        }
++        self.slow_args();
++        self.f.call(helper);
++        if write {
++            self.st_result(None);
++        } else {
++            self.f.if_(BLOCK_EMPTY);
++            self.exit_fault_saved();
++            self.f.end();
++        }
++        if self.inline_tlb {
++            self.f.end();
++        }
++    }
++
+     /// Like [`tlb_hit`](Self::tlb_hit) for `total` bytes at `addr` aligned to
+     /// `align` (a pair or a Q, ADR 0049): also all within the page.
+     fn pair_hit(&mut self, addr: u32, align: u32, total: u32, tlb: u32) {
+@@ -3148,9 +3216,64 @@ impl Tx {
+ 
+     // --- instructions -------------------------------------------------
+ 
++    // A cold atomic-only page would otherwise miss forever. On a miss
++    // prepare both translations. The address of the slot in t32(2) stays
++    // live across the call. A rejected probe exits without doing the RMW.
++    fn refill_atomic(&mut self, total: u32) {
++        self.f.op(op::I32_EQZ).if_(BLOCK_EMPTY);
++        self.f.local_get(L_STATE).local_get(t64(4)).i32_const((SIZE_RMW | total) as i32);
++        self.slow_args();
++        self.call_rt(F_LD_SLOW);
++        self.f.if_(BLOCK_EMPTY);
++        self.exit_fault_saved();
++        self.f.end().op(op::DROP); // Never use the probe as the atomic load.
++        self.f.end();
++    }
++
++    // Inline scalar LSE atomics only on shared RAM. Wasm SC covers both
++    // acquire and release variants.
++    fn lse_atomic(&mut self, word: u32) {
++        let el = self.sys.expect("system mode").el;
++        let size = (word >> 30) as u8;
++        let total = 1u32 << size;
++        let rn = ((word >> 5) & 31) as u8;
++        let rs = ((word >> 16) & 31) as u8;
++        let rt = (word & 31) as u8;
++        self.sp_check(rn);
++        self.get_xsp(rn);
++        self.f.local_set(t64(4));
++        let write = area::tlb(el, true);
++        self.tlb_hit(t64(4), total, area::tlb(el, false));
++        self.tlb_hit(t64(4), total, write);
++        self.f.op(op::I32_AND);
++        self.refill_atomic(total);
++        self.f.local_get(t32(2)).i64_load(write + 8).local_get(t64(4)).op(op::I64_ADD).op(op::I32_WRAP_I64);
++        self.get_x(rs);
++        if word & 0x3fa0_7c00 == 0x08a0_7c00 {
++            self.get_x(rt);
++            self.f.i64_atomic_cmpxchg_n(total, 0);
++            self.set_x(rs);
++        } else {
++            let code = match word >> 12 & 15 {
++                0 => 0x1f, // LDADD
++                1 => {
++                    self.f.i64_const(-1).op(op::I64_XOR);
++                    0x2d // LDCLR
++                }
++                2 => 0x3b, // LDEOR
++                3 => 0x34, // LDSET
++                8 => 0x42, // SWP
++                _ => unreachable!(),
++            };
++            self.f.i64_atomic_rmw_n(code, size);
++            self.set_x(rt);
++        }
++    }
++
+     fn insn(&mut self, insn: &Insn) {
+         let pc = self.pc;
+         match *insn {
++            Insn::Lse { word } => self.lse_atomic(word),
+             Insn::AddSubImm { sf, sub, setflags: false, imm, rn, rd } => {
+                 self.get_xsp(rn);
+                 self.f.i64_const(imm as i64).op(if sub { op::I64_SUB } else { op::I64_ADD });
+@@ -3537,6 +3660,11 @@ impl Tx {
+                     self.f.local_get(L_STATE).local_get(t32(1)).i32_store(off::DAIF);
+                     self.f.local_get(t32(0)).local_get(t32(1)).i32_const(-1).op(op::I32_XOR).op(op::I32_AND);
+                     self.yield_if();
++                } else if reg == SysReg::VbarEl1 {
++                    // Same alignment mask as the interpreter's sysreg_write.
++                    self.f.local_get(L_STATE);
++                    self.get_x(rt);
++                    self.f.i64_const(!0x1f).op(op::I64_AND).i64_store(o);
+                 } else if reg == SysReg::Fpsr {
+                     // Like `sysreg_write`: FPSR = Xt & FPSR_MASK.
+                     self.f.local_get(L_STATE);
+@@ -3598,7 +3726,7 @@ impl Tx {
+                 if mop == MemOp::Prefetch {
+                     return;
+                 }
+-                // LDTR/STTR at EL1: EL0 permissions, always through the host.
++                // LDTR/STTR at EL1: EL0 permissions and TLB binding.
+                 // At EL0 they are ordinary accesses.
+                 let unpriv = unpriv && self.sys.is_some_and(|s| s.el == 1);
+                 self.sp_check(rn);
+@@ -3641,11 +3769,7 @@ impl Tx {
+                         self.f.local_set(t64(7));
+                         if unpriv {
+                             debug_assert!(!writeback, "LDTR/STTR have no writeback");
+-                            let f = self.rt_opt(f_unpriv(true, bytes));
+-                            self.f.local_get(L_STATE).local_get(t64(4)).local_get(t64(7));
+-                            self.slow_args();
+-                            self.f.call(f);
+-                            self.st_result(None);
++                            self.user_access(bytes, true);
+                         } else if writeback {
+                             self.st(t64(4), bytes, t64(7), Some(0));
+                             self.f.local_get(t64(6));
+@@ -3658,12 +3782,7 @@ impl Tx {
+                     }
+                     MemOp::Load { .. } => {
+                         if unpriv {
+-                            let f = self.rt_opt(f_unpriv(false, bytes));
+-                            self.f.local_get(L_STATE).local_get(t64(4));
+-                            self.slow_args();
+-                            self.f.call(f).if_(BLOCK_EMPTY);
+-                            self.exit_fault_saved();
+-                            self.f.end();
++                            self.user_access(bytes, false);
+                         } else {
+                             self.ld(t64(4), bytes);
+                         }
+@@ -3881,7 +4000,7 @@ impl Tx {
+     /// The store of a store-exclusive with cores in parallel (ADR 0042): if
+     /// the monitor is for this address and size, an atomic compare-and-exchange
+     /// of `total` bytes (1..8) against the value the exclusive load saw, on
+-    /// the software TLB's write entry for the page; without the entry the
++    /// the software TLB's write entry. If a refill is impossible the
+     /// interpreter redoes the instruction (FAULT, monitor untouched). The
+     /// address is in `t64(4)` (aligned), the new value in `lo`.
+     fn store_exclusive_atomic(&mut self, total: u32, lo: u32, rs: u8) {
+@@ -3894,9 +4013,7 @@ impl Tx {
+         f.local_get(L_STATE).i32_load(off::MON_BYTES).i32_const(total as i32).op(op::I32_EQ).op(op::I32_AND);
+         f.if_(BLOCK_EMPTY);
+         self.tlb_hit(t64(4), total, tlb);
+-        self.f.op(op::I32_EQZ).if_(BLOCK_EMPTY);
+-        self.exit_fault();
+-        self.f.end();
++        self.refill_atomic(total);
+         // expected = the loaded value, wrapped to `total` bytes like the operation.
+         let mask = if total == 8 { -1i64 } else { ((1u64 << (8 * total)) - 1) as i64 };
+         let f = &mut self.f;
+@@ -4144,6 +4261,60 @@ mod tests {
+         wasmparser::Validator::new().validate_all(bytes).expect("invalid WASM module");
+     }
+ 
++    #[test]
++    fn exception_registers_stay_privileged() {
++        let kernel = SysTarget {
++            el: 1,
++            tbi0: false,
++            tbi1: false,
++            spsel: true,
++            fp: true,
++            cntk: 0,
++            yields: false,
++            parallel: true,
++        };
++        let user = SysTarget { el: 0, ..kernel };
++        for word in [0xd518c01e, 0xd518601d, 0xd518521c, 0xd538c003, 0xd5386004, 0xd5385205] {
++            let insn = decode(word);
++            assert_eq!(kind_in(&insn, Some(kernel)), Kind::Linear);
++            assert_eq!(kind_in(&insn, Some(user)), Kind::Unsupported);
++            assert_eq!(kind_in(&insn, None), Kind::Unsupported);
++        }
++    }
++
++    #[test]
++    fn scalar_lse_requires_parallel_ram() {
++        let sys = SysTarget {
++            el: 0,
++            tbi0: true,
++            tbi1: false,
++            spsel: false,
++            fp: true,
++            cntk: 3,
++            yields: false,
++            parallel: true,
++        };
++        let single = SysTarget { parallel: false, ..sys };
++        let mut blocks = Vec::new();
++        for size in 0..4 {
++            for encoding in
++                [0x08a07c00, 0x08e0fc00, 0x38200000, 0x38e01000, 0x38202000, 0x38203000, 0x38208000]
++            {
++                let w = encoding | size << 30 | 3 << 16 | 2 << 5 | 1;
++                let insn = decode(w);
++                assert!(matches!(insn, Insn::Lse { .. }));
++                assert_eq!(kind_in(&insn, Some(sys)), Kind::Linear);
++                assert_eq!(kind_in(&insn, Some(single)), Kind::Unsupported);
++                assert_eq!(kind_in(&insn, None), Kind::Unsupported);
++                blocks.push(Region::linear(0x400000, vec![w, 0xd65f03c0], Some(sys)));
++            }
++        }
++        for word in [0x38204000, 0x38205000, 0x38206000, 0x38207000, 0x48207c00] {
++            assert_eq!(kind_in(&decode(word), Some(sys)), Kind::Unsupported);
++        }
++        validate(&module(&blocks, MemoryImport { min: 1, shared_max: Some(65536) }));
++    }
++
+     /// With counting off (no counters, no recording) the translator emits the
+     /// same code as without the counting mode (ADR 0082): `module_chained` is
+     /// `module_counted` without counters, a counter address of 0 adds nothing,
+diff --git a/crates/vetro-jit/src/translate/fp.rs b/crates/vetro-jit/src/translate/fp.rs
+index 4d882fc..598f6ed 100644
+--- a/crates/vetro-jit/src/translate/fp.rs
++++ b/crates/vetro-jit/src/translate/fp.rs
+@@ -389,6 +389,20 @@ impl Tx {
+                 call(self, FpRt::Frint { d: ty == 1, r });
+                 true
+             }
++            // The optimized paths below assume 32 or 64 bits. Use the
++            // existing software FP helpers for half-precision operands.
++            FpInsn::VThreeSame { half: true, .. }
++            | FpInsn::VTwoMisc { half: true, .. }
++            | FpInsn::VPairScalar { half: true, .. }
++            | FpInsn::VFixed { half: true, .. }
++            | FpInsn::VIndexed { half: true, .. }
++            | FpInsn::VAcross { half: true, .. }
++            | FpInsn::Dp2 { ty: 3, .. }
++            | FpInsn::Dp3 { ty: 3, .. }
++            | FpInsn::Cmp { ty: 3, .. }
++            | FpInsn::CondSel { ty: 3, .. }
++            | FpInsn::ToInt { ty: 3, .. }
++            | FpInsn::FromInt { ty: 3, .. } => false,
+             FpInsn::Dp2 { ty, opcode, .. } => {
+                 let op_ = match opcode {
+                     0 => Bin::Mul,
+@@ -454,6 +468,7 @@ impl Tx {
+             }
+             FpInsn::MovToGp { kind, rn, rd } => {
+                 let (hi, mask) = match kind {
++                    vetro_cpu::simd::MovKind::Half => (false, 0xffff),
+                     vetro_cpu::simd::MovKind::W => (false, 0xffff_ffff),
+                     vetro_cpu::simd::MovKind::X => (false, -1),
+                     vetro_cpu::simd::MovKind::Top => (true, -1),
+@@ -468,8 +483,9 @@ impl Tx {
+             FpInsn::MovFromGp { kind, rn, rd } => {
+                 self.get_x(rn);
+                 match kind {
+-                    vetro_cpu::simd::MovKind::W => {
+-                        self.f.i64_const(0xffff_ffff).op(op::I64_AND).local_set(t64(0));
++                    vetro_cpu::simd::MovKind::Half | vetro_cpu::simd::MovKind::W => {
++                        let mask = if kind == vetro_cpu::simd::MovKind::Half { 0xffff } else { 0xffff_ffff };
++                        self.f.i64_const(mask).op(op::I64_AND).local_set(t64(0));
+                         self.set_v(rd, false, t64(0));
+                         self.set_v_const(rd, true, 0);
+                     }
+@@ -547,7 +563,7 @@ impl Tx {
+                 call(self, FpRt::VFrint { d: sz, r });
+                 true
+             }
+-            FpInsn::VTwoMisc { scalar: false, q, u, a: true, sz, opcode, rn, rd } => {
++            FpInsn::VTwoMisc { scalar: false, q, u, a: true, sz, opcode, rn, rd, .. } => {
+                 let d = sz;
+                 let op_ = match (u, opcode) {
+                     (_, 0b01111) => {
+diff --git a/crates/vetro-jit/src/wasm.rs b/crates/vetro-jit/src/wasm.rs
+index b0665f1..b2e5c6f 100644
+--- a/crates/vetro-jit/src/wasm.rs
++++ b/crates/vetro-jit/src/wasm.rs
+@@ -516,6 +516,12 @@ impl Func {
+             _ => self.atomic(0x49, 3, offset),
+         }
+     }
++    /// i64.atomic.rmw.* on 1, 2, 4 or 8 bytes. The encoding of each
++    /// operation starts at the 64-bit opcode, then skips two i32 variants.
++    pub fn i64_atomic_rmw_n(&mut self, base: u8, size: u8) -> &mut Self {
++        let opcode = base + if size == 3 { 0 } else { size + 3 };
++        self.atomic(opcode, u32::from(size), 0)
++    }
+     /// `i64.atomic.rmw.add` (8 aligned bytes): [address, value] -> the old value.
+     pub fn i64_atomic_rmw_add(&mut self, offset: u32) -> &mut Self {
+         self.atomic(0x1f, 3, offset)
+diff --git a/crates/vetro-machine/src/lib.rs b/crates/vetro-machine/src/lib.rs
+index cc84697..a9892ec 100644
+--- a/crates/vetro-machine/src/lib.rs
++++ b/crates/vetro-machine/src/lib.rs
+@@ -44,6 +44,10 @@ pub mod hooks;
+ pub mod introspect;
+ mod machine;
+ pub mod net;
++#[cfg(target_arch = "wasm32")]
++pub mod panel;
++#[cfg(target_arch = "wasm32")]
++pub mod blend;
+ pub mod profile;
+ mod psci;
+ pub mod record;
+diff --git a/crates/vetro-machine/src/machine.rs b/crates/vetro-machine/src/machine.rs
+index 4ec86af..07ef089 100644
+--- a/crates/vetro-machine/src/machine.rs
++++ b/crates/vetro-machine/src/machine.rs
+@@ -255,6 +255,29 @@ struct CodePage {
+     stamp: u64,
+ }
+ 
++impl CodePage {
++    /// Retain the translation only across consecutive plain steps.
++    /// Always read the current instruction word, including on a hit.
++    #[inline]
++    fn fetch(code: &mut Option<Self>, cpu: &Cpu, mmu: &mut Mmu, phys: &mut Phys<'_>) -> Option<u32> {
++        let old_pc = cpu.pc;
++        let ram = phys.cell.ram();
++        let raw = match *code {
++            Some(c) if c.vpage == old_pc >> 12 && mmu.stamp(old_pc) == c.stamp => {
++                ram.word(c.offset + (old_pc & 0xffc) as usize)
++            }
++            _ => {
++                let mut bus = MmuBus::new(mmu, phys);
++                let pa = cpu.plain_fetch_pa(&mut bus)?;
++                let offset = ram.page_offset(pa)?;
++                *code = Some(CodePage { vpage: old_pc >> 12, offset, stamp: mmu.stamp(old_pc) });
++                ram.word(offset + (pa & 0xffc) as usize)
++            }
++        };
++        Some(raw)
++    }
++}
++
+ /// Largest guest CPU speed ([`Machine::set_speed`], ADR 0051).
+ pub const MAX_SPEED: u32 = 64;
+ 
+@@ -634,7 +657,7 @@ impl Machine {
+ 
+     /// JIT counters, if active.
+     pub fn jit_stats(&self) -> Option<SysJitStats> {
+-        self.jit.as_ref().map(|j| j.stats())
++        self.jit.as_ref().or_else(|| self.par.as_ref()?.jit.as_ref()).map(|j| j.stats())
+     }
+ 
+     /// The starts of the regions the JIT has compiled (ADR 0063); empty
+@@ -677,14 +700,19 @@ impl Machine {
+     /// Interpreter instructions per class, if the JIT counts them
+     /// (`SysJitConfig::profile`).
+     pub fn jit_profile(&self) -> Option<&vetro_jit::Profile> {
+-        self.jit.as_ref().and_then(|j| j.profile())
++        self.jit.as_ref().or_else(|| self.par.as_ref()?.jit.as_ref()).and_then(|j| j.profile())
+     }
+ 
+     /// With the JIT's profile: the instructions its regions executed by how
+     /// their code runs and by class, and the `hot` hottest base blocks
+     /// (`SysJit::path_report`, measurements).
+     pub fn jit_path_report(&mut self, n: usize, hot: usize) -> Option<String> {
+-        self.jit.as_mut().and_then(|j| j.path_report(n, hot))
++        self.jit.as_mut().or_else(|| self.par.as_mut()?.jit.as_mut()).and_then(|j| j.path_report(n, hot))
++    }
++
++    /// Pin synchronous worker-owned block devices to core zero.
++    pub fn bind_host_slot(&self, slot: usize) {
++        self.board.borrow_mut().host_slots |= 1 << slot;
+     }
+ 
+     /// With the cores in parallel, services the GPU only on the host's
+@@ -1440,19 +1468,7 @@ impl Machine {
+     fn step_plain(&mut self, core: usize, code: &mut Option<CodePage>) -> Option<(SysEvent, bool)> {
+         let old_pc = self.cpu.pc;
+         let mut phys = Phys::single(&self.board, core, &mut self.waits);
+-        let ram = self.board.ram();
+-        let raw = match *code {
+-            Some(c) if c.vpage == old_pc >> 12 && self.mmu.stamp(old_pc) == c.stamp => {
+-                ram.word(c.offset + (old_pc & 0xffc) as usize)
+-            }
+-            _ => {
+-                let mut bus = MmuBus::new(&mut self.mmu, &mut phys);
+-                let pa = self.cpu.plain_fetch_pa(&mut bus)?;
+-                let offset = ram.page_offset(pa)?;
+-                *code = Some(CodePage { vpage: old_pc >> 12, offset, stamp: self.mmu.stamp(old_pc) });
+-                ram.word(offset + (pa & 0xffc) as usize)
+-            }
+-        };
++        let raw = CodePage::fetch(code, &self.cpu, &mut self.mmu, &mut phys)?;
+         let old_el = self.cpu.sys.el;
+         let mut bus = MmuBus::new(&mut self.mmu, &mut phys);
+         let ev = self.cpu.exec_plain(&mut bus, raw)?;
+diff --git a/crates/vetro-machine/src/machine/parallel.rs b/crates/vetro-machine/src/machine/parallel.rs
+index 7483d0d..042d46c 100644
+--- a/crates/vetro-machine/src/machine/parallel.rs
++++ b/crates/vetro-machine/src/machine/parallel.rs
+@@ -98,6 +98,8 @@ pub struct Core {
+     core: ParCore,
+     /// The JIT code the cores share (ADR 0068).
+     share: Arc<vetro_jit::CodeShare>,
++    // Region starts only. Every Worker compiles from current guest RAM.
++    hints: Arc<[(u64, u8)]>,
+ }
+ 
+ // SAFETY: a `Core` is moved to its thread before its JIT exists (`set_jit`
+@@ -296,11 +298,28 @@ impl ParCore {
+         Some(limit)
+     }
+ 
++    /// Reuse a translation during a straight-line run below the JIT
++    /// threshold. The caller still checks interrupts, timers, requests
++    /// and barriers for every instruction. A non-plain step always goes
++    /// through the full interpreter with a fresh translation.
++    #[inline]
++    fn cold_step(&mut self, cell: &BoardCell, code: &mut Option<super::CodePage>) -> Option<SysEvent> {
++        let mut phys = Phys { cell, core: self.idx, consumer: self.idx, waits: &mut self.waits, mmio: false };
++        let raw = super::CodePage::fetch(code, &self.cpu, &mut self.mmu, &mut phys)?;
++        let mut bus = MmuBus::new(&mut self.mmu, &mut phys);
++        let ev = self.cpu.exec_plain(&mut bus, raw)?;
++        if phys.mmio || ev != SysEvent::Executed {
++            *code = None;
++        }
++        Some(ev)
++    }
++
+     /// Runs up to `left` instructions (one stretch).
+     fn stretch(&mut self, cell: &BoardCell, left: u64) -> (u64, Event) {
+         let cores = &*cell.cores;
+         let slot = &cores.slots[self.idx];
+         let mut done = 0u64;
++        let mut code = None;
+         while done < left {
+             if slot.kick_seen()
+                 || slot.has_requests()
+@@ -356,7 +375,18 @@ impl ParCore {
+             // two cores ran slower than one.
+             self.flush_due(cores);
+             let old_pc = self.cpu.pc;
+-            let ev = {
++            #[cfg(target_arch = "wasm32")]
++            let bridge = vetro_jit::sys::display_boundary(old_pc);
++            #[cfg(not(target_arch = "wasm32"))]
++            let bridge = false;
++            let ev = if self.interp == Next::Cold
++                && !bridge
++                && self.jit_budget(cell, 1).is_some()
++                && let Some(ev) = self.cold_step(cell, &mut code)
++            {
++                ev
++            } else {
++                code = None;
+                 let mut phys =
+                     Phys { cell, core: self.idx, consumer: self.idx, waits: &mut self.waits, mmio: false };
+                 let mut bus = MmuBus::new(&mut self.mmu, &mut phys);
+@@ -368,7 +398,12 @@ impl ParCore {
+                     counter,
+                 };
+                 let mut env = Env { cell, core: self.idx, now: None, lazy: Some(lazy), touched: false };
+-                self.cpu.step_system(&mut bus, &mut env)
++                let event = self.cpu.step_system(&mut bus, &mut env);
++                #[cfg(target_arch = "wasm32")]
++                if bridge && event == SysEvent::Executed {
++                    crate::panel::instruction(&mut self.cpu, &mut bus, old_pc);
++                }
++                event
+             };
+             // The interpreter's accesses are ordered like the guest's
+             // strongest barrier: whatever the instruction was (DMB, LDAR,
+@@ -388,6 +423,9 @@ impl ParCore {
+             } else {
+                 self.interp = Next::Jit;
+             }
++            if self.interp != Next::Cold {
++                code = None;
++            }
+             match ev {
+                 SysEvent::Executed | SysEvent::Exception { .. } | SysEvent::Yield => {}
+                 SysEvent::WaitForInterrupt => return (done, Event::Wfi),
+@@ -777,6 +815,7 @@ impl Core {
+         self.core.jit = jit.map(|mut j| {
+             j.set_yields(false);
+             j.set_parallel(true);
++            j.seed_hot(&self.hints);
+             j.set_share(Some(self.share.clone()));
+             j.set_abort(slot.abort.clone());
+             slot.limit.store(j.limit_addr(), Ordering::SeqCst);
+@@ -888,10 +927,13 @@ impl Machine {
+         }
+         // One registry of shared JIT code per parallel run (ADR 0068).
+         let share = Arc::new(vetro_jit::CodeShare::new());
++        let hints: Arc<[(u64, u8)]> =
++            self.hot_seed.iter().chain(&self.hot_carry).copied().take(131072).collect();
+         let others: Vec<Core> = (1..n as usize)
+             .map(|i| Core {
+                 board: board.clone(),
+                 share: share.clone(),
++                hints: hints.clone(),
+                 core: ParCore::new(
+                     i,
+                     smp.vcpus[i].cpu.clone(),
+@@ -1383,6 +1425,39 @@ mod tests {
+         assert!(m.perf.wfi_steps <= m.steps, "wfi_steps {} > clock {}", m.perf.wfi_steps, m.steps);
+     }
+ 
++    #[test]
++    fn cold_fetch_rereads_ram_and_returns_to_full_steps_for_system_instructions() {
++        let cfg = crate::MachineConfig { ram_size: 1 << 20, cpus: 2, ..Default::default() };
++        let mut m = Machine::with_devices(&cfg, &crate::Devices::none());
++        let base = vetro_platform::map::RAM_BASE;
++        let add = 0x91000421_u32; // add x1,x1,#1
++        let nop = 0xd503201f_u32;
++        let timer = 0xd53be040_u32; // mrs x0,cntvct_el0
++        for (i, word) in [add, nop, timer, add].into_iter().enumerate() {
++            assert!(m.board.ram().write(base + 4 * i as u64, &word.to_le_bytes()));
++        }
++        m.cpu.pc = base;
++        m.cpu.x[1] = 0;
++        let others = m.start_parallel().unwrap();
++        let board = m.board.clone();
++        let mut core = m.par.take().unwrap();
++        let mut code = None;
++        assert_eq!(core.cold_step(&board, &mut code), Some(SysEvent::Executed));
++        assert!(code.is_some());
++        assert!(board.ram().write(base + 4, &add.to_le_bytes()));
++        assert_eq!(core.cold_step(&board, &mut code), Some(SysEvent::Executed));
++        assert_eq!(core.cpu.x[1], 2);
++        assert_eq!(core.cold_step(&board, &mut code), None);
++        assert_eq!(core.cpu.pc, base + 8);
++        core.interp = Next::Cold;
++        assert_eq!(core.stretch(&board, 2).0, 2);
++        assert_eq!(core.cpu.x[1], 3);
++        assert_eq!(core.cpu.pc, base + 16);
++        m.par = Some(core);
++        m.request_stop();
++        m.stop_parallel(others);
++    }
++
+     /// Interpreter steps reach the shared clock lazily: a stretch of plain
+     /// instructions leaves the clock alone (every core used to add to it on
+     /// every interpreted instruction, writing the cache line all the cores
+diff --git a/crates/vetro-platform/src/virtio/blk.rs b/crates/vetro-platform/src/virtio/blk.rs
+index eb0650d..5e48f32 100644
+--- a/crates/vetro-platform/src/virtio/blk.rs
++++ b/crates/vetro-platform/src/virtio/blk.rs
+@@ -106,13 +106,13 @@ pub trait BlockBackend: Any {
+ }
+ 
+ /// Byte range of `len` bytes from sector `sector`, if it fits in `size`.
+-fn byte_range(size: u64, sector: u64, len: usize) -> Result<core::ops::Range<usize>, BlockError> {
++fn byte_range(size: u64, sector: u64, len: usize) -> Result<core::ops::Range<u64>, BlockError> {
+     let start = sector.checked_mul(BLK_SECTOR_SIZE).ok_or(BlockError::OutOfRange)?;
+     let end = start.checked_add(len as u64).ok_or(BlockError::OutOfRange)?;
+     if end > size || !(len as u64).is_multiple_of(BLK_SECTOR_SIZE) {
+         return Err(BlockError::OutOfRange);
+     }
+-    Ok(start as usize..end as usize)
++    Ok(start..end)
+ }
+ 
+ /// In-memory disk.
+@@ -154,7 +154,7 @@ impl BlockBackend for MemBackend {
+     }
+     fn read_sectors(&mut self, sector: u64, buf: &mut [u8]) -> Result<(), BlockError> {
+         let r = byte_range(self.size(), sector, buf.len())?;
+-        buf.copy_from_slice(&self.data[r]);
++        buf.copy_from_slice(&self.data[r.start as usize..r.end as usize]);
+         Ok(())
+     }
+     fn write_sectors(&mut self, sector: u64, data: &[u8]) -> Result<(), BlockError> {
+@@ -162,7 +162,7 @@ impl BlockBackend for MemBackend {
+             return Err(BlockError::ReadOnly);
+         }
+         let r = byte_range(self.size(), sector, data.len())?;
+-        self.data[r].copy_from_slice(data);
++        self.data[r.start as usize..r.end as usize].copy_from_slice(data);
+         Ok(())
+     }
+     fn flush(&mut self) -> Result<(), BlockError> {
+@@ -332,7 +332,7 @@ impl<B: BlockBackend> BlockBackend for CowBackend<B> {
+ 
+     fn read_sectors(&mut self, sector: u64, buf: &mut [u8]) -> Result<(), BlockError> {
+         let r = byte_range(self.size(), sector, buf.len())?;
+-        Self::pieces(r.start as u64, buf.len(), |c, off, a, b| match self.clusters.get(&c) {
++        Self::pieces(r.start, buf.len(), |c, off, a, b| match self.clusters.get(&c) {
+             Some(data) => {
+                 buf[a..b].copy_from_slice(&data[off..off + (b - a)]);
+                 Ok(())
+@@ -349,9 +349,9 @@ impl<B: BlockBackend> BlockBackend for CowBackend<B> {
+         // The new clusters first, all of them (allocated fallibly, partial
+         // ones filled from the base): a write that cannot be held, or whose
+         // base is not there yet, changes nothing.
+-        self.room_for(self.missing(r.start as u64, data.len()))?;
++        self.room_for(self.missing(r.start, data.len()))?;
+         let mut new: Vec<(u64, Box<[u8]>)> = Vec::new();
+-        Self::pieces(r.start as u64, data.len(), |c, _, a, b| {
++        Self::pieces(r.start, data.len(), |c, _, a, b| {
+             if !self.clusters.contains_key(&c) {
+                 let len = self.cluster_len(c);
+                 let mut fresh = self.fresh(len)?;
+@@ -363,7 +363,7 @@ impl<B: BlockBackend> BlockBackend for CowBackend<B> {
+             Ok(())
+         })?;
+         self.clusters.extend(new);
+-        Self::pieces(r.start as u64, data.len(), |c, off, a, b| {
++        Self::pieces(r.start, data.len(), |c, off, a, b| {
+             let cl = self.clusters.get_mut(&c).expect("cluster allocated above");
+             cl[off..off + (b - a)].copy_from_slice(&data[a..b]);
+             self.dirty.insert(c);
+@@ -377,7 +377,7 @@ impl<B: BlockBackend> BlockBackend for CowBackend<B> {
+ 
+     fn prepare_write(&mut self, sector: u64, len: u64) -> Result<(), BlockError> {
+         let Ok(r) = byte_range(self.size(), sector, len as usize) else { return Ok(()) };
+-        let n = self.missing(r.start as u64, r.len());
++        let n = self.missing(r.start, (r.end - r.start) as usize);
+         self.room_for(n)
+     }
+ 
+diff --git a/crates/vetro-platform/src/virtio/blk/tests.rs b/crates/vetro-platform/src/virtio/blk/tests.rs
+index 31e23f6..bc64112 100644
+--- a/crates/vetro-platform/src/virtio/blk/tests.rs
++++ b/crates/vetro-platform/src/virtio/blk/tests.rs
+@@ -518,3 +518,35 @@ fn a_write_the_overlay_cannot_hold_stops_unacknowledged() {
+     assert_eq!(cow.write_sectors(8, &[1; 512]), Err(BlockError::Full));
+     assert_eq!(cow.write_sectors(1, &[2; 512]), Ok(()), "inside a held cluster it still works");
+ }
++
++#[test]
++fn tabphone_cow_64_gib() {
++    struct Sparse;
++    impl BlockBackend for Sparse {
++        fn size(&self) -> u64 {
++            64 << 30
++        }
++        fn read_sectors(&mut self, sector: u64, out: &mut [u8]) -> Result<(), BlockError> {
++            out.fill((sector >> 23) as u8);
++            Ok(())
++        }
++        fn write_sectors(&mut self, _: u64, _: &[u8]) -> Result<(), BlockError> {
++            panic!("base must stay read-only")
++        }
++        fn flush(&mut self) -> Result<(), BlockError> {
++            Ok(())
++        }
++    }
++    let mut disk = CowBackend::new(Sparse);
++    let mut out = [0u8; 512];
++    let high = 32u64 << 21;
++    disk.read_sectors(high, &mut out).unwrap();
++    assert_eq!(out, [8; 512]);
++    disk.write_sectors(high, &[3; 512]).unwrap();
++    for (block, byte) in [(0, 0), (high, 3), (high + 1, 8)] {
++        disk.read_sectors(block, &mut out).unwrap();
++        assert_eq!(out, [byte; 512]);
++    }
++    let span = byte_range(64u64 << 30, high, 512).unwrap();
++    assert_eq!(span.start, 32u64 << 30);
++}
+diff --git a/crates/vetro-wasm/src/lib.rs b/crates/vetro-wasm/src/lib.rs
+index b89c5e6..acc160b 100644
+--- a/crates/vetro-wasm/src/lib.rs
++++ b/crates/vetro-wasm/src/lib.rs
+@@ -36,6 +36,8 @@
+ 
+ pub mod analysis;
+ pub mod disk;
++#[cfg(target_arch="wasm32")]
++mod page_disk;
+ pub mod display;
+ pub mod files;
+ pub mod gl;
+@@ -1510,6 +1512,22 @@ pub extern "C" fn vetro_power_key_line() -> u32 {
+ 
+ // ---- Disks (ABI 3) -----------------------------------------------------------
+ 
++/// Attaches local data, root or paging storage owned by the main worker.
++#[cfg(target_arch="wasm32")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tabphone_disk(vm: *mut Vm, size: u64, id: u32, ro: u32) -> i32 {
++    // SAFETY: called immediately after construction on the owning thread.
++    let vm = unsafe { &mut *vm };
++    if size == 0 || !size.is_multiple_of(512) || id > 2 { return -1; }
++    match vm.add_disk(Box::new(page_disk::PageDisk(size, id)), ro != 0) {
++        Ok(i) => {
++            vm.m.bind_host_slot(vm.disks[i as usize] as usize);
++            i as i32
++        }
++        Err(e) => { vm.message = e; -1 }
++    }
++}
++
+ /// Adds a virtio-blk disk of `size` bytes with the data from JS in blocks
+ /// of `block_size` bytes (a power of two, at least 512), at most `max_blocks`
+ /// blocks in memory (0 = no limit). `flags`: bits of [`disk_flags`].
+@@ -3198,3 +3216,29 @@ mod tests {
+         }
+     }
+ }
++
++/// Browser coordinator API. One mailbox per Wasm memory, shared by
++/// all guest cores. The coordinator copies a packet before its next take.
++#[cfg(target_arch = "wasm32")]
++#[unsafe(no_mangle)]
++pub extern "C" fn vetro_swap_enable(enabled: u32) {
++    vetro_machine::panel::enable(enabled != 0);
++}
++
++#[cfg(target_arch = "wasm32")]
++#[unsafe(no_mangle)]
++pub extern "C" fn vetro_swap_take() -> *const u8 {
++    vetro_machine::panel::take()
++}
++
++#[cfg(target_arch = "wasm32")]
++#[unsafe(no_mangle)]
++pub extern "C" fn vetro_swap_counts() -> u64 {
++    vetro_machine::panel::counts()
++}
++
++#[cfg(target_arch = "wasm32")]
++#[unsafe(no_mangle)]
++pub extern "C" fn vetro_blend_counts() -> u64 {
++    vetro_machine::blend::counts()
++}
+diff --git a/docs/specs/jit.md b/docs/specs/jit.md
+index 0505557..9e96b39 100644
+--- a/docs/specs/jit.md
++++ b/docs/specs/jit.md
+@@ -85,9 +85,20 @@ exits without rewriting them.
+ access not aligned to 16; the host treats it as unaligned (SCTLR_EL1.A,
+ Device memory), as the interpreter treats the whole access. `size` with the
+ `SIZE_UNPRIV` bit (0x100, system mode, from `rt.ldt_<n>`/`rt.stt_<n>`):
+-LDTR/STTR at EL1, checked with the permissions of EL0; after a success the
+-host enters the page in the EL0 tables if `utlb` holds (ADR 0041), never in
+-the EL1 ones.
++LDTR/STTR at EL1 use EL0 permissions. On the first successful translation
++for a user copy, the host rebinds stale user software TLB groups, sets
++`utlb` and can fill the user entries for subsequent instructions within
++the same dispatch. This requires little-endian EL0 and EL1. Generated
++Wasm checks this binding and the full page tag for naturally aligned hits.
++Runtime helpers handle misses, including both ways, unaligned accesses,
++permission faults, watched pages and trapped writes.
++
++For a parallel atomic operation, `env.ld` with `SIZE_RMW` (0x200) probes
++aligned RAM for both read and write access. It returns zero on success,
++after filling both software TLB entries. The caller discards the value.
++The generated Wasm performs the actual atomic operation once. A failed
++probe returns to the interpreter before changing the exclusive monitor
++or guest memory.
+ 
+ ### The dispatcher (system mode)
+ A separate module imports `env.mem`, `env.tbl` (a `funcref` table of
+@@ -146,7 +157,7 @@ chosen by the host (`state` is the absolute address in the `env.mem` memory):
+ | 376 | `entry` | u32: entry basic block of the called region |
+ | 380 | `daif` | u32: PSTATE.DAIF (bits 9:6) |
+ | 384 | `elr_el1`, `spsr_el1` | 2 × u64 (MRS/MSR at EL1) |
+-| 400 | `esr_el1`, `far_el1` | 2 × u64 (MRS only, at EL1) |
++| 400 | `esr_el1`, `far_el1` | 2 × u64 (MRS/MSR at EL1) |
+ | 416 | `v_valid` | u32: 1 if `v` holds the `Cpu` registers |
+ | 420 | `fk` | u32: kind of lazy flags (0 = NZCV in `nzcv`) |
+ | 424 | `fpcr` | u32: FPCR (regions read it) |
+@@ -156,7 +167,7 @@ chosen by the host (`state` is the absolute address in the `env.mem` memory):
+ | 968 | `time_base` | u64: (system mode) machine instructions at the start of the run: the CNTPCT of an instruction is `counter(time_base + steps + index)` |
+ | 976 | `cntvoff` | u64: CNTVCT = CNTPCT - `cntvoff` |
+ | 984 | `time_ok` | u32: 1 if `time_base` and `cntvoff` are valid for the run (otherwise MRS of the counter exits) |
+-| 988 | `utlb` | u32: (system mode, ADR 0041) 1 if the EL0 software TLB groups were filled under the current table bases: LDTR/STTR at EL1 may use and fill them (written by the host before every dispatcher run) |
++| 988 | `utlb` | u32. Set at dispatch and on the first permitted user copy when EL0 translations match the current tables and both ELs are little-endian. |
+ | 992 | `ttbr0`, `ttbr1`, `contextidr` | 3 × u64: (system mode) TTBR0_EL1, TTBR1_EL1, CONTEXTIDR_EL1 (MRS/MSR at EL1; an MSR of a TTBR exits with `YIELD`) |
+ | 1016 | — | padding up to 1024 |
+ 
+@@ -188,21 +199,24 @@ Offsets from the start of `JitState`:
+ | 918528 | `TIME_DIV`, `TIME_FLUSHED`: `TIME_DIV` is what the clock (`time_base` + the run's steps) is divided by before the counter is computed, in every region that reads CNTPCT or CNTVCT: cores (in turns the cores that are on, ADR 0074) × guest CPU speed (ADR 0042, ADR 0051; the host writes it before every dispatcher run with `time_ok` 1 or 2). `TIME_FLUSHED`: the cores in parallel (ADR 0042) |
+ | 918544 | `CHAINS`, `CHAIN_CALLS`: u64 counters of tail calls between regions and of `CHAIN` returns (ADR 0049, only with `SysJitConfig::names`) |
+ | 918560 | `EXITS`: 8 u64 slots, the `NEXT` exits of the regions by kind (`translate::Exit`: in the page, call out, out, RET, BR, BLR, step limit; ADR 0049, only with `SysJitConfig::names`) |
++| 918624 | `VBAR_EL1` holds the exception vector base for a system run. Eight bytes of padding follow. |
+ 
+ An aligned access of `n` bytes at `va` uses the entry if `tag == va & (!0xfff
+ | (n - 1))`; an unaligned one uses the unaligned TLB if `tag == va &
+ !0xfff` and it does not spill into the next page. The address in the engine's
+ memory is `(va + addend) mod 2³²`. `tag = 0x800` is an empty entry. An
+ entry of the unaligned TLB exists only after a successful unaligned access
+-(Normal memory, SCTLR_EL1.A = 0). Total area: 918624 bytes (`area::SIZE`; with a 65536-entry cache built for a measurement, `VETRO_JC_ENTRIES`, vetro-wasm's shared buffer grows past 1 MiB to hold it).
++(Normal memory, SCTLR_EL1.A = 0). Total area: 918640 bytes (`area::SIZE`; with a 65536-entry cache built for a measurement, `VETRO_JC_ENTRIES`, vetro-wasm's shared buffer grows past 1 MiB to hold it).
+ 
+ `ctx` = context number << 7 | region parameters (EL, TBI0, TBI1, SPSel,
+ FP and, at EL0, CNTKCTL_EL1.EL0PCTEN/EL0VCTEN): a jump cache entry is valid
+-only for the same parameters. The context number (ADR 0036) is one per
+-(EL, TTBR0 base, TTBR1 base) since the last new epoch (SCTLR/TCR/MAIR
+-changed, a TLBI other than by VA, a code invalidation); it stays the same
+-when the regime comes back to the same table bases, so entries survive the
+-TTBR0 switches of every kernel entry and exit. A TLBI by VA removes only the
++only for the same parameters. The system JIT assigns a separate context number to
++each combination of EL, PC bit 55 and selected table base within one
++epoch. This keeps high kernel code hot across low-table changes. Any
++cross-half target returns from the dispatcher to the outer loop for
++context selection before lookup. Data translations still track both
++tables separately. Changes to SCTLR, TCR or MAIR, full invalidations
++and invalidated code start new epochs. A TLBI by VA removes only the
+ jump cache and software TLB entries within the 1 GiB around the address
+ (`Tlb::invalidations_since`). The software TLB entries are grouped per (EL,
+ half of the address space) with the table base they were filled under; a
+@@ -295,6 +309,20 @@ pub enum Next { Jit, One, Cold }   // then: JIT, one interpreter step, interpret
+ `SysJitConfig::names` names the region functions (above); lookups remember
+ the fetch translation per jump cache context and partial-TLBI generation
+ (ADR 0041), so a jump cache miss for a known region does not use the MMU.
++Repeated interpreter-only targets use a 1024-entry cache with the
++same context and generation. The interpreter still fetches and executes
++the current instruction. A separate 65536-entry front stores cold visit
++counts in 16 bytes each. A parallel core can reuse a fetch translation
++across consecutive plain steps within a page while the MMU stamp holds.
++Each step rereads the word from RAM, rechecks pending events and retains
++the memory barrier. System operations and graphics bridge addresses take
++the full interpreter path.
++
++Forward branches between blocks in a region use the enclosing Wasm
++labels. External entries and backward jumps in multi-block regions use
++the dispatch table. A single-block loop branches to itself directly.
++Block budget checks remain in place on all paths.
++
+ The caller (`Machine::run`) does not call `run` when the interpreter
+ would take an interrupt, with PSTATE.IL or with an unaligned PC, and does not
+ grant more steps than those up to the next platform event. After
+@@ -375,8 +403,7 @@ Translated:
+   EL1); at EL1 also MRS/MSR of DAIF, ELR_EL1, SPSR_EL1, MRS of ESR_EL1 and
+   FAR_EL1, MSR DAIFSet/DAIFClr.
+ 
+-- system mode (ADR 0036): LDTR/STTR (at EL1 through the host with the
+-  permissions of EL0), MRS FPCR/FPSR and MSR FPSR (FP enabled), at EL1 MRS
++- system mode (ADR 0036): LDTR/STTR (at EL1 with EL0 permissions), MRS FPCR/FPSR and MSR FPSR (FP enabled), at EL1 MRS
+   TTBR0/TTBR1/CONTEXTIDR/MIDR, MSR CONTEXTIDR, MSR TTBR0/TTBR1 (exit with
+   `YIELD` after the instruction).
+ - ADR 0041: the cryptographic extension (AESE, AESD, AESMC, AESIMC, SHA1C,
+diff --git a/tests/isa/tests/system.rs b/tests/isa/tests/system.rs
+index b531c42..fab2263 100644
+--- a/tests/isa/tests/system.rs
++++ b/tests/isa/tests/system.rs
+@@ -146,15 +146,13 @@ fn msr_daifset_at_el0_is_sigill() {
+ }
+ 
+ #[test]
+-fn lse_is_undefined_on_v8_0() {
+-    case(
+-        "lse_is_undefined_on_v8_0",
+-        &[
+-            0xf8200020, // ldadd x0, x0, [x1]
+-        ],
+-    )
+-    .want_signal(SIGILL)
+-    .run();
++fn lse_atomic_add() {
++    case("lse_atomic_add", &[0xf8200381]) // ldadd x0, x1, [x28]
++        .x(0, 7)
++        .mem(0, &5u64.to_le_bytes())
++        .want_x(1, 5)
++        .want_mem(0, &12u64.to_le_bytes())
++        .run();
+ }
+ 
+ #[test]
+diff --git a/tests/isa/tests/system_probe.rs b/tests/isa/tests/system_probe.rs
+index 2d902e6..cc9ba9b 100644
+--- a/tests/isa/tests/system_probe.rs
++++ b/tests/isa/tests/system_probe.rs
+@@ -196,7 +196,91 @@ fn check(got: &str) {
+     let ours: Vec<&str> = got.lines().collect();
+     for (i, (g, w)) in ours.iter().zip(EXPECTED.lines()).enumerate() {
+         let ctx = ours[i.saturating_sub(3)..(i + 6).min(ours.len())].join("\n");
++        // The reference Cortex-A53 has no LSE. Tabphone implements and
++        // advertises FEAT_LSE. Compare the exact expected feature word
++        // on both execution paths without changing the QEMU fixture.
++        let w = match w {
++            "ID_AA64ISAR0=0000000000011120" => "ID_AA64ISAR0=0000000000211120",
++            other => other,
++        };
+         assert_eq!(*g, w, "line {}: Vetro and QEMU diverge; Vetro:\n{ctx}", i + 1);
+     }
+     assert_eq!(got.lines().count(), EXPECTED.lines().count(), "different number of lines");
+ }
++
++#[test]
++fn exception_registers_match_the_interpreter() {
++    let program: [u32; 6] = [
++        0xd518_c01e, // msr vbar_el1, x30
++        0xd518_601d, // msr far_el1, x29
++        0xd518_521c, // msr esr_el1, x28
++        0xd538_c003, // mrs x3, vbar_el1
++        0xd538_6004, // mrs x4, far_el1
++        0xd538_5205, // mrs x5, esr_el1
++    ];
++    let mut board = Board::default();
++    for (i, w) in program.iter().enumerate() {
++        board.write(LOAD + i as u64 * 4, &w.to_le_bytes()).unwrap();
++    }
++    let mut cpu = Cpu::new();
++    cpu.reset_system(SysConfig::default());
++    cpu.pc = LOAD;
++    cpu.x[30] = 0xfffc_1234_5678_7fff;
++    cpu.x[29] = 0x1234_5678_9012_3456;
++    cpu.x[28] = 0xfedc_ba98_7654_3210;
++    let mut want = cpu.clone();
++    let mut mmu = Mmu::new(Mmu::PA_BITS_CORTEX_A53);
++    for _ in program {
++        let ev = want.step_system(&mut MmuBus::new(&mut mmu, &mut board), &mut NoEnv);
++        assert_eq!(ev, SysEvent::Executed);
++    }
++    let mut jit =
++        SysJit::new(NativeEngine::new(), SysJitConfig { hot_threshold: 0, batch: 1, ..Default::default() });
++    let r = jit.run(&mut cpu, &mut mmu, &mut board, program.len() as u64);
++    assert_eq!(r.steps, program.len() as u64);
++    assert_eq!(cpu, want);
++    assert_eq!(cpu.x[3], 0xfffc_1234_5678_7fe0);
++}
++
++#[test]
++fn forward_edges_and_loop_back_edges_keep_the_exact_budget() {
++    // Both arms of a diamond merge at x3. The final branch goes
++    // through another block back to the first instruction.
++    let program: [u32; 9] = [
++        0x91000421, // add x1,x1,#1
++        0x36000061, // tbz x1,#0,even
++        0x91000842, // add x2,x2,#2
++        0x14000002, // b tail
++        0x91000c42, // even: add x2,x2,#3
++        0x8b020063, // tail: add x3,x3,x2
++        0xb5000041, // cbnz x1,.+8
++        0x14000000, // b .
++        0x17fffff8, // b start
++    ];
++    let mut board = Board::default();
++    for (i, w) in program.iter().enumerate() {
++        board.write(LOAD + i as u64 * 4, &w.to_le_bytes()).unwrap();
++    }
++    let mut cpu = Cpu::new();
++    cpu.reset_system(SysConfig::default());
++    cpu.pc = LOAD;
++    let mut want = cpu.clone();
++    let mut mmu = Mmu::new(Mmu::PA_BITS_CORTEX_A53);
++    let mut reference = Mmu::new(Mmu::PA_BITS_CORTEX_A53);
++    let mut jit =
++        SysJit::new(NativeEngine::new(), SysJitConfig { hot_threshold: 0, batch: 1, ..Default::default() });
++    let mut total = 0;
++    for limit in [1, 3, 7, 5, 16, 101, 103, 10_003] {
++        let run = jit.run(&mut cpu, &mut mmu, &mut board, limit);
++        assert!(run.steps <= limit);
++        total += run.steps;
++        for _ in 0..run.steps {
++            assert_eq!(
++                want.step_system(&mut MmuBus::new(&mut reference, &mut board), &mut NoEnv),
++                SysEvent::Executed
++            );
++        }
++        assert_eq!(cpu, want);
++    }
++    assert!(total > 10_000);
++}
+diff --git a/tools/wasm-threads.sh b/tools/wasm-threads.sh
+index 2b092fe..67f388b 100755
+--- a/tools/wasm-threads.sh
++++ b/tools/wasm-threads.sh
+@@ -31,7 +31,7 @@ done
+ INITIAL=$((32 << 20))
+ MAX=4294967296
+ export VETRO_WASM_THREADS=1
+-export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals \
++export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128 \
+ -C link-arg=--shared-memory -C link-arg=--import-memory \
+ -C link-arg=--initial-memory=$INITIAL -C link-arg=--max-memory=$MAX \
+ -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size \
+diff --git a/web/node/core-worker.mjs b/web/node/core-worker.mjs
+index 016286a..a5482c1 100644
+--- a/web/node/core-worker.mjs
++++ b/web/node/core-worker.mjs
+@@ -1,3 +1,4 @@
++import {blendImport} from './blend.mjs';
+ // One guest core in a Worker of its own (ADR 0042, step 3): the threads
+ // build of vetro-wasm instantiated again on the machine's shared memory, with
+ // its own stack, thread-local storage and JIT engine (V8's tables belong to
+@@ -39,7 +40,7 @@ function turn() {
+   });
+ }
+ 
+-async function run({ module, memory, core, stackTop, tls, jit, jitBudget, budget, peers = [], lazy = null }, post) {
++async function run({ module, memory, core, stackTop, tls, jit, jitBudget, budget, peers = [], blendSlot, lazy = null }, post) {
+   // Each wait is told to the machine's Worker (the visitor's stalls, ADR 0078).
+   const lazySync = lazy ? syncRangeFetcher({ url: lazy.url, onWait: (ms, bytes) => post({ type: 'lazy-wait', ms, bytes }) }) : null;
+   // The pool the fetcher Worker fills (with SharedArrayBuffer): a piece on
+@@ -62,6 +63,10 @@ async function run({ module, memory, core, stackTop, tls, jit, jitBudget, budget
+   const imports = {
+     env: { memory },
+     vetro_host: {
++      blend_over: blendImport(() => memory, blendSlot),
++      // The board defers local disks to core zero, which owns the File objects.
++      page_read: () => { throw new Error('disk read outside core zero'); },
++      page_write: () => { throw new Error('disk write outside core zero'); },
+       // Research counters only (vetro_kstats_enable): never machine state.
+       now_ms: () => performance.now(),
+       panic: (ptr, len) => {
+diff --git a/web/node/vetro.mjs b/web/node/vetro.mjs
+index ee34261..78bece1 100755
+--- a/web/node/vetro.mjs
++++ b/web/node/vetro.mjs
+@@ -1,3 +1,5 @@
++import {blendImport} from './blend.mjs';
++import { pageDisk } from './page-disk.mjs';
+ // vetro-wasm loader: instantiates the module with its imports and wraps
+ // the C API of docs/specs/wasm.md. It doesn't use Node APIs: it works in the
+ // browser too (the bytes of the .wasm are passed by the caller).
+@@ -303,11 +305,13 @@ export function sqlValue(v) {
+  * `jitBudget`: bytes of JIT modules between two resets (CODE_BUDGET in
+  * jit-engine.mjs).
+  */
+-export async function instantiate(wasmBytes, { jitBudget } = {}) {
++export async function instantiate(wasmBytes, { jitBudget, disks, blendSlot } = {}) {
+   const jit = new JitEngine(jitBudget ? { budget: jitBudget } : {});
+   let exports = null;
+   const imports = {
+     vetro_host: {
++      blend_over: blendImport(() => exports.memory, blendSlot),
++      ...pageDisk(() => exports.memory, disks),
+       // Research counters only (vetro_kstats_enable): never machine state.
+       now_ms: () => performance.now(),
+       panic: (ptr, len) => {
+@@ -641,6 +645,12 @@ export class Machine {
+    * bytes (Number or BigInt), blockSize a power of two >= 512, maxBlocks
+    * blocks in memory (0 = no limit). Returns the index.
+    */
++  addPageDisk(size,id,readOnly=false) {
++    const n=this.#x.tabphone_disk(this.#vm,BigInt(size),id,readOnly?1:0);
++    if(n<0) throw new Error('Cannot create virtual disk.');
++    return n;
++  }
++
+   addDisk(size, { blockSize = 1 << 20, maxBlocks = 0, readOnly = false } = {}) {
+     const i = this.#x.vetro_disk_add(this.#vm, BigInt(size), blockSize, maxBlocks, readOnly ? DISK.READ_ONLY : 0);
+     if (i < 0) throw new Error(`vetro_disk_add: ${this.#message()}`);
+@@ -1739,7 +1749,7 @@ export class Machine {
+    * rejects if one does not start within `readyMs` (it is terminated and
+    * the cores are back in turns).
+    */
+-  async startParallel({ jit = null, budget = 1_000_000, shareJit = true, workerUrl = new URL('./core-worker.mjs', import.meta.url), readyMs = 60_000, lazy = null } = {}) {
++  async startParallel({ blendSlots = [], jit = null, budget = 1_000_000, shareJit = true, workerUrl = new URL('./core-worker.mjs', import.meta.url), readyMs = 60_000, lazy = null } = {}) {
+     const x = this.#x;
+     if (this.#lost) throw this.#lost;
+     if (this.#par) throw new Error('the cores already run in parallel');
+@@ -1786,7 +1796,7 @@ export class Machine {
+         if (stack) par.allocs.push([stack, CORE_STACK]);
+         if (tls) par.allocs.push([tls, Math.max(tlsSize, 16)]);
+         if (!stack || !tls) throw new Error('vetro_alloc failed for a core Worker');
+-        par.workers.push(await spawnCore(workerUrl, { module: x.module, memory: x.memory, core, stackTop: stack + CORE_STACK, tls, jit, jitBudget, budget, peers: peers[i], lazy }, peers[i], (e) => lost(i, e)));
++        par.workers.push(await spawnCore(workerUrl, { module: x.module, memory: x.memory, core, stackTop: stack + CORE_STACK, tls, jit, jitBudget, budget, peers: peers[i], blendSlot: blendSlots[i], lazy }, peers[i], (e) => lost(i, e)));
+       }
+       let timer;
+       const late = new Promise((_, ko) => {
+@@ -2014,15 +2024,12 @@ export class GuestSocket {
+ 
+   /** The bytes arrived from the guest (Uint8Array, empty if there are none). */
+   recv() {
+-    const x = this.#x;
+     const parts = [];
+     let total = 0;
+-    for (;;) {
+-      const n = x.vetro_net_recv(this.#vm, this.id, this.#buf, this.#cap);
+-      if (n === 0) break;
+-      parts.push(new Uint8Array(x.memory.buffer, this.#buf, n).slice());
+-      total += n;
+-    }
++    this.receiveInto((part) => {
++      parts.push(part.slice());
++      total += part.byteLength;
++    });
+     if (parts.length === 1) return parts[0];
+     const out = new Uint8Array(total);
+     let at = 0;
+@@ -2033,6 +2040,17 @@ export class GuestSocket {
+     return out;
+   }
+ 
++  /** Consume each slice synchronously before the next receive overwrites
++   * the Wasm buffer. The panel assembler copies directly into its frame. */
++  receiveInto(consume) {
++    const x = this.#x;
++    for (;;) {
++      const n = x.vetro_net_recv(this.#vm, this.id, this.#buf, this.#cap);
++      if (!n) return;
++      consume(new Uint8Array(x.memory.buffer, this.#buf, n));
++    }
++  }
++
+   /** Closes the JS→guest direction (FIN after the queued bytes). */
+   shutdown() {
+     this.#x.vetro_net_shutdown(this.#vm, this.id);

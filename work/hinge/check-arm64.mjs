@@ -1,0 +1,483 @@
+// Check ARM64 exception registers and unprivileged copies without guest files.
+// Each launch runs real ARM instructions in the Wasm engine from the HTML.
+import {chromium} from 'playwright-core';
+import {build} from 'esbuild';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+
+const {outputFiles:[code]}=await build({entryPoints:[fileURLToPath(new URL('../Vetro/web/node/vetro.mjs',import.meta.url))],
+  bundle:true,format:'iife',globalName:'Emulator',external:['node:*'],write:false,define:{'import.meta.url':'self.location.href'}});
+const browser=await chromium.launch({chromiumSandbox:true,channel:process.env.CHROME?undefined:'chromium',executablePath:process.env.CHROME||undefined});
+try{
+  const args=process.argv.slice(2);
+  for(const name of args.length?args:['Tabphone.html']){
+    const page=await browser.newPage();
+    await page.goto(pathToFileURL(name).href);
+    await page.addScriptTag({content:code.text});
+    const result=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0x910007de, // add x30,x30,#1
+        0xd518c01e, // msr vbar_el1,x30
+        0xd518601e, // msr far_el1,x30
+        0xd518521e, // msr esr_el1,x30
+        0xd538c003, // mrs x3,vbar_el1
+        0xd5386004, // mrs x4,far_el1
+        0xd5385205, // mrs x5,esr_el1
+        0x17fffff9  // b #-28
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const start=m.steps;
+      const samples=[];
+      for(let i=0;i<8;i++){
+        const t=performance.now();
+        const stop=m.run(2_000_008);
+        if(stop!=='Budget')throw Error(stop);
+        if(i>0)samples.push(performance.now()-t);
+      }
+      samples.sort((a,b)=>a-b);
+      return {elapsed:samples[3],count:Number(m.steps-start),regs:m.registersText().slice(0,320)};
+    });
+    assert.equal(result.count,16_000_064);
+    assert.match(result.regs,/pc\s+0000000040080000/);
+    assert.match(result.regs,/x3\s+00000000001e8480/);
+    assert.match(result.regs,/x4\s+00000000001e8488/);
+    assert.match(result.regs,/x5\s+00000000001e8488/);
+    console.log(name,'EL1 register loop passed. Median time per 2,000,008 instructions',result.elapsed.toFixed(2),'ms');
+    // Change the low table base between groups of unprivileged loads and
+    // stores. MMU-off identity mapping makes the expected sums independent
+    // of the table contents. Each outer iteration retires 100 instructions.
+    const copy=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0x10008009, // adr x9, .+4096
+        0xd2800001, // mov x1,#0
+        0xd2800004, // mov x4,#0
+        0xd282000a, // mov x10,#4096
+        0xd280000b, // mov x11,#0
+        0xca0a016b, // eor x11,x11,x10
+        0xd518200b, // msr ttbr0_el1,x11
+        0xd2800203, // mov x3,#16
+        0x91000421, // add x1,x1,#1
+        0xf8000921, // sttr x1,[x9]
+        0xf8400922, // ldtr x2,[x9]
+        0x8b020084, // add x4,x4,x2
+        0xd1000463, // sub x3,x3,#1
+        0xb5ffff63, // cbnz x3,.-20
+        0x17fffff7  // b .-36
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const start=m.steps;
+      const samples=[];
+      for(let i=0;i<8;i++){
+        const t=performance.now();
+        const stop=m.run(2_000_000+(i===0?5:0));
+        if(stop!=='Budget')throw Error(stop);
+        if(i>0)samples.push(performance.now()-t);
+      }
+      samples.sort((a,b)=>a-b);
+      const stats=m.jitStats();
+      return {elapsed:samples[3],count:Number(m.steps-start),regs:m.registersText().slice(0,320),
+        jitSteps:stats.jitSteps,loads:stats.hostLds,stores:stats.hostSts};
+    });
+    assert.equal(copy.count,16_000_005);
+    assert.ok(copy.jitSteps>15_900_000);
+    // One slow access of each type per root. All 160,000 groups alternate between these two roots.
+    // In a multi-build comparison only require this of the last build.
+    if(!args.length || name===args.at(-1)){
+      assert.equal(copy.loads,2);
+      assert.equal(copy.stores,2);
+    }
+    assert.match(copy.regs,/pc\s+0000000040080014/);
+    const n=2_560_000n;
+    for(const [reg,expected] of [[1,n],[2,n],[3,0n],[4,n*(n+1n)/2n]]){
+      const actual=copy.regs.match(new RegExp('x'+reg+'\\s+([0-9a-f]+)'));
+      assert.ok(actual,copy.regs);
+      assert.equal(BigInt('0x'+actual[1]),expected);
+    }
+    console.log(name,'EL1 copy loop passed. Median time per 2,000,000 instructions',copy.elapsed.toFixed(2),
+      'ms. Slow loads/stores',copy.loads,copy.stores);
+    // Eight hot blocks at addresses that collided under the old XOR
+    // index. Count the loop, actual compiled steps and target evictions.
+    const branches=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40800000n;
+      const stride=0x80020/4;
+      const words=new Uint32Array(7*stride+2);
+      for(let i=0;i<8;i++){
+        words[i*stride]=0x91000400; // add x0,x0,#1
+        const distance=(i===7?-7:1)*stride-1;
+        words[i*stride+1]=0x14000000|(distance&0x3ffffff);
+      }
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const times=[],count=65536;
+      for(let i=0;i<9;i++){
+        const start=performance.now();
+        const stop=m.run(2*count);
+        if(stop!=='Budget')throw Error(stop);
+        if(i)times.push(performance.now()-start);
+      }
+      times.sort((a,b)=>a-b);
+      const {jcEvicts,jitSteps}=m.jitStats();
+      return {text:m.registersText(),jcEvicts,jitSteps,count:9*count,ms:times[4]};
+    });
+    assert.equal(parseInt(branches.text.match(/x0\s+([0-9a-f]+)/)[1],16),branches.count);
+    assert.ok(branches.jitSteps>branches.count*1.9);
+    assert.equal(branches.jcEvicts,0);
+    console.log(name,'spaced branches',branches.jcEvicts,'evictions, median 65,536 branches',branches.ms.toFixed(2),'ms');
+    // Sparse and descending accesses, mixed single and paired transfers,
+    // a signed byte extended to W or X, and a final load changing its
+    // base. In the last case misalign the base once the loop is hot.
+    // MMU-off Device accesses must take the alignment exception.
+    for(const offset of [0,0xff0,0xff8]){
+      const group=await page.evaluate(async offset=>{
+        const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+        const {exports}=await Emulator.instantiate(wasm);
+        const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+        const address=0x40080000n;
+        const words=[0xd2a80209,0xf2800009|(offset<<5), // x9 = 0x40100000 + offset
+                     0xd2800001,0xd2800fe2,0xd2801023]; // x1=0, x2=127, x3=129
+        const start=words.length;
+        words.push(0x91000421); // add x1,x1,1
+        if(offset===0xff8)words.push(0x8b412929); // add x9,x9,x1,lsr #10
+        words.push(0xaa0903ea, // mov x10,x9
+          0xf9001121,0xa9000d22,0xf9000921, // str x1 +32; stp x2,x3; str x1 +16
+          0xf9401124,0xa9401925,0xf9400927, // ldr x4 +32; ldp x5,x6; ldr x7 +16
+          0x39c02128,0x3980212b,0x3940012c, // ldrsb w8 +8; ldrsb x11 +8; ldrb w12
+          0xf940012d,0x9100212e,0xf9000d2e, // ldr x13; add x14,x9,8; str x14 +24
+          0xf9400d4a,0xf940014f); // ldr x10,[x10,24]; ldr x15,[x10] via the new base
+        words.push(0x14000000|((start-words.length)&0x3ffffff));
+        if(!m.loadRaw(address,new Uint8Array(new Uint32Array(words).buffer),address))throw Error('loadRaw');
+        m.setJit(8,1);
+        const times=[],count=offset?4096:65536;
+        for(let i=0;i<9;i++){
+          const begin=performance.now();
+          const stop=m.run(count*(words.length-start)+(i?0:start));
+          if(stop!=='Budget')throw Error(stop);
+          if(i)times.push(performance.now()-begin);
+        }
+        times.sort((a,b)=>a-b);
+        return {text:m.registersText(),count:9*count,ms:times[4],jitSteps:m.jitStats().jitSteps};
+      },offset);
+      if(offset===0xff8){
+        assert.ok(group.jitSteps>15000);
+        assert.match(group.text,/pc\s+0*200\b/);
+        assert.match(group.text,/x1\s+0*400\b/);
+        assert.match(group.text,/x4\s+0*3ff\b/);
+        continue;
+      }
+      assert.ok(group.jitSteps>group.count*15);
+      for(const [reg,expected] of [[4,group.count],[5,127],[6,129],[7,group.count],[8,0xffffff81],
+                                  [10,0x40100008+offset],[11,0xffffffffffffff81n],[12,127],[13,127],[15,129]]){
+        const word=group.text.match(new RegExp('x'+reg+'\\s+([0-9a-f]+)'));
+        assert.ok(word,group.text);
+        assert.equal(BigInt('0x'+word[1]),BigInt(expected),'offset '+offset+' x'+reg);
+      }
+      if(!offset)console.log(name,'scalar and pair median 65,536 iterations',group.ms.toFixed(2),'ms');
+    }
+    // Save 16 X registers as four pairs twice, reload eight Q registers,
+    // copy them as Q pairs, then read the result into 16 different Xs.
+    // The two unaligned page positions force slow loads and stores.
+    for(const offset of [0,0xfa0,0xf60]){
+      const pairs=await page.evaluate(async offset=>{
+        const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+        const {exports}=await Emulator.instantiate(wasm);
+        const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+        const address=0x40080000n;
+        const words=[0xd2a00600,0xd5181040,0xd5033fdf, // enable FP and SIMD
+                     0xd2a80209,0xf2800009|(offset<<5)]; // x9 = 0x40100000 + offset
+        for(let i=1;i<=8;i++)words.push(0xd2800000|(i<<5)|i);
+        const start=words.length;
+        const pair=(op,first,index)=>op|(index<<15)|((first+1)<<10)|(9<<5)|first;
+        for(let i=0;i<8;i++)words.push(pair(0xa9000000,1+2*(i%4),2*i));
+        for(let i=0;i<4;i++)words.push(pair(0xad400000,2*i,2*i));
+        for(let i=0;i<4;i++)words.push(pair(0xad000000,2*i,8+2*i));
+        for(let i=0;i<8;i++)words.push(pair(0xa9400000,10+2*i,16+2*i));
+        words.push(0x91000421);
+        words.push(0x14000000|((start-words.length)&0x3ffffff));
+        if(!m.loadRaw(address,new Uint8Array(new Uint32Array(words).buffer),address))throw Error('loadRaw');
+        m.setJit(8,1);
+        const times=[],loops=offset?4096:65536;
+        for(let i=0;i<9;i++){
+          const t=performance.now();
+          const stop=m.run(loops*(words.length-start)+(i?0:start));
+          if(stop!=='Budget')throw Error(stop);
+          if(i)times.push(performance.now()-t);
+        }
+        times.sort((a,b)=>a-b);
+        return {regs:m.registersText(),iterations:9*loops,ms:times[4],jitSteps:m.jitStats().jitSteps};
+      },offset);
+      assert.ok(pairs.jitSteps>pairs.iterations*25);
+      for(let i=10;i<26;i++){
+        const match=pairs.regs.match(new RegExp('x'+i+'\\s+([0-9a-f]+)'));
+        assert.ok(match,pairs.regs);
+        assert.equal(parseInt(match[1],16),(i-10)%8?(i-10)%8+1:pairs.iterations,'pair x'+i);
+      }
+      if(!offset)console.log(name,'EL1 X/Q pair loop passed. Median for 65,536 iterations',pairs.ms.toFixed(2),'ms');
+    }
+    // Exercise the real system instruction and JIT invalidation log. With
+    // identity translation there are no wide block entries to invalidate.
+    const tlbi=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0xd2b00005,0xd5182045,0xd5033fdf, // TCR_EL1, 4 KiB granules, then ISB
+        0xd5088720,0x91000400,0x17fffffe  // tlbi vae1,x0 / add x0,x0,#1 / b .-8
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const times=[];
+      for(let i=0;i<8;i++){
+        const t=performance.now();
+        const stop=m.run(3*65536+(i?0:3));
+        if(stop!=='Budget')throw Error(stop);
+        if(i)times.push(performance.now()-t);
+      }
+      times.sort((a,b)=>a-b);
+      return {ms:times[3],regs:m.registersText(),partial:m.jitStats().tlbiPartial};
+    });
+    assert.match(tlbi.regs,/x0\s+0000000000080000/);
+    assert.ok(tlbi.partial>500_000,String(tlbi.partial));
+    console.log(name,'EL1 page invalidation loop passed. Median for 65,536 iterations',tlbi.ms.toFixed(2),'ms');
+    // One Newton step with 4 and its exact reciprocal square root. Check
+    // both the correction factor and the in-place product in all four lanes.
+    const fp16=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0xd2a00600,0xd5181040,0xd5033fdf, // enable FP and SIMD
+        0x52870000, // mov w0,#0x3800
+        0x52888001, // mov w1,#0x4400
+        0x0e020c05, // dup v5.4h,w0
+        0x0e020c30, // dup v16.4h,w1
+        0x2e451ca7, // fmul v7.4h,v5.4h,v5.4h
+        0x0ec73e07, // frsqrts v7.4h,v16.4h,v7.4h
+        0x2e451ce5, // fmul v5.4h,v7.4h,v5.4h
+        0x4e083ca2, // umov x2,v5.d[0]
+        0x4e083ce3, // umov x3,v7.d[0]
+        0x17fffffb  // b .-20
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const times=[];
+      for(let i=0;i<8;i++){
+        const t=performance.now();
+        const stop=m.run(65536*6+(i?0:7));
+        if(stop!=='Budget')throw Error(stop);
+        if(i)times.push(performance.now()-t);
+      }
+      times.sort((a,b)=>a-b);
+      return {ms:times[3],regs:m.registersText(),jitSteps:m.jitStats().jitSteps};
+    });
+    assert.ok(fp16.jitSteps>3_000_000);
+    assert.match(fp16.regs,/x2\s+3800380038003800/);
+    assert.match(fp16.regs,/x3\s+3c003c003c003c00/);
+    console.log(name,'FP16 reciprocal square root loop passed. Median for 65,536 iterations',fp16.ms.toFixed(2),'ms');
+    // Two refinements of the estimate must preserve the temporary,
+    // the final vector and the instruction count through the JIT.
+    const refined=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0xd2a00600,0xd5181040,0xd5033fdf, // enable FP and SIMD
+        0x52888001,0x0e020c30, // v16.4h = four 4s
+        0x2ef9da05, // frsqrte v5.4h,v16.4h
+        0x2e451ca7,0x0ec73e07,0x2e451ce5, // Newton refinement
+        0x2e451ca7,0x0ec73e07,0x2e471ca5, // repeat with reversed final multiply
+        0x4e083ca2,0x4e083ce3, // move both results to X registers
+        0x17fffff7 // b .-36
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const times=[];
+      for(let i=0;i<8;i++){
+        const t=performance.now();
+        const stop=m.run(65536*10+(i?0:5));
+        if(stop!=='Budget')throw Error(stop);
+        if(i)times.push(performance.now()-t);
+      }
+      times.sort((a,b)=>a-b);
+      return {ms:times[3],regs:m.registersText(),jitSteps:m.jitStats().jitSteps};
+    });
+    assert.ok(refined.jitSteps>5_000_000);
+    assert.match(refined.regs,/x2\s+3800380038003800/);
+    assert.match(refined.regs,/x3\s+3c003c003c003c00/);
+    console.log(name,'FP16 estimate and two refinements passed. Median for 65,536 iterations',refined.ms.toFixed(2),'ms');
+    // The three constants sit immediately after the branch. LDR S/D
+    // must clear all unused bits of each destination vector.
+    const literal=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0xd2a00600,0xd5181040,0xd5033fdf,0xd503201f,
+        0x1c000120,0x5c000121,0x9c000142, // ldr s0, d1, q2 from PC +36,+36,+40
+        0x4e083c09,0x4e083c2a,0x4e083c4b,0x4e183c4c,0x4e183c2d,
+        0x17fffff8,
+        0x89abcdef,0xbaddecaf,0x76543210,
+        0x11223344,0x55667788,0x99aabbcc,0xddeeff00
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const stop=m.run(4+9*131072);
+      if(stop!=='Budget')throw Error(stop);
+      return {regs:m.registersText(),jitSteps:m.jitStats().jitSteps};
+    });
+    assert.match(literal.regs,/x9\s+0000000089abcdef/);
+    assert.match(literal.regs,/x10\s+76543210baddecaf/);
+    assert.match(literal.regs,/x11\s+5566778811223344/);
+    assert.match(literal.regs,/x12\s+ddeeff0099aabbcc/);
+    assert.match(literal.regs,/x13\s+0000000000000000/);
+    assert.ok(literal.jitSteps>1_170_000);
+    console.log(name,'SIMD literal loads passed',literal.jitSteps,'JIT steps');
+    // 7*3+2 is exact. Dividing by 3 rounds and sets FPSR.IXC.
+    const arithmetic=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0xd2a00600,0xd5181040,0xd5033fdf, // enable FP and SIMD
+        0x528000e3,0x52800064,0x52800045, // w3=7, w4=3, w5=2
+        0x0e020ca2, // dup v2.4h,w5
+        0x1ee20060, // scvtf h0,w3
+        0x1ee30081, // ucvtf h1,w4
+        0x5e79d846, // scvtf h6,h2
+        0x1fc11807, // fmadd h7,h0,h1,h6
+        0x1ee118e8, // fdiv h8,h7,h1
+        0x4e083d09,0x4e083cea, // x9=quotient, x10=accumulation
+        0xd53b442b, // mrs x11,fpsr
+        0x17fffff8  // b .-32
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const times=[];
+      for(let i=0;i<8;i++){
+        const t=performance.now();
+        const stop=m.run(65536*9+(i?0:7));
+        if(stop!=='Budget')throw Error(stop);
+        if(i)times.push(performance.now()-t);
+      }
+      times.sort((a,b)=>a-b);
+      return {ms:times[3],regs:m.registersText(),jitSteps:m.jitStats().jitSteps};
+    });
+    assert.ok(arithmetic.jitSteps>4_000_000);
+    assert.match(arithmetic.regs,/x9\s+00000000000047ab/);
+    assert.match(arithmetic.regs,/x10\s+0000000000004dc0/);
+    assert.match(arithmetic.regs,/x11\s+0000000000000010/);
+    console.log(name,'FP16 arithmetic loop passed. Median for 65,536 iterations',arithmetic.ms.toFixed(2),'ms');
+    // Keep a short branch below promotion for the entire sample, then
+    // exercise the same integer/flag sequence through the region JIT.
+    for(const threshold of [1_000_000,8]){
+      const integer=await page.evaluate(async threshold=>{
+        const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+        const {exports}=await Emulator.instantiate(wasm);
+        const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+        const address=0x40080000n;
+        const words=new Uint32Array([
+          0x91000421, // add x1,x1,#1
+          0xf1000822, // subs x2,x1,#2
+          0x9a1f0063, // adc x3,x3,xzr
+          0x17fffffd  // b .-12
+        ]);
+        if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+        m.setJit(threshold,1);
+        const times=[];
+        for(let i=0;i<8;i++){
+          const start=performance.now();
+          if(m.run(4*65536)!=='Budget')throw Error('integer stop');
+          if(i)times.push(performance.now()-start);
+        }
+        times.sort((a,b)=>a-b);
+        return {ms:times[3],regs:m.registersText(),...m.jitStats()};
+      },threshold);
+      assert.match(integer.regs,/x1\s+0000000000080000/);
+      assert.match(integer.regs,/x2\s+000000000007fffe/);
+      assert.match(integer.regs,/x3\s+000000000007ffff/);
+      if(threshold>8){
+        assert.equal(integer.jitSteps,0);
+        assert.ok(integer.frontHits>520_000);
+      }else assert.ok(integer.jitSteps>2_000_000);
+      console.log(name,threshold>8?'Cold':'JIT','integer and flags passed. Median for 65,536 iterations',integer.ms.toFixed(2),'ms');
+    }
+    // QuartzCore uses this two-lane estimate before its refinement steps.
+    const estimate=await page.evaluate(async()=>{
+      const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+      const {exports}=await Emulator.instantiate(wasm);
+      const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+      const address=0x40080000n;
+      const words=new Uint32Array([
+        0xd2a00600,0xd5181040,0xd5033fdf, // enable FP and SIMD
+        0x52a81007, // mov w7,#0x40800000
+        0x0e040ce7, // dup v7.2s,w7
+        0x2ea1d8f0, // frsqrte v16.2s,v7.2s
+        0x4e083e02, // umov x2,v16.d[0]
+        0x17fffffe  // b .-8
+      ]);
+      if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+      m.setJit(8,1);
+      const times=[];
+      for(let i=0;i<8;i++){
+        const start=performance.now();
+        if(m.run(3*65536+(i?0:5))!=='Budget')throw Error('estimate stop');
+        if(i)times.push(performance.now()-start);
+      }
+      times.sort((a,b)=>a-b);
+      return {ms:times[3],regs:m.registersText(),steps:m.jitStats().jitSteps};
+    });
+    assert.ok(estimate.steps>1_500_000);
+    assert.match(estimate.regs,/x2\s+3eff80003eff8000/);
+    console.log(name,'FP32 inverse square root estimate passed. Median for 65,536 iterations',estimate.ms.toFixed(2),'ms');
+    // Keep a hot load alongside repeated kernel invalidations. Only the
+    // second loop addresses the page that supplies the data.
+    for(const same of [false,true]){
+      const cache=await page.evaluate(async same=>{
+        const wasm=Uint8Array.fromBase64(document.getElementById('wasm').textContent);
+        const {exports}=await Emulator.instantiate(wasm);
+        const m=new Emulator.Machine(exports,{ramSize:64n<<20n,devices:0});
+        const address=0x40080000n;
+        const words=new Uint32Array([
+          0xd2b00005,0xd5182045,0xd5033fdf, // TCR_EL1, 4 KiB granules, then ISB
+          0xd2a80201, // mov x1,#0x40100000
+          0xd34cfc20, // lsr x0,x1,#12
+          same?0x91000000:0x91000400, // add x0,x0,#0 or #1
+          0xd28000e2, // mov x2,#7
+          0xf9000022, // str x2,[x1]
+          0xf9400022, // ldr x2,[x1]
+          0x8b020063, // add x3,x3,x2
+          0xd5088720, // tlbi vae1,x0
+          0x17fffffd  // b .-12
+        ]);
+        if(!m.loadRaw(address,new Uint8Array(words.buffer),address))throw Error('loadRaw');
+        m.setJit(8,1);
+        if(m.run(4*65536+8)!=='Budget')throw Error('TLBI stop');
+        const {hostLds,tlbiPartial}=m.jitStats();
+        return {hostLds,tlbiPartial,regs:m.registersText()};
+      },same);
+      assert.match(cache.regs,/x3\s+0000000000070000/);
+      console.log(name,same?'Same':'Adjacent','page TLBI, host loads',cache.hostLds);
+      assert.ok(cache.tlbiPartial>65000);
+      if(same)assert.ok(cache.hostLds>65000);
+      else if(!args.length||name===args.at(-1))assert.equal(cache.hostLds,1);
+    }
+    await page.close();
+  }
+}finally{await browser.close();}
