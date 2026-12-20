@@ -13,11 +13,18 @@ for(const key of Object.keys(process.env))if(key.startsWith('LAB_'))delete proce
 Object.assign(process.env,{
   LAB_GUEST_VERSION:'0.3.1', LAB_SYSTEM_MIB:'3840', LAB_CLOCK_DIVISOR:'1', LAB_FAST:'1',
   LAB_TELEMETRY:'1', LAB_ASYNC:'1', LAB_READ_AHEAD:'1', LAB_POOL:'1',
-  LAB_REFRESH_HZ:'60', LAB_SHARE:'1', LAB_MODULE_KIB:'1024', LAB_SCALAR:'1',
+  LAB_REFRESH_HZ:'60', LAB_SHARE:'1', LAB_MODULE_KIB:'4096', LAB_SCALAR:'1',
   LAB_WORDS:'1', LAB_TIMELINE:'1', LAB_BATCH:'1', LAB_CPUS:'16',
   LAB_JIT_BUDGET:'262144', LAB_SCANOUT:'1', LAB_RECOVER:'1', LAB_STAMPS:'1',
-  LAB_CATCHUP:'1', LAB_FOREGROUND:'1', LAB_YCBCR:'1', LAB_PANEL_MS:'45000',
-  LAB_ENGINE:'fold',
+  LAB_CATCHUP:'1', LAB_FOREGROUND:'1', LAB_FORK_SAFE:'1', LAB_YCBCR:'1', LAB_PANEL_MS:'45000',
+  LAB_ENGINE:'v11', LAB_IKERNEL_V7:'1', LAB_ROWS:'1', LAB_COMPLETIONS:'1',
+  LAB_DIRECT_RAM:'1', LAB_WEBCODECS_VIDEO:'1', LAB_BOOT_MANIFEST:'1',
+  LAB_ADAPTIVE_IO:'1', LAB_IO_POOL:'1', LAB_IO_WORKERS:'4',
+  LAB_GPU_RESIDENT:'1', LAB_ADAPTIVE_HOST:'1', LAB_OPFS_CKPT:'1', LAB_OPFS_OVERLAY:'1',
+  LAB_ASYNC_JIT:'1', LAB_ASYNC_JIT_MIN:'512', LAB_JIT_WORKERS:'2',
+  LAB_OPFS_SHADERS:'1', LAB_OPFS_PIPELINES:'1', LAB_OPFS_JIT:'1',
+  LAB_TOUCH_SCHED:'1', LAB_RENDERBOX:'0', LAB_AUDIO:'1',
+  LAB_OPFS_CACHE:'0', LAB_IO_HYBRID:'0',
 });
 const {siteFiles}=await import('../site.mjs');
 const files=await siteFiles({relay:true});
@@ -31,9 +38,10 @@ mkdirSync(dir);
 // In the exported copies only, redact their build roots at the same byte
 // length so every source location still points to a valid diagnostic string.
 function exportBytes(name,data){
-  if(!['compiler','astc','ikernel-system'].includes(name))return data;
+  if(!['compiler','astc','ikernel-system','lz4'].includes(name))return data;
   const copy=Buffer.from(data);
   for(const [root,tail] of [[fileURLToPath(new URL('../../',import.meta.url)),'Vetro/crates/'],
+    [fileURLToPath(new URL('../../',import.meta.url)),'metal-bridge/'],
     [homedir()+'/','.cargo/'],[homedir()+'/','.rustup/']]){
     const marker=Buffer.from(root+tail);
     const width=Buffer.byteLength(root);

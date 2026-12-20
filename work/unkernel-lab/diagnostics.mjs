@@ -16,7 +16,8 @@ export function queueStats(gpu){
   }
   const {active,serial,answer}=gpu.link;
   return {serial,active,op:answer?.code??0,clients:gpu.clients.size,queues,buffers,
-    fences,waiters,displayWaits:gpu.displayWaits.size,staged:gpu.display?.frames.size??0};
+    fences,waiters,displayWaits:gpu.displayWaits.size,
+    staged:(gpu.display?.frames.size??0)+(gpu.display?.pending?.size??0)+(gpu.display?.gpuFrames?.size??0)};
 }
 // Keep critical guest lines through a long backtrace, independent of the
 // bounded scrolling console and without writing guest data to disk.

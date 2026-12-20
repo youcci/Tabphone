@@ -42,9 +42,15 @@ export function newTextureView(cmd,id,v,formats){
     width:extent(parent.width),height:extent(parent.height),depth:extent(parent.depth)});
 }
 
-export function gpuView(t,mip=0,count=t.mips,slice=0){
+export function gpuView(t,mip=0,count=t.mips,slice=0,fullDimension=false){
   const options={format:t.format,baseMipLevel:(t.baseMip??0)+mip,mipLevelCount:count};
-  if(!t.volume){
+  if(t.volume){
+    options.dimension='3d';
+  }else if(fullDimension&&(t.type===3||t.type===5||t.type===6)){
+    options.dimension=t.type===5?'cube':t.type===6?'cube-array':'2d-array';
+    options.baseArrayLayer=t.baseSlice??0;
+    options.arrayLayerCount=t.slices??1;
+  }else{
     check(slice<(t.slices??1),'texture slice range');
     options.dimension='2d';
     options.baseArrayLayer=(t.baseSlice??0)+slice;
@@ -67,26 +73,28 @@ export function sampledView(render,t){
   const views=render.sampleViews??=new Map();
   if(views.has(t))return views.get(t);
   const {cmd,encoder}=render,{gpu}=cmd;
-  check((color||t.mips===1)&&t.samples===1&&t.slices===1&&!t.volume,'sample view');
+  check(t.samples===1&&!t.volume,'sample view');
   const format=color?'rgba16float':'rgba8unorm';
+  const slices=t.slices??1;
   // All earlier passes in the command buffer have finished sampling when
   // this expansion executes. Distinct inputs in one pass must stay distinct.
   const pool=render.scratch.sampleTextures??=new Map();
   const counts=render.sampleCounts??=new Map();
-  const extent=[format,t.width,t.height,t.mips].join('/');
+  const extent=[format,t.width,t.height,t.mips,slices].join('/');
   const index=counts.get(extent)??0;
   counts.set(extent,index+1);
   const key=extent+'/'+index;
   let dst=pool.get(key);
   if(!dst){
     for(let i=0;i<t.mips;i++)
-      render.reserve(Math.max(1,t.width>>i)*Math.max(1,t.height>>i)*(color?8:4));
-    dst=gpu.createTexture({size:[t.width,t.height],format,mipLevelCount:t.mips,
+      render.reserve(Math.max(1,t.width>>i)*Math.max(1,t.height>>i)*slices*(color?8:4));
+    dst=gpu.createTexture({size:[t.width,t.height,slices],format,mipLevelCount:t.mips,
       usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
     render.scratch.push(dst);
     pool.set(key,dst);
   }
-  const result=dst.createView();
+  const result=slices>1?dst.createView({dimension:t.type===5?'cube':t.type===6?'cube-array':'2d-array',
+    baseArrayLayer:0,arrayLayerCount:slices}):dst.createView();
   const pipelines=cmd.samplePipelines??=new Map();
   if(!pipelines.has(format)){
     const module=gpu.createShaderModule({code:`
@@ -103,11 +111,13 @@ export function sampledView(render,t){
       fragment:{module,entryPoint:'fs',targets:[{format}]}}));
   }
   const pipe=pipelines.get(format);
-  for(let mip=0;mip<t.mips;mip++){
-    const bind=gpu.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[{binding:0,resource:gpuView(t,mip,1)}]});
-    const view=t.mips===1?result:dst.createView({baseMipLevel:mip,mipLevelCount:1});
-    const pass=encoder.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
-    pass.setPipeline(pipe);pass.setBindGroup(0,bind);pass.draw(3);pass.end();
+  for(let slice=0;slice<slices;slice++){
+    for(let mip=0;mip<t.mips;mip++){
+      const bind=gpu.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[{binding:0,resource:gpuView(t,mip,1,slice)}]});
+      const view=(t.mips===1&&slices===1)?result:dst.createView({dimension:'2d',baseMipLevel:mip,mipLevelCount:1,baseArrayLayer:slice,arrayLayerCount:1});
+      const pass=encoder.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
+      pass.setPipeline(pipe);pass.setBindGroup(0,bind);pass.draw(3);pass.end();
+    }
   }
   views.set(t,result);return result;
 }

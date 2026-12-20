@@ -4,18 +4,103 @@ import {Diagnostics} from './diagnostics.mjs';
 import {Display} from '../app/display.mjs';
 import {runGuest,summary,platformIssue} from './client.mjs';
 import {ipaControls} from './ipa-controls.mjs';
+import {inspectOpfsCheckpoint,clearOpfsCheckpoint} from './opfs-checkpoint.mjs';
+import {inspectOpfsOverlay,clearOpfsOverlay} from './opfs-overlay.mjs';
+import {codeToHid,textToHidBatch,pinchGestureBatch,HID_PAGE_KEYBOARD} from './hid-keyboard.mjs';
+import {
+  ORIENT_PORTRAIT,ORIENT_LANDSCAPE_LEFT,ORIENT_LANDSCAPE_RIGHT,
+  mapScreenPoint,rotateWheelDelta,validateLocation,classifyDroppedFile,hasNonAscii,
+  createMultiTouchBridge,createGamepadBridge,createMediaBridge,
+} from './device-bridges.mjs';
+import {createAudioOut} from './vendor/js/web/audio.ts';
 
 const $=id=>document.getElementById(id);
 const status=s=>$('status').textContent=s;
 const controls=[...document.querySelectorAll('#controls button')];
+const deviceButtons=[...document.querySelectorAll('#deviceControls button:not(#resetOverlay), #deviceControls input[type="range"], #deviceControls input[type="number"], #deviceControls input[type="text"], #deviceControls select, #clipAuto')];
 const visitor=document.body.hasAttribute('data-visitor');
 const defaultGuest=$('guest').value;
 const networkHint=$('networkStatus').textContent;
 const names=['Image','rootfs.img','data.img'];
-let files,controller,send,display,pointer,control;
+let files,controller,send,display,pointer,control,audioOut=null,autoSaveTriggered=false,userStopped=false;
+let screenOrient=ORIENT_PORTRAIT,pendingOverlayFlush=null;
+const heldHidKeys=new Set();
+const AUTO_SAVE_KEY='tabphone-v8-auto-save';
+const PERSIST_DATA_KEY='tabphone-v9-persist-data';
+const INSTANT_BOOT_KEY='tabphone-v10-instant-boot';
+const overlayFeatureOn=typeof LAB_OPFS_OVERLAY!=='undefined'&&LAB_OPFS_OVERLAY;
+if($('autoSaveSnap')){
+  try{$('autoSaveSnap').checked=localStorage.getItem(AUTO_SAVE_KEY)==='1';}catch{}
+  $('autoSaveSnap').onchange=()=>{try{localStorage.setItem(AUTO_SAVE_KEY,$('autoSaveSnap').checked?'1':'0');}catch{}};
+}
+if($('instantBoot')){
+  try{$('instantBoot').checked=localStorage.getItem(INSTANT_BOOT_KEY)==='1';}catch{}
+  $('instantBoot').onchange=()=>{try{localStorage.setItem(INSTANT_BOOT_KEY,$('instantBoot').checked?'1':'0');}catch{}};
+}
+if($('persistData')){
+  const stored=(()=>{try{return localStorage.getItem(PERSIST_DATA_KEY);}catch{return null;}})();
+  $('persistData').checked=overlayFeatureOn&&(stored===null?true:stored==='1');
+  if(!overlayFeatureOn){
+    $('persistData').disabled=true;
+    if($('resetOverlay'))$('resetOverlay').disabled=true;
+    if($('overlayStatus'))$('overlayStatus').textContent='Disabled in this build';
+  }
+  $('persistData').onchange=()=>{try{localStorage.setItem(PERSIST_DATA_KEY,$('persistData').checked?'1':'0');}catch{}};
+}
+function setPhoneOrientation(orient){
+  screenOrient=orient;
+  const phone=$('phone');
+  if(phone){
+    phone.classList.toggle('landscape-l',orient===ORIENT_LANDSCAPE_LEFT);
+    phone.classList.toggle('landscape-r',orient===ORIENT_LANDSCAPE_RIGHT);
+  }
+  for(const b of document.querySelectorAll('#deviceControls button[data-orient]')){
+    b.setAttribute('aria-pressed',String(+b.dataset.orient===orient));
+  }
+}
+const gamepadBridge=createGamepadBridge({
+  send:()=>send,
+  onStatus:({label})=>{if($('gamepadStatus'))$('gamepadStatus').textContent=label;},
+});
+const mediaBridge=createMediaBridge({
+  send:()=>send,
+  onMicStatus:s=>{
+    if($('micToggle')){
+      const on=mediaBridge.isMicActive();
+      $('micToggle').setAttribute('aria-pressed',String(on));
+      $('micToggle').textContent=on?'Mic: On':'Mic: Off';
+    }
+    if($('mediaStatus'))$('mediaStatus').textContent='Mic: '+s;
+  },
+  onCamStatus:s=>{
+    if($('camToggle')){
+      const on=mediaBridge.isCameraActive();
+      $('camToggle').setAttribute('aria-pressed',String(on));
+      $('camToggle').textContent=on?'Camera: On':'Camera: Off';
+    }
+    if($('mediaStatus'))$('mediaStatus').textContent='Camera: '+s;
+  },
+});
+function releaseHeldKeys(){
+  if(!heldHidKeys.size)return;
+  for(const hid of heldHidKeys)send?.({page:HID_PAGE_KEYBOARD,key:hid,down:false});
+  heldHidKeys.clear();
+}
+const audioEnabled=typeof LAB_AUDIO!=='undefined'&&LAB_AUDIO;
+if(audioEnabled&&$('mute')){
+  $('mute').hidden=false;
+  $('mute').onclick=()=>{
+    if(!audioOut)return;
+    audioOut.muted=!audioOut.muted;
+    $('mute').textContent=audioOut.muted?'Muted':'Sound';
+    if(!audioOut.muted)audioOut.resume();
+  };
+}
 const installer=ipaControls($,request=>send?.({ipa:request}));
 function enabled(active){
   controls.forEach(b=>b.disabled=!active);
+  deviceButtons.forEach(b=>b.disabled=!active);
+  if(!active)releaseHeldKeys();
   send=active?control:null;
   installer.enable(active);
 }
@@ -27,7 +112,7 @@ $('snapshot').onclick=()=>{
   status(resume?'Restoring session…':'Saving session…');
   control({checkpoint:resume?'resume':'save'});
 };
-const canvas=$('screen');
+let canvas=$('screen'),canvasTransferred=false;
 let diagnostics=new Diagnostics(),tail='',redraw;
 function resetLog(){
   delete canvas.dataset.checkpoint;
@@ -64,9 +149,78 @@ function fileStatus(){
   const issue=platformIssue(system);
   $('start').disabled=!ok||!!issue;
   status(issue||(ok?'Ready':visitor?(missing.length===1?'Select '+missing[0]:'Waiting for both disks'):'Select '+need.join(', ')));
+  refreshSavedSession(system,ok&&!issue);
+  refreshOverlayStatus();
 }
+async function refreshOverlayStatus(){
+  if(!$('overlayStatus')||!overlayFeatureOn)return;
+  const stamp=files?.[1]&&files?.[2]?{
+    rootSize:files[1].size,rootMtime:files[1].lastModified||0,
+    dataSize:files[2].size,dataMtime:files[2].lastModified||0,
+  }:null;
+  const info=await inspectOpfsOverlay(stamp);
+  if(!info||!info.pageCount){
+    $('overlayStatus').textContent='No saved data yet';
+    if($('resetOverlay'))$('resetOverlay').disabled=true;
+    return;
+  }
+  const mib=((info.storedBytes||0)/1048576).toFixed(1);
+  $('overlayStatus').textContent=stamp&&!info.matchesStamp
+    ?'Saved data belongs to different disks'
+    :`Saved data: ${mib} MiB (${info.pageCount} pages)`;
+  if($('resetOverlay'))$('resetOverlay').disabled=!!controller;
+}
+if($('resetOverlay'))$('resetOverlay').onclick=async()=>{
+  if(controller)return;
+  $('resetOverlay').disabled=true;
+  await clearOpfsOverlay();
+  await refreshOverlayStatus();
+  status('Saved persistent app data cleared');
+};
+async function refreshSavedSession(system,ready){
+  const box=$('savedSession');
+  if(!box)return;
+  if(controller||!system||typeof LAB_OPFS_CKPT==='undefined'||!LAB_OPFS_CKPT){
+    box.hidden=true;
+    return;
+  }
+  const stamp=files?.[1]&&files?.[2]?{
+    rootSize:files[1].size,rootMtime:files[1].lastModified||0,
+    dataSize:files[2].size,dataMtime:files[2].lastModified||0,
+  }:null;
+  const info=await inspectOpfsCheckpoint(stamp);
+  if(controller||$('mode').value!=='boot'){box.hidden=true;return;}
+  if(!info){
+    box.hidden=true;
+    $('resumeSaved').disabled=true;
+    $('clearSaved').disabled=true;
+    $('savedInfo').textContent='';
+    return;
+  }
+  box.hidden=false;
+  $('clearSaved').disabled=false;
+  const canResume=!!(ready&&stamp&&info.matchesStamp);
+  $('resumeSaved').disabled=!canResume;
+  const mib=Math.max(1,Math.round((info.totalBytes||0)/1048576));
+  const detail=info.incremental?' · incremental':'';
+  $('savedInfo').textContent=stamp&&!info.matchesStamp
+    ?'Saved session belongs to different disk images'
+    :`Saved session ready (${mib} MiB LZ4${detail} in local browser storage)`;
+  if(canResume&&!userStopped&&$('instantBoot')?.checked&&!controller){
+    void startSession({resumeSaved:true});
+  }
+}
+if($('clearSaved'))$('clearSaved').onclick=async()=>{
+  if(controller)return;
+  $('clearSaved').disabled=$('resumeSaved').disabled=true;
+  await clearOpfsCheckpoint();
+  fileStatus();
+  status('Saved browser session cleared');
+};
+if($('resumeSaved'))$('resumeSaved').onclick=()=>startSession({resumeSaved:true});
 function pick(list){
   if(controller)return;
+  userStopped=false;
   // The visitor may select one disk at a time. After a complete selection
   // start a fresh pair, so an old disk cannot silently follow a new one.
   const partial=visitor&&files&&!files.slice(1).every(Boolean);
@@ -84,22 +238,219 @@ $('pickarea').onclick=()=>$('files').click();
 document.ondragover=e=>e.preventDefault();
 document.ondrop=e=>{
   e.preventDefault();
-  if(!controller)pick(e.dataTransfer.files);
+  const dropped=[...(e.dataTransfer?.files||[])];
+  if(!dropped.length)return;
+  if(!controller){pick(dropped);return;}
+  if(!send)return;
+  const f=dropped[0];
+  const cls=classifyDroppedFile(f);
+  if(cls.kind==='ipa'){
+    send({ipa:{file:f}});
+  }else if(cls.kind==='photo'||cls.kind==='document'){
+    if($('bridgeStatus'))$('bridgeStatus').textContent='Importing '+cls.safeName+'…';
+    send({importFile:{file:f,safeName:cls.safeName,kind:cls.kind}});
+  }else if($('bridgeStatus')){
+    $('bridgeStatus').textContent=cls.reason;
+  }
 };
-$('stop').onclick=()=>controller?.abort();
+$('stop').onclick=async()=>{
+  if(!controller)return;
+  userStopped=true;
+  if(control&&overlayFeatureOn&&$('persistData')?.checked){
+    $('stop').disabled=true;
+    status('Flushing saved data…');
+    await new Promise(resolve=>{
+      const timer=setTimeout(()=>{pendingOverlayFlush=null;resolve();},4000);
+      pendingOverlayFlush=()=>{clearTimeout(timer);pendingOverlayFlush=null;resolve();};
+      try{control({flushOverlay:true});}catch{clearTimeout(timer);pendingOverlayFlush=null;resolve();}
+    });
+  }
+  controller?.abort();
+};
 $('swipe').onclick=e=>send?.(LAB_STAMPS?{swipe:true,at:eventTime(e)}:{swipe:true});
 for(const b of controls)if(b.dataset.key)b.onclick=()=>send?.({key:+b.dataset.key});
-['pointerdown','pointermove','pointerup','pointercancel'].forEach((name,phase)=>{
-  canvas.addEventListener(name,e=>{
-    if(!send)return;
-    if(!phase&&pointer==null){pointer=e.pointerId;canvas.setPointerCapture(pointer);}
-    if(e.pointerId!==pointer)return;
-    const r=canvas.getBoundingClientRect();
-    const clamp=n=>Math.min(1,Math.max(0,n));
-    send({phase,...(LAB_STAMPS?{at:eventTime(e)}:{}),x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height)});
-    if(phase>=2)pointer=null;
-  });
+for(const b of deviceButtons){
+  if(b.dataset.orient)b.onclick=()=>{
+    const orient=+b.dataset.orient;
+    setPhoneOrientation(orient);
+    send?.({sensor:{id:5,x:orient,y:0,z:0}});
+  };
+}
+if($('gpsPreset'))$('gpsPreset').onchange=e=>{
+  if(!e.target.value)return;
+  const [lat,lon]=e.target.value.split(',');
+  if($('gpsLat'))$('gpsLat').value=lat;
+  if($('gpsLon'))$('gpsLon').value=lon;
+  const name=e.target.selectedOptions?.[0]?.textContent||'';
+  const v=validateLocation(lat,lon);
+  if(v&&send){
+    if($('gpsStatus'))$('gpsStatus').textContent='Setting '+name+'…';
+    send({location:{...v,name}});
+  }
+};
+if($('gpsApply'))$('gpsApply').onclick=()=>{
+  const v=validateLocation($('gpsLat')?.value,$('gpsLon')?.value);
+  if(!v){if($('gpsStatus'))$('gpsStatus').textContent='Enter valid lat (-90..90) and lon (-180..180)';return;}
+  if($('gpsStatus'))$('gpsStatus').textContent='Setting location…';
+  send?.({location:{...v,name:$('gpsPreset')?.selectedOptions?.[0]?.textContent||''}});
+};
+if($('clipSend'))$('clipSend').onclick=()=>{
+  const text=$('clipInput')?.value;
+  if(!text||!send)return;
+  if(!hasNonAscii(text)){
+    const batch=textToHidBatch(text);
+    if(batch.length)send({batch});
+  }
+  send({clipboard:text});
+  if($('bridgeStatus'))$('bridgeStatus').textContent='Sending text to guest…';
+};
+if($('clipRead'))$('clipRead').onclick=()=>{
+  if(!send)return;
+  if($('bridgeStatus'))$('bridgeStatus').textContent='Reading guest clipboard…';
+  send({readClipboard:true});
+};
+let clipAutoTimer=0,lastSyncedHostClip='';
+function stopClipAuto(){if(clipAutoTimer){clearInterval(clipAutoTimer);clipAutoTimer=0;}}
+function pollHostClipboard(){
+  if(!$('clipAuto')?.checked||!send||document.hidden)return;
+  if(navigator.clipboard?.readText){
+    navigator.clipboard.readText().then(txt=>{
+      if(txt&&txt!==lastSyncedHostClip&&txt.length<=65536){
+        lastSyncedHostClip=txt;
+        if($('clipInput'))$('clipInput').value=txt;
+        send?.({clipboard:txt});
+      }
+    }).catch(()=>{});
+  }
+}
+if($('clipAuto'))$('clipAuto').onchange=()=>{
+  stopClipAuto();
+  if($('clipAuto').checked&&send){
+    pollHostClipboard();
+    clipAutoTimer=setInterval(pollHostClipboard,4000);
+  }
+};
+window.addEventListener('focus',()=>{if($('clipAuto')?.checked&&send)pollHostClipboard();});
+if($('perfHud'))$('perfHud').ontoggle=()=>{
+  if(send)send({hud:$('perfHud').open});
+};
+if($('importBtn')&&$('importFile')){
+  $('importBtn').onclick=()=>$('importFile').click();
+  $('importFile').onchange=e=>{
+    const f=e.target.files?.[0];
+    e.target.value='';
+    if(!f||!send)return;
+    const cls=classifyDroppedFile(f);
+    if(cls.kind==='photo'||cls.kind==='document'){
+      if($('bridgeStatus'))$('bridgeStatus').textContent='Importing '+cls.safeName+'…';
+      send({importFile:{file:f,safeName:cls.safeName,kind:cls.kind}});
+    }else if($('bridgeStatus')){
+      $('bridgeStatus').textContent=cls.reason;
+    }
+  };
+}
+if($('micToggle'))$('micToggle').onclick=()=>void mediaBridge.toggleMic();
+if($('camToggle'))$('camToggle').onclick=()=>void mediaBridge.toggleCamera();
+if($('zoomIn'))$('zoomIn').onclick=()=>send?.({batch:pinchGestureBatch({cx:0.5,cy:0.5,zoomIn:1})});
+if($('zoomOut'))$('zoomOut').onclick=()=>send?.({batch:pinchGestureBatch({cx:0.5,cy:0.5,zoomIn:-1})});
+if($('compassHeading'))$('compassHeading').oninput=e=>{
+  const deg=+e.target.value;
+  if($('compassValue'))$('compassValue').textContent=deg+'°';
+  send?.({sensor:{id:6,x:deg,y:5,z:0}});
+};
+const multiTouch=createMultiTouchBridge({
+  getFrameRect:()=>$('phone')?.getBoundingClientRect()||canvas.getBoundingClientRect(),
+  getOrientation:()=>screenOrient,
+  send:()=>send,
+  stamp:LAB_STAMPS?eventTime:null,
 });
+function bindPointer(el){
+  // 60 Hz pointermove coalescing: never drops gesture edges (down/up/cancel)
+  // while capping high-rate 120/240 Hz mouse/trackpad floods smoothly.
+  let pendingMove=null,moveRaf=0,lastWheelPinch=0;
+  const flushMove=()=>{
+    moveRaf=0;
+    if(pendingMove&&send){const ev=pendingMove;pendingMove=null;send(ev);}
+  };
+  ['pointerdown','pointermove','pointerup','pointercancel'].forEach((name,phase)=>{
+    el.addEventListener(name,e=>{
+      if(!send||e.pointerType==='touch')return;
+      if(!phase){
+        el.focus?.({preventScroll:true});
+        if(pointer==null){pointer=e.pointerId;el.setPointerCapture(pointer);}
+      }
+      if(e.pointerId!==pointer)return;
+      const r=($('phone')||el).getBoundingClientRect();
+      const pt=mapScreenPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,screenOrient);
+      const ev={phase,...(LAB_STAMPS?{at:eventTime(e)}:{}),x:pt.x,y:pt.y};
+      if(phase===1&&!LAB_TIMELINE){
+        pendingMove=ev;
+        if(!moveRaf)moveRaf=requestAnimationFrame(flushMove);
+      }else{
+        if(moveRaf){cancelAnimationFrame(moveRaf);moveRaf=0;}
+        if(pendingMove&&phase>=2){send(pendingMove);pendingMove=null;}
+        send(ev);
+        if(phase>=2)pointer=null;
+      }
+    });
+  });
+  // Native multi-touch forwarding (up to 5 simultaneous IDTC fingers on touchscreens).
+  el.addEventListener('touchstart',e=>{if(!send)return;e.preventDefault();el.focus?.({preventScroll:true});multiTouch.onTouchStart(e);},{passive:false});
+  el.addEventListener('touchmove',e=>{if(!send)return;e.preventDefault();multiTouch.onTouchMove(e);},{passive:false});
+  el.addEventListener('touchend',e=>{if(!send)return;e.preventDefault();multiTouch.onTouchEnd(e);},{passive:false});
+  el.addEventListener('touchcancel',e=>{if(!send)return;e.preventDefault();multiTouch.onTouchCancel(e);},{passive:false});
+  el.addEventListener('wheel',e=>{
+    if(!send)return;
+    e.preventDefault();
+    const r=($('phone')||el).getBoundingClientRect();
+    const pt=mapScreenPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,screenOrient);
+    if(e.ctrlKey||e.altKey){
+      const now=performance.now();
+      if(now-lastWheelPinch<280)return;
+      lastWheelPinch=now;
+      const zoomIn=e.deltaY<0?1:-1;
+      const rotateRad=e.shiftKey?(e.deltaY<0?0.35:-0.35):0;
+      send({batch:pinchGestureBatch({cx:pt.x,cy:pt.y,zoomIn,rotateRad})});
+    }else{
+      const scale=e.deltaMode===1?16:1;
+      const rot=rotateWheelDelta(-(e.deltaX*scale)/30,-(e.deltaY*scale)/30,screenOrient);
+      send({wheel:rot});
+    }
+  },{passive:false});
+  el.addEventListener('keydown',e=>{
+    if(!send)return;
+    if(e.key==='Escape'){releaseHeldKeys();el.blur();return;}
+    if((e.metaKey||e.ctrlKey)&&e.code==='KeyV')return; // handled by paste event
+    const hid=codeToHid(e.code);
+    if(!hid)return;
+    e.preventDefault();
+    if(e.repeat&&heldHidKeys.has(hid))return;
+    heldHidKeys.add(hid);
+    send({page:HID_PAGE_KEYBOARD,key:hid,down:true});
+  });
+  el.addEventListener('keyup',e=>{
+    if(!send)return;
+    const hid=codeToHid(e.code);
+    if(!hid||!heldHidKeys.has(hid))return;
+    e.preventDefault();
+    heldHidKeys.delete(hid);
+    send({page:HID_PAGE_KEYBOARD,key:hid,down:false});
+  });
+  el.addEventListener('paste',e=>{
+    if(!send)return;
+    const text=e.clipboardData?.getData('text/plain');
+    if(!text)return;
+    e.preventDefault();
+    if(hasNonAscii(text)){
+      send({clipboard:text});
+      if($('bridgeStatus'))$('bridgeStatus').textContent='Synced Unicode clipboard to guest';
+    }
+    const batch=textToHidBatch(text);
+    if(batch.length)send({batch});
+  });
+  el.addEventListener('blur',releaseHeldKeys);
+}
+bindPointer(canvas);
 function showTable(results){
   if(visitor)return;
   const labels={shell:'Linux shell',first:'First iOS df',df:'Warm df',vm:'Warm vm_stat',foundation:'Foundation + timers',metal:'Guest Metal test'};
@@ -129,6 +480,8 @@ $('mode').onchange=()=>{
   const compare=$('mode').value==='compare';
   $('publicAccess').hidden=compare;
   $('installer').hidden=compare;
+  if($('deviceControls'))$('deviceControls').hidden=compare;
+  if($('perfHud'))$('perfHud').hidden=compare;
   document.body.classList.toggle('compare',compare);
   $('bench').hidden=!compare;
   if(!controller){
@@ -147,7 +500,8 @@ $('guest').onchange=()=>{
   resetLog();$('probe').textContent=$('time').textContent='';
   $('mode').onchange();
 };
-$('start').onclick=async()=>{
+$('start').onclick=()=>startSession({resumeSaved:false});
+async function startSession({resumeSaved=false}={}){
   if(controller)return;
   const system=$('mode').value==='boot';
   const publicData=system&&$('publicData').checked;
@@ -160,26 +514,102 @@ $('start').onclick=async()=>{
   $('mode').onchange();
   controller=new AbortController();
   installer.reset();
+  if($('savedSession'))$('savedSession').hidden=true;
   $('start').disabled=$('mode').disabled=$('guest').disabled=$('pickarea').disabled=true;
   $('stop').disabled=false;
   resetLog();$('probe').textContent='';
   const alternate=$('guest').value!==defaultGuest;
-  log('Guest kernel · '+$('guest').selectedOptions[0].textContent+'\n');
+  log('Guest kernel · '+$('guest').selectedOptions[0].textContent+(resumeSaved?' (resuming saved browser session)':'')+'\n');
   $('empty').hidden=false;
-  $('empty').textContent=system?'Starting unkernel…':'Running without display';
+  $('empty').textContent=resumeSaved?'Restoring saved session…':system?'Starting unkernel…':'Running without display';
   canvas.style.visibility='hidden';
   let reference,afterBoot=false,frames=0;
   showTable(results);
   try{
+    const useOffscreen=!!(system&&typeof LAB_GPU_RESIDENT!=='undefined'&&LAB_GPU_RESIDENT&&
+      !window.labTimeline&&typeof canvas.transferControlToOffscreen==='function');
     if(system){
-      display??=new Display(canvas,name=>{canvas.dataset.backend=name;},false);
-      await display.ready;
-      if(!display.ctx)throw Error('The system display needs hardware WebGPU');
+      if(useOffscreen){
+        const adapter=await navigator.gpu?.requestAdapter();
+        if(!adapter||adapter.info?.isFallbackAdapter)throw Error('The system display needs hardware WebGPU');
+        canvas.dataset.backend='webgpu';
+      }else{
+        display??=new Display(canvas,name=>{canvas.dataset.backend=name;},false);
+        await display.ready;
+        if(!display.ctx)throw Error('The system display needs hardware WebGPU');
+      }
+    }
+    const createOffscreen=useOffscreen?worker=>{
+      if(canvasTransferred){
+        const fresh=document.createElement('canvas');
+        fresh.id='screen';
+        fresh.tabIndex=0;
+        fresh.setAttribute('aria-label','iOS screen (click to type, Escape to release keyboard)');
+        fresh.className=canvas.className;
+        fresh.style.visibility=canvas.style.visibility;
+        for(const [k,v] of Object.entries(canvas.dataset))fresh.dataset[k]=v;
+        canvas.replaceWith(fresh);
+        canvas=fresh;
+        bindPointer(canvas);
+      }
+      const phoneW=LAB_REDUCED?780:1170,phoneH=LAB_REDUCED?1688:2532;
+      const computeSize=()=>{
+        const r=canvas.getBoundingClientRect();
+        if(!r.width||!r.height)return {width:phoneW,height:phoneH};
+        const scale=devicePixelRatio*Math.min(r.width/phoneW,r.height/phoneH);
+        return {width:Math.max(1,Math.round(phoneW*scale)),height:Math.max(1,Math.round(phoneH*scale))};
+      };
+      const init=computeSize();
+      canvas.width=init.width;
+      canvas.height=init.height;
+      const offscreen=canvas.transferControlToOffscreen();
+      canvasTransferred=true;
+      const ro=new ResizeObserver(()=>{
+        const sz=computeSize();
+        worker.postMessage({type:'resize',width:sz.width,height:sz.height});
+      });
+      return {offscreen,observe:()=>ro.observe(canvas),cleanup:()=>ro.disconnect()};
+    }:undefined;
+    if(system&&audioEnabled){
+      audioOut=createAudioOut({log:s=>log('\n'+s+'\n')});
+      if($('mute'))$('mute').textContent='Sound';
     }
     for(const backend of system?['unkernel']:['unkernel','vetro']){
-      status('Starting '+backend);
-      const run=await runGuest(files,{backend,system,alternate,publicData,rounds:system?1:6},(d,input)=>{
+      status(resumeSaved?'Restoring saved session…':'Starting '+backend);
+      if(resumeSaved)canvas.dataset.checkpoint='restoring';
+      const persistData=!!(overlayFeatureOn&&$('persistData')?.checked);
+      if($('persistData'))$('persistData').disabled=true;
+      if($('resetOverlay'))$('resetOverlay').disabled=true;
+      const run=await runGuest(files,{backend,system,alternate,publicData,rounds:system?1:6,createOffscreen,resumeSaved,persistData},(d,input)=>{
         const {type,value}=d;
+        if(type==='overlay-flushed'){if(pendingOverlayFlush)pendingOverlayFlush();return;}
+        if(type==='overlay'){
+          if($('overlayStatus'))$('overlayStatus').textContent=`Saved data: ${((value.storedBytes||0)/1048576).toFixed(1)} MiB (${value.pages} pages)`;
+          return;
+        }
+        if(type==='bridge'){
+          if(value.kind==='gps'&&$('gpsStatus'))$('gpsStatus').textContent=(value.ok?'GPS: ':'')+value.detail;
+          else if(value.kind==='clipboard-read'){
+            if(value.ok&&value.text&&$('clipInput'))$('clipInput').value=value.text;
+            if(value.ok&&value.text)void navigator.clipboard?.writeText?.(value.text).catch(()=>{});
+            if($('bridgeStatus'))$('bridgeStatus').textContent=value.detail;
+          }else if($('bridgeStatus'))$('bridgeStatus').textContent=value.detail;
+          return;
+        }
+        if(type==='hud'){
+          if($('hudFps'))$('hudFps').textContent=`${value.fps} fps (${value.frames} frames)`;
+          if($('hudGpu'))$('hudGpu').textContent=`${value.avgFrameMs} ms / ${value.avgUploadMs} ms`;
+          if($('hudJit'))$('hudJit').textContent=`${value.jitCompiled} (${value.jitLive} live)`;
+          if($('hudJitCache'))$('hudJitCache').textContent=`${value.jitCompileMs} ms · ${value.jitPrewarmed} cached`;
+          if($('hudDirect'))$('hudDirect').textContent=`${value.directZeroCopyPct}% (${value.directReadMiB} MiB)`;
+          if($('hudOverlay'))$('hudOverlay').textContent=`${value.overlayMiB} MiB · ${value.overlayDeduped} dedup`;
+          if($('hudCaches'))$('hudCaches').textContent=`${value.shaderHits}/${value.shaderReq} · ${value.pipeHits}/${value.pipeReq}`;
+          if($('hudHealth'))$('hudHealth').textContent=value.deviceLost?`Lost (${value.deviceLost})`:`${value.maxStorageBufs} sbuf · ${value.gpuFeatures} feat`;
+          if($('hudZram'))$('hudZram').textContent=`${value.zramActive?'zram 1.5G':'no zram'} · ${value.bootBlobPreloaded||0} blks`;
+          return;
+        }
+        if(type==='audio-state'){audioOut?.onState(d.state,d.event);return;}
+        if(type==='audio-chunk'){audioOut?.onChunk({frames:d.frames,format:d.format,data:d.data});return;}
         if(type==='network'){
           if(LAB_RELAY){
             const {state,tcp,udp,received,failed}=value;
@@ -227,6 +657,7 @@ $('start').onclick=async()=>{
             $('hint').textContent='Connected after a fresh start. Swipe up once when the date and flashlight appear.';
           const resumed=canvas.dataset.checkpoint==='restoring';
           control=input;enabled(true);
+          if($('perfHud')?.open)control({hud:true});
           $('snapshot').textContent='Save & pause';
           canvas.dataset.checkpoint='running';
           status(resumed?'Session resumed':'Panel connected');
@@ -237,9 +668,13 @@ $('start').onclick=async()=>{
         }
         if(type==='saved'){
           canvas.dataset.checkpoint='saved';
+          const persisted=typeof value==='object'&&!!value.persisted;
+          canvas.dataset.opfsPersisted=persisted?'1':'0';
           $('snapshot').textContent='Resume';
           $('snapshot').disabled=false;
-          status('Paused · saved in this tab only');
+          status(persisted
+            ?`Paused · saved in browser (${Math.max(1,Math.round((value.opfsBytes||0)/1048576))} MiB)`
+            :'Paused · saved in this tab only');
         }
         if(type==='gpu'){
           log('[GPU] '+value+'\n');
@@ -249,6 +684,14 @@ $('start').onclick=async()=>{
           if(afterBoot&&value.startsWith('QuartzCore glass executed:')){
             $('probe').textContent=value;
             canvas.dataset.liveGlass=value;
+            if(!autoSaveTriggered&&!resumeSaved&&$('autoSaveSnap')?.checked&&value.includes('glass_foreground_sdf')){
+              autoSaveTriggered=true;
+              setTimeout(()=>{
+                if(control&&canvas.dataset.checkpoint==='running'&&pointer==null&&!installer.busy){
+                  $('snapshot').click();
+                }
+              },6000);
+            }
           }
         }
         if(type==='power'){
@@ -259,7 +702,7 @@ $('start').onclick=async()=>{
         if(type==='frame'){
           $('empty').hidden=true;
           canvas.style.visibility='visible';
-          display.show(d);
+          if(!d.directGpu)display.show(d);
           canvas.dataset.frames=++frames;
           if(canvas.dataset.checkpoint==='running'&&canvas.dataset.power!=='off')
             status('Live display · '+d.w+' × '+d.h);
@@ -280,8 +723,19 @@ $('start').onclick=async()=>{
     }
   }finally{
     clearInterval(clock);
+    stopClipAuto();
+    if(audioOut){void audioOut.close();audioOut=null;}
+    mediaBridge.stopMic();
+    mediaBridge.stopCamera();
+    multiTouch.reset();
+    gamepadBridge.releaseAll();
+    setPhoneOrientation(ORIENT_PORTRAIT);
     installer.reset();
+    autoSaveTriggered=false;
+    releaseHeldKeys();
     controls.forEach(b=>b.disabled=true);
+    deviceButtons.forEach(b=>b.disabled=true);
+    if($('persistData')&&overlayFeatureOn)$('persistData').disabled=false;
     send=control=controller=pointer=null;
     $('stop').disabled=true;
     $('publicData').disabled=false;
@@ -291,7 +745,8 @@ $('start').onclick=async()=>{
       canvas.style.visibility='hidden';
       $('empty').textContent='Display off';
       $('empty').hidden=false;
-
     }
+    refreshSavedSession(system,!!files?.slice(system?1:0).every(Boolean)&&!platformIssue(system));
+    refreshOverlayStatus();
   }
-};
+}

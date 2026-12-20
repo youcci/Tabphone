@@ -1,6 +1,8 @@
 // IGLK (Carryseed kernel/gpu_link.h), reims-graphics wire v3.
 // One WebGPU device with separate, bounded object tables per GPU client.
-import {MetalCommands,MetalWait} from './metal-commands.mjs';
+import {MetalCommands,MetalWait,prewarmCommandPipelines} from './metal-commands.mjs';
+import {prewarmDisplayPipeline} from './metal-display.mjs';
+import {writeVideoCaps} from '../unkernel-lab/webcodecs-video.mjs';
 export const transferLimit=4<<20;
 const region=256<<20, page=16384, requestSize=176, replySize=176;
 const invalid=0xe00002c2, unsupported=0xe00002c7;
@@ -69,6 +71,287 @@ export class VirtualMetal{
     // Only the baseline wire protocol. Do not opt into native pages,
     // deferred pipelines, video queues or display ownership.
     word(v,16,sharedNames);word(v,24,sharedNames);put(v,32,0);
+    prewarmCommandPipelines(gpu,this);
+    prewarmDisplayPipeline(gpu,this);
+  }
+  enableVideoCaps(caps){
+    const count=writeVideoCaps(this.record,caps);
+    this.videoCaps=count?caps:null;
+    if(count)this.log(`WebCodecs video decode caps enabled (${[caps.h264?'H.264':null,caps.hevc?'HEVC':null,(caps.hevc10&&caps.p010)?'HEVC-10b/P010':null].filter(Boolean).join(', ')})`);
+    return count;
+  }
+  async flushResident(){
+    for(const c of this.clients.values())await c.commands.flushResident();
+  }
+  async flushResidentSurface(surface){
+    for(const c of this.clients.values())await c.commands.flushResident(surface);
+  }
+  async snapshotState(){
+    if(this.display?.flush)await this.display.flush();
+    for(const c of this.clients.values()){
+      for(const q of c.queues.values()){
+        if(q.pending.length)throw Error('Metal queue has pending command buffers');
+      }
+    }
+    const blobs=[];
+    const addBlob=bytes=>{const idx=blobs.length;blobs.push(bytes);return idx;};
+    // Assign each unique shared event object a stable ID so ports and
+    // cross-client aliases stay linked even if the original owner closed it.
+    const sharedEventIds=new Map();
+    const sharedEvents=[];
+    const regSharedEvent=ev=>{
+      if(!ev)return null;
+      let sid=sharedEventIds.get(ev);
+      if(sid===undefined){
+        sid=sharedEvents.length;
+        sharedEventIds.set(ev,sid);
+        sharedEvents.push({value:ev.value.toString(),shared:!!ev.shared});
+      }
+      return sid;
+    };
+    const ports=[];
+    for(const [name,ev] of this.ports.entries())ports.push([name,regSharedEvent(ev)]);
+
+    // Batch all private GPU buffer & texture readbacks into one command submission.
+    const gpu=this.gpu;
+    const encoder=gpu.createCommandEncoder();
+    const pendingMaps=[];
+    const scheduleBufferRead=(buf,byteLength,setter)=>{
+      const size=Math.ceil(byteLength/4)*4;
+      const to=gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      encoder.copyBufferToBuffer(buf,0,to,0,size);
+      pendingMaps.push({to,size,byteLength,setter});
+    };
+    const scheduleTextureRead=(t,setter)=>{
+      const block=t.softwareAstc?1:(t.astc||1);
+      const bpp=t.softwareAstc?4:t.bpp;
+      const mipMeta=[];
+      for(let mip=0;mip<t.mips;mip++){
+        const mw=Math.max(1,t.width>>mip);
+        const mh=Math.max(1,t.height>>mip);
+        const md=t.volume?Math.max(1,t.depth>>mip):(t.slices||1);
+        const cols=Math.ceil(mw/block);
+        const rows=Math.ceil(mh/block);
+        const copyW=cols*block;
+        const copyH=rows*block;
+        const bytesPerRow=Math.ceil((cols*bpp)/256)*256;
+        const total=bytesPerRow*rows*md;
+        const to=gpu.createBuffer({size:total,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        encoder.copyTextureToBuffer(
+          {texture:t.handle,mipLevel:mip,origin:[0,0,0]},
+          {buffer:to,offset:0,bytesPerRow,rowsPerImage:rows},
+          [copyW,copyH,md]
+        );
+        const entry={mip,copyW,copyH,md,bytesPerRow,rowsPerImage:rows,blob:-1};
+        mipMeta.push(entry);
+        pendingMaps.push({to,size:total,byteLength:total,setter:bytes=>{entry.blob=addBlob(bytes);}});
+      }
+      setter(mipMeta);
+    };
+
+    const clients=[];
+    for(const c of this.clients.values()){
+      const objects=[];
+      const emittedIds=new Set();
+      const orphanCleanup=[];
+      const emitObject=(id,obj,isOrphan)=>{
+        if(emittedIds.has(id))return;
+        if(obj._deps){
+          for(const [depId,depObj] of obj._deps){
+            if(!emittedIds.has(depId)){
+              const depOrphan=!c.commands.objects.has(depId);
+              emitObject(depId,depObj,depOrphan);
+            }
+          }
+        }
+        emittedIds.add(id);
+        if(obj.kind==='library'){
+          objects.push({id,kind:'library',size:obj.size,blob:addBlob(obj.bytes.slice())});
+        }else if(obj.kind==='event'&&obj.shared){
+          objects.push({id,kind:'sharedEvent',sid:regSharedEvent(obj)});
+        }else{
+          if(!obj._create)throw Error('Cannot snapshot untracked Metal object '+obj.kind);
+          const rec={id,kind:'control',bytes:addBlob(obj._create.bytes.slice()),seq:obj._create.seq,cap:obj._create.cap};
+          if(obj.kind==='event')rec.eventValue=obj.value.toString();
+          else if(obj.kind==='buffer'&&(!obj.at||obj.gpuResident)&&obj.handle){
+            scheduleBufferRead(obj.handle,obj.size,bytes=>{rec.dataBlob=addBlob(bytes);});
+            if(obj.gpuResident){
+              rec.gpuResident={
+                range:obj.gpuResidentRange?[...obj.gpuResidentRange]:null,
+                surface:obj.gpuResidentSurface||0,
+                meta:obj.gpuResidentMeta?{...obj.gpuResidentMeta}:null,
+                paddingUntouched:!!obj.gpuResidentPaddingUntouched,
+              };
+            }
+          }else if(obj.kind==='texture'&&obj._create.op!==535){
+            if(!obj.linear&&!obj.aspect&&!obj.ycbcr&&obj.samples===1&&obj.handle){
+              scheduleTextureRead(obj,mips=>{rec.mips=mips;});
+            }
+          }
+          objects.push(rec);
+        }
+        if(isOrphan)orphanCleanup.push(id);
+      };
+      for(const [id,obj] of c.commands.objects.entries())emitObject(id,obj,false);
+      for(const pId of orphanCleanup)objects.push({id:pId,kind:'remove'});
+      clients.push({
+        id:c.id,
+        key:c.key.toString(),
+        open:!!c.open,
+        highWater:c.highWater,
+        nextResource:c.nextResource,
+        blocks:[...c.blocks.entries()],
+        queues:[...c.queues.values()].map(q=>({id:q.id,submit:q.submit,complete:q.complete,inSize:q.inSize,outSize:q.outSize})),
+        waiting:[...c.waiting],
+        listeners:[...c.listeners.entries()].map(([id,q])=>[id,q.id]),
+        serial:c.serial,
+        wakes:c.wakes,
+        objects,
+      });
+    }
+
+    if(pendingMaps.length){
+      gpu.queue.submit([encoder.finish()]);
+      await Promise.all(pendingMaps.map(m=>m.to.mapAsync(GPUMapMode.READ)));
+      for(const m of pendingMaps){
+        try{
+          m.setter(new Uint8Array(m.to.getMappedRange(),0,m.byteLength).slice());
+        }finally{
+          m.to.unmap();
+          m.to.destroy();
+        }
+      }
+    }
+
+    const linkState=this.link?{
+      serial:this.link.serial,
+      head:[...this.link.head],
+      small:addBlob(this.link.small.slice()),
+      source:this.link.source?addBlob(this.link.source.slice()):null,
+    }:null;
+
+    const displayState=this.display?{
+      sequence:this.display.sequence??0,
+      presentedSurfaces:[...(this.display.presentedSurfaces??[])],
+      multiClientSurfaces:[...(this.display.multiClientSurfaces??[])],
+      surfaceOwner:[...(this.display.surfaceOwner?.entries()??[])],
+    }:null;
+
+    return {
+      state:{
+        version:1,
+        hasAstc:this.gpu.features.has('texture-compression-astc'),
+        nextPort:this.nextPort,
+        connections:[...this.connections.entries()].map(([slot,c])=>[slot,c.id]),
+        sharedEvents,
+        ports,
+        clients,
+        linkState,
+        displayState,
+      },
+      blobs,
+    };
+  }
+  async restoreState(state,readBlob){
+    if(state.version!==1)throw Error('Unsupported Metal checkpoint version');
+    if(!!state.hasAstc!==this.gpu.features.has('texture-compression-astc'))
+      throw Error('GPU ASTC capability changed since checkpoint');
+    this._restoring=true;
+    try{
+      for(const c of this.clients.values())c.commands.close();
+      this.clients.clear();
+      this.connections.clear();
+      this.ports.clear();
+      this.displayWaits.clear();
+      this.nextPort=state.nextPort;
+
+      const sharedEvents=state.sharedEvents.map(e=>({kind:'event',shared:e.shared,size:0,value:BigInt(e.value)}));
+      for(const [name,sid] of state.ports){
+        this.ports.set(name,sid===null?null:sharedEvents[sid]);
+      }
+
+      for(const cs of state.clients){
+        const client=new Client(cs.id,BigInt(cs.key),this.gpu,this.link,this.log,this.compiler);
+        client.device=this;
+        client.record=this.record;
+        client.open=cs.open;
+        client.highWater=cs.highWater;
+        client.nextResource=cs.nextResource;
+        client.blocks=new Map(cs.blocks);
+        client.queues=new Map(cs.queues.map(q=>[q.id,{...q,pending:[]}]));
+        client.waiting=new Set(cs.waiting);
+        client.serial=cs.serial;
+        client.wakes=cs.wakes;
+        this.clients.set(cs.id,client);
+
+        for(const rec of cs.objects){
+          if(rec.kind==='library'){
+            const bytes=readBlob(rec.blob);
+            client.commands.objects.set(rec.id,{kind:'library',size:rec.size,bytes,next:rec.size});
+            client.commands.allocated+=rec.size;
+          }else if(rec.kind==='sharedEvent'){
+            client.commands.objects.set(rec.id,sharedEvents[rec.sid]);
+          }else if(rec.kind==='remove'){
+            client.commands.remove(rec.id);
+          }else if(rec.kind==='control'){
+            await client.commands.control(readBlob(rec.bytes),rec.seq,rec.cap);
+            const obj=client.commands.objects.get(rec.id);
+            if(!obj)continue;
+            if(rec.eventValue!==undefined)obj.value=BigInt(rec.eventValue);
+            if(rec.dataBlob!==undefined&&obj.handle){
+              const raw=readBlob(rec.dataBlob);
+              const padded=raw.byteLength%4?new Uint8Array(Math.ceil(raw.byteLength/4)*4):raw;
+              if(padded!==raw)padded.set(raw);
+              this.gpu.queue.writeBuffer(obj.handle,0,padded);
+            }
+            if(rec.gpuResident){
+              obj.gpuResident=true;
+              obj.gpuResidentRange=rec.gpuResident.range?[...rec.gpuResident.range]:null;
+              obj.gpuResidentSurface=rec.gpuResident.surface||0;
+              obj.gpuResidentMeta=rec.gpuResident.meta?{...rec.gpuResident.meta}:null;
+              obj.gpuResidentPaddingUntouched=!!rec.gpuResident.paddingUntouched;
+            }
+            if(rec.mips&&obj.handle){
+              for(const m of rec.mips){
+                this.gpu.queue.writeTexture(
+                  {texture:obj.handle,mipLevel:m.mip,origin:[0,0,0]},
+                  readBlob(m.blob),
+                  {offset:0,bytesPerRow:m.bytesPerRow,rowsPerImage:m.rowsPerImage},
+                  [m.copyW,m.copyH,m.md]
+                );
+              }
+            }
+          }
+        }
+        for(const [evId,qId] of cs.listeners){
+          const q=client.queues.get(qId);
+          if(q)client.listeners.set(evId,q);
+        }
+      }
+      for(const [slot,cid] of state.connections){
+        const c=this.clients.get(cid);
+        if(c)this.connections.set(slot,c);
+      }
+      if(state.linkState&&this.link){
+        this.link.serial=state.linkState.serial;
+        this.link.head.set(state.linkState.head);
+        this.link.small.set(readBlob(state.linkState.small));
+        this.link.source=state.linkState.source!==null?readBlob(state.linkState.source):null;
+        this.link.resetDirectRamCache?.();
+      }
+      if(state.displayState){
+        this._restoredDisplayMeta=state.displayState;
+        if(this.display){
+          this.display.sequence=state.displayState.sequence;
+          this.display.presentedSurfaces=new Set(state.displayState.presentedSurfaces);
+          this.display.multiClientSurfaces=new Set(state.displayState.multiClientSurfaces);
+          this.display.surfaceOwner=new Map(state.displayState.surfaceOwner);
+        }
+      }
+      await this.gpu.queue.onSubmittedWorkDone();
+    }finally{
+      this._restoring=false;
+    }
   }
   // Hold the reply while the display waits. The relay can then forward the
   // command that signals it, even when both arrive on the same virtual CPU.
@@ -230,7 +513,7 @@ class Client{
   }
   async read(at,n,target){
     this.validate(at,n);
-    if(n>32<<20)throw Error('oversize read');
+    if(n>64<<20)throw Error('oversize read');
     if(n<=transferLimit)return this.link.read(this.id,at,n,target);
     const result=target??new Uint8Array(n);
     for(let i=0;i<n;i+=transferLimit){
@@ -247,8 +530,9 @@ class Client{
   async readBatch(spans,consume){
     for(const [at,n] of spans){
       this.validate(at,n);
-      if(n>32<<20)throw Error('oversize read');
+      if(n>64<<20)throw Error('oversize read');
     }
+    if(this.link.readBatchDirect&&await this.link.readBatchDirect(this.id,spans,consume))return;
     for(let i=0;i<spans.length;){
       let end=i+1,total=spans[i][1];
       while(this.link.gather&&end<spans.length&&end-i<62&&total+spans[end][1]<=transferLimit)

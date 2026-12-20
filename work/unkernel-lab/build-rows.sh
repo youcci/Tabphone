@@ -5,13 +5,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 variant=${1:-rows}
 case "$variant" in
-  rows) flag=-DTABPHONE_ROW_READS=1 ;;
-  completions) flag=-DTABPHONE_COMPLETIONS=1 ;;
-  *) echo "Use rows or completions" >&2; exit 1 ;;
+  rows) flags=(-DTABPHONE_ROW_READS=1) ;;
+  completions) flags=(-DTABPHONE_COMPLETIONS=1) ;;
+  both) flags=(-DTABPHONE_ROW_READS=1 -DTABPHONE_COMPLETIONS=1 -DTABPHONE_MAPPED_IO=1) ;;
+  v8) flags=(-DTABPHONE_ROW_READS=1 -DTABPHONE_COMPLETIONS=1 -DTABPHONE_MAPPED_IO=1 -DTABPHONE_DIRECT_RAM=1) ;;
+  *) echo "Use rows, completions, both, or v8" >&2; exit 1 ;;
 esac
 mkdir -p tmp
 "${LINUX_CLANG:-/opt/homebrew/opt/llvm/bin/clang}" -target aarch64-linux-gnu -O2 -Wall -Werror \
- "$flag" -I. -fno-stack-protector -ffreestanding -fno-builtin -nostdlib -static \
+ "${flags[@]}" -I. -fno-stack-protector -ffreestanding -fno-builtin -nostdlib -static \
  -fuse-ld=lld -Wl,-s ../virtual-metal/link.c -o "tmp/$variant-link"
 python3 - "$variant" <<'PY'
 import io, pathlib, sys, tarfile

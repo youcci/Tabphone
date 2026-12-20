@@ -13,16 +13,16 @@ export const visitor=process.env.LAB_VISITOR==='1';
 export const refresh=Number(process.env.LAB_REFRESH_HZ||15);
 if(![15,30,60,120].includes(refresh))throw Error('Unsupported refresh rate');
 const cache=Number(process.env.LAB_MODULE_KIB||0);
-if(![0,256,1024,2048].includes(cache))throw Error('Unsupported module cache');
+if(![0,256,1024,2048,4096,8192,16384].includes(cache))throw Error('Unsupported module cache');
 const telemetry=process.env.LAB_TELEMETRY==='1';
 const timeline=process.env.LAB_TIMELINE==='1';
 if(timeline&&!telemetry)throw Error('LAB_TIMELINE requires LAB_TELEMETRY');
 if(process.env.LAB_SCANOUT==='1'&&!timeline)throw Error('LAB_SCANOUT requires a timing run');
 const rows=process.env.LAB_ROWS==='1';
 const completions=process.env.LAB_COMPLETIONS==='1';
-if(completions&&(rows||visitor))throw Error('LAB_COMPLETIONS needs its own lab relay');
-if(process.env.LAB_RENDERBOX==='1'&&visitor)throw Error('LAB_RENDERBOX requires a lab build');
-if(process.env.LAB_YCBCR==='1'&&visitor)throw Error('LAB_YCBCR requires a lab build');
+const directRam=process.env.LAB_DIRECT_RAM==='1';
+if(completions&&visitor)throw Error('LAB_COMPLETIONS needs its own lab relay');
+if(directRam&&(!rows||!completions))throw Error('LAB_DIRECT_RAM requires LAB_ROWS=1 and LAB_COMPLETIONS=1');
 const mercury=process.env.LAB_MERCURY==='1';
 if(mercury&&visitor)throw Error('LAB_MERCURY requires the experimental lab site');
 import {slowClock} from './clock-test.mjs';
@@ -39,6 +39,12 @@ if(fast&&guestVersion!=='0.3.1')throw Error('LAB_FAST requires Carryseed 0.3.1')
 const latency=process.env.LAB_LATENCY==='1';
 if(latency&&(!fast||systemCPUs!==8))throw Error('LAB_LATENCY needs the accelerated eight-worker build');
 const foreground=process.env.LAB_FOREGROUND==='1';
+const forkSafe=process.env.LAB_FORK_SAFE==='1';
+if(forkSafe&&!fast)throw Error('LAB_FORK_SAFE requires LAB_FAST=1');
+const ikernelV7=process.env.LAB_IKERNEL_V7==='1';
+if(ikernelV7&&!fast)throw Error('LAB_IKERNEL_V7 requires LAB_FAST=1');
+const ikernelV8=process.env.LAB_IKERNEL_V8==='1';
+if(ikernelV8&&!fast)throw Error('LAB_IKERNEL_V8 requires LAB_FAST=1');
 const rbIcons=process.env.LAB_RB_ICONS==='1';
 if(rbIcons&&(!foreground||process.env.LAB_SCALAR!=='1'||process.env.LAB_RB_AIR!=='1'||process.env.LAB_RENDERBOX!=='1'))
   throw Error('LAB_RB_ICONS needs the foreground scalar guest and the RenderBox compiler');
@@ -58,10 +64,10 @@ if(bootWaits&&(!foreground||process.env.LAB_SCALAR!=='1'||visitor||recovery||pro
   throw Error('Boot wait tracing requires one local foreground scalar session');
 if(engine==='reasons'&&(process.env.LAB_LEADERS!=='1'||recovery))
   throw Error('JIT diagnostics require leader samples and one continuous session');
-if(!['stock','base','wide','stats','linear','ring','compact','split','retain','moves','history','pairs','runs','span','slide','slidestats','xlate','xstats','broadcast','bstats','devices','base262','heat','fold','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine))throw Error('Unsupported CPU engine');
+if(!['stock','base','wide','stats','linear','ring','compact','split','retain','moves','history','pairs','runs','span','slide','slidestats','xlate','xstats','broadcast','bstats','devices','base262','heat','fold','foldstats','cohere','coherestats','cache','cachestats','slim','slimstats','cache64','cache64stats','cache128','cache128stats','cache262','cache262stats','tier1','tier1stats','interp','interpstats','turbo','turbostats','v3isa','v3isastats','v3isadev','v3asid','v3asid4','v3asidstats','v3asiddev','v4fp16','v4chain','v4asid2','v4','v5','v5dev','v5stats','v6','v6dev','v6stats','v7','v7dev','v7stats','v8','v8dev','v8stats','v9','v9dev','v9stats','v10','v10dev','v10stats','v11','v11dev','v11stats','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine))throw Error('Unsupported CPU engine');
 if(['sched','near-sched','reasons'].includes(engine)&&(!timeline||visitor))
   throw Error('The scheduler trace requires a local lab timeline');
-const counters=['stats','pairs','slidestats','xstats','bstats'].includes(engine);
+const counters=['stats','pairs','slidestats','xstats','bstats','foldstats','coherestats','cachestats','slimstats','cache64stats','cache128stats','cache262stats','tier1stats','interpstats','turbostats','v3isastats','v3asidstats','v5stats','v6stats','v7stats','v8stats','v9stats','v10stats','v11stats'].includes(engine);
 if(counters&&!telemetry)throw Error('The instrumented CPU engines require LAB_TELEMETRY=1');
 const scalar=process.env.LAB_SCALAR==='1';
 const uiPrep=process.env.LAB_UI_PREP==='1';
@@ -98,16 +104,17 @@ if(![1,8].includes(clockDivisor))throw Error('Unsupported LAB_CLOCK_DIVISOR');
 if(![3072,3840].includes(systemMiB))throw Error('Unsupported LAB_SYSTEM_MIB');
 export const paths={
   foundation:'foundation',ikernel:guestVersion==='workspace'?'ikernel':'ikernel-0.3.1',
-  ...(fast||profile?{'ikernel-system':(guestVersion==='workspace'?'ikernel':'ikernel-0.3.1')+
+  ...(ikernelV8?{'ikernel-system':'ikernel-0.3.1-v8'}:ikernelV7?{'ikernel-system':'ikernel-0.3.1-v7'}:fast||profile?{'ikernel-system':(guestVersion==='workspace'?'ikernel':'ikernel-0.3.1')+
     (fast?'-fast':'')+(latency?'-latency':'')+(foreground?'-foreground':'')+(scalar?'-scalar':'')+
-    (uiPrep?'-ui':'')+(half?'-half':'')+(mach?'-mach':'')+(rbIcons?'-icons':'')+(profile?'-trace':'')+
+    (uiPrep?'-ui':'')+(half?'-half':'')+(mach?'-mach':'')+(rbIcons?'-icons':'')+(forkSafe?'-forksafe':'')+(profile?'-trace':'')+
     (bootMode==='steps'?'-steps':bootWaits?'-waits':'')}:{}),
   kwbox:'kwbox',probe:'p0probe',unkernel:'android.wasm',
   ...(engine==='stock'?{}:{'unkernel-system':'engine-'+engine+'.wasm'}),
   astc:'astc/target/wasm32-unknown-unknown/release/tabphone_astc.wasm',
+  lz4:'lz4.wasm',
   vetro:'../Vetro/target/wasm32-unknown-unknown/release/vetro_wasm.wasm',
-  kit:completions?'device-completions.tar':rows?'device-rows.tar':'../virtual-metal/build/device.tar', record:'../virtual-metal/device.igdv',
-  compiler:(process.env.LAB_RB_AIR==='1'?'tmp/renderbox':mercury?'tmp/mercury':'../metal-bridge')+'/target/wasm32-unknown-unknown/release/tabphone_metal.wasm'
+  kit:directRam?'device-v8.tar':completions&&rows?'device-both.tar':completions?'device-completions.tar':rows?'device-rows.tar':'../virtual-metal/build/device.tar', record:'../virtual-metal/device.igdv',
+  compiler:(mercury?'tmp/mercury':'../metal-bridge')+'/target/wasm32-unknown-unknown/release/tabphone_metal.wasm'
 };
 export const jitBudget=Number(process.env.LAB_JIT_BUDGET||131072);
 export const headers={
@@ -121,8 +128,8 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
   const standalone=visitor||relay;
   if(phased&&(!fast||!telemetry||visitor||clockDivisor!==1||budget!==65536||engine!=='stock'))
     throw Error('LAB_PHASE needs the fast 65536 stock lab guest, telemetry and a normal clock');
-  if(![32768,65536,131072,262144].includes(budget))throw Error('Unsupported LAB_JIT_BUDGET');
-  const builtBudget=['base262','heat','fold','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine)?262144:65536;
+  if(![16384,32768,65536,131072,262144].includes(budget))throw Error('Unsupported LAB_JIT_BUDGET');
+  const builtBudget=['tier1','tier1stats'].includes(engine)?32768:['cache128','cache128stats'].includes(engine)?131072:['base262','heat','fold','foldstats','cohere','coherestats','cache','cachestats','slim','slimstats','cache262','cache262stats','interp','interpstats','v3isa','v3isastats','v3isadev','v3asid','v3asid4','v3asidstats','v3asiddev','v4fp16','v4chain','v4asid2','v4','v5','v5dev','v5stats','v6','v6dev','v6stats','v7','v7dev','v7stats','v8','v8dev','v8stats','v9','v9dev','v9stats','v10','v10dev','v10stats','v11','v11dev','v11stats','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine)?262144:65536;
   if(engine!=='stock'&&budget!==builtBudget)throw Error('Local SMP build requires LAB_JIT_BUDGET='+builtBudget);
   const assets=new Map();
   let html=readFileSync(base+'index.html','utf8');
@@ -141,6 +148,10 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
   assets.set('',html);
   for(const [name,file] of Object.entries({
       'worker.js':'worker.mjs','web-cpu-entry.js':'vendor/js/web/web-cpu-entry.ts','ui.js':'ui.mjs','client.js':'client.mjs',
+      ...(process.env.LAB_IO_POOL==='1'?{'io-worker.js':'io-worker.mjs'}:{}),
+      ...(process.env.LAB_OPFS_CKPT==='1'?{'ckpt-worker.js':'ckpt-worker.mjs'}:{}),
+      ...(process.env.LAB_AUDIO==='1'?{'audio-worklet.js':'audio-worklet.mjs'}:{}),
+      ...(process.env.LAB_ASYNC_JIT==='1'||process.env.LAB_OPFS_JIT==='1'?{'jit-worker.js':'jit-worker.mjs'}:{}),
       ...(profile||activity?{'sampler.js':'sampler.mjs'}:{}),
       ...(clockDivisor===1?{}:{'diagnostic.js':'worker.mjs'})
   })){
@@ -160,8 +171,30 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
         LAB_CA_ASYNC:String(process.env.LAB_CA_ASYNC==='1'),
         LAB_PACE:String(process.env.LAB_PACE==='1'),
         LAB_ROWS:String(rows),
+        LAB_DIRECT_RAM:String(directRam),
+        LAB_BOOT_MANIFEST:String(process.env.LAB_BOOT_MANIFEST==='1'),
+        LAB_WEBCODECS_VIDEO:String(process.env.LAB_WEBCODECS_VIDEO==='1'),
         LAB_POOL:String(process.env.LAB_POOL==='1'),
         LAB_PARALLEL_IO:String(process.env.LAB_PARALLEL_IO==='1'),
+        LAB_ADAPTIVE_IO:String(process.env.LAB_ADAPTIVE_IO==='1'),
+        LAB_IO_POOL:String(process.env.LAB_IO_POOL==='1'),
+        LAB_IO_WORKERS:String(Number(process.env.LAB_IO_WORKERS||4)),
+        LAB_IO_HYBRID:String(process.env.LAB_IO_HYBRID==='1'),
+        LAB_OPFS_CACHE:String(process.env.LAB_OPFS_CACHE==='1'),
+        LAB_OPFS_CKPT:String(process.env.LAB_OPFS_CKPT==='1'),
+        LAB_OPFS_OVERLAY:String(process.env.LAB_OPFS_OVERLAY==='1'),
+        LAB_OPFS_SHADERS:String(process.env.LAB_OPFS_SHADERS==='1'),
+        LAB_OPFS_PIPELINES:String(process.env.LAB_OPFS_PIPELINES==='1'),
+        LAB_OPFS_JIT:String(process.env.LAB_OPFS_JIT==='1'),
+        LAB_ASYNC_JIT:String(process.env.LAB_ASYNC_JIT==='1'),
+        LAB_ASYNC_JIT_MIN:String(Number(process.env.LAB_ASYNC_JIT_MIN??2048)),
+        LAB_JIT_WORKERS:String(Number(process.env.LAB_JIT_WORKERS??0)),
+        LAB_RENDERBOX:String(process.env.LAB_RENDERBOX==='1'),
+        LAB_RB_ICONS:String(rbIcons),
+        LAB_TOUCH_SCHED:String(process.env.LAB_TOUCH_SCHED==='1'),
+        LAB_AUDIO:String(process.env.LAB_AUDIO==='1'),
+        LAB_ADAPTIVE_HOST:String(process.env.LAB_ADAPTIVE_HOST==='1'),
+        LAB_GPU_RESIDENT:String(process.env.LAB_GPU_RESIDENT==='1'),
         LAB_READ_AHEAD:String(process.env.LAB_READ_AHEAD==='1'),
         LAB_SHARE:String(process.env.LAB_SHARE==='1'),
         LAB_LATENCY:String(latency),

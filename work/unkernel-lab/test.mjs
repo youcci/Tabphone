@@ -210,6 +210,44 @@ test('read-ahead respects overlays, final short chunks and the cache bound',asyn
   assert.notEqual(bytes[chunk*3+9],99);
 });
 
+test('adaptive read-ahead isolates 16 KiB random reads and promotes sequential runs',async()=>{
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const {adaptiveReadAhead,block}=await import('./disks.mjs');
+  const chunk=128*1024;
+  const bytes=new Uint8Array(chunk*10+4096);
+  for(let i=0;i<bytes.length;i++)bytes[i]=(i*31+Math.floor(i/4096))&255;
+  const sizes=[];
+  const disks=new LocalDisks([null,null,{size:bytes.length,slice:(a,b)=>bytes.slice(a,b)}],x=>{sizes.push(x.length);return x;},4);
+  const stats={};
+  adaptiveReadAhead(disks,stats);
+  const dev=block(disks,2,bytes.length);
+  // Random 4 KiB reads should only pull 16 KiB each, not 128 KiB.
+  for(const off of [chunk*1,chunk*4+8192,chunk*7+4096]){
+    const out=new Uint8Array(4096);
+    dev.read(off,[out]);
+    assert.deepEqual(out,bytes.subarray(off,off+4096));
+  }
+  assert.deepEqual(sizes,[16384,16384,16384]);
+  assert.equal(stats.smallReads,3);
+  assert.equal(disks.cache.size,0);
+  // Write overlay must take precedence over both caches.
+  disks.transfer(2,chunk*1+7,new Uint8Array([0xaa,0xbb]),true);
+  const ov=new Uint8Array(4096);
+  dev.read(chunk*1,[ov]);
+  assert.equal(ov[7],0xaa);assert.equal(ov[8],0xbb);
+  // Sequential scattered bio >=32 KiB promotes to 128 KiB+ prefetch and respects cache bound.
+  const views=Array.from({length:16},()=>new Uint8Array(4096));
+  dev.read(0,views);
+  for(let i=0;i<16;i++)assert.deepEqual(views[i],bytes.subarray(i*4096,(i+1)*4096));
+  assert.ok(stats.bigReads>=1&&disks.cache.size<=4);
+  // Full read matches expected bytes + overlay including final short chunk.
+  const expected=bytes.slice();expected.set([0xaa,0xbb],chunk*1+7);
+  const full=new Uint8Array(bytes.length);
+  disks.transfer(2,0,full,false);
+  assert.deepEqual(full,expected);
+  assert.ok(disks.cache.size<=4);
+});
+
 test('readback pool accepts only exact unmapped buffers with bounded retention',async()=>{
   const {Readbacks}=await import('./readbacks.mjs');
   const profile={},pool=new Readbacks(profile);
@@ -1098,4 +1136,1334 @@ test('decoded cache measurements combine disjoint intervals before normalizing',
   assert.throws(()=>decodeSummary([segment]),/disagree/);
   counts.regions.compiles=-1;
   assert.throws(()=>decodeSummary([segment]),/Invalid/);
+});
+
+test('io-pool serves SAB async reads, coalesces overlapping requests, respects overlays and Dekker wakeups',async()=>{
+  const {
+    createIoPool,attachIoPoolPoller,
+    IO_CTRL_IDLE,IO_SLOT_BASE,IO_SLOT_STRIDE,IO_SLOTS,IO_DATA_OFF,IO_SLOT_BYTES,
+    IO_STATE_QUEUED,IO_STATE_BUSY,IO_STATE_DONE,IO_STATE_ERROR,
+  }=await import('./io-pool.mjs');
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const {block}=await import('./disks.mjs');
+
+  const size=512*1024;
+  const img=new Uint8Array(size);
+  for(let i=0;i<size;i+=4096){img[i]=(i>>>12)&255;img[i+1]=((i>>>12)*7+3)&255;}
+  const fakeFile={
+    size,
+    slice(a,b){return img.subarray(a,b);},
+  };
+  const disks=new LocalDisks([null,fakeFile,fakeFile],b=>b.slice(),64);
+  const stats={};
+  const createdWorkers=[];
+  const pool=createIoPool(disks,stats,{
+    workers:2,
+    adaptive:true,
+    workerFactory(){
+      const w={
+        onmessage:null,
+        terminated:false,
+        init:null,
+        postMessage(msg){w.init=msg;},
+        terminate(){w.terminated=true;},
+      };
+      createdWorkers.push(w);
+      return w;
+    },
+  });
+  assert.equal(createdWorkers.length,2);
+
+  // Helper that simulates an io-worker claiming and finishing all queued SAB slots.
+  const runWorkers=(failNext=false)=>{
+    let n=0;
+    const {ctrl,bounce}=pool;
+    for(let s=0;s<IO_SLOTS;s++){
+      const base=IO_SLOT_BASE+s*IO_SLOT_STRIDE;
+      if(Atomics.compareExchange(ctrl,base,IO_STATE_QUEUED,IO_STATE_BUSY)===IO_STATE_QUEUED){
+        const diskId=ctrl[base+1];
+        const off=(ctrl[base+2]>>>0)+(ctrl[base+3]>>>0)*4294967296;
+        const len=ctrl[base+4]>>>0;
+        if(failNext){
+          ctrl[base+5]=0;
+          Atomics.store(ctrl,base,IO_STATE_ERROR);
+        }else{
+          const src=createdWorkers[0].init.files[diskId].slice(off,off+len);
+          bounce.set(src,IO_DATA_OFF+s*IO_SLOT_BYTES);
+          ctrl[base+5]=src.byteLength;
+          Atomics.store(ctrl,base,IO_STATE_DONE);
+        }
+        if(Atomics.load(ctrl,IO_CTRL_IDLE)!==0)createdWorkers[0].onmessage?.({data:s});
+        n++;
+      }
+    }
+    return n;
+  };
+
+  const dev=block(disks,2,size);
+  pool.wrapDevice(dev,2);
+
+  // Attach poller and direct-IRQ reap drain to a mock kernel
+  const irqSab=new SharedArrayBuffer(64);
+  const mockKernel={poller:null,sharedMemory:true,memory:{buffer:irqSab},irqAddr:16,block:{disks:[dev]}};
+  attachIoPoolPoller(mockKernel);
+  assert.ok(mockKernel.poller);
+  assert.equal(typeof mockKernel.block._drainIo,'function');
+  assert.equal(createdWorkers[0].init.irqBuf,irqSab);
+  assert.equal(createdWorkers[0].init.irqAddr,16);
+
+  // 1. Small random 4 KiB read dispatches a 16 KiB SAB slot (not 128 KiB)
+  const v1=new Uint8Array(4096);
+  const tok1=dev.read(4096,[v1]);
+  assert.ok(tok1&&tok1.__ioPending);
+  let st1=null;
+  tok1.complete=s=>{st1=s;};
+  // Coalesced second read into same 16 KiB small block shares the exact same SAB slot!
+  const v2=new Uint8Array(4096);
+  const tok2=dev.read(8192,[v2]);
+  assert.ok(tok2&&tok2.__ioPending);
+  let st2=null;
+  tok2.complete=s=>{st2=s;};
+  assert.equal(stats.poolDispatched,1);
+  assert.equal(stats.poolJoined,1);
+  assert.equal(runWorkers(),1);
+  mockKernel.poller.poll();
+  assert.equal(st1,0);
+  assert.equal(st2,0);
+  assert.equal(v1[0],1);
+  assert.equal(v2[0],2);
+  assert.equal(stats.smallReads,1);
+  assert.equal(disks.bytesRead,16384);
+
+  // 2. Subsequent read in same cached 16 KiB block is synchronous (non-pending)
+  const v3=new Uint8Array(4096);
+  const tok3=dev.read(12288,[v3]);
+  assert.equal(tok3,undefined);
+  assert.equal(v3[0],3);
+
+  // 3. Large sequential read (>=32 KiB) dispatches 128 KiB chunk(s) and Dekker idle() catches completion
+  const v4=new Uint8Array(65536);
+  const tok4=dev.read(128*1024,[v4]);
+  assert.ok(tok4&&tok4.__ioPending);
+  let st4=null;
+  tok4.complete=s=>{st4=s;};
+  assert.equal(runWorkers(),1);
+  assert.equal(mockKernel.poller.idle(),true); // drained completion before sleeping!
+  assert.equal(Atomics.load(pool.ctrl,IO_CTRL_IDLE),0);
+  assert.equal(st4,0);
+  assert.equal(v4[0],32);
+  assert.equal(stats.bigReads,1);
+
+  // 4. Overlay write takes precedence over cached base bytes
+  const ov=new Uint8Array(4096).fill(0x5a);
+  dev.write(4096,[ov]);
+  const v5=new Uint8Array(4096);
+  assert.equal(dev.read(4096,[v5]),undefined);
+  assert.equal(v5[0],0x5a);
+
+  // 5. Worker read failure propagates -EIO (-5)
+  const v6=new Uint8Array(4096);
+  const tok6=dev.read(384*1024,[v6]);
+  assert.ok(tok6&&tok6.__ioPending);
+  let st6=null;
+  tok6.complete=s=>{st6=s;};
+  assert.equal(runWorkers(true),1);
+  mockKernel.poller.poll();
+  assert.equal(st6,-5);
+
+  // 5b. High >4 GiB disk offset works without 32-bit bitwise truncation
+  const hiBase=5*2**30;
+  const hiFile={
+    size:hiBase+256*1024,
+    slice(a,b){
+      const out=new Uint8Array(b-a);
+      for(let p=0;p<out.length;p+=4096)out[p]=((a+p-hiBase)>>>12)&255;
+      return out;
+    },
+  };
+  const hiDisks=new LocalDisks([null,hiFile,hiFile],b=>b.slice(),64);
+  const hiStats={};
+  const hiPool=createIoPool(hiDisks,hiStats,{
+    workers:1,
+    adaptive:true,
+    workerFactory(){
+      const w={onmessage:null,terminated:false,init:null,postMessage(m){w.init=m;},terminate(){w.terminated=true;}};
+      createdWorkers.push(w);
+      return w;
+    },
+  });
+  const hiDev=block(hiDisks,1,hiFile.size);
+  hiPool.wrapDevice(hiDev,1);
+  const vHi=new Uint8Array(4096);
+  const tokHi=hiDev.read(hiBase+8192,[vHi]);
+  assert.ok(tokHi&&tokHi.__ioPending);
+  let stHi=null;
+  tokHi.complete=s=>{stHi=s;};
+  {
+    const {ctrl,bounce}=hiPool;
+    const base=IO_SLOT_BASE;
+    assert.equal(Atomics.compareExchange(ctrl,base,IO_STATE_QUEUED,IO_STATE_BUSY),IO_STATE_QUEUED);
+    const off=(ctrl[base+2]>>>0)+(ctrl[base+3]>>>0)*4294967296;
+    const len=ctrl[base+4]>>>0;
+    assert.equal(off,hiBase);
+    const src=hiFile.slice(off,off+len);
+    bounce.set(src,IO_DATA_OFF);
+    ctrl[base+5]=src.byteLength;
+    Atomics.store(ctrl,base,IO_STATE_DONE);
+  }
+  hiPool.drain();
+  assert.equal(stHi,0);
+  assert.equal(vHi[0],2);
+  // Cached hit at >4 GiB offset must return synchronously with exact bytes
+  const vHi2=new Uint8Array(4096);
+  assert.equal(hiDev.read(hiBase+12288,[vHi2]),undefined);
+  assert.equal(vHi2[0],3);
+  hiPool.close();
+
+  // 5c. Direct-IRQ reap path drains quietly (quiet=true so kwblk_irq doesn't double-raise)
+  const v7=new Uint8Array(4096);
+  const tok7=dev.read(300*1024,[v7]);
+  assert.ok(tok7&&tok7.__ioPending);
+  let st7=null,quiet7=null;
+  tok7.complete=(s,q)=>{st7=s;quiet7=q;};
+  assert.equal(runWorkers(),1);
+  mockKernel.block._drainIo();
+  assert.equal(st7,0);
+  assert.equal(quiet7,true);
+  assert.equal(v7[0],(300*1024>>>12)&255);
+
+  // 6. Close terminates all workers
+  pool.close();
+  assert.ok(createdWorkers.every(w=>w.terminated));
+});
+
+test('host-scaling scales vCPUs, RAM fallback ladder, and OPFS quota across PCs',async()=>{
+  const {selectHostProfile,selectOpfsBudgetMiB}=await import('./host-scaling.mjs');
+  const p4=selectHostProfile({navigator:{hardwareConcurrency:4,deviceMemory:4}},{configuredCpus:16,configuredMemoryMiB:3840});
+  assert.equal(p4.cpus,4);
+  assert.equal(p4.memoryMiB,2560);
+  assert.deepEqual(p4.memoryFallbackMiB,[2048]);
+  assert.equal(p4.ioWorkers,2);
+
+  const p8=selectHostProfile({navigator:{hardwareConcurrency:8,deviceMemory:8}},{configuredCpus:16,configuredMemoryMiB:3840});
+  assert.equal(p8.cpus,6);
+  assert.equal(p8.ioWorkers,4);
+  assert.equal(p8.memoryMiB,3840);
+  assert.deepEqual(p8.memoryFallbackMiB,[3072,2560,2048]);
+
+  const p12=selectHostProfile({navigator:{hardwareConcurrency:12,deviceMemory:8}},{configuredCpus:16,configuredMemoryMiB:3840});
+  assert.equal(p12.cpus,8);
+
+  const p16=selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{configuredCpus:16,configuredMemoryMiB:3840});
+  assert.equal(p16.cpus,16);
+
+  const pinned=selectHostProfile({navigator:{hardwareConcurrency:4,deviceMemory:4}},{adaptive:false,configuredCpus:16,configuredMemoryMiB:3840});
+  assert.equal(pinned.cpus,16);
+  assert.deepEqual(pinned.memoryFallbackMiB,[]);
+
+  assert.equal(await selectOpfsBudgetMiB({navigator:{storage:{getDirectory(){},estimate:async()=>({quota:500*1048576,usage:0})}}},2,1),0);
+  assert.equal(await selectOpfsBudgetMiB({navigator:{storage:{getDirectory(){},estimate:async()=>({quota:4096*1048576,usage:0})}}},2,1),384);
+  assert.equal(await selectOpfsBudgetMiB({navigator:{storage:{getDirectory(){},estimate:async()=>({quota:4096*1048576,usage:0})}}},4,1),192);
+});
+
+test('opfs-disk-cache persists 16 KiB sub-blocks and 128 KiB chunks, invalidates on stamp change, and evicts crash-safely',async()=>{
+  const {OpfsDiskCache,OPFS_CHUNK,OPFS_SUB}=await import('./opfs-disk-cache.mjs');
+  // In-memory mock FileSystemSyncAccessHandle
+  const makeHandle=()=>{
+    let buf=new Uint8Array(0);
+    return {
+      getSize(){return buf.byteLength;},
+      truncate(n){
+        const next=new Uint8Array(n);
+        next.set(buf.subarray(0,Math.min(buf.byteLength,n)));
+        buf=next;
+      },
+      read(dst,{at=0}={}){
+        const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));
+        dst.set(buf.subarray(at,at+n));
+        return n;
+      },
+      write(src,{at=0}={}){
+        const end=at+src.byteLength;
+        if(end>buf.byteLength){
+          const next=new Uint8Array(end);
+          next.set(buf);
+          buf=next;
+        }
+        buf.set(src,at);
+        return src.byteLength;
+      },
+      flush(){},
+      close(){},
+    };
+  };
+
+  const handle=makeHandle();
+  const stamp={rootSize:100,rootMtime:1000,dataSize:200,dataMtime:2000};
+  const c1=new OpfsDiskCache(handle,{numSlots:4,workerId:0,numWorkers:2,stamp});
+  assert.equal(c1.warmEntries,0);
+
+  // Write two 16 KiB sub-blocks inside chunk 0 and one full 128 KiB chunk 2
+  const s0=new Uint8Array(OPFS_SUB).fill(0x3a);
+  const s3=new Uint8Array(OPFS_SUB).fill(0x7c);
+  const k2=new Uint8Array(OPFS_CHUNK);
+  for(let i=0;i<k2.length;i+=4096)k2[i]=(i>>>12)+10;
+  c1.putSmall(2,0,s0);
+  c1.putSmall(2,3*OPFS_SUB,s3);
+  c1.putChunk(2,2,k2);
+
+  // Sub-blocks 0 and 3 hit, sub-block 1 misses, full chunk 0 misses (only 2/8 sub-blocks valid), chunk 2 hits
+  const outSmall=new Uint8Array(OPFS_SUB);
+  assert.equal(c1.readSmall(2,0,OPFS_SUB,outSmall),true);
+  assert.equal(outSmall[0],0x3a);
+  assert.equal(c1.readSmall(2,OPFS_SUB,OPFS_SUB,outSmall),false);
+  assert.equal(c1.readSmall(2,3*OPFS_SUB,OPFS_SUB,outSmall),true);
+  assert.equal(outSmall[0],0x7c);
+  const outChunk=new Uint8Array(OPFS_CHUNK);
+  assert.equal(c1.readChunk(2,0,outChunk),false);
+  assert.equal(c1.readChunk(2,2,outChunk),true);
+  assert.equal(outChunk[0],10);
+  assert.equal(outChunk[4096],11);
+
+  // Flush and reopen with matching stamp -> warmEntries = 2 and all cached reads still hit
+  c1.flush(true);
+  const c2=new OpfsDiskCache(handle,{numSlots:4,workerId:0,numWorkers:2,stamp});
+  assert.equal(c2.warmEntries,2);
+  outSmall.fill(0);
+  assert.equal(c2.readSmall(2,3*OPFS_SUB,OPFS_SUB,outSmall),true);
+  assert.equal(outSmall[0],0x7c);
+
+  // Clock eviction past 4 slots keeps newer entries intact
+  for(let idx=10;idx<16;idx++){
+    c2.putChunk(1,idx,new Uint8Array(OPFS_CHUNK).fill(idx));
+  }
+  outChunk.fill(0);
+  assert.equal(c2.readChunk(1,15,outChunk),true);
+  assert.equal(outChunk[0],15);
+  c2.flush(true);
+
+  // Changing dataMtime invalidates entire cache cleanly
+  const c3=new OpfsDiskCache(handle,{numSlots:4,workerId:0,numWorkers:2,stamp:{...stamp,dataMtime:9999}});
+  assert.equal(c3.warmEntries,0);
+  assert.equal(c3.readChunk(1,15,outChunk),false);
+});
+
+test('opfs-checkpoint round-trips sparse RAM, dirty disk overlays, and VirtualMetal state with stamp check',async()=>{
+  const {saveOpfsCheckpoint,inspectOpfsCheckpoint,loadOpfsCheckpoint,clearOpfsCheckpoint}=await import('./opfs-checkpoint.mjs');
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const {CHUNK}=await import('./vendor/js/core/snapshot.ts');
+
+  // Minimal in-memory OPFS root implementing getDirectoryHandle/getFileHandle/createSyncAccessHandle/removeEntry
+  const makeDir=()=>{
+    const entries=new Map();
+    const makeFileHandle=()=>{
+      let buf=new Uint8Array(0);
+      return {
+        async getFile(){
+          return {async text(){return new TextDecoder().decode(buf);}};
+        },
+        async createSyncAccessHandle(){
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+            read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+            flush(){},
+            close(){},
+          };
+        },
+      };
+    };
+    return {
+      async getDirectoryHandle(name,{create=false}={}){
+        if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeDir());}
+        return entries.get(name);
+      },
+      async getFileHandle(name,{create=false}={}){
+        if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeFileHandle());}
+        return entries.get(name);
+      },
+      async removeEntry(name){entries.delete(name);},
+    };
+  };
+
+  const opfsRoot=makeDir();
+  const stamp={rootSize:4096,rootMtime:1234,dataSize:8192,dataMtime:5678};
+  const mem=new Uint8Array(4*CHUNK);
+  mem[CHUNK+17]=0xab;
+  mem[3*CHUNK+99]=0xcd;
+  const snapshot={
+    version:1,fingerprint:'fp-test-v4',cpus:6,memory64:false,memory:mem,freeBytes:2*CHUNK,
+    monotonicMs:42000,consoleSize:0,input:new Uint8Array([1,2,3]),
+    disks:[{name:'data',identity:'id-data',gen:3},{name:'rootfs',identity:'id-root',gen:0},{name:'scratch',identity:'id-scratch',gen:9}],
+    devices:{},
+  };
+  const disks=new LocalDisks([null,{size:4096},{size:8192}],()=>new Uint8Array(4096),16);
+  disks.layers[0].set(5,new Uint8Array(4096).fill(0x55));
+  disks.layers[2].set(11,new Uint8Array(4096).fill(0x99));
+  let restoredMetal=null;
+  const gpu={
+    async snapshotState(){return {state:{version:1,tag:'ok'},blobs:[new Uint8Array([9,8,7,6])]};},
+    async restoreState(st,readBlob){restoredMetal={st,b0:[...readBlob(0)]};},
+  };
+
+  const saved=await saveOpfsCheckpoint({snapshot,disks,gpu,stamp,online:true,cpus:6,memoryMiB:3840,opfsRoot});
+  assert.equal(saved.memChunksCount,2);
+  assert.equal(saved.diskPagesCount,2);
+
+  const info=await inspectOpfsCheckpoint(stamp,opfsRoot);
+  assert.equal(info.valid,true);
+  assert.equal(info.matchesStamp,true);
+  assert.equal(info.cpus,6);
+  assert.equal(info.online,true);
+
+  const badInfo=await inspectOpfsCheckpoint({...stamp,dataMtime:9999},opfsRoot);
+  assert.equal(badInfo.matchesStamp,false);
+
+  const disks2=new LocalDisks([null,{size:4096},{size:8192}],()=>new Uint8Array(4096),16);
+  const loaded=await loadOpfsCheckpoint({disks:disks2,gpu,stamp,opfsRoot});
+  assert.equal(loaded.cpus,6);
+  assert.equal(loaded.memoryMiB,3840);
+  assert.equal(loaded.online,true);
+  assert.equal(loaded.snapshot.memory[CHUNK+17],0xab);
+  assert.equal(loaded.snapshot.memory[3*CHUNK+99],0xcd);
+  assert.equal(loaded.snapshot.memory[0],0);
+  assert.deepEqual([...loaded.snapshot.input],[1,2,3]);
+  assert.equal(loaded.diskStates[0].identity,'id-data');
+  assert.equal(loaded.diskStates[0].gen,3);
+  assert.equal(disks2.layers[0].get(5)[0],0x55);
+  assert.equal(disks2.layers[2].get(11)[0],0x99);
+  assert.deepEqual(restoredMetal,{st:{version:1,tag:'ok'},b0:[9,8,7,6]});
+
+  await assert.rejects(()=>loadOpfsCheckpoint({disks:disks2,gpu,stamp:{...stamp,rootSize:999},opfsRoot}),/do not match/);
+  assert.equal(await clearOpfsCheckpoint(opfsRoot),true);
+  assert.equal(await inspectOpfsCheckpoint(stamp,opfsRoot),null);
+});
+
+test('lz4 block codec round-trips edge cases, RLE overlaps, 64 KiB pages and rejects corruption',async()=>{
+  const {lz4Compress,lz4Decompress,hashChunk64,isZeroChunk}=await import('./lz4.mjs');
+  // Empty and tiny buffers
+  assert.equal(lz4Decompress(lz4Compress(new Uint8Array(0)),0).length,0);
+  for(const n of [1,2,3,4,5,11,12,13,15,16,32,255,256,512]){
+    const src=new Uint8Array(n);
+    for(let i=0;i<n;i++)src[i]=(i*37+11)&0xff;
+    const comp=lz4Compress(src);
+    assert.deepEqual(lz4Decompress(comp,n),src);
+  }
+  // RLE / overlapping matches (distance 1, 2, 3, 7, 16)
+  for(const period of [1,2,3,7,16]){
+    const src=new Uint8Array(65536);
+    for(let i=0;i<src.length;i++)src[i]=(i%period)*41+3;
+    const comp=lz4Compress(src);
+    assert.ok(comp.byteLength<1024,'repetitive 64 KiB should compress >60x');
+    assert.deepEqual(lz4Decompress(comp,src.length),src);
+  }
+  // Realistic mixed ARM64-like code + zero runs + random noise across 32 deterministic seeds
+  let seed=0x12345678;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+  for(let trial=0;trial<32;trial++){
+    const len=trial<16?65536:(rand()%8192)+1;
+    const src=new Uint8Array(len);
+    for(let i=0;i<len;){
+      const mode=rand()%4;
+      const run=Math.min(len-i,1+(rand()%128));
+      if(mode===0){i+=run;} // zeros
+      else if(mode===1){const b=rand()&0xff;src.fill(b,i,i+run);i+=run;}
+      else if(mode===2&&i>=32){const back=1+(rand()%Math.min(i,4096));for(let j=0;j<run;j++)src[i+j]=src[i+j-back];i+=run;}
+      else{for(let j=0;j<run;j++)src[i+j]=rand()&0xff;i+=run;}
+    }
+    const comp=lz4Compress(src);
+    assert.deepEqual(lz4Decompress(comp,len),src);
+  }
+  // Incompressible buffer respects maxOut
+  const rand64=new Uint8Array(65536);
+  for(let i=0;i<rand64.length;i++)rand64[i]=(rand()>>>16)&0xff;
+  assert.equal(lz4Compress(rand64,null,null,65536-64),null);
+  // Zero check and 64-bit chunk hash
+  const z=new Uint8Array(65536);
+  assert.equal(isZeroChunk(z,0,65536),true);
+  z[12345]=1;
+  assert.equal(isZeroChunk(z,0,65536),false);
+  const h1=hashChunk64(z,0,65536);
+  z[12345]=2;
+  const h2=hashChunk64(z,0,65536);
+  assert.notDeepEqual(h1,h2);
+  // Corruption rejection
+  assert.throws(()=>lz4Decompress(new Uint8Array([0xf0,0xff]),100),/truncated/i);
+  assert.throws(()=>lz4Decompress(new Uint8Array([0x10,0x41,0x00,0x00]),10),/invalid match offset/i);
+});
+
+test('opfs-checkpoint incremental delta save, zeroed chunks, and auto-compaction round-trip bit-exact',async()=>{
+  const {saveOpfsCheckpoint,loadOpfsCheckpoint,inspectOpfsCheckpoint,clearOpfsCheckpoint}=await import('./opfs-checkpoint.mjs');
+  const {CHUNK}=await import('./vendor/js/core/snapshot.ts');
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const makeDir=()=>{
+    const entries=new Map();
+    const makeFileHandle=()=>{
+      let buf=new Uint8Array(0);
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(buf);}};},
+        async createSyncAccessHandle(){
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+            read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+            flush(){},close(){},
+          };
+        },
+      };
+    };
+    return {
+      async getDirectoryHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeDir());}return entries.get(name);},
+      async getFileHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeFileHandle());}return entries.get(name);},
+      async removeEntry(name){entries.delete(name);},
+    };
+  };
+  const opfsRoot=makeDir();
+  const stamp={rootSize:4096,rootMtime:100,dataSize:8192,dataMtime:200};
+  const mem=new Uint8Array(10*CHUNK);
+  for(let c=0;c<8;c++)for(let i=0;i<CHUNK;i++)mem[c*CHUNK+i]=(c*17+(i%29))&0xff;
+  const snapshot={
+    version:1,fingerprint:'fp-inc-v5',cpus:8,memory64:false,memory:mem,freeBytes:2*CHUNK,
+    monotonicMs:50000,consoleSize:0,input:new Uint8Array([7,8]),
+    disks:[{name:'data',identity:'d0',gen:1},{name:'rootfs',identity:'d1',gen:0},{name:'scratch',identity:'d2',gen:2}],
+    devices:{},
+  };
+  const disks=new LocalDisks([null,{size:4096},{size:8192}],()=>new Uint8Array(4096),16);
+  const gpu={
+    async snapshotState(){return {state:{version:1},blobs:[new Uint8Array(2048).fill(0x33)]};},
+    async restoreState(st,readBlob){assert.equal(readBlob(0)[0],0x33);assert.equal(readBlob(0).length,2048);},
+  };
+
+  // 1. Full LZ4 base save
+  const r1=await saveOpfsCheckpoint({snapshot,disks,gpu,stamp,online:false,cpus:8,memoryMiB:3840,opfsRoot,workers:1});
+  assert.equal(r1.incremental,false);
+  assert.equal(r1.memChunksCount,8);
+  assert.ok(r1.baseBytes<8*CHUNK/10,'LZ4 should dramatically shrink repetitive base chunks');
+
+  // 2. Mutate 1 chunk + zero 1 chunk -> incremental delta save!
+  mem[2*CHUNK+500]=0xee;
+  mem.fill(0,5*CHUNK,6*CHUNK);
+  const r2=await saveOpfsCheckpoint({snapshot,disks,gpu,stamp,online:false,cpus:8,memoryMiB:3840,opfsRoot,workers:1});
+  assert.equal(r2.incremental,true);
+  assert.equal(r2.deltaChunksCount,1);
+  assert.equal(r2.memChunksCount,7);
+  assert.equal(r2.baseBytes,r1.baseBytes);
+  const info2=await inspectOpfsCheckpoint(stamp,opfsRoot);
+  assert.equal(info2.incremental,true);
+
+  const disks2=new LocalDisks([null,{size:4096},{size:8192}],()=>new Uint8Array(4096),16);
+  const loaded2=await loadOpfsCheckpoint({disks:disks2,gpu,stamp,opfsRoot,workers:1});
+  assert.deepEqual(loaded2.snapshot.memory,mem,'incremental restore must match RAM bit-for-bit');
+  assert.equal(loaded2.incremental,true);
+
+  // 3. Mutate >60% of chunks -> auto-compact to fresh full base!
+  for(let c=0;c<8;c++)mem[c*CHUNK+10]=(c+100)&0xff;
+  const r3=await saveOpfsCheckpoint({snapshot,disks,gpu,stamp,online:false,cpus:8,memoryMiB:3840,opfsRoot,workers:1});
+  assert.equal(r3.incremental,false);
+  assert.equal(r3.deltaBytes,0);
+  const loaded3=await loadOpfsCheckpoint({disks:disks2,gpu,stamp,opfsRoot,workers:1});
+  assert.deepEqual(loaded3.snapshot.memory,mem,'compacted base restore must match RAM bit-for-bit');
+  assert.equal(await clearOpfsCheckpoint(opfsRoot),true);
+});
+
+test('opfs-shader-cache persists AIR->WGSL stages across reloads and invalidates on compiler update',async()=>{
+  const {openOpfsShaderCache,clearOpfsShaderCache}=await import('./opfs-shader-cache.mjs');
+  const makeDir=()=>{
+    const entries=new Map();
+    const makeFileHandle=()=>{
+      let buf=new Uint8Array(0);
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(buf);}};},
+        async createSyncAccessHandle(){
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+            read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+            flush(){},close(){},
+          };
+        },
+      };
+    };
+    return {
+      async getDirectoryHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeDir());}return entries.get(name);},
+      async getFileHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeFileHandle());}return entries.get(name);},
+      async removeEntry(name){entries.delete(name);},
+    };
+  };
+  const opfsRoot=makeDir();
+  const compA=new Uint8Array([1,2,3,4,5,6,7,8]);
+  const compB=new Uint8Array([1,2,3,4,5,6,7,9]);
+
+  const c1=await openOpfsShaderCache({compilerBytes:compA,opfsRoot});
+  assert.equal(c1.get('k1'),undefined);
+  assert.equal(c1.put('k1',{code:'fn airGlass()->vec4f{return vec4f(1.0);}',textured:true,resources:7}),true);
+  assert.equal(c1.put('k2',{code:'fn map()->vec4f{return vec4f(0.0);}',textured:false,resources:0,mapSlots:[1,2,3,4,5,6,7,8,9]}),true);
+  c1.close();
+
+  // Reopen with identical compiler bytes -> warm hit!
+  const c2=await openOpfsShaderCache({compilerBytes:compA,opfsRoot});
+  assert.equal(c2.stats().loaded,2);
+  assert.deepEqual(c2.get('k1'),{code:'fn airGlass()->vec4f{return vec4f(1.0);}',textured:true,resources:7});
+  assert.deepEqual(c2.get('k2'),{code:'fn map()->vec4f{return vec4f(0.0);}',textured:false,resources:0,mapSlots:[1,2,3,4,5,6,7,8,9]});
+  assert.equal(c2.stats().hits,2);
+  c2.close();
+
+  // Reopen with updated compiler bytes -> automatic invalidation!
+  const c3=await openOpfsShaderCache({compilerBytes:compB,opfsRoot});
+  assert.equal(c3.stats().loaded,0);
+  assert.equal(c3.get('k1'),undefined);
+  c3.close();
+  assert.equal(await clearOpfsShaderCache(opfsRoot),true);
+});
+
+test('opfs-pipeline-cache persists and prewarms WebGPU render pipelines and invalidates on feature or compiler change',async()=>{
+  const {openOpfsPipelineCache,clearOpfsPipelineCache}=await import('./opfs-pipeline-cache.mjs');
+  const makeDir=()=>{
+    const entries=new Map();
+    const makeFileHandle=()=>{
+      let buf=new Uint8Array(0);
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(buf);}};},
+        async createSyncAccessHandle(){
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+            read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+            flush(){},close(){},
+          };
+        },
+      };
+    };
+    return {
+      async getDirectoryHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeDir());}return entries.get(name);},
+      async getFileHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeFileHandle());}return entries.get(name);},
+      async removeEntry(name){entries.delete(name);},
+    };
+  };
+  let compiles=0;
+  const makeGpu=(features)=>({
+    features:new Set(features),
+    createShaderModule:(d)=>({label:d.label,code:d.code}),
+    async createRenderPipelineAsync(desc){compiles++;return {id:compiles,desc};},
+  });
+  const opfsRoot=makeDir();
+  const compA=new Uint8Array([10,20,30,40]);
+  const gpu1=makeGpu(['shader-f16','float32-blendable']);
+  const p1=await openOpfsPipelineCache({gpu:gpu1,compilerBytes:compA,opfsRoot});
+  assert.equal(await p1.get('pipe1'),null);
+  p1.put('pipe1',{label:'Guest QuartzCore',buffers:[],targets:[{format:'bgra8unorm',writeMask:15}],samples:1,flags:4,depthFormat:null,code:'@vertex fn vs()->@builtin(position) vec4f{return vec4f(0);} @fragment fn fs()->@location(0) vec4f{return vec4f(1);}'});
+  p1.close();
+
+  // Reopen with same compiler + GPU features -> prewarms asynchronously and returns compiled pipeline!
+  const p2=await openOpfsPipelineCache({gpu:gpu1,compilerBytes:compA,opfsRoot});
+  const warm=await p2.get('pipe1');
+  assert.ok(warm?.handle?.id===1);
+  assert.equal(p2.stats().loaded,1);
+  assert.equal(p2.stats().hits,1);
+  p2.close();
+
+  // Reopen with different GPU features (e.g. non-f16 GPU) -> auto-invalidates!
+  const gpu2=makeGpu([]);
+  const p3=await openOpfsPipelineCache({gpu:gpu2,compilerBytes:compA,opfsRoot});
+  assert.equal(p3.stats().loaded,0);
+  assert.equal(await p3.get('pipe1'),null);
+  p3.close();
+  assert.equal(await clearOpfsPipelineCache(opfsRoot),true);
+});
+
+test('host-scaling jitWorkers, deterministic shardForKey, and touch-active yield word switching work across host sizes',async()=>{
+  const {selectHostProfile}=await import('./host-scaling.mjs');
+  const {shardForKey,beginModules,attachYieldWord,setTouchActive,isTouchActive}=await import('./modules.mjs');
+
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:4,deviceMemory:8}},{adaptive:true}).jitWorkers,1);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:8,deviceMemory:8}},{adaptive:true}).jitWorkers,2);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{adaptive:true}).jitWorkers,2);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{adaptive:true,jitWorkers:4}).jitWorkers,4);
+
+  const seen=new Set();
+  for(let i=0n;i<64n;i++){
+    const s=shardForKey((i<<4n)|3n,4);
+    assert.ok(s>=0&&s<4);
+    assert.equal(shardForKey((i<<4n)|11n,4),s,'same fingerprint across CPUs must map to same shard');
+    seen.add(s);
+  }
+  assert.equal(seen.size,4);
+
+  beginModules(0,false,false,false,{});
+  const yieldWord=new Int32Array(new SharedArrayBuffer(4));
+  attachYieldWord(yieldWord);
+  assert.equal(yieldWord[0],20000);
+  assert.equal(isTouchActive(),false);
+  setTouchActive(true);
+  assert.equal(yieldWord[0],6000);
+  assert.equal(isTouchActive(),true);
+  setTouchActive(false,0);
+  assert.equal(yieldWord[0],20000);
+  assert.equal(isTouchActive(),false);
+});
+
+test('webcodecs-video gracefully falls back when unavailable and decodes bounded frames when supported',async()=>{
+  const {isWebCodecsSupported,probeCodecSupport,createHardwareVideoDecoder,DEFAULT_CODECS}=await import('./webcodecs-video.mjs');
+
+  // 1. Unavailable environment -> clean fallback
+  assert.equal(isWebCodecsSupported({}),false);
+  const miss=await probeCodecSupport(DEFAULT_CODECS.h264High,{},{});
+  assert.equal(miss.supported,false);
+  assert.equal(await createHardwareVideoDecoder({codec:DEFAULT_CODECS.h264High},{env:{}}),null);
+
+  // 2. Mocked WebCodecs environment -> hardware decode + queue drop + leak-free close
+  const decoded=[],closedFrames=[];
+  class MockChunk{constructor(init){Object.assign(this,init);}}
+  class MockDecoder{
+    static async isConfigSupported(cfg){return {supported:cfg.codec===DEFAULT_CODECS.h264High,config:cfg};}
+    constructor(cb){this.cb=cb;this.state='unconfigured';this.decodeQueueSize=0;}
+    configure(cfg){this.cfg=cfg;this.state='configured';}
+    decode(chunk){
+      this.decodeQueueSize++;
+      const frame={timestamp:chunk.timestamp,close(){closedFrames.push(chunk.timestamp);}};
+      this.cb.output(frame);
+      this.decodeQueueSize--;
+    }
+    async flush(){}
+    close(){this.state='closed';}
+  }
+  const env={VideoDecoder:MockDecoder,EncodedVideoChunk:MockChunk};
+  assert.equal(isWebCodecsSupported(env),true);
+  const dec=await createHardwareVideoDecoder({codec:DEFAULT_CODECS.h264High,codedWidth:1920,codedHeight:1080},{
+    env,
+    maxQueue:2,
+    onFrame:(f)=>{decoded.push(f.timestamp);f.close();},
+  });
+  assert.ok(dec&&dec.hardwareAccelerated===true);
+  assert.equal(dec.decode(new Uint8Array([0,0,0,1,0x65]),{key:true,timestampUs:1000}),true);
+  assert.equal(dec.decode(new Uint8Array([0,0,0,1,0x41]),{key:false,timestampUs:2000}),true);
+  await dec.flush();
+  assert.deepEqual(decoded,[1000,2000]);
+  assert.deepEqual(closedFrames,[1000,2000]);
+  assert.equal(dec.stats().decodedFrames,2);
+  dec.close();
+  assert.equal(dec.decode(new Uint8Array([1]),{key:true}),false);
+});
+
+test('Wasm-SIMD lz4.wasm matches JS hashes bit-for-bit and cross-interoperates on LZ4 blocks',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {
+    initLz4Wasm,isLz4WasmActive,resetLz4WasmForTests,
+    hashChunk64,lz4Compress,lz4Decompress,processCheckpointChunk,
+  }=await import('./lz4.mjs');
+  const wasmBytes=readFileSync(new URL('./lz4.wasm',import.meta.url));
+  const chunk=new Uint8Array(65536);
+  let x=0x13579bdf;
+  for(let i=0;i<chunk.length;i++){
+    if((i&31)<20)chunk[i]=(i*7)&255;
+    else{x^=x<<13;x^=x>>>17;x^=x<<5;chunk[i]=x&255;}
+  }
+  const zeros=new Uint8Array(65536);
+  resetLz4WasmForTests();
+  assert.equal(isLz4WasmActive(),false);
+  const jsHash=hashChunk64(chunk,0,65536);
+  const jsComp=lz4Compress(chunk,null,null,65472);
+  assert.ok(jsComp&&jsComp.byteLength<65472);
+  assert.equal(initLz4Wasm(wasmBytes),true);
+  assert.equal(isLz4WasmActive(),true);
+  try{
+    const zRes=processCheckpointChunk(zeros,0,65536,0,0,false,null,null,65472);
+    assert.equal(zRes.zero,true);
+    const wRes=processCheckpointChunk(chunk,0,65536,0,0,false,null,null,65472);
+    assert.equal(wRes.zero,false);
+    assert.equal(wRes.changed,true);
+    assert.deepEqual([wRes.h1,wRes.h2],jsHash,'64-bit chunk hash must match JS bit-for-bit');
+    assert.ok(wRes.compressed&&wRes.compressed.byteLength<65472);
+    // Wasm decompresses JS-compressed block
+    assert.deepEqual(lz4Decompress(jsComp,65536),chunk);
+    // Wasm decompresses Wasm-compressed block
+    assert.deepEqual(lz4Decompress(wRes.compressed,65536),chunk);
+    // JS decompresses Wasm-compressed block
+    resetLz4WasmForTests();
+    assert.deepEqual(lz4Decompress(wRes.compressed,65536),chunk);
+  }finally{
+    resetLz4WasmForTests();
+  }
+});
+
+test('HID keyboard scancodes, paste batch, pinch/rotate gestures, and panel IDKY/IDCR/IDSN packets',async()=>{
+  const {inputPacket}=await import('../app/panel.mjs');
+  const {codeToHid,textToHidBatch,pinchGestureBatch,HID_PAGE_KEYBOARD,HID_LEFT_SHIFT}=await import('./hid-keyboard.mjs');
+  assert.equal(codeToHid('KeyA'),0x04);
+  assert.equal(codeToHid('Enter'),0x28);
+  assert.equal(codeToHid('ArrowRight'),0x4f);
+  // Keyboard page 0x07 packet
+  const kp=inputPacket({page:HID_PAGE_KEYBOARD,key:0x04,down:true});
+  const kv=new DataView(kp.buffer);
+  assert.equal(kv.getUint32(0,true),0x594b4449,'IDKY magic');
+  assert.equal(kv.getUint32(4,true),7,'keyboard page');
+  assert.equal(kv.getUint32(8,true),0x04,'HID usage A');
+  assert.equal(kv.getUint32(12,true),1,'down');
+  // Wheel IDCR packet
+  const wp=inputPacket({wheel:{dx:1.5,dy:-3.25}});
+  const wv=new DataView(wp.buffer);
+  assert.equal(wv.getUint32(0,true),0x52434449,'IDCR magic');
+  assert.equal(wv.getFloat32(4,true),-3.25);
+  assert.equal(wv.getFloat32(8,true),1.5);
+  // Sensor IDSN packet (orientation=5, portrait=1)
+  const sp=inputPacket({sensor:{id:5,x:3,y:0,z:0}});
+  const sv=new DataView(sp.buffer);
+  assert.equal(sv.getUint32(0,true),0x4e534449,'IDSN magic');
+  assert.equal(sv.getUint32(4,true),5);
+  assert.equal(sv.getFloat32(8,true),3);
+  // Paste batch with shifted uppercase & punctuation
+  const batch=textToHidBatch('Hi!');
+  assert.equal(batch[0].key,HID_LEFT_SHIFT);assert.equal(batch[0].down,true);
+  assert.equal(batch[1].key,0x0b); // H
+  assert.ok(batch.some(e=>e.key===0x1e&&e.down)); // ! = Shift + 1
+  // Synchronized two-finger pinch gesture
+  const pinch=pinchGestureBatch({cx:0.5,cy:0.5,zoomIn:1,steps:4});
+  assert.equal(pinch[0].finger,0);assert.equal(pinch[0].phase,0);
+  assert.equal(pinch[1].finger,1);assert.equal(pinch[1].phase,0);
+  const dStart=Math.hypot(pinch[1].x-pinch[0].x,pinch[1].y-pinch[0].y);
+  const dEnd=Math.hypot(pinch.at(-1).x-pinch.at(-2).x,pinch.at(-1).y-pinch.at(-2).y);
+  assert.ok(dEnd>dStart*1.8,'pinch out diverges fingers');
+  assert.equal(pinch.at(-1).phase,2);assert.equal(pinch.at(-2).phase,2);
+});
+
+test('OPFS boot manifest persists, validates disk stamp, and drives io-pool prefetch',async()=>{
+  const {openOpfsBootManifest}=await import('./opfs-boot-manifest.mjs');
+  // In-memory mock OPFS root
+  const store=new Map();
+  const mockOpfs={
+    async getFileHandle(name,{create}={}){
+      if(!store.has(name)){if(!create)throw Error('NotFound');store.set(name,new Uint8Array(0));}
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(store.get(name));}};},
+        async createSyncAccessHandle(){
+          let buf=store.get(name);
+          return {
+            truncate(n){buf=buf.slice(0,n);store.set(name,buf);},
+            write(b,{at=0}={}){const next=new Uint8Array(Math.max(buf.length,at+b.length));next.set(buf);next.set(b,at);buf=next;store.set(name,buf);return b.length;},
+            flush(){},
+            close(){},
+          };
+        },
+      };
+    },
+    async removeEntry(name){store.delete(name);},
+  };
+  const stamp={rootSize:100<<20,rootMtime:12345,dataSize:800<<20,dataMtime:67890};
+  const m1=await openOpfsBootManifest({stamp,opfsRoot:mockOpfs,maxChunks:4});
+  assert.equal(m1.loadedChunks.length,0);
+  assert.equal(m1.record(1,0),true);
+  assert.equal(m1.record(1,0),false,'deduplicates');
+  assert.equal(m1.record(2,5),true);
+  assert.equal(m1.record(2,12),true);
+  assert.equal(await m1.save(),true);
+  assert.equal(m1.record(2,99),false,'stops recording after save');
+  // Reload with matching stamp
+  const m2=await openOpfsBootManifest({stamp,opfsRoot:mockOpfs,maxChunks:4});
+  assert.equal(m2.hasValidSaved,true);
+  assert.deepEqual(m2.loadedChunks,[[1,0],[2,5],[2,12]]);
+  // Mismatched stamp ignores stale manifest
+  const m3=await openOpfsBootManifest({stamp:{...stamp,dataMtime:99999},opfsRoot:mockOpfs,maxChunks:4});
+  assert.equal(m3.loadedChunks.length,0);
+});
+
+test('WebCodecs Annex-B NAL parser and I420/NV12/RGBA frame conversion',async()=>{
+  const {splitAnnexBNals,isKeyFrameAnnexB,extractAvcCodecString,convertFrameBufferToNV12,RGFX_VIDEO_CODEC_H264}=await import('./webcodecs-video.mjs');
+  const spsPps=new Uint8Array([0,0,0,1,0x67,0x64,0x00,0x28,0,0,1,0x68,0xee,0x3c]);
+  const nals=splitAnnexBNals(spsPps);
+  assert.equal(nals.length,2);
+  assert.equal(extractAvcCodecString(spsPps),'avc1.640028');
+  assert.equal(isKeyFrameAnnexB(RGFX_VIDEO_CODEC_H264,new Uint8Array([0,0,0,1,0x65,0x88])),true);
+  assert.equal(isKeyFrameAnnexB(RGFX_VIDEO_CODEC_H264,new Uint8Array([0,0,0,1,0x41,0x9a])),false);
+  // I420 -> NV12 interleaving
+  const i420=new Uint8Array(16+4+4);
+  i420.fill(0x55,0,16);i420.fill(0x22,16,20);i420.fill(0x99,20,24);
+  const nv12=convertFrameBufferToNV12('I420',4,4,i420);
+  assert.equal(nv12.yPlane[0],0x55);
+  assert.deepEqual(Array.from(nv12.uvPlane.subarray(0,4)),[0x22,0x99,0x22,0x99]);
+});
+
+test('OPFS persistent data.img overlay tracks LocalDisks writes, compacts overwrites, validates stamp, and survives reload',async()=>{
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const {createOpfsOverlayTracker,loadOpfsOverlay,inspectOpfsOverlay,clearOpfsOverlay}=await import('./opfs-overlay.mjs');
+  const dirs=new Map();
+  const makeDir=(files)=>({
+    async getFileHandle(name,{create}={}){
+      if(!files.has(name)){if(!create)throw Error('NotFound');files.set(name,new Uint8Array(0));}
+      return {
+        async getFile(){
+          const b=files.get(name);
+          return {
+            async text(){return new TextDecoder().decode(b);},
+            slice(s,e){return {async arrayBuffer(){return b.slice(s,e).buffer;}};},
+          };
+        },
+        async createSyncAccessHandle(){
+          let buf=files.get(name);
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){buf=buf.slice(0,n);files.set(name,buf);},
+            read(dst,{at=0}={}){const n=Math.min(dst.byteLength,Math.max(0,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const next=new Uint8Array(Math.max(buf.byteLength,at+src.byteLength));next.set(buf);next.set(src,at);buf=next;files.set(name,buf);return src.byteLength;},
+            flush(){},close(){},
+          };
+        },
+      };
+    },
+  });
+  const opfsRoot={
+    async getDirectoryHandle(name,{create}={}){
+      if(!dirs.has(name)){if(!create)throw Error('NotFound');dirs.set(name,new Map());}
+      return makeDir(dirs.get(name));
+    },
+    async removeEntry(name){dirs.delete(name);},
+  };
+  const fakeFile={size:16<<20,slice(s,e){return new Uint8Array(e-s);}};
+  const stamp={rootSize:100<<20,rootMtime:111,dataSize:16<<20,dataMtime:222};
+  const disks1=new LocalDisks([null,fakeFile,fakeFile],f=>f,64);
+  const tracker=createOpfsOverlayTracker({disks:disks1,stamp,opfsRoot});
+  const p1=new Uint8Array(4096).fill(0xab);
+  const p2=new Uint8Array(4096);for(let i=0;i<4096;i++)p2[i]=(i*31+7)&255;
+  disks1.transfer(2,0,p1,true);
+  disks1.transfer(2,5*4096,p2,true);
+  assert.equal(tracker.pendingCount(),2);
+  const r1=await tracker.flush();
+  assert.equal(r1.flushed,2);assert.equal(r1.pages,2);assert.equal(tracker.pendingCount(),0);
+  // Overwrite page 0 with new content -> incremental append
+  const p1v2=new Uint8Array(4096).fill(0xcd);
+  disks1.transfer(2,0,p1v2,true);
+  assert.equal(tracker.pendingCount(),1);
+  const r2=await tracker.flush();
+  assert.equal(r2.flushed,1);assert.equal(r2.compacted,false);
+  // Inspect matches stamp
+  const info=await inspectOpfsOverlay(stamp,opfsRoot);
+  assert.equal(info.valid,true);assert.equal(info.matchesStamp,true);assert.equal(info.pageCount,2);
+  // Fresh LocalDisks reload restores latest overwritten page 0 + page 5 bit-for-bit!
+  const disks2=new LocalDisks([null,fakeFile,fakeFile],f=>f,64);
+  const loaded=await loadOpfsOverlay({disks:disks2,stamp,opfsRoot});
+  assert.equal(loaded.loaded,true);assert.equal(loaded.pages,2);
+  const out0=new Uint8Array(4096),out5=new Uint8Array(4096);
+  disks2.transfer(2,0,out0,false);disks2.transfer(2,5*4096,out5,false);
+  assert.deepEqual(out0,p1v2);assert.deepEqual(out5,p2);
+  // Mismatched stamp is rejected safely without loading stale pages
+  const disks3=new LocalDisks([null,fakeFile,fakeFile],f=>f,64);
+  const bad=await loadOpfsOverlay({disks:disks3,stamp:{...stamp,dataMtime:999},opfsRoot});
+  assert.equal(bad.loaded,false);assert.equal(bad.mismatch,true);assert.equal(disks3.layers[2].size,0);
+  // Reset clears OPFS directory
+  assert.equal(await clearOpfsOverlay(opfsRoot),true);
+  assert.equal(await inspectOpfsOverlay(stamp,opfsRoot),null);
+  tracker.dispose();
+});
+
+test('Tabphone v9 fast delta checkpoint reuses cached disk pages and immutable Metal blobs across saves',async()=>{
+  const {saveOpfsCheckpoint,loadOpfsCheckpoint,closeCheckpointPool}=await import('./opfs-checkpoint.mjs');
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const dirs=new Map();
+  const makeDir=(files)=>({
+    async getFileHandle(name,{create}={}){
+      if(!files.has(name)){if(!create)throw Error('NotFound');files.set(name,new Uint8Array(0));}
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(files.get(name));}};},
+        async createSyncAccessHandle(){
+          let buf=files.get(name);
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){buf=buf.slice(0,n);files.set(name,buf);},
+            read(dst,{at=0}={}){const n=Math.min(dst.byteLength,Math.max(0,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const next=new Uint8Array(Math.max(buf.byteLength,at+src.byteLength));next.set(buf);next.set(src,at);buf=next;files.set(name,buf);return src.byteLength;},
+            flush(){},close(){},
+          };
+        },
+      };
+    },
+    async removeEntry(name){files.delete(name);},
+  });
+  const opfsRoot={
+    async getDirectoryHandle(name,{create}={}){
+      if(!dirs.has(name)){if(!create)throw Error('NotFound');dirs.set(name,new Map());}
+      return makeDir(dirs.get(name));
+    },
+    async removeEntry(name){dirs.delete(name);},
+  };
+  const mem=new Uint8Array(8*65536);
+  for(let i=0;i<65536;i++){mem[i]=i&255;mem[65536+i]=(i*3)&255;mem[2*65536+i]=(i*7)&255;}
+  const fakeFile={size:16<<20,slice(s,e){return new Uint8Array(e-s);}};
+  const disks=new LocalDisks([null,fakeFile,fakeFile],f=>f,64);
+  disks.transfer(2,0,new Uint8Array(4096).fill(0x42),true);
+  disks.transfer(2,4096,new Uint8Array(4096).fill(0x24),true);
+  const metalLibBlob=new Uint8Array(8192);for(let i=0;i<8192;i++)metalLibBlob[i]=(i*11)&255;
+  let restoredBlobs=[];
+  const gpu={
+    async snapshotState(){return {state:{ok:1},blobs:[metalLibBlob.slice()]};},
+    async restoreState(st,getBlob){restoredBlobs=[getBlob(0)];},
+  };
+  const stamp={rootSize:1,rootMtime:2,dataSize:3,dataMtime:4};
+  const snapshot={version:1,fingerprint:'v9test',cpus:4,memory64:false,memory:mem,freeBytes:0,monotonicMs:10,consoleSize:0,input:new Uint8Array(0),disks:[],devices:{}};
+  closeCheckpointPool();
+  const s1=await saveOpfsCheckpoint({snapshot,disks,gpu,stamp,cpus:4,memoryMiB:1,opfsRoot,workers:1});
+  assert.equal(s1.incremental,false);
+  // Modify 1 RAM chunk only -> delta save must hit diskPageCompCache & metalCompCache!
+  mem[2*65536+10]^=0xff;
+  const s2=await saveOpfsCheckpoint({snapshot,disks,gpu,stamp,cpus:4,memoryMiB:1,opfsRoot,workers:1});
+  assert.equal(s2.incremental,true);
+  assert.equal(s2.deltaChunksCount,1);
+  assert.equal(s2.diskCacheHits,2,'unchanged dirty disk pages reused from cache');
+  assert.equal(s2.metalCacheHits,1,'immutable Metal library blob reused from cache');
+  const loaded=await loadOpfsCheckpoint({disks,gpu,stamp,opfsRoot,workers:1});
+  assert.equal(loaded.snapshot.memory[2*65536+10],mem[2*65536+10]);
+  assert.deepEqual(restoredBlobs[0],metalLibBlob);
+  closeCheckpointPool();
+});
+
+test('device-bridges handles landscape rotation transforms, 5-finger multi-touch, gamepad polling, GPS, file drops and Unicode',async()=>{
+  const {
+    ORIENT_PORTRAIT,ORIENT_LANDSCAPE_LEFT,ORIENT_LANDSCAPE_RIGHT,
+    mapScreenPoint,rotateWheelDelta,validateLocation,classifyDroppedFile,sanitizeGuestFilename,hasNonAscii,
+    createMultiTouchBridge,createGamepadBridge,createMediaBridge,
+  }=await import('./device-bridges.mjs');
+  // 1. Landscape coordinate & wheel transforms
+  assert.deepEqual(mapScreenPoint(0.2,0.8,ORIENT_PORTRAIT),{x:0.2,y:0.8});
+  const ll=mapScreenPoint(0,1,ORIENT_LANDSCAPE_LEFT);
+  assert.ok(Math.abs(ll.x-0)<1e-6&&Math.abs(ll.y-0)<1e-6,'Landscape L bottom-left -> portrait top-left');
+  const lr=mapScreenPoint(1,0,ORIENT_LANDSCAPE_RIGHT);
+  assert.ok(Math.abs(lr.x-0)<1e-6&&Math.abs(lr.y-0)<1e-6,'Landscape R top-right -> portrait top-left');
+  assert.deepEqual(rotateWheelDelta(2,5,ORIENT_LANDSCAPE_LEFT),{dx:-5,dy:2});
+  assert.deepEqual(rotateWheelDelta(2,5,ORIENT_LANDSCAPE_RIGHT),{dx:5,dy:-2});
+  // 2. Native multi-touch forwarding (5 finger slots + landscape transform)
+  const sent=[];
+  let curOrient=ORIENT_LANDSCAPE_LEFT;
+  const mt=createMultiTouchBridge({
+    getFrameRect:()=>({left:0,top:0,width:200,height:100}),
+    getOrientation:()=>curOrient,
+    send:()=>ev=>sent.push(ev),
+  });
+  mt.onTouchStart({changedTouches:[{identifier:10,clientX:0,clientY:100},{identifier:20,clientX:200,clientY:0}]});
+  assert.equal(mt.activeCount(),2);
+  assert.equal(sent[0].finger,0);assert.equal(sent[0].phase,0);assert.ok(Math.abs(sent[0].x)<1e-6&&Math.abs(sent[0].y)<1e-6);
+  assert.equal(sent[1].finger,1);assert.equal(sent[1].phase,0);assert.ok(Math.abs(sent[1].x-1)<1e-6&&Math.abs(sent[1].y-1)<1e-6);
+  mt.onTouchEnd({changedTouches:[{identifier:10,clientX:0,clientY:100}]});
+  assert.equal(mt.activeCount(),1);assert.equal(sent[2].finger,0);assert.equal(sent[2].phase,2);
+  mt.reset();assert.equal(mt.activeCount(),0);
+  // 3. Hardware Gamepad bridge (zero overhead when idle, edge-triggered HID keys)
+  const gpEvents=[];
+  let pads=[];
+  let gpLabel='';
+  const gp=createGamepadBridge({
+    send:()=>ev=>gpEvents.push(ev),
+    onStatus:s=>{gpLabel=s.label;},
+    env:{navigator:{getGamepads:()=>pads}},
+  });
+  gp.pollOnce();
+  assert.equal(gpLabel,'No gamepad');assert.equal(gpEvents.length,0);
+  const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+  buttons[0]={pressed:true,value:1};buttons[12]={pressed:true,value:1};
+  pads=[{id:'Xbox Controller',buttons,axes:[0.8,0]}];
+  gp.pollOnce();
+  assert.ok(gpLabel.includes('Xbox Controller'));
+  assert.equal(gpEvents.length,3,'A + DPad Up + Axis Right');
+  gp.pollOnce();
+  assert.equal(gpEvents.length,3,'no duplicate events while held');
+  pads=[];gp.pollOnce();
+  assert.equal(gpEvents.length,6,'all held keys released on disconnect');
+  gp.dispose();
+  // 4. GPS validation, file drop classification, filename sanitization, Unicode detection, Media feature detection
+  assert.deepEqual(validateLocation(37.7749,-122.4194),{lat:37.7749,lon:-122.4194});
+  assert.equal(validateLocation(95,0),null);assert.equal(validateLocation(0,-181),null);
+  assert.equal(classifyDroppedFile({name:'App.ipa',size:100}).kind,'ipa');
+  assert.equal(classifyDroppedFile({name:'photo.JPG',size:1024}).kind,'photo');
+  assert.equal(classifyDroppedFile({name:'notes.pdf',size:2048}).kind,'document');
+  assert.equal(classifyDroppedFile({name:'bad.exe',size:100}).kind,'unsupported');
+  assert.equal(sanitizeGuestFilename('../../evil name!.png'),'evil_name_.png');
+  assert.equal(hasNonAscii('Hello ASCII 123!'),false);
+  assert.equal(hasNonAscii('Café 🚀 東京'),true);
+  let micMsg='';
+  const media=createMediaBridge({send:()=>null,onMicStatus:s=>{micMsg=s;},env:{navigator:{}}});
+  assert.equal(media.supported,false);
+  assert.equal(await media.toggleMic(),false);
+  assert.match(micMsg,/Unavailable/);
+  media.dispose();
+});
+
+test('Tabphone v10 streaming OPFS checkpoint load uses bulk contiguous reads (eliminating per-record syscalls)',async()=>{
+  const {saveOpfsCheckpoint,loadOpfsCheckpoint,closeCheckpointPool}=await import('./opfs-checkpoint.mjs');
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const dirs=new Map();
+  let readCalls=0;
+  const makeDir=(files)=>({
+    async getFileHandle(name,{create}={}){
+      if(!files.has(name)){if(!create)throw Error('NotFound');files.set(name,new Uint8Array(0));}
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(files.get(name));}};},
+        async createSyncAccessHandle(){
+          let buf=files.get(name);
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){buf=buf.slice(0,n);files.set(name,buf);},
+            read(dst,{at=0}={}){
+              readCalls++;
+              const n=Math.min(dst.byteLength,Math.max(0,buf.byteLength-at));
+              dst.set(buf.subarray(at,at+n));
+              return n;
+            },
+            write(src,{at=0}={}){
+              const next=new Uint8Array(Math.max(buf.byteLength,at+src.byteLength));
+              next.set(buf);next.set(src,at);buf=next;files.set(name,buf);
+              return src.byteLength;
+            },
+            flush(){},close(){},
+          };
+        },
+      };
+    },
+    async removeEntry(name){files.delete(name);},
+  });
+  const opfsRoot={
+    async getDirectoryHandle(name,{create}={}){
+      if(!dirs.has(name)){if(!create)throw Error('NotFound');dirs.set(name,new Map());}
+      return makeDir(dirs.get(name));
+    },
+    async removeEntry(name){dirs.delete(name);},
+  };
+  // 24 non-zero 64 KiB RAM chunks + 80 dirty 4 KiB disk pages + 12 Metal blobs
+  const mem=new Uint8Array(24*65536);
+  for(let c=0;c<24;c++)for(let i=0;i<65536;i++)mem[c*65536+i]=((c*17)+(i&63))&255;
+  const fakeFile={size:16<<20,slice(s,e){return new Uint8Array(e-s);}};
+  const disks=new LocalDisks([null,fakeFile,fakeFile],f=>f,64);
+  for(let p=0;p<80;p++){
+    const pg=new Uint8Array(4096);
+    for(let i=0;i<4096;i++)pg[i]=((p*31)+(i&31))&255;
+    disks.transfer(2,p*4096,pg,true);
+  }
+  const blobs=Array.from({length:12},(_,b)=>new Uint8Array(2048).fill(b+1));
+  const restored=[];
+  const gpu={
+    async snapshotState(){return {state:{n:12},blobs:blobs.map(b=>b.slice())};},
+    async restoreState(st,getBlob){for(let i=0;i<st.n;i++)restored.push(getBlob(i));},
+  };
+  const stamp={rootSize:10,rootMtime:20,dataSize:30,dataMtime:40};
+  const snapshot={version:1,fingerprint:'v10stream',cpus:4,memory64:false,memory:mem,freeBytes:0,monotonicMs:99,consoleSize:0,input:new Uint8Array(0),disks:[],devices:{}};
+  closeCheckpointPool();
+  await saveOpfsCheckpoint({snapshot,disks,gpu,stamp,cpus:4,memoryMiB:2,opfsRoot,workers:1});
+  readCalls=0;
+  const disks2=new LocalDisks([null,fakeFile,fakeFile],f=>f,64);
+  const loaded=await loadOpfsCheckpoint({disks:disks2,gpu,stamp,opfsRoot,workers:1});
+  // Before v10 this performed 24*2 + 80*2 + 12 = 220 individual SyncAccessHandle.read() calls.
+  // Streaming contiguous 16 MiB windows collapses all of mem + disks + metal to <= 5 syscalls!
+  assert.ok(readCalls<=5,'expected <=5 bulk OPFS reads, got '+readCalls);
+  assert.deepEqual(loaded.snapshot.memory,mem);
+  assert.equal(disks2.layers[2].size,80);
+  assert.equal(disks2.layers[2].get(79)[0],((79*31))&255);
+  assert.equal(restored.length,12);
+  assert.equal(restored[11][0],12);
+  closeCheckpointPool();
+});
+
+test('Tabphone v10 OPFS overlay deduplicates unchanged dirty page rewrites and compacts on stop',async()=>{
+  const {createOpfsOverlayTracker,hashPage64}=await import('./opfs-overlay.mjs');
+  const {LocalDisks}=await import('../Vetro/web/node/page-disk.mjs');
+  const dirs=new Map();
+  const makeDir=(files)=>({
+    async getFileHandle(name,{create}={}){
+      if(!files.has(name)){if(!create)throw Error('NotFound');files.set(name,new Uint8Array(0));}
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(files.get(name));}};},
+        async createSyncAccessHandle(){
+          let buf=files.get(name);
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){buf=buf.slice(0,n);files.set(name,buf);},
+            read(dst,{at=0}={}){const n=Math.min(dst.byteLength,Math.max(0,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const next=new Uint8Array(Math.max(buf.byteLength,at+src.byteLength));next.set(buf);next.set(src,at);buf=next;files.set(name,buf);return src.byteLength;},
+            flush(){},close(){},
+          };
+        },
+      };
+    },
+    async removeEntry(name){files.delete(name);},
+  });
+  const opfsRoot={
+    async getDirectoryHandle(name,{create}={}){
+      if(!dirs.has(name)){if(!create)throw Error('NotFound');dirs.set(name,new Map());}
+      return makeDir(dirs.get(name));
+    },
+    async removeEntry(name){dirs.delete(name);},
+  };
+  const fakeFile={size:16<<20,slice(s,e){return new Uint8Array(e-s);}};
+  const disks=new LocalDisks([null,fakeFile,fakeFile],f=>f,64);
+  const stamp={rootSize:1,rootMtime:2,dataSize:3,dataMtime:4};
+  const tracker=createOpfsOverlayTracker({disks,stamp,opfsRoot});
+  const pA=new Uint8Array(4096);for(let i=0;i<4096;i++)pA[i]=(i*7)&255;
+  const pB=new Uint8Array(4096);for(let i=0;i<4096;i++)pB[i]=(i*13+5)&255;
+  assert.notEqual(hashPage64(pA),hashPage64(pB));
+  disks.transfer(2,0,pA,true);
+  const r1=await tracker.flush();
+  assert.equal(r1.flushed,1);
+  const logAfter1=r1.logBytes;
+  // Re-write page 0 with identical bytes -> 64-bit hash dedup must skip append!
+  disks.transfer(2,0,pA.slice(),true);
+  const r2=await tracker.flush();
+  assert.equal(r2.flushed,0);
+  assert.equal(r2.deduped,1);
+  assert.equal(r2.storedBytes,logAfter1,'log must not grow on identical page rewrite');
+  assert.equal(tracker.stats().totalDedupedPages,1);
+  // Overwrite page 0 with different bytes -> must flush!
+  disks.transfer(2,0,pB,true);
+  const r3=await tracker.flush();
+  assert.equal(r3.flushed,1);
+  assert.ok(r3.logBytes>logAfter1);
+  // Stop-time compaction with tiny threshold compacts duplicate log entries back down!
+  const r4=await tracker.flush(false,Infinity,{compactRatio:1.05,minCompactBytes:64});
+  assert.equal(r4.compacted,true);
+  assert.ok(r4.logBytes<r3.logBytes,'stop-time compaction shrank bloated overlay log');
+  tracker.dispose();
+});
+
+test('Tabphone v10 extended MFi gamepad controls (L2/R2/L3/R3 + right stick) and LZ4 JIT cache codec',async()=>{
+  const {createGamepadBridge}=await import('./device-bridges.mjs');
+  const {lz4Compress,lz4Decompress}=await import('./lz4.mjs');
+  const events=[];
+  const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+  buttons[6]={pressed:true,value:1};  // L2
+  buttons[7]={pressed:true,value:1};  // R2
+  buttons[10]={pressed:true,value:1}; // L3
+  buttons[11]={pressed:true,value:1}; // R3
+  let pads=[{id:'MFi DualSense',buttons,axes:[0,0,0.9,-0.8]}];
+  const gp=createGamepadBridge({
+    send:()=>ev=>events.push(ev),
+    env:{navigator:{getGamepads:()=>pads}},
+  });
+  gp.pollOnce();
+  assert.equal(events.length,6,'L2+R2+L3+R3 + right stick X+ and Y-');
+  const keys=events.map(e=>e.key);
+  assert.ok(keys.includes(0xe1)&&keys.includes(0xe5)&&keys.includes(0x09)&&keys.includes(0x0a));
+  assert.ok(keys.includes(0x0f)&&keys.includes(0x0c),'right stick look axes J/L/I/K');
+  gp.dispose();
+  // Verify Wasm module payload round-trips cleanly via LZ4 (used by jit-worker TPJ2 cache)
+  const fakeWasm=new Uint8Array(4096);
+  fakeWasm.set([0x00,0x61,0x73,0x6d,0x01,0x00,0x00,0x00],0);
+  for(let i=8;i<4096;i++)fakeWasm[i]=(i&15);
+  const comp=lz4Compress(fakeWasm);
+  assert.ok(comp&&comp.byteLength<fakeWasm.byteLength/4,'Wasm bytecode compresses >4x with LZ4');
+  assert.deepEqual(lz4Decompress(comp,fakeWasm.byteLength),fakeWasm);
+});
+
+test('Tabphone v11 idle-deferred OPFS shader & pipeline caches perform 0 writes in put() and flush incrementally',async()=>{
+  const {openOpfsShaderCache}=await import('./opfs-shader-cache.mjs');
+  const {openOpfsPipelineCache}=await import('./opfs-pipeline-cache.mjs');
+  let writes=0,flushes=0;
+  const makeDir=()=>{
+    const entries=new Map();
+    const makeFileHandle=()=>{
+      let buf=new Uint8Array(0);
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(buf);}};},
+        async createSyncAccessHandle(){
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+            read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){writes++;const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+            flush(){flushes++;},close(){},
+          };
+        },
+      };
+    };
+    return {
+      async getDirectoryHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeDir());}return entries.get(name);},
+      async getFileHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeFileHandle());}return entries.get(name);},
+      async removeEntry(name){entries.delete(name);},
+    };
+  };
+  const opfsRoot=makeDir();
+  const comp=new Uint8Array([9,8,7,6]);
+  const sc=await openOpfsShaderCache({compilerBytes:comp,opfsRoot});
+  const w0=writes,f0=flushes;
+  assert.equal(sc.flush(4),0,'clean shader cache flush is a 0-op no-op');
+  assert.equal(flushes,f0,'clean flush must not fsync');
+  sc.put('a',{code:'fn a(){}',textured:false,resources:0});
+  sc.put('b',{code:'fn b(){}',textured:false,resources:0});
+  sc.put('c',{code:'fn c(){}',textured:false,resources:0});
+  assert.equal(writes,w0,'put() must not perform synchronous OPFS writes mid-frame');
+  assert.equal(sc.flush(2),2,'batched flush writes at most maxBatch=2 records');
+  assert.equal(flushes,f0,'fsync deferred until pending queue drains');
+  assert.equal(sc.flush(4),1,'second flush drains final record');
+  assert.equal(flushes,f0+1,'fsync runs once after queue empties');
+  assert.equal(sc.flush(4),0,'subsequent clean flush is a no-op');
+  assert.equal(flushes,f0+1);
+  sc.close();
+
+  const gpu={features:new Set(),createShaderModule:d=>d,async createRenderPipelineAsync(d){return {d};}};
+  const pc=await openOpfsPipelineCache({gpu,compilerBytes:comp,opfsRoot});
+  const pw0=writes,pf0=flushes;
+  assert.equal(pc.flush(4),0,'clean pipeline cache flush is a no-op');
+  assert.equal(flushes,pf0);
+  pc.put('p1',{label:'L1',buffers:[],targets:[{format:'bgra8unorm',writeMask:15}],samples:1,flags:4,depthFormat:null,code:'@vertex fn vs()->@builtin(position) vec4f{return vec4f(0);}'});
+  pc.put('p2',{label:'L2',buffers:[],targets:null,samples:1,flags:4,depthFormat:'depth32float',code:'@vertex fn vs()->@builtin(position) vec4f{return vec4f(0);}'});
+  assert.equal(writes,pw0,'pipeline put() must not perform sync OPFS writes');
+  assert.equal(pc.flush(1),1);
+  assert.equal(flushes,pf0);
+  assert.equal(pc.flush(4),1);
+  assert.equal(flushes,pf0+1);
+  pc.close();
+  // Reopen and verify depth-only (targets: null) pipeline reloads cleanly
+  const pc2=await openOpfsPipelineCache({gpu,compilerBytes:comp,opfsRoot});
+  const hit=await pc2.get('p2');
+  assert.ok(hit&&hit.descriptor.depthStencil.format==='depth32float'&&!hit.descriptor.fragment);
+  pc2.close();
+});
+
+test('Tabphone v11 OPFS rootfs boot-block LZ4 cache saves, preloads into disks.cache, and validates disk stamp',async()=>{
+  const {openOpfsBootManifest}=await import('./opfs-boot-manifest.mjs');
+  const entries=new Map();
+  const opfsRoot={
+    async getFileHandle(name,{create=false}={}){
+      if(!entries.has(name)){
+        if(!create)throw Error('ENOENT');
+        let buf=new Uint8Array(0);
+        entries.set(name,{
+          async getFile(){return {async text(){return new TextDecoder().decode(buf);},async arrayBuffer(){return buf.slice().buffer;}};},
+          async createSyncAccessHandle(){
+            return {
+              getSize(){return buf.byteLength;},
+              truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+              read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+              write(src,{at=0}={}){const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+              flush(){},close(){},
+            };
+          },
+        });
+      }
+      return entries.get(name);
+    },
+    async removeEntry(name){entries.delete(name);},
+  };
+  const stamp={rootSize:512*1024,rootMtime:1700000000000,dataSize:256*1024,dataMtime:1700000000001};
+  const m1=await openOpfsBootManifest({stamp,opfsRoot});
+  assert.equal(m1.stats().loaded,0);
+  const c0=new Uint8Array(131072),c2=new Uint8Array(131072);
+  for(let i=0;i<131072;i++){c0[i]=(i&31);c2[i]=((i>>2)&15)^0x5a;}
+  m1.record(1,0);m1.record(1,2);m1.record(2,5);
+  assert.equal(await m1.save(),true);
+  const fakeDisks1={cacheBlocks:16,cache:new Map([[0*4+1,c0],[2*4+1,c2]])};
+  const savedOk=await m1.saveBlocks(fakeDisks1);
+  assert.equal(savedOk,true,'saved 2 rootfs chunks');
+  assert.ok(m1.stats().blobBytes>0&&m1.stats().blobBytes<65536,'LZ4 compressed 256 KiB cleanly');
+
+  // Reopen with matching stamp -> preloadBlocks populates disks.cache directly!
+  const m2=await openOpfsBootManifest({stamp,opfsRoot});
+  assert.equal(m2.stats().loaded,3);
+  const fakeDisks2={cacheBlocks:16,cache:new Map()};
+  const pre=await m2.preloadBlocks(fakeDisks2);
+  assert.equal(pre.loaded,2);
+  assert.deepEqual(fakeDisks2.cache.get(0*4+1),c0);
+  assert.deepEqual(fakeDisks2.cache.get(2*4+1),c2);
+
+  // Stamp mismatch -> rejects stale blob!
+  const m3=await openOpfsBootManifest({stamp:{...stamp,rootMtime:stamp.rootMtime+1},opfsRoot});
+  const fakeDisks3={cacheBlocks:16,cache:new Map()};
+  const pre3=await m3.preloadBlocks(fakeDisks3);
+  assert.equal(pre3.loaded,0,'stale rootfs blob rejected on stamp mismatch');
 });

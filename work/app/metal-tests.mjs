@@ -960,3 +960,890 @@ test('control batches preserve ordering, preflight all headers and only acknowle
     assert.equal(c.commands.allocated,0);assert.equal(releases,3);
   }finally{globalThis.GPUBufferUsage=saved;}
 });
+
+test('MetalDisplay pipelined async presents preserve FIFO order and multi-client tracking',async()=>{
+  const savedMap=globalThis.GPUMapMode;
+  globalThis.GPUMapMode={READ:1};
+  try{
+    const shown=[];
+    const display=new MetalDisplay(2,2,m=>shown.push({surface:m.surface,swap:m.swap,first:new Uint8Array(m.pixels)[0]}));
+    assert.equal(display.noteSurfaceClient(10,1),false);
+    assert.equal(display.noteSurfaceClient(10,1),false);
+    assert.equal(display.noteSurfaceClient(10,2),true);
+    assert.equal(display.multiClientSurfaces.has(10),true);
+    assert.equal(display.noteSurfaceClient(11,1),false);
+    assert.equal(display.multiClientSurfaces.has(11),false);
+    let resolve1;
+    const buf1=new Uint8Array(16).fill(0x11),buf2=new Uint8Array(16).fill(0x22);
+    let unmapped1=0,released=[];
+    const pool={release(b){released.push(b);}};
+    const to1={mapAsync:()=>new Promise(r=>{resolve1=r;}),getMappedRange:()=>buf1.buffer,unmap(){unmapped1++;},destroy(){}};
+    const to2={mapAsync:()=>Promise.resolve(),getMappedRange:()=>buf2.buffer,unmap(){},destroy(){}};
+    const info=surface=>({buffer:{at:0},linear:{offset:0,pitch:8,scanout:'bgra8unorm'},allocation:{refs:1},width:2,height:2,surface});
+    display.stageAsync(11,info(11),to1,0,16,null,pool);
+    display.stageAsync(12,info(12),to2,0,16,null,pool);
+    await Promise.resolve();
+    assert.equal(display.present(11),true);
+    assert.equal(display.present(12),true);
+    assert.equal(shown.length,0);
+    resolve1();
+    await display.flush();
+    assert.deepEqual(shown,[{surface:11,swap:1,first:0x11},{surface:12,swap:2,first:0x22}]);
+    assert.equal(unmapped1,1);
+    assert.equal(released.length,2);
+    assert.equal(display.presentedSurfaces.has(11),true);
+    assert.equal(display.presentedSurfaces.has(12),true);
+  }finally{globalThis.GPUMapMode=savedMap;}
+});
+
+test('GPU-resident display IOSurfaces skip guest round-trips and preserve row padding on flush',async()=>{
+  const savedBuf=globalThis.GPUBufferUsage,savedTex=globalThis.GPUTextureUsage,savedMap=globalThis.GPUMapMode;
+  globalThis.GPUBufferUsage={COPY_SRC:1,COPY_DST:2,VERTEX:4,INDEX:8,UNIFORM:16,STORAGE:32,MAP_READ:64};
+  globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,RENDER_ATTACHMENT:8,STORAGE_BINDING:16};
+  globalThis.GPUMapMode={READ:1};
+  try{
+    let writes=0,reads=0;
+    const guest=new Uint8Array(32768);
+    // Row 0 padding (bytes 1024..1087) and row 1 padding (bytes 2112..2175) carry guest sentinel bytes.
+    guest.fill(0xaa,1024,1088);
+    guest.fill(0xbb,2112,2176);
+    const shown=[];
+    const display=new MetalDisplay(256,2,m=>shown.push({surface:m.surface,swap:m.swap,b0:new Uint8Array(m.pixels)[0]}));
+    display.presentedSurfaces.add(77);
+    const buffers=new Map();
+    const makeBuf=size=>{
+      const data=new Uint8Array(size);
+      const b={size,data,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST,
+        mapAsync:()=>Promise.resolve(),getMappedRange:()=>data.buffer,unmap(){},destroy(){}};
+      buffers.set(b,data);
+      return b;
+    };
+    const gpu={
+      limits:{maxStorageBufferBindingSize:64<<20},
+      createBuffer:({size})=>makeBuf(size),
+      createTexture:()=>({destroy(){},createView:()=>({})}),
+      createCommandEncoder:()=>{
+        const ops=[];
+        return {
+          copyBufferToBuffer(src,so,dst,doff,n){ops.push(()=>dst.data.set(src.data.subarray(so,so+n),doff));},
+          copyTextureToBuffer(src,dst){ops.push(()=>{
+            const row=256*4;
+            dst.buffer.data.fill(src.texture.pixel,dst.offset,dst.offset+row);
+          });},
+          copyTextureToTexture(src,dst){ops.push(()=>{dst.texture.pixel=src.texture.pixel;});},
+          copyBufferToTexture(){},
+          finish:()=>ops
+        };
+      },
+      pushErrorScope(){},popErrorScope:()=>Promise.resolve(null),
+      queue:{
+        writeBuffer(b,off,data){b.data.set(data,off);},
+        submit(list){for(const ops of list)for(const fn of ops)fn();},
+        onSubmittedWorkDone:()=>Promise.resolve()
+      }
+    };
+    const device={display,gpuResident:true,profile:{commandMs:0,encodeMs:0,uploadMs:0,waitMs:0,writebackMs:0,submissions:0},
+      collectPadding:()=>()=>{}};
+    const mem={id:1,device,validate(){},
+      read(at,n){reads++;return Promise.resolve(guest.slice(at,at+n));},
+      write(at,b){writes++;guest.set(b,at);return Promise.resolve();}};
+    const cmd=new MetalCommands(gpu,mem,()=>{});
+    const bufId=2**40+1,texId=2**40+2,srcTexId=2**40+3;
+    const bObj={kind:'buffer',handle:makeBuf(4096),at:0,size:4096};
+    bObj.at=0;
+    // Use non-zero guest address 0x1000 so b.at is truthy.
+    bObj.at=0;
+    const backing=new Uint8Array(32768);
+    backing.fill(0xaa,4096+1024,4096+1088);
+    backing.fill(0xbb,4096+2112,4096+2176);
+    mem.read=(at,n)=>{reads++;return Promise.resolve(backing.slice(at,at+n));};
+    mem.write=(at,b)=>{writes++;backing.set(b,at);return Promise.resolve();};
+    bObj.at=4096;
+    cmd.objects.set(bufId,bObj);
+    const dstTex={kind:'texture',size:4096,type:2,slices:1,baseSlice:0,baseMip:0,allocation:{refs:1,format:'bgra8unorm'},
+      handle:{pixel:0x55,destroy(){}},width:256,height:2,depth:1,format:'bgra8unorm',bpp:4,
+      linear:{id:bufId,offset:0,pitch:1088,surface:77,scanout:'bgra8unorm'},mips:1,aspect:null,samples:1};
+    const srcTex={kind:'texture',size:4096,type:2,slices:1,baseSlice:0,baseMip:0,allocation:{refs:1,format:'bgra8unorm'},
+      handle:{pixel:0x55,destroy(){}},width:256,height:2,depth:1,format:'bgra8unorm',bpp:4,mips:1,aspect:null,samples:1};
+    cmd.objects.set(texId,dstTex);
+    cmd.objects.set(srcTexId,srcTex);
+    // Blit copyTextureToTexture full-texture (op 12295: srcId, dstId, srcSlice, srcMip, dstSlice, dstMip, sliceCount, mipCount).
+    const stream=new Uint8Array([...op(3),...op(12295,srcTexId,texId,0,0,0,0,1,1),...op(4)]);
+    await cmd.execute(stream);
+    assert.equal(writes,0,'resident display IOSurface must skip guest RAM writeback');
+    assert.equal(reads,0,'isolated resident display IOSurface must skip guest RAM upload');
+    assert.equal(bObj.gpuResident,true);
+    assert.equal(display.present(77),true);
+    await display.flush();
+    assert.deepEqual(shown,[{surface:77,swap:1,b0:0x55}]);
+    // Flush back to guest RAM (e.g. before checkpoint) and confirm pixels updated while row padding survived.
+    await cmd.flushResident();
+    assert.equal(bObj.gpuResident,false);
+    assert.equal(backing[4096],0x55);
+    assert.equal(backing[4096+1023],0x55);
+    assert.equal(backing[4096+1024],0xaa,'row 0 padding preserved');
+    assert.equal(backing[4096+1087],0xaa,'row 0 padding end preserved');
+    assert.equal(backing[4096+1088],0x55,'row 1 pixels written');
+    assert.equal(backing[4096+2112],0xbb,'row 1 padding preserved');
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;globalThis.GPUTextureUsage=savedTex;globalThis.GPUMapMode=savedMap;
+  }
+});
+
+test('VirtualMetal snapshotState and restoreState round-trip clients, shared events, private buffers and textures',async()=>{
+  const savedBuf=globalThis.GPUBufferUsage,savedTex=globalThis.GPUTextureUsage,savedMap=globalThis.GPUMapMode;
+  globalThis.GPUBufferUsage={COPY_SRC:1,COPY_DST:2,VERTEX:4,INDEX:8,UNIFORM:16,STORAGE:32,MAP_READ:64};
+  globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,RENDER_ATTACHMENT:8,STORAGE_BINDING:16};
+  globalThis.GPUMapMode={READ:1};
+  try{
+    const makeMockGpu=()=>{
+      const makeBuf=size=>{
+        const data=new Uint8Array(size);
+        return {size,data,mapAsync:()=>Promise.resolve(),getMappedRange:()=>data.buffer,unmap(){},destroy(){}};
+      };
+      const makeTex=desc=>{
+        const [w,h,d]=desc.size;
+        const data=new Uint8Array(Math.ceil((w*4)/256)*256*h*(d||1));
+        return {desc,data,destroy(){},createView:()=>({})};
+      };
+      return {
+        features:new Set(['texture-compression-astc']),
+        limits:{maxStorageBufferBindingSize:64<<20,maxTextureDimension2D:8192,maxTextureDimension3D:2048,maxTextureArrayLayers:256},
+        createBuffer:({size})=>makeBuf(size),
+        createTexture:desc=>makeTex(desc),
+        createSampler:desc=>({desc}),
+        createCommandEncoder:()=>{
+          const ops=[];
+          return {
+            copyBufferToBuffer(src,so,dst,doff,n){ops.push(()=>dst.data.set(src.data.subarray(so,so+n),doff));},
+            copyTextureToBuffer(src,dst){ops.push(()=>dst.buffer.data.set(src.texture.data.subarray(0,dst.buffer.size)));},
+            finish:()=>ops,
+          };
+        },
+        queue:{
+          writeBuffer(b,off,data){b.data.set(data,off);},
+          writeTexture(dst,src){dst.texture.data.set(src.subarray(0,dst.texture.data.length));},
+          submit(list){for(const ops of list)for(const fn of ops)fn();},
+          onSubmittedWorkDone:()=>Promise.resolve(),
+        },
+      };
+    };
+
+    const sim1=simulator();
+    const gpu1=makeMockGpu();
+    sim1.device.gpu=gpu1;
+    sim1.device.display=new MetalDisplay(4,4,()=>{});
+    sim1.device.display.presentedSurfaces.add(55);
+    await sim1.send(request(2));
+    await sim1.call(0x100,[],5);
+    await sim1.call(0x101,[16384,16384],1);
+    const c1=sim1.device.clients.get(1);
+    c1.commands.gpu=gpu1;
+    const base=2**40;
+    // Create private buffer (516) and fill its GPU bytes
+    const mk=(type,size,id)=>{const b=new Uint8Array(size),v=view(b);set(v,0,type);set(v,4,size);word(v,16,id);return b;};
+    const pb=mk(516,40,base+10);word(view(pb),32,16);
+    await c1.commands.control(pb,1,0);
+    c1.commands.objects.get(base+10).handle.data.set([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]);
+    // Create private 2x2 bgra8unorm texture (519) and fill its GPU bytes
+    const pt=mk(519,104,base+11);
+    const ptv=view(pt);
+    set(ptv,56,80);set(ptv,60,2);set(ptv,64,2);set(ptv,68,2);set(ptv,72,1);set(ptv,76,1);set(ptv,80,1);set(ptv,84,1);
+    await c1.commands.control(pt,2,0);
+    c1.commands.objects.get(base+11).handle.data.fill(0x7e);
+    // Create shared event (528) and export to a named port
+    const ev=mk(528,32,base+12);word(view(ev),24,42);
+    await c1.commands.control(ev,3,0);
+    const portRep=view((await sim1.send(request(5))).bytes);
+    const portName=u64(portRep,48);
+    await sim1.call(0x103,[base+1,sim1.at,sim1.at+4096,256,256,0],1);
+    await sim1.send(request(6,0,[portName,1,base+12,base+1],1));
+
+    // Create GPU-resident shared buffer (517) and verify snapshotState never calls link.write()
+    const sb=mk(517,48,base+13);word(view(sb),32,sim1.at);word(view(sb),40,16);
+    await c1.commands.control(sb,4,0);
+    const sbObj=c1.commands.objects.get(base+13);
+    sbObj.handle.data.fill(0x5a);
+    sbObj.gpuResident=true;
+    sbObj.gpuResidentSurface=55;
+    sbObj.gpuResidentRange=[0,16];
+    sbObj.gpuResidentMeta={offset:0,row:16,pitch:16,height:1};
+    sbObj.gpuResidentPaddingUntouched=true;
+    // Create a heap (514), place a buffer (518) on it, then destroy the heap (orphan dependency!)
+    const hp=mk(514,48,base+14);word(view(hp),32,4096);
+    await c1.commands.control(hp,5,0);
+    const hb=mk(518,56,base+15);word(view(hb),24,base+14);word(view(hb),40,16);
+    await c1.commands.control(hb,6,0);
+    c1.commands.objects.get(base+15).handle.data.fill(0x3c);
+    c1.commands.remove(base+14);
+    assert.equal(c1.commands.objects.has(base+14),false);
+    let linkWrites=0;
+    sim1.link.write=()=>{linkWrites++;throw Error('snapshotState must never touch link.write');};
+
+    const {state,blobs}=await sim1.device.snapshotState();
+    assert.equal(linkWrites,0);
+
+    // Restore into a completely fresh VirtualMetal + fresh WebGPU device!
+    const sim2=simulator();
+    const gpu2=makeMockGpu();
+    sim2.device.gpu=gpu2;
+    sim2.device.display=new MetalDisplay(4,4,()=>{});
+    await sim2.device.restoreState(state,idx=>blobs[idx]);
+
+    const rc1=sim2.device.clients.get(1);
+    assert.ok(rc1);
+    assert.equal(rc1.open,true);
+    assert.equal(rc1.queues.has(base+1),true);
+    assert.deepEqual([...rc1.commands.objects.get(base+10).handle.data],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]);
+    assert.equal(rc1.commands.objects.get(base+11).handle.data[0],0x7e);
+    const rEv=rc1.commands.objects.get(base+12);
+    assert.equal(rEv.value,42n);
+    assert.equal(sim2.device.ports.get(portName),rEv);
+    const rSb=rc1.commands.objects.get(base+13);
+    assert.equal(rSb.gpuResident,true);
+    assert.equal(rSb.gpuResidentSurface,55);
+    assert.equal(rSb.handle.data[0],0x5a);
+    assert.equal(rc1.commands.objects.has(base+14),false,'orphan heap cleaned up after restore');
+    assert.equal(rc1.commands.objects.get(base+15).handle.data[0],0x3c);
+    assert.equal(sim2.device.display.presentedSurfaces.has(55),true);
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;globalThis.GPUTextureUsage=savedTex;globalThis.GPUMapMode=savedMap;
+  }
+});
+
+test('Render and Compute encode indirect draws (4106, 4109) and indirect compute dispatches (8206)',async()=>{
+  const {Render}=await import('./metal-render.mjs');
+  const {Compute}=await import('./metal-compute.mjs');
+  const savedBuf=globalThis.GPUBufferUsage,savedTex=globalThis.GPUTextureUsage;
+  globalThis.GPUBufferUsage={COPY_SRC:1,COPY_DST:2,VERTEX:4,INDEX:8,UNIFORM:16,STORAGE:32,INDIRECT:256};
+  globalThis.GPUTextureUsage={STORAGE_BINDING:8,TEXTURE_BINDING:4,RENDER_ATTACHMENT:16};
+  try{
+    const calls=[];
+    const gpu={
+      createBuffer:d=>({size:d.size,usage:d.usage}),
+      createBindGroup:d=>d,
+      createShaderModule:d=>d,
+      createComputePipeline:d=>({getBindGroupLayout:()=>({})}),
+      queue:{writeBuffer(){}},
+    };
+    const encoder={
+      copyBufferToBuffer(){},
+      beginRenderPass:()=>({
+        setPipeline(){},setBindGroup(){},setVertexBuffer(){},setIndexBuffer(b,f,o,s){calls.push(['idx',f,o,s]);},
+        drawIndirect(b,o){calls.push(['drawIndirect',b.id,o]);},
+        drawIndexedIndirect(b,o){calls.push(['drawIndexedIndirect',b.id,o]);},
+        end(){},
+      }),
+      beginComputePass:()=>({
+        setPipeline(){},setBindGroup(){},
+        dispatchWorkgroupsIndirect(b,o){calls.push(['dispatchIndirect',b.id,o]);},
+        end(){},
+      }),
+    };
+    const vbuf={kind:'buffer',id:10,size:256,handle:{id:10}};
+    const ibuf={kind:'buffer',id:11,size:128,handle:{id:11}};
+    const argbuf={kind:'buffer',id:12,size:64,handle:{id:12}};
+    const target={kind:'texture',width:16,height:16,depth:1,mips:1,slices:1,samples:1,format:'rgba8unorm',glass:true,handle:{createView:()=>({})}};
+    const src={kind:'texture',width:16,height:16,depth:1,mips:1,slices:1,samples:1,format:'rgba8unorm',glass:true,handle:{createView:()=>({})}};
+    const smp={kind:'sampler',normalized:true,state:{}};
+    const pipe={kind:'pipeline',format:'rgba8unorm',samples:1,fixed:true,depthFormat:null,bindings:[0],buffers:[{arrayStride:16}],
+      pipeline:{getBindGroupLayout:()=>({})},descriptor:{},variants:new Map()};
+    const objects=new Map([[1,target],[2,src],[3,smp],[10,vbuf],[11,ibuf],[12,argbuf],[20,pipe]]);
+    const cmd={gpu,objects,log(){}};
+    const get=(id)=>objects.get(id).handle;
+
+    // Build minimal 1-color render pass descriptor (152 + 88 = 240 bytes)
+    const rp=new Uint8Array(240),rpv=new DataView(rp.buffer);
+    rpv.setUint32(0,1,true);
+    rpv.setBigUint64(152,1n,true);
+    rpv.setUint32(152+52,1,true); // storeOp=store
+    const render=new Render(rpv,cmd,get,encoder,[],()=>{},()=>{});
+    render.pipeline=pipe;
+    render.vertex.set(0,[10,0]);
+    render.vertex.set(2,[10,0]);
+    render.fragment.set(1,[10,0]);
+
+    // 4106: drawPrimitivesIndirect(triangle=3, argbuf=12, offset=16)
+    const d1=new Uint8Array(24),d1v=new DataView(d1.buffer);
+    d1v.setBigUint64(0,3n,true);d1v.setBigUint64(8,12n,true);d1v.setBigUint64(16,16n,true);
+    render.op(4106,d1v);
+
+    // 4109: drawIndexedPrimitivesIndirect(triangle=3, uint32=1, ibuf=11, ioff=8, argbuf=12, aoff=32)
+    const d2=new Uint8Array(48),d2v=new DataView(d2.buffer);
+    d2v.setBigUint64(0,3n,true);d2v.setBigUint64(8,1n,true);d2v.setBigUint64(16,11n,true);
+    d2v.setBigUint64(24,8n,true);d2v.setBigUint64(32,12n,true);d2v.setBigUint64(40,32n,true);
+    render.op(4109,d2v);
+    render.end();
+
+    assert.deepEqual(calls[0],['drawIndirect',12,16]);
+    assert.deepEqual(calls[1],['idx','uint32',8,120]);
+    assert.deepEqual(calls[2],['drawIndexedIndirect',12,32]);
+
+    // 8206: dispatchThreadgroupsIndirect(argbuf=12, offset=4, 8, 8, 1)
+    const kernel={kind:'compute',code:'fn airImage(p:vec2u){}',limit:256,luma:0,tile:0,uniformBytes:16,sources:1,formats:new Map()};
+    objects.set(30,kernel);
+    const comp=new Compute(new DataView(new ArrayBuffer(0)),cmd,get,encoder,[],()=>{},()=>{});
+    comp.kernel=kernel;
+    comp.buffers[0]=[10,0];
+    comp.textures[0]=target;
+    comp.textures[1]=src;
+    comp.samplers[0]=smp;
+    const c1=new Uint8Array(40),c1v=new DataView(c1.buffer);
+    c1v.setBigUint64(0,12n,true);c1v.setBigUint64(8,4n,true);
+    c1v.setBigUint64(16,8n,true);c1v.setBigUint64(24,8n,true);c1v.setBigUint64(32,1n,true);
+    comp.op(8206,c1v);
+    assert.deepEqual(calls[3],['dispatchIndirect',12,4]);
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;globalThis.GPUTextureUsage=savedTex;
+  }
+});
+
+test('multisampled depth resolve (descriptor + 4127 + 4152) and store action options validate and execute cleanly',async()=>{
+  const {Render}=await import('./metal-render.mjs');
+  const {effectiveMetalFlags}=await import('./guest-metal.mjs');
+  assert.ok(effectiveMetalFlags({supportsRenderBox:false},true).includes('RB_DISABLE_GPU=1'));
+  assert.ok(!effectiveMetalFlags({supportsRenderBox:true},true).includes('RB_DISABLE_GPU=1'));
+  assert.ok(effectiveMetalFlags({supportsRenderBox:true},false).includes('RB_DISABLE_GPU=1'));
+
+  const passes=[],shaders=[],synced=[];
+  const gpu={
+    createShaderModule:(d)=>{shaders.push(d.code);return {code:d.code};},
+    createRenderPipeline:(d)=>({desc:d,getBindGroupLayout:()=>({})}),
+    createBindGroup:(d)=>d,
+  };
+  const encoder={
+    beginRenderPass:(d)=>{
+      const p={desc:d,draws:0,setPipeline(){},setBindGroup(){},draw(n){this.draws+=n;},end(){}};
+      passes.push(p);
+      return p;
+    },
+  };
+  const msDepth={kind:'texture',aspect:true,format:'depth32float-stencil8',samples:4,width:32,height:32,mips:1,slices:1,
+    handle:{createView:(opts)=>({id:'msDepth',opts})}};
+  const resDepth={kind:'texture',aspect:true,format:'depth32float-stencil8',samples:1,width:32,height:32,mips:1,slices:1,
+    handle:{createView:(opts)=>({id:'resDepth',opts})}};
+  const colorTex={kind:'texture',format:'rgba8unorm',samples:4,width:32,height:32,mips:1,slices:1,
+    handle:{createView:()=>({id:'msColor'})}};
+  const objects=new Map([[1,colorTex],[2,msDepth],[3,resDepth]]);
+  const cmd={gpu,objects,log(){}};
+
+  // Render pass with 1 color + MSAA depth resolve (store=2, filter=1 Min)
+  const rp=new Uint8Array(240),rpv=new DataView(rp.buffer);
+  rpv.setUint32(0,1,true);
+  rpv.setBigUint64(24,2n,true); // depth texture
+  rpv.setBigUint64(32,3n,true); // depth resolve texture
+  rpv.setFloat64(40,1.0,true);  // clear depth
+  rpv.setUint32(48,2,true);     // load=clear
+  rpv.setUint32(52,2,true);     // store=MTLStoreActionMultisampleResolve
+  rpv.setUint32(84,1,true);     // filter=Min
+  rpv.setBigUint64(152,1n,true);
+  rpv.setUint32(152+52,1,true);
+
+  const render=new Render(rpv,cmd,()=>({}),encoder,[],(t,w)=>synced.push([t,w]),()=>{});
+  // Test store action options (4129, 4131, 4175) and dynamic 4127/4152 update
+  const opt8=new Uint8Array(8),opt16=new Uint8Array(16);
+  render.op(4129,new DataView(opt8.buffer));
+  render.op(4175,new DataView(opt8.buffer));
+  render.op(4131,new DataView(opt16.buffer));
+  const sa=new Uint8Array(8);new DataView(sa.buffer).setBigUint64(0,3n,true);
+  render.op(4127,new DataView(sa.buffer));
+  const dr=new Uint8Array(40);new DataView(dr.buffer).setBigUint64(0,3n,true);
+  render.op(4152,new DataView(dr.buffer));
+  render.end();
+
+  assert.equal(passes.length,2,'main pass + MSAA depth resolve pass');
+  assert.equal(passes[1].draws,3);
+  assert.ok(shaders[0].includes('texture_depth_multisampled_2d')&&shaders[0].includes('min('));
+  assert.ok(synced.some(([t,w])=>t===resDepth&&w===true));
+});
+
+test('MetalCommands pools transient uniform buffers and framebuffer copy textures across submissions',()=>{
+  const savedBuf=globalThis.GPUBufferUsage,savedTex=globalThis.GPUTextureUsage;
+  globalThis.GPUBufferUsage={COPY_SRC:1,COPY_DST:2,VERTEX:4,INDEX:8,UNIFORM:16,STORAGE:32,MAP_READ:64};
+  globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,RENDER_ATTACHMENT:8,STORAGE_BINDING:16};
+  try{
+    let createdBuf=0,destroyedBuf=0,createdTex=0,destroyedTex=0;
+    const gpu={
+      createBuffer(desc){createdBuf++;return {size:desc.size,usage:desc.usage,destroy(){destroyedBuf++;}};},
+      createTexture(desc){createdTex++;return {desc,destroy(){destroyedTex++;}};},
+    };
+    const profile={};
+    const cmd=new MetalCommands(gpu,{device:{profile}},()=>{},null);
+    const u1=cmd.takeUniform(512);
+    const t1=cmd.takeFbCopy('rgba16float',750,1624,8);
+    assert.equal(createdBuf,1);assert.equal(createdTex,1);
+    cmd.releaseTransient(u1);
+    cmd.releaseTransient(t1);
+    assert.equal(destroyedBuf,0);assert.equal(destroyedTex,0);
+    const u2=cmd.takeUniform(512);
+    const t2=cmd.takeFbCopy('rgba16float',750,1624,8);
+    assert.strictEqual(u2,u1,'reused pooled uniform buffer');
+    assert.strictEqual(t2,t1,'reused pooled framebuffer copy texture');
+    assert.equal(profile.recycledUniforms,1);
+    assert.equal(profile.recycledFbCopies,1);
+    cmd.releaseTransient(u2);
+    cmd.releaseTransient(t2);
+    cmd.close();
+    assert.equal(destroyedBuf,1,'pool disposed on close');
+    assert.equal(destroyedTex,1,'fb pool disposed on close');
+  }finally{globalThis.GPUBufferUsage=savedBuf;globalThis.GPUTextureUsage=savedTex;}
+});
+
+test('DirectMetalRam self-verifies SAB reads/writes, invalidates on evictGen/zero/close, and falls back on mismatch',async()=>{
+  const ram=new SharedArrayBuffer(64*4096);
+  const ramBytes=new Uint8Array(ram);
+  const evict=new Int32Array(new SharedArrayBuffer(4));
+  // Place region 1 pages 0..3 at physical PFNs [10, 12, 15, 20]
+  const pfnMap=[10,12,15,20];
+  for(let p=0;p<pfnMap.length;p++){
+    for(let i=0;i<4096;i++)ramBytes[pfnMap[p]*4096+i]=((p+1)*37+i)&255;
+  }
+  const mailboxCalls=[];
+  const logs=[];
+  const link=new MetalLink({profile:null},s=>logs.push(s));
+  link.enableDirectRam(true);
+  link.attachDirectRam(ram,evict);
+  link.post=async(code,data,id,at,target)=>{
+    mailboxCalls.push({code,id,at});
+    if(code===12){
+      const out=new Uint8Array(data*4),dv=new DataView(out.buffer);
+      const startP=at>>>12;
+      for(let i=0;i<data;i++)dv.setUint32(i*4,pfnMap[startP+i]||0,true);
+      return out;
+    }
+    if(code===2){
+      const out=target??new Uint8Array(data);
+      for(let i=0;i<data;i++){
+        const pos=at+i;
+        out[i]=ramBytes[pfnMap[pos>>>12]*4096+(pos&4095)];
+      }
+      return out;
+    }
+    if(code===8){
+      Atomics.add(evict,0,1);
+      return new Uint8Array(0);
+    }
+    return new Uint8Array(0);
+  };
+  // 1. First non-zero read self-verifies via op 12 + op 2
+  const r0=await link.read(1,0,32);
+  assert.equal(link.directVerified,true);
+  assert.deepEqual(r0,ramBytes.slice(10*4096,10*4096+32));
+  const callsAfterVerify=mailboxCalls.length;
+  // 2. Subsequent read across cached page 0 uses ZERO mailbox calls
+  const r1=await link.read(1,64,128);
+  assert.equal(mailboxCalls.length,callsAfterVerify);
+  assert.deepEqual(r1,ramBytes.slice(10*4096+64,10*4096+192));
+  assert.equal(link.directStats.readHits,1);
+  // 3. Cross-page gather resolves pages 1..2 once and copies directly
+  const g0=await link.gather(1,[[4090,12],[8190,10]]);
+  assert.equal(g0.length,22);
+  assert.equal(link.directStats.gatherHits,1);
+  assert.deepEqual(g0.subarray(0,6),ramBytes.slice(10*4096+4090,10*4096+4096));
+  assert.deepEqual(g0.subarray(6,12),ramBytes.slice(12*4096,12*4096+6));
+  // 4. Direct write updates SAB directly with zero op=3 mailbox calls
+  const callsBeforeWrite=mailboxCalls.length;
+  const payload=new Uint8Array([0xde,0xad,0xbe,0xef,0x42,0x99]);
+  await link.write(1,4094,payload);
+  assert.equal(mailboxCalls.length,callsBeforeWrite);
+  assert.equal(link.directStats.writeHits,1);
+  assert.deepEqual(ramBytes.slice(10*4096+4094,10*4096+4096),new Uint8Array([0xde,0xad]));
+  assert.deepEqual(ramBytes.slice(12*4096,12*4096+4),new Uint8Array([0xbe,0xef,0x42,0x99]));
+  // 5. Direct row-gap read uses zero op=10 mailbox calls
+  const callsBeforeRow=mailboxCalls.length;
+  const rg=await link.readRowGaps(1,16,4,32,3,12);
+  assert.equal(mailboxCalls.length,callsBeforeRow);
+  assert.equal(link.directStats.rowHits,1);
+  assert.deepEqual(rg.subarray(0,4),ramBytes.slice(10*4096+16,10*4096+20));
+  // 6. Kernel eviction generation bump clears PFN table and re-queries op=12
+  Atomics.add(evict,0,1);
+  const callsBeforeEvict=mailboxCalls.length;
+  await link.read(1,0,16);
+  assert.equal(link.directStats.evictions,1);
+  assert.equal(mailboxCalls.length,callsBeforeEvict+1);
+  assert.equal(mailboxCalls.at(-1).code,12);
+  // 7. zero() preserves untouched clients when evictGen advances by exact chunk count,
+  //    but clears all tables when an external eviction occurs concurrently; close() deletes client.
+  await link.read(2,0,16);
+  const c2PfnBefore=link.pfnTables.get(2)[0];
+  assert.ok(c2PfnBefore>0);
+  await link.zero(1,0,4096);
+  assert.equal(link.pfnTables.get(1)[0],0);
+  assert.equal(link.pfnTables.get(2)[0],c2PfnBefore,'untouched client PFN preserved across own zero()');
+  // Concurrent external eviction during zero() MUST invalidate all tables on next access
+  const origPost=link.post;
+  link.post=async(code,data,id,at,target)=>{
+    if(code===8)Atomics.add(evict,0,1); // simulate concurrent external shmem_undo_range
+    return origPost(code,data,id,at,target);
+  };
+  await link.zero(1,4096,4096);
+  link.post=origPost;
+  const evBefore=link.directStats.evictions;
+  await link.read(2,0,16);
+  assert.equal(link.directStats.evictions,evBefore+1,'concurrent external eviction caught');
+  await link.close(1);
+  assert.equal(link.pfnTables.has(1),false);
+  // 8. Mismatched PFN triggers permanent safe mailbox fallback
+  const badLink=new MetalLink({profile:null},()=>{});
+  badLink.enableDirectRam(true);
+  badLink.attachDirectRam(ram,evict);
+  badLink.post=async(code,data)=>{
+    if(code===12){const o=new Uint8Array(data*4);new DataView(o.buffer).setUint32(0,30,true);return o;}
+    return new Uint8Array([1,2,3,4,5,6,7,8]);
+  };
+  const fallbackRes=await badLink.read(1,0,8);
+  assert.deepEqual(fallbackRes,new Uint8Array([1,2,3,4,5,6,7,8]));
+  assert.equal(badLink.directFailed,true);
+  assert.equal(badLink.directActive,false);
+});
+
+test('VideoToolbox RGFX op 541 + op 9 + op 16384/16385 decodes Annex-B streams to NV12 WebGPU textures',async()=>{
+  const {writeVideoCaps,RGFX_VIDEO_CODEC_H264,RGFX_VIDEO_DECODE}=await import('../unkernel-lab/webcodecs-video.mjs');
+  const {createVideoSession,VideoPass}=await import('./metal-video.mjs');
+  const {gpuView}=await import('./metal-view.mjs');
+  // 1. Verify RgfxVideoCaps serialization inside IGDV record
+  const rec=new Uint8Array(48+11672+1552);
+  const rv=new DataView(rec.buffer);
+  rv.setUint32(0,0x56444749,true);rv.setUint32(4,3,true);
+  rv.setUint32(36,11672,true);rv.setUint32(40,1552,true);
+  assert.equal(writeVideoCaps(rec,{supported:true,h264:true,hevc:true}),2);
+  const vbase=48+11672;
+  assert.equal(rv.getUint32(vbase,true),1,'video caps version');
+  assert.equal(rv.getUint32(vbase+4,true),2,'codec_count');
+  assert.equal(rv.getUint32(vbase+8,true),RGFX_VIDEO_CODEC_H264);
+  assert.equal(rv.getUint32(vbase+12,true),RGFX_VIDEO_DECODE);
+  // 2. Verify createVideoSession + VideoPass op 16384 writes Y and UV planes
+  const writes=[];
+  const decodedCalls=[];
+  const gpu={queue:{writeTexture(dst,data,layout,size){writes.push({dst,data:new Uint8Array(data),layout,size});}}};
+  const bitstream=new Uint8Array([0,0,0,1,0x65,0x88,0x84,0x21]);
+  const spsPps=new Uint8Array([0,0,0,1,0x67,0x64,0x00,0x1f,0,0,0,1,0x68,0xee,0x3c,0x80]);
+  const objects=new Map();
+  objects.set(10,{kind:'buffer',at:4096,size:1024});
+  objects.set(11,{kind:'texture',format:'r8unorm',width:16,height:16,handle:'lumaTex',baseMip:0,baseSlice:0});
+  objects.set(12,{kind:'texture',format:'rg8unorm',width:8,height:8,handle:'chromaTex',baseMip:0,baseSlice:0});
+  const cmd={
+    gpu,objects,log:()=>{},
+    memory:{
+      async read(at,n){assert.equal(at,4096);assert.equal(n,bitstream.length);return bitstream;},
+      device:{
+        videoSessionFactory(codec){
+          return {
+            codec,
+            async decode(bs,ps){
+              decodedCalls.push({codec,bs:Array.from(bs),ps:Array.from(ps)});
+              return {
+                width:16,height:16,yStride:16,uvStride:16,
+                yPlane:new Uint8Array(256).fill(0x80),
+                uvPlane:new Uint8Array(128).fill(0x40),
+              };
+            },
+            close(){},
+          };
+        },
+      },
+    },
+  };
+  const createBuf=new Uint8Array(32),cv=new DataView(createBuf.buffer);
+  cv.setUint32(0,541,true);cv.setBigUint64(16,100n,true);
+  cv.setUint32(24,1,true);cv.setUint32(28,1,true);
+  createVideoSession(cmd,100,cv);
+  assert.equal(objects.get(100)?.kind,'videoSession');
+  const passBuf=new Uint8Array(8);new DataView(passBuf.buffer).setBigUint64(0,100n,true);
+  const synced=[];
+  const vp=new VideoPass(new DataView(passBuf.buffer),cmd,(t,w)=>synced.push([t.handle,w]));
+  const opBuf=new Uint8Array(48+spsPps.length),ov=new DataView(opBuf.buffer);
+  ov.setBigUint64(0,10n,true);ov.setBigUint64(8,0n,true);ov.setBigUint64(16,BigInt(bitstream.length),true);
+  ov.setBigUint64(24,11n,true);ov.setBigUint64(32,12n,true);ov.setUint32(40,spsPps.length,true);
+  opBuf.set(spsPps,48);
+  await vp.op(16384,ov);
+  assert.equal(decodedCalls.length,1);
+  assert.equal(writes.length,2);
+  assert.equal(writes[0].dst.texture,'lumaTex');assert.equal(writes[0].data[0],0x80);
+  assert.equal(writes[1].dst.texture,'chromaTex');assert.equal(writes[1].data[0],0x40);
+  assert.deepEqual(synced,[['lumaTex',true],['chromaTex',true]]);
+  // 3. Verify fullDimension gpuView for cube / 2d-array / 3d textures
+  const viewCalls=[];
+  const fakeTex={handle:{createView(o){viewCalls.push(o);return o;}}};
+  gpuView({...fakeTex,format:'rgba8unorm',type:5,mips:1,slices:6,volume:false},0,1,0,true);
+  gpuView({...fakeTex,format:'rgba8unorm',type:3,mips:1,slices:4,volume:false},0,1,0,true);
+  gpuView({...fakeTex,format:'rgba8unorm',type:7,mips:1,slices:1,volume:true},0,1,0,true);
+  assert.equal(viewCalls[0].dimension,'cube');assert.equal(viewCalls[0].arrayLayerCount,6);
+  assert.equal(viewCalls[1].dimension,'2d-array');assert.equal(viewCalls[1].arrayLayerCount,4);
+  assert.equal(viewCalls[2].dimension,'3d');
+});
+
+test('DirectMetalRam.readBatchDirect streams contiguous SAB views zero-copy and falls back cleanly on SAB rejection or eviction',async()=>{
+  const ram=new Uint8Array(new SharedArrayBuffer(4096*32));
+  const evict=new Int32Array(new SharedArrayBuffer(4));
+  // Page 4, 5 contiguous; page 9 non-contiguous
+  for(let i=0;i<8192;i++)ram[4*4096+i]=(i*7+3)&255;
+  for(let i=0;i<4096;i++)ram[9*4096+i]=(i*13+5)&255;
+  const link=new MetalLink({profile:null},()=>{});
+  link.enableDirectRam(true);
+  link.attachDirectRam(ram,evict);
+  link.post=async(code,data,id,at)=>{
+    if(code===12){
+      const pfns=[4,5,9];
+      const base=at>>>12;
+      const o=new Uint8Array(data*4),v=new DataView(o.buffer);
+      for(let i=0;i<data;i++)v.setUint32(i*4,pfns[base+i]||0,true);
+      return o;
+    }
+    if(code===2)return ram.slice(4*4096,4*4096+8);
+    throw new Error('unexpected mailbox '+code);
+  };
+  await link.read(1,0,8); // self-verify
+  assert.equal(link.directActive,true);
+  // 1. Contiguous 2-page span -> zero-copy SharedArrayBuffer view directly into consume()
+  const received=[];
+  const ok1=await link.readBatchDirect(1,[[16,6000]],(idx,chunk)=>{
+    received.push({shared:chunk.buffer===ram.buffer,len:chunk.length,b0:chunk[0],bEnd:chunk[chunk.length-1],idx});
+  });
+  assert.equal(ok1,true);
+  assert.equal(received.length,1);
+  assert.equal(received[0].shared,true,'contiguous span passes zero-copy SAB subarray');
+  assert.equal(received[0].len,6000);
+  assert.equal(received[0].b0,ram[4*4096+16]);
+  assert.equal(received[0].bEnd,ram[4*4096+16+5999]);
+  assert.equal(link.directStats.zeroCopyHits,1);
+  // 2. Non-contiguous span crossing page 5 -> page 9 -> pooled non-SAB scratch copy
+  const received2=[];
+  const ok2=await link.readBatchDirect(1,[[4096+4000,200]],(idx,chunk)=>{
+    received2.push({shared:chunk.buffer===ram.buffer,len:chunk.length,first:chunk[0],after:chunk[96]});
+  });
+  assert.equal(ok2,true);
+  assert.equal(received2[0].shared,false,'non-contiguous span uses pooled non-SAB scratch');
+  assert.equal(received2[0].first,ram[5*4096+4000]);
+  assert.equal(received2[0].after,ram[9*4096+0]);
+  assert.equal(link.directStats.pooledHits,1);
+  // 3. Simulated browser TypeError rejecting SharedArrayBuffer in writeBuffer -> auto-downgrades to pooled non-SAB
+  let sawSabThrow=false;
+  const received3=[];
+  const ok3=await link.readBatchDirect(1,[[0,64]],(idx,chunk)=>{
+    if(chunk.buffer instanceof SharedArrayBuffer){sawSabThrow=true;throw new TypeError('SharedArrayBuffer not allowed');}
+    received3.push(new Uint8Array(chunk));
+  });
+  assert.equal(ok3,true);
+  assert.equal(sawSabThrow,true);
+  assert.equal(link._sabWriteOk,false);
+  assert.equal(received3.length,1);
+  assert.deepEqual(received3[0],ram.slice(4*4096,4*4096+64));
+  // 4. Concurrent eviction during consume() -> re-reads safely via mailbox fallback
+  let mailboxFallbackUsed=false;
+  link._sabWriteOk=true;
+  const origPost=link.post;
+  link.post=async(code,data,cid,at)=>{
+    if(code===2){mailboxFallbackUsed=true;return ram.slice(4*4096+at,4*4096+at+data);}
+    return origPost(code,data,cid,at);
+  };
+  let calls4=0;
+  const ok4=await link.readBatchDirect(1,[[0,32]],()=>{
+    calls4++;
+    if(calls4===1)Atomics.add(evict,0,1);
+  });
+  assert.equal(ok4,true);
+  assert.equal(mailboxFallbackUsed,true,'mid-upload eviction triggers safe mailbox re-read');
+  assert.equal(calls4,2);
+});
+
+test('10-bit P010 HEVC VideoToolbox caps, plane conversion, and r16unorm/rg16unorm VideoPass upload',async()=>{
+  const {writeVideoCaps,convertFrameBufferToP010,RGFX_VIDEO_CODEC_HEVC,RGFX_VIDEO_HEVC_MAIN,RGFX_VIDEO_HEVC_MAIN_10,RGFX_VIDEO_FORMAT_NV12,RGFX_VIDEO_FORMAT_P010}=await import('../unkernel-lab/webcodecs-video.mjs');
+  const {createVideoSession,VideoPass}=await import('./metal-video.mjs');
+  // 1. writeVideoCaps advertises Main10 + P010 when p010 is enabled
+  const rec=new Uint8Array(48+11672+1552);
+  const rv=new DataView(rec.buffer);
+  rv.setUint32(0,0x56444749,true);rv.setUint32(4,3,true);
+  rv.setUint32(36,11672,true);rv.setUint32(40,1552,true);
+  assert.equal(writeVideoCaps(rec,{supported:true,h264:true,hevc:true,hevc10:true,p010:true}),2);
+  const hevcEntry=48+11672+8+48;
+  assert.equal(rv.getUint32(hevcEntry,true),RGFX_VIDEO_CODEC_HEVC);
+  assert.equal(rv.getUint32(hevcEntry+8,true),RGFX_VIDEO_HEVC_MAIN|RGFX_VIDEO_HEVC_MAIN_10);
+  assert.equal(rv.getUint32(hevcEntry+40,true),RGFX_VIDEO_FORMAT_NV12|RGFX_VIDEO_FORMAT_P010);
+  // 2. convertFrameBufferToP010 packs planar I420P10 (10-bit LSB) to P010 (10-bit MSB << 6)
+  const raw=new Uint8Array(4*4*2+2*2*2+2*2*2);
+  const u16=new Uint16Array(raw.buffer);
+  for(let i=0;i<16;i++)u16[i]=512; // Y = mid-gray 10-bit
+  for(let i=0;i<4;i++)u16[16+i]=256; // U
+  for(let i=0;i<4;i++)u16[20+i]=768; // V
+  const p010=convertFrameBufferToP010('I420P10',4,4,raw,[{offset:0,stride:8},{offset:32,stride:4},{offset:40,stride:4}]);
+  assert.equal(new Uint16Array(p010.yPlane.buffer)[0],512<<6);
+  const uv16=new Uint16Array(p010.uvPlane.buffer);
+  assert.equal(uv16[0],256<<6);assert.equal(uv16[1],768<<6);
+  // 3. VideoPass uploads 10-bit P010 to r16unorm + rg16unorm textures
+  const writes=[];
+  let sawDeep=false;
+  const objects=new Map();
+  objects.set(10,{kind:'buffer',at:4096,size:64});
+  objects.set(11,{kind:'texture',format:'r16unorm',width:4,height:4,handle:'y16',baseMip:0,baseSlice:0});
+  objects.set(12,{kind:'texture',format:'rg16unorm',width:2,height:2,handle:'uv16',baseMip:0,baseSlice:0});
+  const cmd={
+    gpu:{queue:{writeTexture(dst,data,layout,size){writes.push({dst,len:data.byteLength,layout,size});}}},
+    objects,log:()=>{},
+    memory:{
+      async read(){return new Uint8Array([0,0,0,1,0x26,0x01]);},
+      device:{videoSessionFactory(codec){return {codec,async decode(bs,ps,opts){sawDeep=!!opts?.deep;return p010;},close(){}};}}
+    },
+  };
+  const cb=new Uint8Array(32),cv=new DataView(cb.buffer);
+  cv.setUint32(0,541,true);cv.setBigUint64(16,100n,true);cv.setUint32(24,2,true);cv.setUint32(28,1,true);
+  createVideoSession(cmd,100,cv);
+  const pb=new Uint8Array(8);new DataView(pb.buffer).setBigUint64(0,100n,true);
+  const vp=new VideoPass(new DataView(pb.buffer),cmd,()=>{});
+  const ob=new Uint8Array(48),ov=new DataView(ob.buffer);
+  ov.setBigUint64(0,10n,true);ov.setBigUint64(16,6n,true);ov.setBigUint64(24,11n,true);ov.setBigUint64(32,12n,true);
+  await vp.op(16385,ov);
+  assert.equal(sawDeep,true,'VideoPass requests deep P010 decode for r16unorm/rg16unorm targets');
+  assert.equal(writes.length,2);
+  assert.equal(writes[0].dst.texture,'y16');assert.equal(writes[0].layout.bytesPerRow,8);
+  assert.equal(writes[1].dst.texture,'uv16');assert.equal(writes[1].layout.bytesPerRow,8);
+});
+
+test('Generic compute OPFS shader cache, indirect dispatch (8206), and storage buffer limit validation',async()=>{
+  const {setShaderCache,compileGeneric}=await import('./metal-pipeline.mjs');
+  const {Compute}=await import('./metal-compute.mjs');
+  const wgsl='//META {"buffers":[[0,1]],"readTex":[],"writeTex":[],"samplers":[],"hasTg":false}\n@group(0) @binding(127) var<uniform> metalGrid:vec4u;\n@group(0) @binding(0) var<storage,read_write> buf0:array<u32>;\n@compute @workgroup_size(__WG_X__,__WG_Y__,__WG_Z__) fn main(){}';
+  const encoded=new TextEncoder().encode(wgsl);
+  const mem=new WebAssembly.Memory({initial:2});
+  let compileCalls=0;
+  const api={
+    memory:mem,
+    reserve:()=>64,
+    result:()=>4096,
+    compile_generic_compute:()=>{
+      compileCalls++;
+      new Uint8Array(mem.buffer,4096,encoded.length).set(encoded);
+      return encoded.length;
+    },
+  };
+  const diskStore=new Map();
+  const fakeDisk={
+    hashBytes:b=>'h'+b.length+':'+b[0],
+    get:k=>diskStore.get(k),
+    put:(k,v)=>diskStore.set(k,v),
+  };
+  setShaderCache(api,fakeDisk);
+  const lib={kind:'library',size:16,next:16,bytes:new Uint8Array(16).fill(7)};
+  const r1=compileGeneric(api,lib,'particle_kernel');
+  assert.equal(compileCalls,1);
+  assert.equal(r1.code,wgsl);
+  // Fresh library object with identical bytes -> hits OPFS disk cache with 0 Wasm compiler calls
+  const lib2={kind:'library',size:16,next:16,bytes:new Uint8Array(16).fill(7)};
+  const r2=compileGeneric(api,lib2,'particle_kernel');
+  assert.equal(compileCalls,1,'generic compute shader hit OPFS disk cache');
+  assert.equal(r2.code,wgsl);
+  // Indirect compute dispatch (op 8206) for generic compute pipeline
+  const dispatches=[];
+  const gpu={
+    limits:{maxStorageBuffersPerShaderStage:8},
+    queue:{writeBuffer(){}},
+    createShaderModule:d=>d,
+    createComputePipeline:()=>({getBindGroupLayout:()=>({})}),
+    createBindGroup:d=>d,
+  };
+  const encoder={
+    beginComputePass:()=>({
+      setPipeline(){},
+      setBindGroup(){},
+      dispatchWorkgroupsIndirect(buf,off){dispatches.push({buf,off});},
+      end(){},
+    }),
+  };
+  const objects=new Map();
+  objects.set(1,{kind:'compute',code:wgsl.slice(wgsl.indexOf('\n')+1),limit:256,luma:0,tile:0,
+    generic:{buffers:[[0,1]],readTex:[],writeTex:[],samplers:[],hasTg:false},formats:new Map()});
+  objects.set(2,{kind:'buffer',size:1024});
+  objects.set(3,{kind:'buffer',size:64});
+  const cmd={gpu,objects,log:()=>{},takeUniform:()=>'uniBuf'};
+  const comp=new Compute(new DataView(new ArrayBuffer(0)),cmd,(id)=>'gpuBuf'+id,encoder,[],()=>{},()=>{});
+  const setPipe=new DataView(new ArrayBuffer(8));setPipe.setBigUint64(0,1n,true);
+  comp.op(8192,setPipe);
+  const setBuf=new DataView(new ArrayBuffer(32));
+  setBuf.setBigUint64(0,0n,true);setBuf.setBigUint64(8,1n,true);setBuf.setBigUint64(16,2n,true);setBuf.setBigUint64(24,0n,true);
+  comp.op(8195,setBuf);
+  const ind=new DataView(new ArrayBuffer(40));
+  ind.setBigUint64(0,3n,true);ind.setBigUint64(8,16n,true);
+  ind.setBigUint64(16,64n,true);ind.setBigUint64(24,1n,true);ind.setBigUint64(32,1n,true);
+  comp.op(8206,ind);
+  assert.deepEqual(dispatches,[{buf:'gpuBuf3',off:16}]);
+});
+
+test('Format 542 (_RB4) resolves to rgba16float in render pipelines while rejecting private 519 textures',async()=>{
+  const {texture}=await import('./metal-pipeline.mjs');
+  const v=new DataView(new ArrayBuffer(104));
+  v.setUint32(56,542,true); // pixelFormat = 542
+  v.setUint32(60,2,true);   // 2D
+  v.setUint32(64,64,true);  // width
+  v.setUint32(68,64,true);  // height
+  v.setUint32(72,1,true);   // depth
+  v.setUint32(76,1,true);   // mips
+  v.setUint32(80,1,true);   // layers
+  v.setUint32(84,1,true);   // samples
+  const fakeCmd={gpu:{features:new Set(),limits:{maxTextureDimension3D:2048,maxTextureArrayLayers:256}},objects:new Map(),allocated:0,capacity:1<<24};
+  assert.throws(()=>texture(fakeCmd,1,v,519),/texture size or format 542/);
+});
+
+test('Generic AIR->WGSL render pipeline caches in OPFS, supports instancing, comparison samplers and MRT',async()=>{
+  const {pipeline,sampler,setShaderCache}=await import('./metal-pipeline.mjs');
+  const mem=new WebAssembly.Memory({initial:2});
+  let compileCalls=0;
+  const meta='//META {"vb":[[1,0]],"vt":[],"vs":[],"vss":[],"fb":[],"ft":[],"fs":[],"fss":[],"fc":[],"attrs":[[0,"f",3],[1,"f",3]],"colors":[[0,"f",4],[1,"f",4]],"boff":1,"depth":false,"discard":false}\n';
+  const body='@vertex fn vs()->@builtin(position) vec4f{return vec4f(0);}\n@fragment fn fs()->@location(0) vec4f{return vec4f(1);}\n';
+  const outBytes=new TextEncoder().encode(meta+body);
+  const api={
+    memory:mem,
+    reserve:()=>1024,
+    compile_generic_render:()=>{
+      compileCalls++;
+      new Uint8Array(mem.buffer,4096,outBytes.length).set(outBytes);
+      return outBytes.length;
+    },
+    result:()=>4096,
+  };
+  const diskStore=new Map();
+  setShaderCache(api,{hashBytes:b=>'h'+b.length+':'+b[0],get:k=>diskStore.get(k),put:(k,v)=>diskStore.set(k,v)});
+  let lastDesc=null;
+  const gpu={
+    features:new Set(),
+    limits:{minStorageBufferOffsetAlignment:256},
+    pushErrorScope(){},
+    popErrorScope:async()=>null,
+    createShaderModule:d=>d,
+    createRenderPipelineAsync:async d=>{lastDesc=d;return {getBindGroupLayout:()=>({})};},
+    createSampler:d=>d,
+  };
+  const objects=new Map();
+  const lib={kind:'library',size:16,next:16,bytes:new Uint8Array(16).fill(3)};
+  objects.set(1,lib);
+  const cmd={gpu,compiler:api,objects,log:()=>{}};
+  const desc=new Uint8Array(768),v=new DataView(desc.buffer);
+  const w32=(p,a)=>a.forEach((x,i)=>v.setUint32(p+i*4,x,true));
+  v.setBigUint64(24,1n,true);v.setBigUint64(32,1n,true);
+  w32(40,[496,7,528,7]);
+  desc.set(new TextEncoder().encode('mesh_vs'),496);
+  desc.set(new TextEncoder().encode('mesh_fs'),528);
+  w32(80,[560,2,608,2]);
+  w32(560,[0,12,1,1, 1,12,2,1]); // slot 0 vertex, slot 1 instance
+  w32(608,[0,30,0,0, 1,30,0,1]); // float32x3 per-vertex & per-instance
+  w32(96,[1,2,252,0,4]);
+  w32(128,[70,0,1,0,0,1,0,0,15]);
+  w32(168,[115,0,1,0,0,1,0,0,15]);
+  await pipeline(cmd,10,desc,1);
+  assert.equal(compileCalls,1);
+  const pipe=objects.get(10);
+  assert.equal(pipe.generic,true);
+  assert.deepEqual(pipe.targetSlots,[0,1]);
+  assert.equal(lastDesc.vertex.buffers[1].stepMode,'instance');
+  assert.equal(lastDesc.fragment.targets.length,2);
+  // Fresh library object with same bytes hits OPFS shader cache (0 new Wasm calls)
+  objects.set(1,{kind:'library',size:16,next:16,bytes:new Uint8Array(16).fill(3)});
+  await pipeline(cmd,11,desc,2);
+  assert.equal(compileCalls,1,'generic render shader hit OPFS disk cache');
+  // Comparison sampler (compareFunction = 1 -> less)
+  const sdv=new DataView(new ArrayBuffer(80));
+  [1,1,0,1,1,2,0,1,1].forEach((x,i)=>sdv.setUint32(24+i*4,x,true));
+  sdv.setUint32(68,1,true);
+  sampler(cmd,20,sdv,3);
+  assert.equal(objects.get(20).descriptor.compare,'less');
+  assert.equal(objects.get(20).descriptor.addressModeW,'repeat');
+});

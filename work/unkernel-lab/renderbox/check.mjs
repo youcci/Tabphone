@@ -104,12 +104,12 @@ try{
       }
       words(v,24,[1,0,1,0,496,vs.length,528,fs.length]);
       for(const [offset,name] of [[496,vs],[528,fs]])desc.set(new TextEncoder().encode(name),offset);
-      words(v,slot===1?64:72,[568,1]);
+      words(v,slot===1||slot===7?64:72,[568,1]);
       words(v,568,[0,36,...selector]);
       words(v,96,[1,3,260,260,4]);
       words(v,128,[format,0,1,0,0,1,0,0,slot?0:fs==='filter_blur_fragment'&&format===65?8:15]);
-      words(v,168,[105,slot?1:0,1,slot===1?1:0,0,1,slot===1?1:0,0,slot===2?12:slot?4:0]);
-      words(v,208,[format===65?115:format,0,1,0,0,1,0,0,0]);
+      words(v,168,slot===7?[105,1,1,1,4,1,1,4,4]:[105,slot?1:0,1,slot===1?1:0,0,1,slot===1?1:0,0,slot===2?12:slot?4:0]);
+      words(v,208,[format===65||format===25?115:format,0,1,0,0,1,0,0,0]);
       if(slot===6){
         words(v,32,[0,0]);
         words(v,48,[513,0]);
@@ -142,6 +142,8 @@ try{
         if(selector[1]===163840){
           words(v,128,[format,0,1,0,0,1,0,0,0]);
           words(v,208,[format,1,1,5,0,1,5,0,15]);
+        }else if(selector[1]===2818048){
+          words(v,128,[115,0,1,0,0,1,0,0,15]);
         }else words(v,128,[115,1,1,5,0,1,5,0,15]);
         words(v,168,[105,0,1,0,0,1,0,0,4]);
       }
@@ -259,6 +261,12 @@ try{
     const spillOver=await make(138,'plane__vertex','spill_fragment',0,[35,131072,63603,12],115);
     const straightExterior=await make(139,'path_exterior_vertex','path_exterior_fragment',1,[89,720896,63603,12],115);
     const tintedAlpha=await make(140,'primitive_image_vertex','primitive_image_fragment',0,[68224071,131072,1112074,0],10);
+    const pathDistance=await make(141,'path_distance_vertex','path_distance_fragment',7,[26,983040,63603,12],115);
+    const blurR16=await make(142,'plane__vertex','filter_blur_fragment',0,[63242270,0,63513,12],25);
+    const normalsDst=await make(143,'plane__vertex','filter_distance_fragment',0,[655391,0,63603,44],115);
+    const resolveDist=await make(144,'plane__vertex','accumulator_color_fragment',0,[146,131072,63603,76],115);
+    const resolveDistAdd=await make(145,'plane__vertex','accumulator_color_fragment',0,[402,2818048,63603,109],115);
+    const alphaCopy=await make(146,'plane__vertex','filter_distance_fragment',0,[65567,0,63603,44],115);
     const out=[];
     for(const mode of ['forward','reverse','sentinel','short','horizontal','occluded','double','curve','multi','bad-header','accumulate','folded','folded8','nonzero','color-mask','reuse','lines','straight-exterior','alternate','secondary','secondary8','vertex-edges','straight-edges','interior','interior-reverse','interior-lines','interior-lines-reverse']){
       gpu.pushErrorScope('validation');
@@ -624,10 +632,204 @@ try{
       spillAdd,spillMask,maskedImage,tintDepth,direct,converted,toLayer,rounded,rampModulate,maskedMultiply,maskedTint,minimum,colorTransfer,
       flatConverted,flatImage,inverse,clipped,convertedImage,layerStretch,angular,layerLinear,alphaRamp,stretchFloat,spillOffset,layerTransfer,spillOver
     },words));
+    // Execute the 3 v7 RenderBox shaders on WebGPU and verify exact pixel outputs.
+    {
+      gpu.pushErrorScope('validation');
+      const scratch=[],encoder=gpu.createCommandEncoder();
+      const tex=(id,format)=>{
+        const v=new DataView(new ArrayBuffer(104));
+        words(v,56,[format,2,32,32,1,1,1,1]);
+        texture(cmd,id,v,519);
+        const t=objects.get(id);
+        scratch.push(t.handle);
+        return t;
+      };
+      const put=(id,array,extra=0)=>{
+        const size=array.byteLength;
+        const handle=gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC|extra});
+        scratch.push(handle);gpu.queue.writeBuffer(handle,0,array);
+        objects.set(id,{kind:'buffer',handle,size});return handle;
+      };
+      // 1) path_distance_vertex + path_distance_fragment: horizontal cubic segment from (8,16) to (24,16), radius=4.
+      const col=tex(150,115),cov=tex(151,105),dep=tex(152,260);
+      const pass=new DataView(new ArrayBuffer(152+88*3));
+      words(pass,0,[3]);words(pass,24,[152]);words(pass,48,[2,0]);words(pass,88,[152]);words(pass,104,[2,0]);
+      pass.setFloat64(40,1,true);
+      words(pass,152,[150]);words(pass,200,[2,1]);
+      words(pass,240,[151]);words(pass,288,[2,1]);
+      const render=new Render(pass,cmd,(id,at,n)=>objects.get(id).handle,encoder,scratch,()=>{},()=>{});
+      const pg=new Float32Array([1,0,0,1,0,0, 1/16,1/16, 0,0, 2**30, 32, 4.0]);
+      put(153,pg);
+      const segs=new ArrayBuffer(64);
+      const su32=new Uint32Array(segs),sf32=new Float32Array(segs);
+      su32[0]=1;su32[1]=1;sf32[6]=8;sf32[7]=16; // header: 1 cubic, 1 edge, P0=(8,16)
+      su32[8]=0;sf32[9]=1;sf32[10]=12;sf32[11]=16;sf32[12]=20;sf32[13]=16;sf32[14]=24;sf32[15]=16;
+      put(154,new Uint8Array(segs),GPUBufferUsage.STORAGE);
+      render.vertex.set(0,[153,0]);render.vertex.set(1,[154,0]);
+      render.pipeline=pathDistance;
+      render.draw(0,6,1,0,{buffer:put(155,new Uint16Array([0,1,2,0,2,3]),GPUBufferUsage.INDEX),offset:0,size:12,base:0,format:'uint16'},3);
+      render.end();
+      const rd1=gpu.createBuffer({size:256*32,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      encoder.copyTextureToBuffer({texture:cov.handle},{buffer:rd1,bytesPerRow:256},[32,32]);
+      // 2) filter_blur_fragment on R16Float (format 25)
+      const r16Dst=tex(156,25),r16Src=tex(157,25);
+      const r16Data=new Float16Array(1024);
+      for(let i=0;i<1024;i++)r16Data[i]=(i%32)>=12&&(i%32)<20?1.0:0.0;
+      gpu.queue.writeTexture({texture:r16Src.handle},r16Data,{bytesPerRow:64},[32,32]);
+      const p2=new DataView(new ArrayBuffer(152+88*3));
+      words(p2,0,[3]);words(p2,24,[152]);words(p2,48,[2,0]);words(p2,88,[152]);words(p2,104,[2,0]);
+      pass.setFloat64(40,1,true);words(p2,152,[156]);words(p2,200,[2,1]);
+      const r2=new Render(p2,cmd,(id,at,n)=>objects.get(id).handle,encoder,scratch,()=>{},()=>{});
+      const u2=new Float32Array(40);
+      u2.set([2,0,0,2,-1,-1,2**30, 1,1,0,0, 0.5,0.5,31.5,31.5, 0.5,0,1.5,0,2.5,0,3.5,0]);
+      u2.set([0.125,0.125,0.125,0.125],31);
+      put(158,u2);r2.vertex.set(0,[158,0]);r2.fragment.set(0,[158,0]);r2.textures.set(0,r16Src);r2.pipeline=blurR16;
+      r2.draw(0,6,1,0,{buffer:objects.get(155).handle,offset:0,size:12,base:0,format:'uint16'},3);
+      r2.end();
+      const rd2=gpu.createBuffer({size:256*32,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      encoder.copyTextureToBuffer({texture:r16Dst.handle},{buffer:rd2,bytesPerRow:256},[32,32]);
+      // 3) filter_distance_fragment 655391 (DISTANCE_NORMALS_DST) on RGBA16Float (format 115)
+      const nDst=tex(159,115),nField=tex(160,65);
+      const nfData=new Float16Array(2048);
+      for(let i=0;i<1024;i++){const x=i%32,y=i>>5;nfData[2*i]=(x+2*y)/128;nfData[2*i+1]=0;}
+      gpu.queue.writeTexture({texture:nField.handle},nfData,{bytesPerRow:128},[32,32]);
+      const p3=new DataView(new ArrayBuffer(152+88*3));
+      words(p3,0,[3]);words(p3,24,[152]);words(p3,48,[2,0]);words(p3,88,[152]);words(p3,104,[2,0]);
+      words(p3,152,[159]);words(p3,200,[2,1]);p3.setFloat64(168,0.75,true);
+      const r3=new Render(p3,cmd,(id,at,n)=>objects.get(id).handle,encoder,scratch,()=>{},()=>{});
+      const u3=new Float32Array(16);
+      u3.set([2,0,0,2,-1,-1,2**30, 0,0, 1.5,1.5,30.5,30.5, 0.5,0.5,1.0]);
+      put(161,u3);r3.vertex.set(0,[161,0]);r3.fragment.set(0,[161,0]);r3.textures.set(0,nField);r3.pipeline=normalsDst;
+      r3.draw(0,6,1,0,{buffer:objects.get(155).handle,offset:0,size:12,base:0,format:'uint16'},3);
+      r3.end();
+      const rd3=gpu.createBuffer({size:256*32,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      encoder.copyTextureToBuffer({texture:nDst.handle},{buffer:rd3,bytesPerRow:256},[32,32]);
+      // 4) accumulator_color_fragment [402, 2818048, 63603, 109] (COLOR_RESOLVE_DISTANCE_ADD)
+      const aCol=tex(162,115),aCov=tex(163,105);
+      const aColData=new Float16Array(4096),aCovData=new Float32Array(2048);
+      for(let i=0;i<1024;i++){
+        aColData.set([0.25,0.25,0.25,0.75],i*4);
+        aCovData[2*i]=0.5;aCovData[2*i+1]=(i%32)<16?1.25:0.25; // left: odd -> area=1.0; right: even -> area=0.5
+      }
+      gpu.queue.writeTexture({texture:aCol.handle},aColData,{bytesPerRow:256},[32,32]);
+      gpu.queue.writeTexture({texture:aCov.handle},aCovData,{bytesPerRow:256},[32,32]);
+      const p4=new DataView(new ArrayBuffer(152+88*3));
+      words(p4,0,[3]);words(p4,24,[152]);words(p4,48,[2,0]);words(p4,88,[152]);words(p4,104,[2,0]);
+      words(p4,152,[162]);words(p4,200,[1,1]);
+      words(p4,240,[163]);words(p4,288,[1,1]);
+      const r4=new Render(p4,cmd,(id,at,n)=>objects.get(id).handle,encoder,scratch,()=>{},()=>{});
+      const u4=new Float32Array(11);
+      u4.set([2,0,0,2,-1,-1,2**30]);
+      new Float16Array(u4.buffer).set([0.5,0.25,0.125,0.5],18);
+      put(164,u4);r4.vertex.set(0,[164,0]);r4.fragment.set(0,[164,0]);r4.pipeline=resolveDistAdd;
+      r4.draw(0,6,1,0,{buffer:objects.get(155).handle,offset:0,size:12,base:0,format:'uint16'},3);
+      r4.end();
+      const rd4c=gpu.createBuffer({size:256*32,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      const rd4m=gpu.createBuffer({size:256*32,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      encoder.copyTextureToBuffer({texture:aCol.handle},{buffer:rd4c,bytesPerRow:256},[32,32]);
+      encoder.copyTextureToBuffer({texture:aCov.handle},{buffer:rd4m,bytesPerRow:256},[32,32]);
+      // 5) filter_distance_fragment 65567 (DISTANCE_ALPHA_COPY) on RGBA16Float (format 115)
+      const acDst=tex(165,115);
+      const acData=new Float16Array(4096);
+      for(let i=0;i<1024;i++)acData.set([0.1,0.2,0.3,0.625],i*4);
+      gpu.queue.writeTexture({texture:acDst.handle},acData,{bytesPerRow:256},[32,32]);
+      const p5=new DataView(new ArrayBuffer(152+88*3));
+      words(p5,0,[3]);words(p5,24,[152]);words(p5,48,[2,0]);words(p5,88,[152]);words(p5,104,[2,0]);
+      words(p5,152,[165]);words(p5,200,[1,1]);
+      const r5=new Render(p5,cmd,(id,at,n)=>objects.get(id).handle,encoder,scratch,()=>{},()=>{});
+      r5.vertex.set(0,[161,0]);r5.fragment.set(0,[161,0]);r5.pipeline=alphaCopy;
+      r5.draw(0,6,1,0,{buffer:objects.get(155).handle,offset:0,size:12,base:0,format:'uint16'},3);
+      r5.end();
+      const rd5=gpu.createBuffer({size:256*32,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      encoder.copyTextureToBuffer({texture:acDst.handle},{buffer:rd5,bytesPerRow:256},[32,32]);
+      gpu.queue.submit([encoder.finish()]);
+      const err=await gpu.popErrorScope();
+      if(err)throw Error('v7/v8 RenderBox validation: '+err.message);
+      await Promise.all([rd1.mapAsync(GPUMapMode.READ),rd2.mapAsync(GPUMapMode.READ),rd3.mapAsync(GPUMapMode.READ),rd4c.mapAsync(GPUMapMode.READ),rd4m.mapAsync(GPUMapMode.READ),rd5.mapAsync(GPUMapMode.READ)]);
+      const d1=new Float32Array(rd1.getMappedRange());
+      const centerDist=d1[16*64+16*2+1],offDist=d1[18*64+16*2+1],farDist=d1[4*64+16*2+1];
+      if(!(Math.abs(centerDist-0.4375)<0.07&&centerDist>offDist&&offDist>0.1&&farDist===0))
+        throw Error('path_distance unexpected: '+[centerDist,offDist,farDist]);
+      const d2=new Float16Array(rd2.getMappedRange());
+      const blurMid=d2[16*128+16],blurEdge=d2[16*128+12],blurOut=d2[16*128+2];
+      if(!(Math.abs(blurMid-0.9375)<0.002&&Math.abs(blurEdge-0.5625)<0.002&&blurOut===0))
+        throw Error('blur_r16 unexpected: '+[blurMid,blurEdge,blurOut]);
+      const d3=new Float16Array(rd3.getMappedRange());
+      const nPx=[d3[16*128+16*4],d3[16*128+16*4+1],d3[16*128+16*4+2],d3[16*128+16*4+3]];
+      const gx=1/Math.hypot(1,2),gy=2/Math.hypot(1,2);
+      if(!(Math.abs(nPx[0]-0.75)<0.002&&Math.abs(nPx[1]-(gx*0.5+0.5))<0.005&&Math.abs(nPx[2]-(gy*0.5+0.5))<0.005&&nPx[3]===1))
+        throw Error('normals_dst unexpected: '+nPx);
+      const d4c=new Float16Array(rd4c.getMappedRange()),d4m=new Float32Array(rd4m.getMappedRange());
+      const oddCol=[d4c[16*128+8*4],d4c[16*128+8*4+1],d4c[16*128+8*4+2],d4c[16*128+8*4+3]];
+      const evenCol=[d4c[16*128+24*4],d4c[16*128+24*4+1],d4c[16*128+24*4+2],d4c[16*128+24*4+3]];
+      const oddMask=[d4m[16*64+8*2],d4m[16*64+8*2+1]];
+      const evenMask=[d4m[16*64+24*2],d4m[16*64+24*2+1]];
+      if(!(Math.abs(oddCol[0]-0.75)<0.002&&Math.abs(oddCol[1]-0.5)<0.002&&Math.abs(oddCol[2]-0.375)<0.002&&oddCol[3]===1&&
+           Math.abs(evenCol[0]-0.5)<0.002&&Math.abs(evenCol[1]-0.375)<0.002&&Math.abs(evenCol[2]-0.3125)<0.002&&evenCol[3]===1&&
+           oddMask[0]===0.5&&oddMask[1]===0&&evenMask[0]===0.5&&evenMask[1]===0))
+        throw Error('resolve_dist_add unexpected: '+JSON.stringify({oddCol,evenCol,oddMask,evenMask}));
+      const d5=new Float16Array(rd5.getMappedRange());
+      const acPx=[d5[16*128+16*4],d5[16*128+16*4+1],d5[16*128+16*4+2],d5[16*128+16*4+3]];
+      if(!acPx.every(c=>Math.abs(c-0.625)<0.001))
+        throw Error('alpha_copy unexpected: '+acPx);
+      out.push({mode:'path-distance',centerDist,offDist,farDist},{mode:'blur-r16',blurMid,blurEdge,blurOut},{mode:'normals-dst',nPx},{mode:'resolve-dist-add',oddCol,evenCol},{mode:'alpha-copy',acPx});
+      rd1.unmap();rd1.destroy();rd2.unmap();rd2.destroy();rd3.unmap();rd3.destroy();rd4c.unmap();rd4c.destroy();rd4m.unmap();rd4m.destroy();rd5.unmap();rd5.destroy();
+      for(const h of scratch)h.destroy();
+    }
+    // 6) Verify programmable rg32float blend fallback when float32-blendable is absent
+    {
+      const adapter2=await navigator.gpu.requestAdapter();
+      const gpuNoF32=await adapter2.requestDevice({requiredFeatures:['depth32float-stencil8','float32-filterable','shader-f16']});
+      const fbNotes=[],fbObjs=new Map(),fbCmd={gpu:gpuNoF32,compiler:instance.exports,objects:fbObjs,log:s=>fbNotes.push(s),allocated:0,capacity:1<<20};
+      fbObjs.set(1,{kind:'library',size:bytes.length,next:bytes.length,bytes});
+      const desc=new Uint8Array(620),dv=new DataView(desc.buffer);
+      words(dv,24,[1,0,1,0,496,'path_distance_vertex'.length,528,'path_distance_fragment'.length]);
+      desc.set(new TextEncoder().encode('path_distance_vertex'),496);
+      desc.set(new TextEncoder().encode('path_distance_fragment'),528);
+      words(dv,64,[568,1]);words(dv,568,[0,36,26,983040,63603,12]);
+      words(dv,96,[1,3,260,260,4]);
+      words(dv,128,[115,0,1,0,0,1,0,0,0]);
+      words(dv,168,[105,1,1,1,4,1,1,4,4]);
+      words(dv,208,[115,0,1,0,0,1,0,0,0]);
+      await pipeline(fbCmd,201,desc,1);
+      const fbPipe=fbObjs.get(201);
+      if(!fbPipe)throw Error('no-f32-blend pipeline failed: '+fbNotes.at(-1));
+      gpuNoF32.pushErrorScope('validation');
+      const fbScratch=[],fbEnc=gpuNoF32.createCommandEncoder();
+      const fbTex=(id,fmt)=>{const v=new DataView(new ArrayBuffer(104));words(v,56,[fmt,2,32,32,1,1,1,1]);texture(fbCmd,id,v,519);const t=fbObjs.get(id);fbScratch.push(t.handle);return t;};
+      const fbPut=(id,arr,usage=GPUBufferUsage.UNIFORM)=>{const b=gpuNoF32.createBuffer({size:Math.max(16,Math.ceil(arr.byteLength/16)*16),usage:usage|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});gpuNoF32.queue.writeBuffer(b,0,arr);fbObjs.set(id,{kind:'buffer',handle:b,size:b.size});fbScratch.push(b);return b;};
+      const fbCol=fbTex(10,115),fbCov=fbTex(11,105),fbDep=fbTex(12,260);
+      const fbPass=new DataView(new ArrayBuffer(152+88*3));
+      words(fbPass,0,[3]);words(fbPass,24,[12]);words(fbPass,48,[2,0]);words(fbPass,88,[12]);words(fbPass,104,[2,0]);fbPass.setFloat64(40,1,true);
+      words(fbPass,152,[10]);words(fbPass,200,[2,1]);words(fbPass,240,[11]);words(fbPass,288,[2,1]);
+      const fbRender=new Render(fbPass,fbCmd,(id)=>fbObjs.get(id).handle,fbEnc,fbScratch,()=>{},()=>{});
+      fbPut(13,new Float32Array([1,0,0,1,0,0, 1/16,1/16, 0,0, 2**30, 32, 4.0]));
+      const segs=new ArrayBuffer(64);
+      const su32=new Uint32Array(segs),sf32=new Float32Array(segs);
+      su32[0]=1;su32[1]=1;sf32[6]=8;sf32[7]=16;
+      su32[8]=0;sf32[9]=1;sf32[10]=12;sf32[11]=16;sf32[12]=20;sf32[13]=16;sf32[14]=24;sf32[15]=16;
+      fbPut(14,new Uint8Array(segs),GPUBufferUsage.STORAGE);
+      fbRender.vertex.set(0,[13,0]);fbRender.vertex.set(1,[14,0]);fbRender.pipeline=fbPipe;
+      fbRender.draw(0,6,1,0,{buffer:fbPut(15,new Uint16Array([0,1,2,0,2,3]),GPUBufferUsage.INDEX),offset:0,size:12,base:0,format:'uint16'},3);
+      fbRender.end();
+      const fbRd=gpuNoF32.createBuffer({size:256*32,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      fbEnc.copyTextureToBuffer({texture:fbCov.handle},{buffer:fbRd,bytesPerRow:256},[32,32]);
+      gpuNoF32.queue.submit([fbEnc.finish()]);
+      const fbErr=await gpuNoF32.popErrorScope();
+      if(fbErr)throw Error('no-f32-blend validation: '+fbErr.message);
+      await fbRd.mapAsync(GPUMapMode.READ);
+      const fd=new Float32Array(fbRd.getMappedRange());
+      const fbCenter=fd[16*64+16*2+1],fbFar=fd[4*64+16*2+1];
+      if(!(Math.abs(fbCenter-0.4375)<0.07&&fbFar===0))throw Error('no-f32-blend unexpected: '+[fbCenter,fbFar]);
+      out.push({mode:'no-f32-blend-fallback',fbCenter,fbFar});
+      fbRd.unmap();fbRd.destroy();
+      for(const h of fbScratch)h.destroy();
+      gpuNoF32.destroy();
+    }
     if(uncaught.length)throw Error(uncaught[0]);
     gpu.destroy();
     return {result:out,variants:Object.fromEntries(variants),rejectedDescriptors};
-  },{encoded:readFileSync('tmp/renderbox/target/wasm32-unknown-unknown/release/tabphone_metal.wasm').toString('base64'),
+  },{encoded:readFileSync('../metal-bridge/target/wasm32-unknown-unknown/release/tabphone_metal.wasm').toString('base64'),
     compare:traceFiles.length>0});
   assert.deepEqual(errors,[]);assert.deepEqual(before,stamp());
   if(traceFiles.length){

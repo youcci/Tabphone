@@ -48,9 +48,11 @@ fn tap(p:vec2i)->vec4f {
 }
 `;
 function pipeline(gpu,kernel,format,copy){
-  const key=format+':'+copy;
+  const f16=!!gpu.features?.has('shader-f16');
+  const key=format+':'+copy+':'+Number(f16);
   if(!kernel.formats.has(key)){
-    const code=common+(kernel.tile===138?base:down)+(copy?'':kernel.code)+`
+    const hdr=f16?`enable f16;\n${common.replace('return quantizeToF16(quantizeToF16(quantizeToF16(a+b)+c)+d);','return vec4f(((vec4h(a)+vec4h(b))+vec4h(c))+vec4h(d));')}`:common;
+    const code=hdr+(kernel.tile===138?base:down)+(copy?'':kernel.code)+`
 @fragment fn fs(@builtin(position) xy:vec4f)->@location(0) vec4f {
   return ${copy?'readBase':'reduceTile'}(vec2i(xy.xy));
 }`;

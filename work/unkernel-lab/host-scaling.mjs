@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Portable cross-PC host resource scaling for Tabphone v4.
+// Adapts vCPU count, I/O worker pool width, guest RAM fallback ladder, and
+// OPFS cache budget to the visitor's actual desktop hardware (4-core laptops
+// through 16+ core workstations, x86_64 or ARM64, Windows/Linux/macOS).
+
+export function selectHostProfile(env = globalThis, opts = {}) {
+  const configuredCpus = Number(opts.configuredCpus || 16);
+  const configuredMemoryMiB = Number(opts.configuredMemoryMiB || 3840);
+  const adaptive = opts.adaptive !== false;
+
+  if (!adaptive) {
+    return {
+      adaptive: false,
+      hostCores: Number(env?.navigator?.hardwareConcurrency || configuredCpus),
+      cpus: configuredCpus,
+      ioWorkers: Number(opts.ioWorkers || 2),
+      jitWorkers: Number(opts.jitWorkers || 1),
+      memoryMiB: configuredMemoryMiB,
+      memoryFallbackMiB: [],
+      opfsQuotaFactor: 1,
+    };
+  }
+
+  const rawCores = Number(env?.navigator?.hardwareConcurrency);
+  const hostCores = Number.isFinite(rawCores) && rawCores >= 1 ? Math.floor(rawCores) : 8;
+  const rawMem = Number(env?.navigator?.deviceMemory);
+  const deviceMemoryGiB = Number.isFinite(rawMem) && rawMem > 0 ? rawMem : 8;
+
+  // Leave host cores for WebGPU driver, Chromium compositor, and I/O workers
+  // so lower-core x86_64/ARM64 PCs do not thrash workers against guest vCPUs.
+  let cpus;
+  if (hostCores <= 6) cpus = 4;
+  else if (hostCores <= 8) cpus = 6;
+  else if (hostCores <= 12) cpus = 8;
+  else if (hostCores <= 14) cpus = 12;
+  else cpus = Math.min(configuredCpus, 16);
+  cpus = Math.max(4, Math.min(configuredCpus, cpus));
+
+  // Scale FileReaderSync worker count to host cores: 2 on <=6-core laptops to
+  // avoid oversubscription, 4 on 8+-core desktops to drain parallel boot bursts.
+  const ioWorkers = Number(opts.ioWorkers || (hostCores <= 6 ? 2 : 4));
+
+  // Scale sharded async JIT compiler workers (power of 2 for bitmask sharding):
+  // 1 on <=4-core hosts, 2 on 5+-core desktops (measured optimal on 16-core hosts
+  // where 4 JIT workers oversubscribe alongside 16 vCPUs + 4 I/O workers; callers
+  // may still opt into 4 via explicit opts.jitWorkers).
+  const rawJit = Number(opts.jitWorkers || (hostCores <= 4 ? 1 : 2));
+  const jitWorkers = rawJit >= 4 ? 4 : rawJit >= 2 ? 2 : 1;
+
+  // Respect deviceMemory hints (Chromium caps at 8 GiB) and supply a safe
+  // fallback ladder so lower-RAM hosts still boot cleanly.
+  const memoryMiB = deviceMemoryGiB <= 4 ? Math.min(configuredMemoryMiB, 2560) : configuredMemoryMiB;
+  const memoryFallbackMiB = [3072, 2560, 2048].filter(m => m < memoryMiB);
+
+  return {
+    adaptive: true,
+    hostCores,
+    deviceMemoryGiB,
+    cpus,
+    ioWorkers,
+    jitWorkers,
+    memoryMiB,
+    memoryFallbackMiB,
+    opfsQuotaFactor: deviceMemoryGiB <= 4 ? 0.5 : 1,
+  };
+}
+
+export async function selectOpfsBudgetMiB(env = globalThis, numWorkers = 2, factor = 1) {
+  try {
+    if (!env?.navigator?.storage?.getDirectory) return 0;
+    const est = await env.navigator.storage.estimate?.();
+    if (est && Number.isFinite(est.quota) && Number.isFinite(est.usage)) {
+      const availMiB = (est.quota - est.usage) / (1024 * 1024);
+      if (availMiB < 1024) return 0;
+      if (availMiB < 2048) return Math.max(32, Math.floor((128 / Math.max(1, numWorkers)) * factor));
+      if (availMiB < 4096) return Math.max(64, Math.floor((384 / Math.max(1, numWorkers)) * factor));
+    }
+    // 768 MiB total across all I/O workers fits the full iOS boot working set
+    // (dyld_shared_cache + SpringBoard + backboardd) without thrashing evictions.
+    return Math.max(64, Math.floor((768 / Math.max(1, numWorkers)) * factor));
+  } catch {
+    return 0;
+  }
+}

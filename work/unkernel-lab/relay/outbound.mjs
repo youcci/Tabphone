@@ -1,29 +1,55 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Private Wisp v1 endpoint for the browser's unkernel backend. Only CONNECT,
 // DATA, CONTINUE and CLOSE. The relay never accepts inbound guest sockets.
-import {isIPv4,createConnection} from 'node:net';
+import {isIPv4,isIPv6,createConnection} from 'node:net';
 import {createSocket} from 'node:dgram';
 import {networkInterfaces} from 'node:os';
-import {resolve4} from 'node:dns/promises';
+import {resolve4,resolve6} from 'node:dns/promises';
 import {WebSocketServer,WebSocket} from 'ws';
 import ipaddr from 'ipaddr.js';
 
-const WINDOW=16,MAX_FLOWS=192,MAX_QUEUE=8*1024*1024;
+const WINDOW=32,MAX_FLOWS=192,MAX_QUEUE=8*1024*1024;
 const PAUSE_AT=1024*1024,RESUME_AT=256*1024;
 const blocked=()=>Object.assign(Error('Destination unavailable'),{code:'EACCES'});
 
-// Validate the address actually dialed. A subsequent DNS change cannot
-// redirect an approved name into a private, loopback or link-local network.
-export async function destination(host,resolve=resolve4){
+function isPublicUnicast(ip,own){
+  if(!isIPv4(ip)&&!isIPv6(ip))return false;
+  if(ip.includes('%'))return false;
+  let parsed;
+  try{parsed=ipaddr.parse(ip);}catch{return false;}
+  // Reject IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1), ULA, link-local, loopback, multicast, etc.
+  if(parsed.kind()==='ipv6'&&parsed.isIPv4MappedAddress())return false;
+  if(parsed.range()!=='unicast')return false;
+  const norm=parsed.toNormalizedString();
+  if(own.has(ip)||own.has(norm))return false;
+  return true;
+}
+
+// Validate the address actually dialed (IPv4 or public unicast IPv6). A subsequent
+// DNS change cannot redirect an approved name into a private, loopback, ULA, or link-local network.
+export async function destination(host,resolve=resolve4,resolveV6=null){
+  const raw=typeof host==='string'&&host.startsWith('[')&&host.endsWith(']')?host.slice(1,-1):host;
   let addresses;
-  if(isIPv4(host))addresses=[host];
+  if(isIPv4(raw)||isIPv6(raw))addresses=[raw];
   else{
-    if(host.length>253||!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]+)$/i.test(host)||
-       /\.(localhost|local|internal|home\.arpa|onion|invalid|test)$/i.test(host))throw blocked();
-    addresses=await resolve(host+'.');
+    if(raw.length>253||!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]+)$/i.test(raw)||
+       /\.(localhost|local|internal|home\.arpa|onion|invalid|test)$/i.test(raw))throw blocked();
+    try{
+      addresses=await resolve(raw+'.');
+    }catch(err){
+      // Fall back to AAAA only when using default resolver or explicit resolveV6.
+      const v6fn=resolveV6||(resolve===resolve4?resolve6:null);
+      if(!v6fn)throw err;
+      addresses=await v6fn(raw+'.');
+    }
   }
-  const own=new Set(Object.values(networkInterfaces()).flat().map(i=>i.address));
-  if(!addresses.length||addresses.some(ip=>!isIPv4(ip)||ipaddr.parse(ip).range()!=='unicast'||own.has(ip)))
+  const own=new Set();
+  for(const iface of Object.values(networkInterfaces()).flat()){
+    if(!iface?.address)continue;
+    own.add(iface.address);
+    try{own.add(ipaddr.parse(iface.address.split('%')[0]).toNormalizedString());}catch{}
+  }
+  if(!addresses.length||addresses.some(ip=>!isPublicUnicast(ip,own)))
     throw blocked();
   return addresses[0];
 }
@@ -109,12 +135,13 @@ export function relaySession(ws,dialTCP=createConnection){
       for(const data of f.queue.splice(0))write(f,data);
     };
     const error=err=>close(f,err.code==='ECONNREFUSED'?0x44:3);
+    const v6=isIPv6(address);
     if(f.udp){
-      f.socket=createSocket('udp4');
+      f.socket=createSocket(v6?'udp6':'udp4');
       f.socket.on('error',error).on('message',data=>receive(f,data));
       f.socket.connect(port,address,ready);
     }else{
-      f.socket=dialTCP({host:address,port,family:4,noDelay:true},ready);
+      f.socket=dialTCP({host:address,port,family:v6?6:4,noDelay:true},ready);
       f.socket.on('error',error).on('data',data=>receive(f,data))
         .on('end',()=>close(f,2)).on('close',()=>close(f,2));
     }

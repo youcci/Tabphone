@@ -1,4 +1,5 @@
 import {xrLayout} from './metal-xr.mjs';
+import {buildGenericRenderPipeline} from './metal-generic-render.mjs';
 import {addressFlags,fragmentSampling} from './metal-sampling.mjs';
 import {materialProfile,materialPrelude} from './metal-material.mjs';
 import {brimProfile,brimPrelude} from './metal-brim.mjs';
@@ -102,29 +103,42 @@ struct AirVertex {
 // MTLPixelFormat raw values and byte widths. Only the four-channel
 // normalized / float targets below are supported by the glass shader ABI.
 const formats=new Map([
-  [1,['r8unorm',1]],[10,['r8unorm',1]],[13,['r8uint',1]],[14,['r8sint',1]],
-  [23,['r16uint',2]],[24,['r16sint',2]],[25,['r16float',2]],
-  [30,['rg8unorm',2]],[33,['rg8uint',2]],[34,['rg8sint',2]],
+  [1,['r8unorm',1]],[10,['r8unorm',1]],[12,['r8snorm',1]],[13,['r8uint',1]],[14,['r8sint',1]],
+  [20,['r16unorm',2]],[22,['r16snorm',2]],[23,['r16uint',2]],[24,['r16sint',2]],[25,['r16float',2]],
+  [30,['rg8unorm',2]],[32,['rg8snorm',2]],[33,['rg8uint',2]],[34,['rg8sint',2]],
   // BGR5A1 has no WebGPU equivalent. Preserve the packed bits for
   // transfers only. Reject binding as a sampled or renderable texture.
   [43,['r16uint',2]],
   [53,['r32uint',4]],[54,['r32sint',4]],[55,['r32float',4]],
-  [63,['rg16uint',4]],[64,['rg16sint',4]],[65,['rg16float',4]],
-  [70,['rgba8unorm',4]],[71,['rgba8unorm-srgb',4]],[80,['bgra8unorm',4]],
-  [81,['bgra8unorm-srgb',4]],[90,['rgb10a2unorm',4]],[103,['rg32uint',8]],[105,['rg32float',8]],
-  [110,['rgba16unorm',8]],
+  [60,['rg16unorm',4]],[62,['rg16snorm',4]],[63,['rg16uint',4]],[64,['rg16sint',4]],[65,['rg16float',4]],
+  [70,['rgba8unorm',4]],[71,['rgba8unorm-srgb',4]],[72,['rgba8snorm',4]],[73,['rgba8uint',4]],[74,['rgba8sint',4]],
+  [80,['bgra8unorm',4]],[81,['bgra8unorm-srgb',4]],[90,['rgb10a2unorm',4]],
+  [92,['rg11b10ufloat',4]],[93,['rgb9e5ufloat',4]],
+  [103,['rg32uint',8]],[104,['rg32sint',8]],[105,['rg32float',8]],
+  [110,['rgba16unorm',8]],[112,['rgba16snorm',8]],[113,['rgba16uint',8]],[114,['rgba16sint',8]],
   // Both ASTC footprints use 16 bytes per block, even at cropped edges.
   [186,['astc-4x4-unorm-srgb',16]],[204,['astc-4x4-unorm',16]],
   [194,['astc-8x8-unorm-srgb',16]],[212,['astc-8x8-unorm',16]],
-  [550,['rgba16float',8]],[554,['rgba16float',8]],[115,['rgba16float',8]],[125,['rgba32float',16]],
+  [550,['rgba16float',8]],[554,['rgba16float',8]],[115,['rgba16float',8]],
+  // Apple bi-planar RGB8/RGB10 2P IOSurfaces (540..545, e.g. RenderBox 542 '_RB4')
+  // back onto rgba16float via ycbcr.mjs read/write conversion passes.
+  [540,['rgba16float',8]],[541,['rgba16float',8]],[542,['rgba16float',8]],
+  [543,['rgba16float',8]],[544,['rgba16float',8]],[545,['rgba16float',8]],
+  [123,['rgba32uint',16]],[124,['rgba32sint',16]],[125,['rgba32float',16]],
   [250,['depth16unorm',2]],[252,['depth32float',4]],[253,['stencil8',1]],
   [255,['depth24plus-stencil8',4]],[260,['depth32float-stencil8',8]]
 ]);
-export const storageFormats=new Set(['rgba8unorm','rgba16float','rgba32float','r32float','rg32float']);
-const glassFormats=new Set([70,71,80,81,90,110,115,550,554]);
+export const storageFormats=new Set([
+  'rgba8unorm','rgba8snorm','rgba8uint','rgba8sint',
+  'rgba16float','rgba16uint','rgba16sint',
+  'rgba32float','rgba32uint','rgba32sint',
+  'r32float','r32uint','r32sint','rg32float','rg32uint','rg32sint'
+]);
+const glassFormats=new Set([70,71,80,81,90,110,115,542,550,554]);
 function checkColorSupport(cmd,fmt){
-  // Metal RGBA16Unorm and RGBA16Float have distinct bit representations.
-  if(fmt===110)check(cmd.gpu.features.has('texture-formats-tier1'),'RGBA16Unorm requires texture-formats-tier1');
+  // Metal 16-bit normalized formats require WebGPU texture-formats-tier1.
+  if(fmt===20||fmt===22||fmt===60||fmt===62||fmt===110||fmt===112)
+    check(cmd.gpu.features.has('texture-formats-tier1'),'16-bit normalized texture requires texture-formats-tier1');
 }
 const vertexFormats=new Map([[9,'unorm8x4'],[12,'snorm8x4'],[13,'uint16x2'],[19,'unorm16x2'],[21,'unorm16x4'],
   [22,'snorm16x2'],[24,'snorm16x4'],[25,'float16x2'],[27,'float16x4'],[28,'float32'],
@@ -192,7 +206,13 @@ class Recent {
     }
   }
 }
-const stages=new WeakMap(),libraries=new WeakMap(),pipelines=new WeakMap();
+const stages=new WeakMap(),libraries=new WeakMap(),pipelines=new WeakMap(),diskCaches=new WeakMap(),pipelineCaches=new WeakMap();
+export function setShaderCache(api,cache){
+  if(api&&cache)diskCaches.set(api,cache);
+}
+export function setPipelineCache(gpu,cache){
+  if(gpu&&cache)pipelineCaches.set(gpu,cache);
+}
 export function translationStats(device){
   const counts=cache=>(cache?.hits??0)+'/'+(cache?.requests??0);
   return 'reused stages '+counts(stages.get(device.compiler))+
@@ -215,6 +235,17 @@ export function compile(api,lib,profile,constants=new Uint8Array()){
     libraries.get(lib)+'/'+profile+'/'+String.fromCharCode(...constants):null;
   const hit=key&&cache.get(key);
   if(hit)return hit;
+  const disk=diskCaches.get(api);
+  let diskKey=null;
+  if(disk&&constants.length<=8192){
+    lib._contentHash??=disk.hashBytes(lib.bytes);
+    diskKey=lib._contentHash+':'+profile+':'+(specialized?disk.hashBytes(constants):'0');
+    const saved=disk.get(diskKey);
+    if(saved){
+      if(key)cache.put(key,saved,key.length+saved.code.length);
+      return saved;
+    }
+  }
   const ptr=api.reserve(lib.size+constants.length);
   check(ptr,'library memory');
   new Uint8Array(api.memory.buffer,ptr,lib.size).set(lib.bytes);
@@ -224,8 +255,48 @@ export function compile(api,lib,profile,constants=new Uint8Array()){
   check(n>0&&n<=262144,'unsupported AIR program '+profile);
   const code=new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result(),n));
   const stage={code,textured:!!api.textured_stage(),resources:(profile===9||profile===10)?api.fixed_bindings():0};
-  if(profile>=160)stage.mapSlots=Array.from({length:9},(_,i)=>api.vector_binding(i));
+  if(profile>=160&&profile<200)stage.mapSlots=Array.from({length:9},(_,i)=>api.vector_binding(i));
   if(key)cache.put(key,stage,key.length+code.length);
+  if(diskKey)disk.put(diskKey,stage);
+  return stage;
+}
+
+export function compileGeneric(api,lib,name,constants=new Uint8Array()){
+  const specialized=constants.length>0;
+  check(lib?.kind==='library'&&lib.next===lib.size,'incomplete library');
+  check(typeof api.compile_generic_compute==='function','unsupported kernel');
+  const entry=new TextEncoder().encode(name);
+  check(entry.length>0&&entry.length<=256,'unsupported kernel');
+  if(!libraries.has(lib))libraries.set(lib,++nextLibrary);
+  const cache=recent(stages,api);
+  const key=constants.length<=8192?
+    libraries.get(lib)+'/gc/'+name+'/'+String.fromCharCode(...constants):null;
+  const hit=key&&cache.get(key);
+  if(hit)return hit;
+  const disk=diskCaches.get(api);
+  let diskKey=null;
+  if(disk&&constants.length<=8192){
+    lib._contentHash??=disk.hashBytes(lib.bytes);
+    diskKey=lib._contentHash+':gc:'+name+':'+(specialized?disk.hashBytes(constants):'0');
+    const saved=disk.get(diskKey);
+    if(saved){
+      if(key)cache.put(key,saved,key.length+saved.code.length);
+      return saved;
+    }
+  }
+  const ptr=api.reserve(lib.size+entry.length+constants.length);
+  check(ptr,'kernel memory');
+  const mem=new Uint8Array(api.memory.buffer,ptr,lib.size+entry.length+constants.length);
+  mem.set(lib.bytes,0);
+  mem.set(entry,lib.size);
+  if(specialized)mem.set(constants,lib.size+entry.length);
+  const n=api.compile_generic_compute(entry.length,constants.length);
+  if(n<0&&n>=-80)throw Error('generic compute '+new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result(),-n)));
+  check(n>0&&n<=262144,'unsupported kernel');
+  const code=new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result(),n));
+  const stage={code,textured:false,resources:0};
+  if(key)cache.put(key,stage,key.length+code.length);
+  if(diskKey)disk.put(diskKey,stage);
   return stage;
 }
 
@@ -261,6 +332,16 @@ export async function pipeline(cmd,id,bytes,seq){
   };
   let label="descriptor";
   try{
+    if(!u32(v,52)&&str(40)!=='path_edges_vertex'){
+      const vsOnly=str(40);
+      label=vsOnly.replace(/[^a-zA-Z0-9.:_ +]/g,'?').slice(0,84);
+      if(await buildGenericRenderPipeline(cmd,id,bytes,v,vsOnly,'',{
+        formats,checkColorSupport,colorTarget,
+        stageCache:recent(stages,cmd.compiler),diskCache:diskCaches.get(cmd.compiler),
+        pipeRecent:recent(pipelines,cmd.gpu),pipeDisk:pipelineCaches.get(cmd.gpu),
+      }))return reply;
+      throw Error('unsupported function');
+    }
     const vs=str(40),fs=str(48),glass=glassStages(vs,fs);
     label=(vs+' + '+fs).replace(/[^a-zA-Z0-9.:_ +]/g,'?').slice(0,84);
     const path=vs==='path_blit_vert_lph'&&fs==='attachment_clear_frag_lph';
@@ -271,6 +352,13 @@ export async function pipeline(cmd,id,bytes,seq){
     const fixed=vs==='fixed_vert_lph_spc'&&fs==='fixed_frag_lph_cph';
     const luma=vs==='std_vert1_lph'&&fs==='luma_boost_lph';
     if(!path&&!material&&!brim&&!blur&&!maps&&!siri&&!luma&&!fixed&&!glass){
+      if(typeof cmd.compiler?.compile_generic_render==='function'&&fs.length>0){
+        if(await buildGenericRenderPipeline(cmd,id,bytes,v,vs,fs,{
+          formats,checkColorSupport,colorTarget,
+          stageCache:recent(stages,cmd.compiler),diskCache:diskCaches.get(cmd.compiler),
+          pipeRecent:recent(pipelines,cmd.gpu),pipeDisk:pipelineCaches.get(cmd.gpu),
+        }))return reply;
+      }
       cmd.log('Requested '+u32(v,68)+' vertex constants, '+u32(v,76)+' fragment constants, '+
         u32(v,92)+' attributes, '+u32(v,100)+' color slots');
       throw Error('unsupported function');
@@ -377,6 +465,11 @@ export async function pipeline(cmd,id,bytes,seq){
     // identical. Bind groups, resources and dynamic raster state stay local.
     const key=JSON.stringify([buffers,color,samples,flags,depthFormat])+code;
     let baked=cache.get(key);
+    const pipeCache=pipelineCaches.get(gpu);
+    if(!baked&&pipeCache){
+      baked=await pipeCache.get(key);
+      if(baked)cache.put(key,baked);
+    }
     if(!baked){
       gpu.pushErrorScope('validation');
       let ready,error,descriptor;
@@ -398,6 +491,7 @@ export async function pipeline(cmd,id,bytes,seq){
       check(!failure,'pipeline validation');
       baked={handle,descriptor};
       cache.put(key,baked);
+      pipeCache?.put(key,{label:descriptor.vertex.module.label,buffers,targets:descriptor.fragment.targets,samples,flags,depthFormat,code});
     }
     const {handle,descriptor}=baked;
     cmd.objects.set(id,{kind:'pipeline',size:0,pipeline:handle,bindings,buffers,format,path,slot,
@@ -414,7 +508,7 @@ export async function pipeline(cmd,id,bytes,seq){
 function textureLayout(cmd,v,base,op){
   check(v.byteLength>=base+48,'short texture descriptor');
   const fmt=u32(v,base),[format,bpp]=formats.get(fmt)??[],width=u32(v,base+8),height=u32(v,base+12);
-  check(format&&width&&height&&width<=4096&&height<=4096,'texture size or format '+fmt);
+  check(format&&(fmt<540||fmt>545)&&width&&height&&width<=4096&&height<=4096,'texture size or format '+fmt);
   checkColorSupport(cmd,fmt);
   const type=u32(v,base+4),depth=u32(v,base+16),mips=u32(v,base+20);
   const layers=u32(v,base+24),samples=u32(v,base+28);
@@ -501,6 +595,9 @@ export function texture(cmd,id,v,op){
       cmd.log('IOSurface '+surface+' plane '+plane+' '+width+'x'+height+' format '+fmt);
       if(!plane&&surface){
         linear.surface=surface;
+        if(cmd.memory.device?.display?.noteSurfaceClient?.(surface,cmd.memory.id)){
+          linear.flushMultiClient=surface;
+        }
         const half=fmt===115;
         const layout=v.byteLength===120||v.byteLength===160&&u32(v,124)===0&&
           u32(v,120)===(half?0x52476841:0x42475241)&&u32(v,128)===width&&u32(v,132)===height;
@@ -516,20 +613,23 @@ export function texture(cmd,id,v,op){
   const handle=cmd.gpu.createTexture({size:[width,height,volume?depth:slices],mipLevelCount:mips,
     sampleCount:samples,dimension,format,usage,viewFormats:compatibleViews(format)});
   placement?.heap.placements.add(placement);
-  cmd.objects.set(id,{kind:'texture',size:physical,softwareAstc,type,slices,baseSlice:0,baseMip:0,allocation:{refs:1,format},handle,width,height,depth,format,bpp,linear,mips,
+  cmd.objects.set(id,{kind:'texture',size:physical,softwareAstc,type,slices,baseSlice:0,baseMip:0,
+    allocation:{refs:1,format,width,height,depth,mips,slices,volume,bpp,astc,softwareAstc,handle},handle,width,height,depth,format,bpp,linear,mips,
     xr,astc,alphaOnly:fmt===1,packed:fmt===43,placement,aspect,samples,volume,glass:type===2&&(!!astc||glassFormats.has(fmt))});
   cmd.allocated+=physical;
+  if(linear?.flushMultiClient&&!cmd.memory.device?._restoring)return cmd.memory.device?.flushResidentSurface?.(linear.flushMultiClient);
 }
 
 // MTLSamplerDescriptor values from the guest. The RGFX sampler-state
 // completion carries the guest-owned identity, never a native GPU pointer.
 export function sampler(cmd,id,v,seq){
+  const cmp=u32(v,52);
   check((v.byteLength===72||(v.byteLength===80&&!u32(v,72)&&!u32(v,76)))&&
-    !(u32(v,68)&~5)&&!u32(v,52),'unsupported sampler');
+    !(u32(v,68)&~5)&&cmp<=7,'unsupported sampler');
   const maxAnisotropy=u32(v,56);
   const edge='clamp-to-edge',filter=['nearest','linear'],address=[edge,edge,'repeat','mirror-repeat',edge,edge];
   const minFilter=filter[u32(v,24)],magFilter=filter[u32(v,28)],mips=u32(v,32);
-  const s=u32(v,36),t=u32(v,40),addressModeU=address[s],addressModeV=address[t];
+  const s=u32(v,36),t=u32(v,40),r=u32(v,44),addressModeU=address[s],addressModeV=address[t],addressModeW=address[r]||edge;
   check(minFilter&&magFilter&&mips<=2&&addressModeU&&addressModeV,'sampler modes');
   const lodMinClamp=mips?v.getFloat32(60,true):0,lodMaxClamp=mips?v.getFloat32(64,true):0;
   check(Number.isFinite(lodMaxClamp)&&lodMinClamp>=0&&lodMinClamp<=lodMaxClamp,'sampler LOD');
@@ -537,8 +637,12 @@ export function sampler(cmd,id,v,seq){
   check(normalized||(!mips&&addressModeU==='clamp-to-edge'&&addressModeV==='clamp-to-edge'&&minFilter===magFilter),'pixel sampler');
   check(maxAnisotropy===1||maxAnisotropy>1&&maxAnisotropy<=16&&mips===2&&
     minFilter==='linear'&&magFilter==='linear','anisotropic filtering');
-  const descriptor={addressModeU,addressModeV,minFilter,magFilter,maxAnisotropy,
+  const descriptor={addressModeU,addressModeV,addressModeW,minFilter,magFilter,maxAnisotropy,
     mipmapFilter:mips===2?'linear':'nearest',lodMinClamp,lodMaxClamp};
+  if(cmp){
+    const cmpNames=['never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
+    descriptor.compare=cmpNames[cmp];
+  }
   const state=cmd.gpu.createSampler(descriptor);
   const flags=addressFlags(s,t,u32(v,48),magFilter==='linear');
   cmd.objects.set(id,{kind:'sampler',state,normalized,mips,descriptor,addressFlags:flags,size:0});

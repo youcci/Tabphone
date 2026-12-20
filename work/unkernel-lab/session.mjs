@@ -3,7 +3,7 @@ import {Panel, inputPacket} from '../app/panel.mjs';
 import {stampSwipe,touchPacket,nowMs} from './touch-clock.mjs';
 import {inputStream} from './input.mjs';
 import {MetalDisplay} from '../app/metal-display.mjs';
-import {firstContact} from './modules.mjs';
+import {firstContact,setTouchActive} from './modules.mjs';
 
 // The host connection is to the emulated Linux loopback via kwbox + vsock.
 // Display-sized Metal presents travel directly to the browser. The panel
@@ -18,6 +18,11 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
       // (for example the small Maps preview in a location permission sheet).
       // Only a full phone framebuffer may replace the displayed frame.
       if(frame.w!==width||frame.h!==height)return;
+      if(gpu.display?.offscreen&&!frame.directGpu&&frame.pixels){
+        gpu.display.showSoftware(frame);
+        frame={type:'frame',command:frame.command,w:frame.w,h:frame.h,directGpu:true};
+        transfer=undefined;
+      }
       if(LAB_TIMELINE){
         const {submissions,encodeMs,uploadMs,waitMs,writebackMs}=gpu.profile;
         frame.trace={sent:performance.timeOrigin+performance.now(),serial:gpu.link.serial,
@@ -28,7 +33,21 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
     else emit('power',frame.on);
   }
   const panel=new Panel(show);
-  gpu.display??=new MetalDisplay(width,height,show);
+  if(!gpu.display){
+    gpu.display=new MetalDisplay(width,height,show);
+    if(gpu._restoredDisplayMeta){
+      const m=gpu._restoredDisplayMeta;
+      gpu.display.sequence=m.sequence;
+      gpu.display.presentedSurfaces=new Set(m.presentedSurfaces);
+      gpu.display.multiClientSurfaces=new Set(m.multiClientSurfaces);
+      gpu.display.surfaceOwner=new Map(m.surfaceOwner);
+      gpu._restoredDisplayMeta=null;
+    }
+    if(gpu.offscreen){
+      gpu.display.attachOffscreen(gpu.gpu,gpu.offscreen,gpu.offscreenPipeline);
+      if(gpu.pendingResize)gpu.display.resizeOffscreen(gpu.pendingResize.width,gpu.pendingResize.height);
+    }
+  }
   // Count completed transport writes separately from posted input. This
   // does not imply that SpringBoard has already processed the gesture.
   const stats={posted:0,sent:0,lastWriteMs:0};
@@ -36,6 +55,10 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
   const send=async event=>{
     if(LAB_PHASE&&event.phase===0&&firstContact())
       emit('tty','[ARM64] First contact restored normal compilation feedback\n');
+    if(typeof LAB_TOUCH_SCHED!=='undefined'&&LAB_TOUCH_SCHED&&event.phase!==undefined){
+      if(event.phase===0||event.phase===1)setTouchActive(true);
+      else if(event.phase===2||event.phase===3)setTouchActive(false,1500);
+    }
     const bytes=LAB_STAMPS?touchPacket(event,sync):inputPacket(event);
     if(event.hostPictures!==undefined)return writer.write(bytes);
     stats.posted++;

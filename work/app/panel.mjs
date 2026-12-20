@@ -41,16 +41,30 @@ export function displayOptions(reduced=false) {
   return reduced?'--phone-display 780x1688@2 --refresh 10':'--refresh 15';
 }
 
-export function inputPacket({key, down, phase, x, y, finger=0,hostPictures}) {
+export function inputPacket({key, page=12, down, phase, x, y, finger=0, hostPictures, wheel, sensor}) {
   const b = new DataView(new ArrayBuffer(20));
   if(hostPictures!==undefined){
     b.setUint32(0,0x504e4449,true); // IDNP, skip only pictures shown by the GPU host
     b.setUint32(4,+!hostPictures,true);
     return new Uint8Array(b.buffer);
   }
+  if(wheel){
+    b.setUint32(0,0x52434449,true); // IDCR, wheel scroll (dy, dx)
+    b.setFloat32(4,wheel.dy||0,true);
+    b.setFloat32(8,wheel.dx||0,true);
+    return new Uint8Array(b.buffer);
+  }
+  if(sensor){
+    b.setUint32(0,0x4e534449,true); // IDSN, sensor reading (id, x, y, z)
+    b.setUint32(4,sensor.id>>>0,true);
+    b.setFloat32(8,sensor.x||0,true);
+    b.setFloat32(12,sensor.y||0,true);
+    b.setFloat32(16,sensor.z||0,true);
+    return new Uint8Array(b.buffer);
+  }
   b.setUint32(0, key ? 0x594b4449 : 0x43544449, true);
   if (key) {
-    b.setUint32(4, 12, true);
+    b.setUint32(4, page, true);
     b.setUint32(8, key, true);
     b.setUint32(12, +down, true);
   } else {
@@ -74,8 +88,9 @@ export class PanelInput {
   push(e){
     const q=this.queue;
     if(e.phase===1&&!e.delay){
+      const f=e.finger||0;
       let moves=0;
-      for(let i=q.length-1;i>=0&&q[i].phase===1;i--)moves++;
+      for(let i=q.length-1;i>=0&&q[i].phase===1&&(q[i].finger||0)===f;i--)moves++;
       if(moves>=10) {
         // Keep the entire stroke shape when thousands of motion samples arrive.
         const first=q.length-moves;

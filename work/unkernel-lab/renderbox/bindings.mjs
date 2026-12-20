@@ -21,19 +21,27 @@ export function pair(vs,fs){
   if(vs==='primitive__vertex'&&fs==='primitive_coverage_fragment_depth')return 186;
   if(vs==='path_edges_vertex'&&fs==='vertex_only')return 187;
   if(vs==='path_interior_vertex'&&fs==='path_interior_fragment')return 188;
+  if(vs==='path_distance_vertex'&&fs==='path_distance_fragment')return 190;
   return 0;
 }
 
+// Unified metal-bridge places RenderBox profiles at 200..229 (offset +40 from
+// internal pair IDs 160..189) so VectorKit Apple Maps (160..189) and RenderBox
+// coexist inside one tabphone_metal.wasm binary.
+const RB_STAGE_OFFSET=40;
 export function stages(profile){
+  let pair;
   switch(profile){
-    case 160:case 162:case 168:case 171:case 174:case 176:case 178:case 180:case 182:return [profile,profile+1];
-    case 173:return [171,173];
-    case 184:return [176,184];
-    case 186:return [174,186];
-    case 187:return [187,null];
-    case 188:return [188,189];
-    default:return [160,profile];
+    case 160:case 162:case 168:case 171:case 174:case 176:case 178:case 180:case 182:pair=[profile,profile+1];break;
+    case 173:pair=[171,173];break;
+    case 184:pair=[176,184];break;
+    case 186:pair=[174,186];break;
+    case 187:pair=[187,null];break;
+    case 188:pair=[188,189];break;
+    case 190:pair=[190,191];break;
+    default:pair=[160,profile];break;
   }
+  return [pair[0]+RB_STAGE_OFFSET,pair[1]===null?null:pair[1]+RB_STAGE_OFFSET];
 }
 
 // Metal's linked functions are keyed by both complete, immutable library
@@ -220,7 +228,7 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
       copy(render.vertex,0,0,28);
       copy(render.fragment,0,32,profile===166?160:64);
     }
-    if(profile===164&&pipe.rbMode===31)return;
+    if(profile===164&&(pipe.rbMode===31||pipe.rbMode===65567))return;
     for(let i=0;i<(pipe.rbMode===131103?2:1);i++){
       const t=render.textures.get(i);
       if(t?.kind!=='texture'||t.packed||t.volume||t.slices!==1||t.samples!==1||t.aspect||
@@ -239,7 +247,7 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
     copy(render.fragment,0,28,36);
     return;
   }
-  if(![162,187,188].includes(profile))throw Error('RenderBox bindings');
+  if(![162,187,188,190].includes(profile))throw Error('RenderBox bindings');
   copy(render.vertex,0,0,52);
   // The number of records comes from a buffer in GPU command order,
   // potentially after a blit. Bind the available tail and check the
@@ -257,4 +265,80 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
   const buffer=render.get(id,offset,n);
   gpu.queue.writeBuffer(uniforms,60,new Uint32Array([skip/8]));
   entries.push({binding:1,resource:{buffer,offset:aligned,size:skip+n}});
+}
+
+function blendFactorWGSL(f){
+  switch(f){
+    case 'zero':return 'vec2f(0.0)';
+    case 'one':return 'vec2f(1.0)';
+    case 'src':return 'src';
+    case 'one-minus-src':return '(vec2f(1.0)-src)';
+    case 'dst':return 'dst';
+    case 'one-minus-dst':return '(vec2f(1.0)-dst)';
+    default:throw Error('Unsupported emulated float32 blend factor '+f);
+  }
+}
+
+// Programmable rg32float blend fallback for WebGPU adapters lacking float32-blendable.
+// Reuses slot 1's framebuffer snapshot bound at @group(0) @binding(8).
+export function wrapFloat32Blend(code,{blend,writeMask}){
+  const match=/@fragment\s+fn\s+fs\s*\(([^)]*)\)\s*->\s*([^{]+)\{/.exec(code);
+  if(!match)throw Error('Unable to wrap RenderBox fragment shader for float32 blend fallback');
+  const [,rawParams,rawRet]=match;
+  const params=rawParams.trim();
+  const ret=rawRet.trim();
+  const existingBind=/@group\(0\)\s+@binding\(8\)\s+var\s+(\w+)\s*:/.exec(code);
+  const texName=existingBind?existingBind[1]:'_rbDstCov';
+  const decl=existingBind?'':'@group(0) @binding(8) var _rbDstCov:texture_2d<f32>;\n';
+
+  let wrapperParams=params,callArgs='',posExpr='';
+  if(!params){
+    wrapperParams='@builtin(position) _rbPos:vec4f';
+    callArgs='';
+    posExpr='_rbPos.xy';
+  }else if(/@builtin\(\s*position\s*\)\s*(\w+)/.test(params)){
+    const pname=/@builtin\(\s*position\s*\)\s*(\w+)/.exec(params)[1];
+    callArgs=pname;
+    posExpr=pname+'.xy';
+  }else if(/@builtin\(\s*front_facing\s*\)\s*(\w+)/.test(params)){
+    const fname=/@builtin\(\s*front_facing\s*\)\s*(\w+)/.exec(params)[1];
+    wrapperParams=params+', @builtin(position) _rbPos:vec4f';
+    callArgs=fname;
+    posExpr='_rbPos.xy';
+  }else{
+    const sname=/^(\w+)\s*:/.exec(params)?.[1];
+    if(!sname)throw Error('Unsupported RenderBox fragment params for float32 blend fallback');
+    callArgs=sname;
+    posExpr=sname+'.pos.xy';
+  }
+
+  const c=blend.color;
+  let expr;
+  if(c.operation==='max')expr='max(src,dst)';
+  else if(c.operation==='min')expr='min(src,dst)';
+  else{
+    const sf=blendFactorWGSL(c.srcFactor),df=blendFactorWGSL(c.dstFactor);
+    const a=`(src*${sf})`,b=`(dst*${df})`;
+    expr=c.operation==='add'?`(${a}+${b})`:c.operation==='subtract'?`(${a}-${b})`:`(${b}-${a})`;
+  }
+  const writeR=!!(writeMask&1),writeG=!!(writeMask&2);
+  const masked=`vec2f(${writeR?'blended.x':'dst.x'},${writeG?'blended.y':'dst.y'})`;
+
+  const origFn=code.replace(match[0],`fn _rb_orig_fs(${params})->${ret.replace(/@location\(0\)\s*/,'')}{`);
+  let body;
+  if(ret.includes('@location(0)')){
+    body=`  let src=_rb_orig_fs(${callArgs});
+  let dst=textureLoad(${texName},vec2i(${posExpr}),0).rg;
+  let blended=${expr};
+  return ${masked};`;
+  }else{
+    const field=ret==='Accumulator'?'result':'mask';
+    body=`  var out=_rb_orig_fs(${callArgs});
+  let src=out.${field};
+  let dst=textureLoad(${texName},vec2i(${posExpr}),0).rg;
+  let blended=${expr};
+  out.${field}=${masked};
+  return out;`;
+  }
+  return `${origFn}\n${decl}@fragment fn fs(${wrapperParams})->${ret} {\n${body}\n}\n`;
 }

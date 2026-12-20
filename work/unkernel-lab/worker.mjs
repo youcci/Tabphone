@@ -1,20 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {tuneKernel,stockBudget} from './jit-tuning.mjs';
-import {beginModules,moduleStats} from './modules.mjs';
+import {beginModules,moduleStats,notifyBootSettled,setDirectRamTarget} from './modules.mjs';
 import {exitReason,queueStats} from './diagnostics.mjs';
 import {check} from './validate.mjs';
 import {Readbacks} from './readbacks.mjs';
 import {astcDecoder} from './astc.mjs';
+import {gpuAstcDecoder} from './astc-gpu.mjs';
 import {collectPadding} from './rows.mjs';
 import {waitForReply,traceTransfers} from './mailbox.mjs';
 import {checkpoint} from './checkpoint.mjs';
+import {selectHostProfile,selectOpfsBudgetMiB} from './host-scaling.mjs';
+import {saveOpfsCheckpoint,loadOpfsCheckpoint,closeCheckpointPool} from './opfs-checkpoint.mjs';
+import {loadOpfsOverlay,createOpfsOverlayTracker} from './opfs-overlay.mjs';
+import {openOpfsShaderCache,hashBytes} from './opfs-shader-cache.mjs';
+import {openOpfsPipelineCache} from './opfs-pipeline-cache.mjs';
+import {openOpfsBootManifest} from './opfs-boot-manifest.mjs';
+import {probeWebCodecsSupport} from './webcodecs-video.mjs';
+import {prewarmYCbCr} from './ycbcr.mjs';
+import {createWorkerSoundBridge} from './audio-bridge.mjs';
 import {createInstaller} from './ipa.mjs';
 import {fetchRoutes} from './vendor/js/core/net-fetch.ts';
 import {networkSetup,publicRoutes} from './public-data.mjs';
 import {relayNetwork} from './relay-net.mjs';
 import ipaScript from './install-ipa.py';
 import publicAdapter from './ipa-public.py';
-import {block,readAhead,parallelReads} from './disks.mjs';
+import {block,readAhead,adaptiveReadAhead,parallelReads} from './disks.mjs';
+import {createIoPool} from './io-pool.mjs';
 import {calibrate} from './touch-clock.mjs';
 import {connect} from './session.mjs';
 import {createKernel} from './vendor/js/web.ts';
@@ -23,14 +34,15 @@ import {cpuCounters} from './kw-counters.mjs';
 import {profiledKernel,snapshot} from './profile.mjs';
 import {LocalDisks} from '../Vetro/web/node/page-disk.mjs';
 import {instantiate,Machine,DEV} from '../Vetro/web/node/vetro.mjs';
-import {setupMetalDisk,runMetal,metalFlags} from '../app/guest-metal.mjs';
+import {setupMetalDisk,runMetal,metalFlags,effectiveMetalFlags} from '../app/guest-metal.mjs';
+import {setShaderCache,setPipelineCache} from '../app/metal-pipeline.mjs';
 
 const reader=new FileReaderSync(), decode=new TextDecoder();
 const read=f=>new Uint8Array(reader.readAsArrayBuffer(f));
 const emit=(type,value)=>postMessage({type,value,time:performance.now()});
 const fail=err=>emit('error',String(err)+' '+(err?.stack||''));
 self.addEventListener('unhandledrejection',e=>fail(e.reason));
-let text='', pending, write, systemLog=false, foundationMarks;
+let text='', pending, write, systemLog=false, foundationMarks, activeGpu=null, pendingResize=null;
 function output(bytes){
   const part=decode.decode(bytes,{stream:true});
   if (systemLog) emit('tty',part);
@@ -58,7 +70,7 @@ function until(re,cmd){
     if(text)output(new Uint8Array());
   });
 }
-async function start({files,backend,binaries,rounds,system,trace,alternate,publicData}){
+async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData}){
   const online=system&&backend==='unkernel'&&publicData===true;
   const [image,root,data]=files;
   if(!['unkernel','vetro'].includes(backend)||system&&backend!=='unkernel') throw Error('Unexpected backend');
@@ -66,6 +78,16 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   for(const file of [root,data]){
     if(new DataView(read(file.slice(1080,1082)).buffer).getUint16(0,true)!==0xef53)throw Error('Missing ext4 metadata');
   }
+  const stamp={rootSize:root.size,rootMtime:root.lastModified||0,dataSize:data.size,dataMtime:data.lastModified||0};
+  const hostProfile=selectHostProfile(globalThis,{
+    adaptive:system&&typeof LAB_ADAPTIVE_HOST!=='undefined'&&LAB_ADAPTIVE_HOST,
+    configuredCpus:LAB_CPUS,
+    configuredMemoryMiB:LAB_SYSTEM_MIB,
+    ioWorkers:typeof LAB_ADAPTIVE_HOST!=='undefined'&&LAB_ADAPTIVE_HOST?0:(typeof LAB_IO_WORKERS!=='undefined'?LAB_IO_WORKERS:4),
+    jitWorkers:typeof LAB_JIT_WORKERS!=='undefined'&&LAB_JIT_WORKERS>0?LAB_JIT_WORKERS:(typeof LAB_ADAPTIVE_HOST!=='undefined'&&LAB_ADAPTIVE_HOST?0:1),
+  });
+  const opfsCacheMiB=system&&LAB_IO_POOL&&typeof LAB_OPFS_CACHE!=='undefined'&&LAB_OPFS_CACHE
+    ?await selectOpfsBudgetMiB(globalThis,hostProfile.ioWorkers,hostProfile.opfsQuotaFactor):0;
   systemLog=system||trace;
   const gpuLog=[];
   const io={reads:0,ms:0};
@@ -74,22 +96,152 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     io.reads++;io.ms+=performance.now()-t;
     return block;
   };
-  const disks=new LocalDisks([null,root,data],LAB_TELEMETRY&&system?timed:read,1024);
-  if(system&&LAB_READ_AHEAD)readAhead(disks,io);
-  const uk=backend==='unkernel',mem=system?LAB_SYSTEM_MIB:2048;
+  const diskCacheBlocks=system&&hostProfile.memoryMiB>=3840?2048:1024;
+  const disks=new LocalDisks([null,root,data],LAB_TELEMETRY&&system?timed:read,diskCacheBlocks);
+  const overlayEnabled=!!(system&&typeof LAB_OPFS_OVERLAY!=='undefined'&&LAB_OPFS_OVERLAY&&persistData===true);
+  let overlayTracker=null,overlayLoadedPages=0;
+  if(overlayEnabled&&!resumeSaved){
+    try{
+      const loadedOverlay=await loadOpfsOverlay({disks,stamp});
+      if(loadedOverlay.loaded&&loadedOverlay.pages>0){
+        overlayLoadedPages=loadedOverlay.pages;
+        emit('tty',`[Overlay] Restored ${loadedOverlay.pages} persistent data pages (${Math.round(loadedOverlay.storedBytes/1024)} KiB LZ4) in ${loadedOverlay.ms} ms\n`);
+      }
+    }catch(err){
+      emit('tty','[Overlay] Skipped corrupted saved data overlay: '+(err?.message||err)+'\n');
+    }
+  }
+  if(overlayEnabled){
+    overlayTracker=createOpfsOverlayTracker({
+      disks,stamp,
+      onFlush:info=>emit('overlay',{pages:info.pages,storedBytes:info.storedBytes,flushed:info.flushed,ms:info.ms}),
+    });
+  }
+  if(system&&!LAB_IO_POOL){
+    if(LAB_ADAPTIVE_IO)adaptiveReadAhead(disks,io);
+    else if(LAB_READ_AHEAD)readAhead(disks,io);
+  }
+  const uk=backend==='unkernel',mem=system?hostProfile.memoryMiB:2048;
+  let activeCpus=system?hostProfile.cpus:1,activeMemMiB=mem,activeOnline=online;
   let live=false;
+  const videoCapsPromise=system&&typeof LAB_WEBCODECS_VIDEO!=='undefined'&&LAB_WEBCODECS_VIDEO
+    ?probeWebCodecsSupport().catch(()=>null):Promise.resolve(null);
   const gpu=await setupMetalDisk(disks,binaries.kit,binaries.record,binaries.compiler,s=>{if(systemLog)emit('gpu',s);if(!live)gpuLog.push(s);});
-  if(system)gpu.astcDecoder=astcDecoder(binaries.astc);
+  if(uk&&typeof LAB_DIRECT_RAM!=='undefined'&&LAB_DIRECT_RAM){
+    gpu.link.enableDirectRam(true);
+    setDirectRamTarget(gpu.link);
+  }
+  let shaderCache=null,pipelineCache=null,bootManifest=null,zramActive=false,bootBlobPreloaded=0;
+  if(system){
+    gpu.astcDecoder=astcDecoder(binaries.astc);
+    gpu.gpuAstcDecoder=gpuAstcDecoder(gpu.gpu);
+    prewarmYCbCr(gpu.gpu,gpu);
+    const [vcaps,sCache,pCache,bManifest]=await Promise.all([
+      videoCapsPromise,
+      typeof LAB_OPFS_SHADERS!=='undefined'&&LAB_OPFS_SHADERS
+        ?openOpfsShaderCache({compilerBytes:binaries.compiler}).catch(()=>null):Promise.resolve(null),
+      typeof LAB_OPFS_PIPELINES!=='undefined'&&LAB_OPFS_PIPELINES
+        ?openOpfsPipelineCache({gpu:gpu.gpu,compilerBytes:binaries.compiler}).catch(()=>null):Promise.resolve(null),
+      LAB_IO_POOL&&typeof LAB_BOOT_MANIFEST!=='undefined'&&LAB_BOOT_MANIFEST&&!resumeSaved
+        ?openOpfsBootManifest({stamp}).catch(()=>null):Promise.resolve(null),
+    ]);
+    if(vcaps?.supported){
+      vcaps.p010=!!(vcaps.hevc10&&gpu.gpu?.features?.has?.('texture-formats-tier1'));
+      gpu.enableVideoCaps(vcaps);
+    }
+    shaderCache=sCache;
+    if(shaderCache)setShaderCache(gpu.compiler,shaderCache);
+    pipelineCache=pCache;
+    if(pipelineCache)setPipelineCache(gpu.gpu,pipelineCache);
+    bootManifest=bManifest;
+    if(bootManifest&&!resumeSaved){
+      const pre=await bootManifest.preloadBlocks(disks).catch(()=>null);
+      if(pre?.loaded>0){
+        bootBlobPreloaded=pre.loaded;
+        emit('tty',`[BootCache] Preloaded ${pre.loaded} rootfs boot blocks (${Math.round((pre.bytes||0)/1024)} KiB LZ4) in ${pre.ms} ms\n`);
+      }
+    }
+  }
   if(system&&LAB_ROWS)gpu.collectPadding=collectPadding;
+  if(system&&LAB_GPU_RESIDENT){
+    gpu.gpuResident=true;
+    gpu.onAsyncError=err=>fail(err);
+    if(offscreen){
+      gpu.offscreen=offscreen;
+      gpu.pendingResize=pendingResize;
+    }
+  }
+  activeGpu=gpu;
   if(uk&&LAB_BATCH)gpu.submitBatch=true;
-  if((LAB_TELEMETRY||LAB_MODULE_KIB)&&system)beginModules(LAB_MODULE_KIB*1024,LAB_SHARE,LAB_WORDS,LAB_PHASE);
+  const asyncJit=system&&typeof LAB_ASYNC_JIT!=='undefined'&&LAB_ASYNC_JIT;
+  const opfsJit=system&&typeof LAB_OPFS_JIT!=='undefined'&&LAB_OPFS_JIT;
+  if((LAB_TELEMETRY||LAB_MODULE_KIB||asyncJit||opfsJit)&&system){
+    beginModules(LAB_MODULE_KIB*1024,LAB_SHARE,LAB_WORDS,LAB_PHASE,{
+      asyncJit,
+      asyncMinBytes:typeof LAB_ASYNC_JIT_MIN!=='undefined'?LAB_ASYNC_JIT_MIN:2048,
+      jitWorkers:hostProfile.jitWorkers,
+      opfsJit,
+      engineDigest:opfsJit&&binaries.kernel?hashBytes(binaries.kernel):'',
+    });
+  }
+  let bootSettledNotified=false,bootBlocksSaved=false,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
+  const maybeSettleCaches=()=>{
+    const seq=gpu.display?.sequence??0;
+    const now=performance.now();
+    const dt=Math.max(100,now-lastTickAt);
+    recentFps=((seq-lastSeqSeen)*1000)/dt;
+    lastSeqSeen=seq;lastTickAt=now;
+    // Never write or fsync OPFS caches on the GPU worker thread during active touch/drag!
+    if(push&&!push.idle())return;
+    if(seq>0){
+      if(!bootSettledNotified){
+        bootSettledNotified=true;
+        notifyBootSettled();
+        void bootManifest?.save();
+      }
+      // Flush shader/pipeline OPFS caches when not mid-drag or heavy animation.
+      if(recentFps<=3){
+        shaderCache?.flush(8);
+        pipelineCache?.flush(8);
+      }
+      // Start cooperative time-sliced LZ4 boot-block OPFS snapshot only once SpringBoard
+      // settles to idle frame rate (<= 2.5 fps, allowing the 1 fps Home clock hand) and no touch.
+      if(!bootBlocksSaved&&seq>=30&&bootManifest&&recentFps<=2.5){
+        bootBlocksSaved=true;
+        void bootManifest.saveBlocks(disks,()=>{
+          if(phase!=='running')return 'abort';
+          if(push&&!push.idle())return true;
+          return recentFps>3;
+        });
+      }
+    }
+  };
+  let overlayFlushTick=0;
+  if(overlayTracker){
+    setInterval(()=>{
+      if(phase!=='running'||(gpu.display?.sequence??0)<5||(push&&!push.idle()))return;
+      overlayFlushTick++;
+      // Wait for SpringBoard boot burst to settle before periodic background appends.
+      if(overlayFlushTick>=2)void overlayTracker.flush(false,512);
+    },20000);
+  }
   if(LAB_TELEMETRY&&system){
     gpu.profile={receivedBytes:0,sentBytes:0,reusedBytes:0,runMs:0,commandMs:0,submissions:0,encodeMs:0,uploadMs:0,waitMs:0,writebackMs:0};
     if(LAB_TIMELINE)traceTransfers(gpu.link);
     gpu.profile.astc=gpu.gpu.features.has('texture-compression-astc');
     const t=performance.now();
-    setInterval(()=>console.log('LABMETRICS '+JSON.stringify({ms:performance.now()-t,io,jit:moduleStats(LAB_CPUS),
-      gpu:gpu.profile,frames:gpu.display?.sequence,relay:queueStats(gpu),input:gpu.inputStats})),2000);
+    setInterval(()=>{
+      maybeSettleCaches();
+      console.log('LABMETRICS '+JSON.stringify({ms:performance.now()-t,io,jit:moduleStats(activeCpus),
+        gpu:gpu.profile,frames:gpu.display?.sequence,relay:queueStats(gpu),input:gpu.inputStats,
+        ...(gpu.link.directEnabled?{direct:gpu.link.directStats}:{}),
+        ...(bootManifest?{manifest:bootManifest.stats()}:{}),
+        ...(shaderCache?{shaders:shaderCache.stats()}:{}),
+        ...(pipelineCache?{pipelines:pipelineCache.stats()}:{}),
+        ...(overlayTracker?{overlay:{...overlayTracker.stats(),loadedPages:overlayLoadedPages}}:{})}));
+    },2000);
+  }else if(shaderCache||pipelineCache||opfsJit||bootManifest||overlayTracker){
+    setInterval(maybeSettleCaches,10000);
   }
   if(system&&LAB_POOL)gpu.readbacks=new Readbacks(gpu.profile);
   gpu.gpu.lost.then(info=>fail('WebGPU lost: '+info.message));
@@ -122,10 +274,268 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       if(current===vm&&phase!=='saving'&&phase!=='saved')fail(err);
     });
   }
+  let bridgeBusy=false;
+  let helperQueue=Promise.resolve();
+  const MIC_RING_CAP=256*1024;
+  let micRing=new Uint8Array(0);
+  let lastMedia={micFrames:0,camFrames:0,lastCamWrite:0,lastMicWrite:0};
+  let hudEnabled=false,hudTimer=0,hudLastFrames=0,hudLastAt=0;
+  function emitHud(){
+    if(!vm||phase!=='running')return;
+    const now=performance.now();
+    const seq=gpu.display?.sequence??0;
+    const dt=hudLastAt?Math.max(0.001,(now-hudLastAt)/1000):0;
+    const fps=dt>0&&seq>=hudLastFrames?Math.round(((seq-hudLastFrames)/dt)*10)/10:0;
+    hudLastFrames=seq;hudLastAt=now;
+    const vstats=vm.stats();
+    const mstats=moduleStats(activeCpus);
+    const prof=gpu.profile??{};
+    const dstats=gpu.link?.directStats??{};
+    const dTotal=(dstats.zeroCopyHits||0)+(dstats.pooledHits||0)+(dstats.fallbacks||0);
+    const zcPct=dTotal?Math.round(((dstats.zeroCopyHits||0)/dTotal)*100):0;
+    const ostats=overlayTracker?.stats?.()??null;
+    const sstats=shaderCache?.stats?.()??null;
+    const pstats=pipelineCache?.stats?.()??null;
+    const avgFrameMs=prof.submissions?Math.round((prof.commandMs/prof.submissions)*10)/10:0;
+    const avgUploadMs=prof.submissions?Math.round((prof.uploadMs/prof.submissions)*10)/10:0;
+    emit('hud',{
+      fps,frames:seq,cpus:vstats.cpus,memMiB:activeMemMiB,
+      avgFrameMs,avgUploadMs,submissions:prof.submissions||0,
+      gpuResident:!!gpu.gpuResident,offscreen:!!gpu.display?.offscreen,
+      jitCompiled:vstats.jit?.compiled||0,jitLive:vstats.jit?.live||0,
+      jitCompileMs:Math.round((mstats.compileUs||0)/1000),jitPrewarmed:mstats.prewarmed||0,
+      directZeroCopyPct:zcPct,directReadMiB:Math.round(((dstats.readBytes||0)/1048576)*10)/10,
+      directEvictions:dstats.evictions||0,
+      overlayPages:ostats?.pages||0,overlayDeduped:ostats?.totalDedupedPages||0,
+      overlayMiB:Math.round(((ostats?.logBytes||0)/1048576)*10)/10,
+      shaderHits:sstats?.hits||0,shaderReq:(sstats?.hits||0)+(sstats?.misses||0),
+      pipeHits:pstats?.hits||0,pipeReq:(pstats?.hits||0)+(pstats?.misses||0),
+      gpuFeatures:(gpu.gpuLimits?.features||[]).length,
+      maxStorageBufs:gpu.gpuLimits?.maxStorageBuffersPerShaderStage||8,
+      deviceLost:gpu.deviceLost?.reason||'',
+      zramActive:zramActive||/\[VM\] zram \d+ MiB LZ4 swap active/.test(text),
+      bootBlobPreloaded,
+    });
+  }
+  function setHudEnabled(on){
+    hudEnabled=!!on;
+    if(hudTimer){clearInterval(hudTimer);hudTimer=0;}
+    if(hudEnabled){
+      hudLastFrames=gpu.display?.sequence??0;
+      hudLastAt=performance.now();
+      emitHud();
+      hudTimer=setInterval(emitHud,1500);
+    }
+  }
+  function runGuestHelper(pyCode,args,stdinBytes){
+    const job=async()=>{
+      if(!vm||phase!=='running')throw Error('Guest not running');
+      const proc=await vm.spawn('/usr/bin/python3',['-I','-S','-u','-c',pyCode,...args],{pty:false,user:'root',cwd:'/',timeout:16000});
+      try{
+        const writer=proc.stdin.getWriter();
+        const writeJob=(async()=>{
+          try{
+            if(stdinBytes&&stdinBytes.byteLength){
+              for(let off=0;off<stdinBytes.byteLength;off+=65536){
+                await writer.write(stdinBytes.subarray(off,Math.min(stdinBytes.byteLength,off+65536)));
+              }
+            }
+            await writer.close();
+          }finally{writer.releaseLock();}
+        })();
+        let outText='';
+        const readJob=(async()=>{
+          for await(const chunk of proc.stdout.pipeThrough(new TextDecoderStream())){
+            outText=(outText+chunk).slice(-4096);
+          }
+        })();
+        const [exit]=await Promise.all([proc.ended,writeJob,readJob,proc.stderr.cancel()]);
+        if(exit.type!=='exit'||exit.code!==0)throw Error(outText.trim()||'Helper exited '+exit.code);
+        return outText.trim();
+      }finally{
+        await proc.close().catch(()=>{});
+      }
+    };
+    const next=helperQueue.then(job,job);
+    helperQueue=next.catch(()=>{});
+    return next;
+  }
   async function control({data}){
+    if(data.type==='resize'){
+      pendingResize=data;
+      if(gpu.display?.offscreen)gpu.display.resizeOffscreen(data.width,data.height);
+      else gpu.pendingResize=data;
+      return;
+    }
     if(data.type!=='input')return;
+    if(data.hud!==undefined){
+      setHudEnabled(data.hud);
+      return;
+    }
+    if(data.flushOverlay){
+      try{
+        const res=overlayTracker
+          ?await overlayTracker.flush(false,Infinity,{compactRatio:1.5,minCompactBytes:4*1024*1024})
+          :{flushed:0,deduped:0,pages:disks.layers[2].size,storedBytes:0};
+        emit('overlay-flushed',res);
+      }catch{
+        emit('overlay-flushed',{flushed:0,deduped:0,pages:0,storedBytes:0});
+      }
+      return;
+    }
     if(data.ipa&&installer){
       await installer.request(phase==='running'&&push?vm:null,data.ipa);
+      if(overlayTracker)void overlayTracker.flush();
+      return;
+    }
+    if(data.location){
+      const {lat,lon,name=''}=data.location;
+      const py=`import sys,os,json,plistlib,signal
+lat,lon,label=float(sys.argv[1]),float(sys.argv[2]),sys.argv[3]
+mobile='/data/root/private/var/mobile' if os.path.isdir('/data/root/private/var/mobile') else '/var/mobile'
+prefs=os.path.join(mobile,'Library/Preferences')
+os.makedirs(prefs,exist_ok=True)
+with open(os.path.join(prefs,'com.tabphone.location.json'),'w') as f:
+ json.dump({'lat':lat,'lon':lon,'name':label},f)
+with open('/tmp/tabphone-gps.gpx','w') as f:
+ f.write(f'<?xml version="1.0"?><gpx version="1.1"><wpt lat="{lat}" lon="{lon}"><name>{label}</name></wpt></gpx>\\n')
+p=os.path.join(prefs,'com.apple.locationd.plist')
+d={}
+try:
+ with open(p,'rb') as f: d=plistlib.load(f)
+except Exception: pass
+d['SimulatedLatitude']=lat; d['SimulatedLongitude']=lon; d['SimulationEnabled']=True
+tmp=p+'.tmp'
+with open(tmp,'wb') as f: plistlib.dump(d,f)
+os.replace(tmp,p)
+sig=0
+for ent in os.listdir('/proc'):
+ if not ent.isdigit(): continue
+ try:
+  with open('/proc/'+ent+'/comm') as f: c=f.read().strip()
+  if c=='locationd':
+   os.kill(int(ent),signal.SIGHUP); sig+=1
+ except Exception: pass
+print(f'{lat:.4f},{lon:.4f}'+(f' (refreshed)' if sig else ''))`;
+      runGuestHelper(py,[String(lat),String(lon),String(name).slice(0,64)],null)
+        .then(r=>{emit('bridge',{kind:'gps',ok:true,detail:name?`${name} (${r})`:r});void overlayTracker?.flush();})
+        .catch(err=>emit('bridge',{kind:'gps',ok:false,detail:err?.message||'GPS update failed'}));
+      return;
+    }
+    if(data.readClipboard){
+      const py=`import os,sys
+mobile='/data/root/private/var/mobile' if os.path.isdir('/data/root/private/var/mobile') else '/var/mobile'
+cands=[]
+pb=os.path.join(mobile,'Library/Caches/com.apple.Pasteboard')
+if os.path.isdir(pb):
+ for root,_,files in os.walk(pb):
+  for fn in files:
+   if fn=='tabphone-clipboard.txt' or 'utf8-plain-text' in fn or 'plain-text' in fn:
+    fp=os.path.join(root,fn)
+    try:
+     st=os.stat(fp)
+     if 0<st.st_size<=65536: cands.append((st.st_mtime,fp))
+    except Exception: pass
+for fp in ('/tmp/tabphone-clipboard.txt',):
+ try:
+  st=os.stat(fp)
+  if 0<st.st_size<=65536: cands.append((st.st_mtime,fp))
+ except Exception: pass
+cands.sort(reverse=True)
+if not cands:
+ sys.stdout.write('')
+else:
+ with open(cands[0][1],'rb') as f: raw=f.read(65536)
+ sys.stdout.write(raw.decode('utf-8',errors='replace'))`;
+      runGuestHelper(py,[],null)
+        .then(text=>emit('bridge',{kind:'clipboard-read',ok:true,text,detail:text?`Read ${text.length} chars from guest`:'Guest clipboard is empty'}))
+        .catch(err=>emit('bridge',{kind:'clipboard-read',ok:false,text:'',detail:err?.message||'Clipboard read failed'}));
+      return;
+    }
+    if(data.clipboard!==undefined){
+      const bytes=new TextEncoder().encode(String(data.clipboard).slice(0,65536));
+      const py=`import sys,os
+data=sys.stdin.buffer.read()
+mobile='/data/root/private/var/mobile' if os.path.isdir('/data/root/private/var/mobile') else '/var/mobile'
+for p in (os.path.join(mobile,'Library/Caches/com.apple.Pasteboard/tabphone-clipboard.txt'),'/tmp/tabphone-clipboard.txt'):
+ os.makedirs(os.path.dirname(p),exist_ok=True)
+ with open(p,'wb') as f: f.write(data)
+print(len(data))`;
+      runGuestHelper(py,[],bytes)
+        .then(n=>emit('bridge',{kind:'clipboard',ok:true,detail:`Synced ${n} UTF-8 bytes to guest`}))
+        .catch(err=>emit('bridge',{kind:'clipboard',ok:false,detail:err?.message||'Clipboard sync failed'}));
+      return;
+    }
+    if(data.importFile){
+      if(bridgeBusy){emit('bridge',{kind:'import',ok:false,detail:'Import already in progress'});return;}
+      bridgeBusy=true;
+      const {safeName,kind,file}=data.importFile;
+      (async()=>{
+        try{
+          const bytes=new Uint8Array(await file.arrayBuffer());
+          const py=`import sys,os
+name,kind=sys.argv[1],sys.argv[2]
+data=sys.stdin.buffer.read()
+mobile='/data/root/private/var/mobile' if os.path.isdir('/data/root/private/var/mobile') else '/var/mobile'
+dl=os.path.join(mobile,'Media/Downloads')
+os.makedirs(dl,exist_ok=True)
+dst=os.path.join(dl,name)
+with open(dst,'wb') as f: f.write(data)
+if kind=='photo':
+ dcim=os.path.join(mobile,'Media/DCIM/100APPLE')
+ os.makedirs(dcim,exist_ok=True)
+ with open(os.path.join(dcim,name),'wb') as f: f.write(data)
+print('/var/mobile/Media/Downloads/'+name)`;
+          const dst=await runGuestHelper(py,[safeName,kind],bytes);
+          emit('bridge',{kind:'import',ok:true,detail:`Imported ${safeName} (${Math.max(1,Math.round(bytes.byteLength/1024))} KiB) -> ${dst}`});
+          void overlayTracker?.flush();
+        }catch(err){
+          emit('bridge',{kind:'import',ok:false,detail:err?.message||'File import failed'});
+        }finally{bridgeBusy=false;}
+      })();
+      return;
+    }
+    if(data.media==='mic'||data.media==='camera'){
+      if(data.media==='mic'){
+        lastMedia.micFrames++;
+        if(data.pcm?.byteLength&&phase==='running'&&vm){
+          const chunk=data.pcm instanceof Uint8Array?data.pcm:new Uint8Array(data.pcm);
+          const merged=new Uint8Array(Math.min(MIC_RING_CAP,micRing.byteLength+chunk.byteLength));
+          const keep=merged.byteLength-chunk.byteLength;
+          if(keep>0)merged.set(micRing.subarray(micRing.byteLength-keep),0);
+          merged.set(chunk.subarray(Math.max(0,chunk.byteLength-merged.byteLength)),Math.max(0,keep));
+          micRing=merged;
+          if(performance.now()-lastMedia.lastMicWrite>1000&&!bridgeBusy){
+            lastMedia.lastMicWrite=performance.now();
+            const snap=micRing.slice();
+            const py=`import sys,os
+raw=sys.stdin.buffer.read()
+for p in ('/tmp/tabphone-mic.pcm','/data/root/private/var/mobile/tmp/tabphone-mic.pcm'):
+ d=os.path.dirname(p)
+ if os.path.isdir(os.path.dirname(d)) or d=='/tmp':
+  os.makedirs(d,exist_ok=True)
+  tmp=p+'.tmp'
+  with open(tmp,'wb') as f: f.write(raw)
+  os.replace(tmp,p)
+print(len(raw))`;
+            void runGuestHelper(py,[],snap).catch(()=>{});
+          }
+        }
+      }else if(data.jpeg&&performance.now()-lastMedia.lastCamWrite>2000&&!bridgeBusy&&phase==='running'&&vm){
+        lastMedia.camFrames++;
+        lastMedia.lastCamWrite=performance.now();
+        const py=`import sys,os
+raw=sys.stdin.buffer.read()
+for p in ('/tmp/tabphone-camera.jpg','/data/root/private/var/mobile/tmp/tabphone-camera.jpg'):
+ d=os.path.dirname(p)
+ if os.path.isdir(os.path.dirname(d)) or d=='/tmp':
+  os.makedirs(d,exist_ok=True)
+  tmp=p+'.tmp'
+  with open(tmp,'wb') as f: f.write(raw)
+  os.replace(tmp,p)
+print('ok')`;
+        void runGuestHelper(py,[],data.jpeg).catch(()=>{});
+      }
       return;
     }
     if(data.checkpoint==='resume'&&phase==='saved'){
@@ -138,10 +548,25 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     }else if(phase==='running'&&push){
       if(data.checkpoint==='save'){
         phase='saving';
+        const persist=typeof LAB_OPFS_CKPT!=='undefined'&&LAB_OPFS_CKPT;
+        let persisted=false,opfsBytes=0,warning='';
         try{
           if(installer.busy)throw Error('Wait for the app installer to finish');
           if(!push.idle())throw Error('Wait for the gesture to finish');
-          saved=await checkpoint(vm,gpu);
+          saved=await checkpoint(vm,gpu,{dropCaches:persist});
+          if(persist){
+            try{
+              const res=await saveOpfsCheckpoint({
+                snapshot:saved,disks,gpu,stamp,online:activeOnline,
+                cpus:activeCpus,memoryMiB:activeMemMiB,
+              });
+              persisted=true;
+              opfsBytes=res.totalBytes;
+            }catch(err){
+              warning=err?.message||String(err);
+              emit('tty','\n[Snapshot] Local browser persistence skipped: '+warning+'\n');
+            }
+          }
         }catch(e){
           phase='running';
           emit('refused',e.message);
@@ -149,7 +574,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
         }
         phase='saved';
         vm=push=null;
-        emit('saved',saved.memory.byteLength);
+        closeCheckpointPool();
+        emit('saved',{bytes:saved.memory.byteLength,persisted,opfsBytes,warning});
       }else push(data);
     }
   }
@@ -166,20 +592,86 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     // build-time threshold. The pinned bundle still serves one-core tests.
     const kernel=(LAB_SMP_BUILD&&system)||LAB_JIT_BUDGET===stockBudget?binaries.kernel:
       await tuneKernel(binaries.kernel,!!system,LAB_JIT_BUDGET);
+
+    if(system&&resumeSaved){
+      const tResume=performance.now();
+      const loaded=await loadOpfsCheckpoint({disks,gpu,stamp});
+      activeCpus=loaded.cpus;
+      activeMemMiB=loaded.memoryMiB;
+      activeOnline=loaded.online;
+      const devices=[
+        block(disks,2,data.size,loaded.diskStates[0]),
+        block(disks,1,root.size,loaded.diskStates[1]),
+        block(disks,0,3*2**30,loaded.diskStates[2]),
+      ];
+      if(LAB_IO_POOL){
+        const ioPool=createIoPool(disks,io,{
+          workers:hostProfile.ioWorkers,
+          adaptive:LAB_ADAPTIVE_IO,
+          hybrid:typeof LAB_IO_HYBRID!=='undefined'&&LAB_IO_HYBRID,
+          opfsCacheMiB,
+          stamp,
+        });
+        ioPool.wrapDevice(devices[0],2);
+        ioPool.wrapDevice(devices[1],1);
+      }
+      if(LAB_ASYNC)waitForReply(devices[2],gpu.link);
+      open=restore=>bootKernel({kernel,restore,initrd:null,cpus:activeCpus,memoryMiB:activeMemMiB,memoryFallbackMiB:[],
+        disks:devices,
+        sound:typeof LAB_AUDIO!=='undefined'&&LAB_AUDIO?createWorkerSoundBridge((msg,transfer)=>postMessage(msg,transfer)):undefined,
+        net:!activeOnline?undefined:LAB_RELAY?relayNetwork(status=>emit('network',status)):
+          fetchRoutes(undefined,publicRoutes(status=>emit('network',status))),
+        cmdline:'console=hvc0 root=/dev/wdb ro rootfstype=ext4 init=/bin/sh random.trust_cpu=on zram.num_devices=3',
+        onOutput:output});
+      vm=await open(loaded.snapshot);
+      live=true;
+      emit('tty',`[Snapshot] Restored saved browser session in ${((performance.now()-tResume)/1000).toFixed(2)} s (${activeCpus} vCPUs, ${activeMemMiB} MiB RAM)\n`);
+      setInterval(()=>{
+        if(!vm||phase!=='running')return;
+        const stats=vm.stats();
+        const {posted=0,sent=0}=gpu.inputStats??{};
+        emit('stats',{cores:stats.cpus,compiled:stats.jit?.compiled,failed:stats.jit?.failed,live:stats.jit?.live,
+          posted,sent,relay:gpu.link.serial,updates:gpu.display?.sequence??0,
+          time:Math.round(stats.uptimeMs/1000),read:Math.round(disks.bytesRead/2**20),dirty:Math.round(disks.dirty/2**20)});
+      },15000);
+      emit('boot',backend);
+      watch(vm);
+      self.onmessage=e=>control(e).catch(fail);
+      attach(vm);
+      return;
+    }
+
     const devices=[block(disks,2,data.size),block(disks,1,root.size),block(disks,0,3*2**30)];
-    if(system&&LAB_PARALLEL_IO){
+    if(system&&LAB_IO_POOL){
+      const ioPool=createIoPool(disks,io,{
+        workers:hostProfile.ioWorkers,
+        adaptive:LAB_ADAPTIVE_IO,
+        hybrid:typeof LAB_IO_HYBRID!=='undefined'&&LAB_IO_HYBRID,
+        opfsCacheMiB,
+        bootManifest,
+        stamp,
+      });
+      ioPool.wrapDevice(devices[0],2);
+      ioPool.wrapDevice(devices[1],1);
+    }else if(system&&LAB_PARALLEL_IO){
       parallelReads(devices[0],disks,2,io,LAB_READ_AHEAD);
       parallelReads(devices[1],disks,1,io,LAB_READ_AHEAD);
     }
     if(system&&LAB_ASYNC)waitForReply(devices[2],gpu.link);
-    open=restore=>bootKernel({kernel,restore,initrd:null,cpus:system?LAB_CPUS:1,memoryMiB:mem,memoryFallbackMiB:[],
+    open=restore=>bootKernel({kernel,restore,initrd:null,cpus:activeCpus,memoryMiB:activeMemMiB,
+      memoryFallbackMiB:restore||!system?[]:hostProfile.memoryFallbackMiB,
       disks:devices,
+      sound:system&&typeof LAB_AUDIO!=='undefined'&&LAB_AUDIO?createWorkerSoundBridge((msg,transfer)=>postMessage(msg,transfer)):undefined,
       net:!online?undefined:LAB_RELAY?relayNetwork(status=>emit('network',status)):
         fetchRoutes(undefined,publicRoutes(status=>emit('network',status))),
-      cmdline:'console=hvc0 root=/dev/wdb ro rootfstype=ext4 init=/bin/sh random.trust_cpu=on',
+      cmdline:'console=hvc0 root=/dev/wdb ro rootfstype=ext4 init=/bin/sh random.trust_cpu=on zram.num_devices=3',
       onOutput:output});
     vm=await open();
-    if(vm.stats().cpus!==(system?LAB_CPUS:1)||vm.memoryMiB!==mem)throw Error('CPU or memory configuration mismatch');
+    activeCpus=vm.stats().cpus;
+    activeMemMiB=vm.memoryMiB;
+    const allowedMem=new Set([mem,...(system?hostProfile.memoryFallbackMiB:[])]);
+    if(activeCpus!==(system?hostProfile.cpus:1)||!allowedMem.has(activeMemMiB))throw Error('CPU or memory configuration mismatch');
+    if(system)emit('tty',`[Host] ${activeCpus} vCPUs (${hostProfile.hostCores} host cores), ${activeMemMiB} MiB RAM, ${hostProfile.ioWorkers} I/O workers${opfsCacheMiB?`, ${opfsCacheMiB*hostProfile.ioWorkers} MiB OPFS disk cache`:''}\n`);
     watch(vm);
     if(LAB_PROFILE&&system){
       setTimeout(()=>vm&&phase==='running'&&snapshot(vm).catch(fail),12000);
@@ -241,6 +733,16 @@ mkdir -p /dev/shm /dev/pts
 mount -t tmpfs tmpfs /dev/shm
 mount -t devpts devpts /dev/pts
 ${uk?'ln -s /dev/wdc /dev/vdc':''}
+if [ -b /dev/zram0 ]; then
+  echo 0 >/proc/sys/vm/page-cluster 2>/dev/null || true
+  echo 20 >/proc/sys/vm/swappiness 2>/dev/null || true
+  for z in zram0 zram1 zram2; do
+    [ -b "/dev/$z" ] || continue
+    echo lz4 >"/sys/block/$z/comp_algorithm" 2>/dev/null || true
+    echo 536870912 >"/sys/block/$z/disksize" 2>/dev/null || continue
+    mkswap "/dev/$z" >/dev/null 2>&1 && (swapon -p 100 "/dev/$z" 2>/dev/null || swapon "/dev/$z" 2>/dev/null) || true
+  done
+fi
 ip link set lo up
 mount -t ext4 -o noatime,commit=120 /dev/${uk?'w':'v'}da /data && test -x /data/root/sbin/launchd`);
 
@@ -267,6 +769,12 @@ mount -t ext4 -o noatime,commit=120 /dev/${uk?'w':'v'}da /data && test -x /data/
         'read -r up rest </proc/uptime; echo "LABUPTIME=$up"'));
       emit('tty',touchClock?'[Panel] Touch clock uncertainty '+touchClock.uncertainty.toFixed(2)+' ms\n':
         '[Panel] Touch clock unavailable, using arrival times\n');
+    }
+    const zramCheck=await until(/ZRAM_STATUS=[^\r\n]*[\r\n]/,'awk "/zram/{s+=\\$3} END{printf \\"ZRAM_STATUS=%d\\n\\", int(s/1024)}" /proc/swaps 2>/dev/null || echo "ZRAM_STATUS=0"');
+    const zramMiB=Number((zramCheck.match(/ZRAM_STATUS=(\d+)/)||[])[1]||0);
+    if(zramMiB>0){
+      zramActive=true;
+      emit('tty',`[VM] zram ${zramMiB} MiB LZ4 swap active\n`);
     }
     await run('kwbox',extra);
     await run('vsock',`/tmp/kwbox tty serve &
@@ -299,7 +807,9 @@ cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
     // (path_clear_frag_lph). Use its own path rasterizer until the Metal
     // bridge implements that path family. Glass stays on the GPU.
     const paths=online?' --guest-env CA_DISABLE_GPU_PATH_FILLER=1':'';
-    const cmd=(LAB_LATENCY&&!alternate?'taskset 2 ':'')+'ikernel --root /data/root '+metalFlags+
+    const useRenderBox=typeof LAB_RENDERBOX!=='undefined'&&LAB_RENDERBOX&&!(typeof LAB_RB_ICONS!=='undefined'&&LAB_RB_ICONS);
+    const activeMetalFlags=effectiveMetalFlags(gpu,useRenderBox);
+    const cmd=(LAB_LATENCY&&!alternate?'taskset 2 ':'')+'ikernel --root /data/root '+activeMetalFlags+
       (LAB_TIMELINE?' --log frames':'')+(LAB_REDUCED?' --phone-display 780x1688@2':'')+
       ' --refresh '+LAB_REFRESH+' --panel-port 27042'+layers+paths+
       ' --guest-env CA_DISABLE_COMPRESSED_CG_IMAGES=1 /sbin/launchd; echo BOOTEXIT=$?';
@@ -311,4 +821,15 @@ cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
   }
   emit('done',backend);
 }
-self.onmessage=e=>start(e.data).catch(fail);
+let started=false;
+self.onmessage=e=>{
+  if(e.data?.type==='resize'){
+    pendingResize=e.data;
+    if(activeGpu?.display?.offscreen)activeGpu.display.resizeOffscreen(e.data.width,e.data.height);
+    else if(activeGpu)activeGpu.pendingResize=e.data;
+    return;
+  }
+  if(started)return;
+  started=true;
+  start(e.data).catch(fail);
+};

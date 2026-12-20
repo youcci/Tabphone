@@ -40,9 +40,11 @@ export function inputStream(send,wait,fail,clock=null,stampClock=null){
   const push=data=>{
     if(failed)return;
     if(data.swipe)swipeUp(events);
-    else if(data.key){
-      events.push({key:data.key,down:true,delay:.15});
-      events.push({key:data.key,down:false});
+    else if(Array.isArray(data.batch)){
+      for(const item of data.batch)events.push(item);
+    }else if(data.key&&data.down===undefined){
+      events.push({key:data.key,page:data.page??12,down:true,delay:.15});
+      events.push({key:data.key,page:data.page??12,down:false});
     }else events.push(data);
     if(!active)void drain();
   };

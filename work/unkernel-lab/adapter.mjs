@@ -7,17 +7,17 @@ function withPlanes(source,render){
     if(source.split(key).length!==2)throw Error('Review two-plane texture support');
     source=source.replace(key,()=>code);
   };
-  if(render)patch('!t.xr&&t.samples===1','!t.xr&&!t.ycbcr&&t.samples===1');
+  if(render)patch('!t.xr&&t.samples===1','!t.xr&&(!t.ycbcr||t.ycbcr.codes)&&t.samples===1');
   else{
     const make='    if(op>=519&&op<=521||op===535||op===539)return texture(this,id,v,op);';
     const sync='      if(!t.linear)return;';
-    patch(make,`    if(op===521&&v.byteLength>=68&&u32(v,64)===500)return makeYCbCr(this,id,v);
+    patch(make,`    if(op===521&&v.byteLength>=68&&isYCbCrFormat(u32(v,64)))return makeYCbCr(this,id,v);
     if(op===535&&v.byteLength>=32)check(!this.objects.get(u64(v,24))?.ycbcr,'YCbCr view');
 ${make}`);
     patch(sync,sync+'\n      if(t.ycbcr)return syncYCbCr(this,t,write,get,encoder,scratch,reserve);');
     const completed='      // Count glass only once the submitted draws and shared readbacks finish.';
-    patch(completed,"      if(scratch.ycbcr)this.log('WebGPU converted IOSurface 500');\n"+completed);
-    source="import {makeYCbCr,syncYCbCr} from '../unkernel-lab/ycbcr.mjs';\n"+source;
+    patch(completed,"      if(scratch.ycbcr)this.log('WebGPU converted IOSurface YCbCr');\n"+completed);
+    source="import {isYCbCrFormat,makeYCbCr,syncYCbCr} from '../unkernel-lab/ycbcr.mjs';\n"+source;
   }
   return source;
 }
@@ -51,14 +51,76 @@ export const adapter={name:'lab-worker',setup(build){
       return {contents:"import {quietStartup} from './early-retry.mjs';\n"+source,loader:'js'};
     });
   }
-  if(['sched','near-sched','reasons'].includes(process.env.LAB_ENGINE)){
+  if(process.env.LAB_AUDIO==='1'){
+    build.onLoad({filter:/\/vendor\/js\/web\/audio\.ts$/},({path})=>{
+      let source=readFileSync(path,'utf8');
+      const a='const url = URL.createObjectURL(new Blob([AUDIO_WORKLET], { type: "text/javascript" }));';
+      const b='URL.revokeObjectURL(url);';
+      if(source.split(a).length!==2||source.split(b).length!==2)throw Error('Review audio worklet adapter');
+      source=source.replace(a,'const url = new URL("./audio-worklet.js", import.meta.url).href;').replace(b,'');
+      return {contents:source,loader:'ts'};
+    });
+  }
+  const ioPool=process.env.LAB_IO_POOL==='1';
+  const touchSched=process.env.LAB_TOUCH_SCHED==='1';
+  const directRam=process.env.LAB_DIRECT_RAM==='1';
+  const schedEngine=['sched','near-sched','reasons'].includes(process.env.LAB_ENGINE);
+  if(schedEngine||ioPool||touchSched||directRam){
     build.onLoad({filter:/\/vendor\/js\/core\/kernel\.ts$/},({path})=>{
-      const source=readFileSync(path,'utf8');
+      let source=readFileSync(path,'utf8');
       const marker='this.bootTime = performance.now();';
-      if(source.split(marker).length!==2)throw Error('Review SDK scheduler hook');
-      const attach='if(ex.tp_dispatch instanceof WebAssembly.Global)watchDispatch(this,addr("tp_dispatch"));';
-      return {contents:'import {watchDispatch} from "../../../schedule.mjs";\n'+
-        source.replace(marker,marker+'\n\t\t'+attach),loader:'ts'};
+      if(source.split(marker).length!==2)throw Error('Review SDK kernel hook');
+      let imports='';
+      let hook='';
+      if(schedEngine){
+        imports+='import {watchDispatch} from "../../../schedule.mjs";\n';
+        hook+='\n\t\tif(ex.tp_dispatch instanceof WebAssembly.Global)watchDispatch(this,addr("tp_dispatch"));';
+      }
+      if(ioPool){
+        imports+='import {attachIoPoolPoller} from "../../../io-pool.mjs";\n';
+        hook+='\n\t\tattachIoPoolPoller(this);';
+      }
+      if(touchSched||directRam){
+        const syms=[...(touchSched?['attachYieldWord']:[]),...(directRam?['attachDirectRamSource']:[])];
+        imports+=`import {${syms.join(',')}} from "../../../modules.mjs";\n`;
+      }
+      if(touchSched){
+        hook+='\n\t\tif(ex.tp_yield_us instanceof WebAssembly.Global)attachYieldWord(new Int32Array(this.memory.buffer,addr("tp_yield_us"),1));';
+      }
+      if(directRam){
+        hook+='\n\t\tattachDirectRamSource(this.memory.buffer,ex.tp_shmem_evict_gen instanceof WebAssembly.Global?new Int32Array(this.memory.buffer,addr("tp_shmem_evict_gen"),1):null);';
+      }
+      return {contents:imports+source.replace(marker,marker+hook),loader:'ts'};
+    });
+  }
+  if(ioPool){
+    build.onLoad({filter:/\/vendor\/js\/core\/block\.ts$/},({path})=>{
+      let source=readFileSync(path,'utf8');
+      const reapMarker='\t\t\twasm_driver_block_reap: () => (h.done.length ? h.done.shift()! : 0n),';
+      if(source.split(reapMarker).length!==2)throw Error('Review SDK block reap hook');
+      source=source.replace(reapMarker,
+        '\t\t\twasm_driver_block_reap: () => { (h as { _drainIo?: () => void })._drainIo?.(); return h.done.length ? h.done.shift()! : 0n; },');
+      const marker='\t\tif (!(r instanceof Promise)) return 0;';
+      if(source.split(marker).length!==2)throw Error('Review SDK block submit hook');
+      const fast=`\t\tif (r && typeof r === "object" && (r as { __ioPending?: boolean }).__ioPending) {
+\t\t\tconst tok = r as { complete?: ((s: number, quiet?: boolean) => void) | null; earlyStatus?: number | null };
+\t\t\tthis.stats.async++;
+\t\t\tthis.inflight++;
+\t\t\tconst finish = (status: number, quiet = false) => {
+\t\t\t\tthis.inflight--;
+\t\t\t\tthis.k.dv().setInt32(p + REQ_STATUS, status, true);
+\t\t\t\tthis.done.push(BigInt(p));
+\t\t\t\tif (!quiet) this.raise();
+\t\t\t};
+\t\t\tif (tok.earlyStatus !== null && tok.earlyStatus !== undefined) {
+\t\t\t\tfinish(tok.earlyStatus, false);
+\t\t\t} else {
+\t\t\t\ttok.complete = finish;
+\t\t\t}
+\t\t\treturn 1;
+\t\t}
+`;
+      return {contents:source.replace(marker,fast+marker),loader:'ts'};
     });
   }
   if(process.env.LAB_GROUP_IO==='1'){
@@ -95,8 +157,9 @@ export const adapter={name:'lab-worker',setup(build){
       return {contents:rbAir?extendRenderBox(source,true):source,loader:'js'};
     });
     build.onLoad({filter:/\/app\/metal-commands\.mjs$/},({path})=>{
-      const source=withPlanes(readFileSync(path,'utf8'),false),marker='GPUBufferUsage.INDEX|GPUBufferUsage.UNIFORM;';
-      if(!rbAir)return {contents:source,loader:'js'};
+      const source=withPlanes(readFileSync(path,'utf8'),false);
+      if(!rbAir||source.includes('GPUBufferUsage.STORAGE'))return {contents:source,loader:'js'};
+      const marker='GPUBufferUsage.INDEX|GPUBufferUsage.UNIFORM;';
       if(source.split(marker).length!==2)throw Error('Review RenderBox storage access');
       return {contents:source.replace(marker,'GPUBufferUsage.INDEX|GPUBufferUsage.UNIFORM|GPUBufferUsage.STORAGE;'),loader:'js'};
     });
@@ -298,26 +361,19 @@ export const adapter={name:'lab-worker',setup(build){
   }
   // Request a real device with no optional compression support for the
   // portability trial, even on a GPU that could expose it.
-  const renderBox=process.env.LAB_RENDERBOX==='1';
-  if(process.env.LAB_NO_ASTC==='1'||completions||renderBox){
+  const noF16=process.env.LAB_NO_F16==='1';
+  if(process.env.LAB_NO_ASTC==='1'||noF16||completions){
     build.onLoad({filter:/\/app\/guest-metal\.mjs$/},({path})=>{
       let contents=readFileSync(path,'utf8');
-      if(renderBox&&process.env.LAB_RB_ICONS!=='1'){
-        // Keep QuartzCore and shader validation unchanged. Allow the
-        // guest to choose its RenderBox device in this lab run.
-        const flag=' --guest-env RB_DISABLE_GPU=1';
-        if(contents.split(flag).length!==2)throw Error('Review RenderBox boot argument');
-        contents=contents.replace(flag,'');
-      }
       if(completions){
         const inline='op===9||op===10',size='const size=code===2?n:';
         if(contents.split(inline).length!==2||contents.split(size).length!==2)throw Error('Review completion mailbox');
         contents=contents.replace(inline,inline+'||op===11').replace(size,size+'code===11?4:');
       }
-      if(rbAir){
-        const feature="['depth32float-stencil8','depth-clip-control']";
-        if(contents.split(feature).length!==2)throw Error('Review RenderBox device features');
-        contents=contents.replace(feature,"['depth32float-stencil8','depth-clip-control','float32-blendable','float32-filterable','shader-f16']");
+      if(noF16){
+        const f16="if(adapter.features.has('shader-f16'))";
+        if(contents.split(f16).length!==2)throw Error('Review f16 feature test');
+        contents=contents.replace(f16,'if(false)');
       }
       if(process.env.LAB_NO_ASTC!=='1')return {contents,loader:'js'};
       const cond="if(adapter.features.has('texture-compression-astc'))";
@@ -334,19 +390,95 @@ export const adapter={name:'lab-worker',setup(build){
     if(path.endsWith('/jit.ts')){
       // The pinned browser SDK normally reads this opt-in only in Node.
       // Select its existing per-block WASM function layout in both workers.
-      once('hostEnv("KW_JIT_V2") === "1"', 'LAB_JIT_V2');
+      once('hostEnv("KW_JIT_V2") === "1"', 'this.#tail && LAB_JIT_V2');
       if(process.env.LAB_PHASE==='1'){
         once('return this.#cost();','return phaseCost(this.#cost());');
         contents='import {phaseCost} from "../../../modules.mjs";\n'+contents;
       }
-      once('new WebAssembly.Module(mem.buffer instanceof ArrayBuffer ? view : view.slice())',
-        'mem.buffer instanceof ArrayBuffer ? compile(view) : compile(view.slice(),true)');
+      if(process.env.LAB_ASYNC_JIT==='1'){
+        once('\t#saved = new Map<number, unknown>();',
+          '\t#saved = new Map<number, unknown>();\n\t#asyncGen = new Map<number, number>();\n\t#asyncPending = new Map<number, { gen: number; flags: number }>();');
+        once('\t\tthis.#buf = undefined;\n\t}',
+          `\t\tthis.#buf = undefined;
+\t\tattachAsyncInstaller((slot: number, gen: number, module: WebAssembly.Module) => this.#installAsync(slot, gen, module));
+\t}
+\t#installAsync(slot: number, gen: number, module: WebAssembly.Module): boolean {
+\t\tconst pend = this.#asyncPending.get(slot);
+\t\tif (!pend || pend.gen !== gen || !this.#table || !this.stats.enabled) return false;
+\t\tthis.#asyncPending.delete(slot);
+\t\ttry {
+\t\t\tconst mem = this.#opts.memory();
+\t\t\tconst f = new WebAssembly.Instance(module, { env: { memory: mem, table: this.#table as unknown as WebAssembly.Table } }).exports.f;
+\t\t\tif (typeof f !== "function") return false;
+\t\t\tif (pend.flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, f);
+\t\t\tthis.#fin?.register(module, 0);
+\t\t\treturn true;
+\t\t} catch {
+\t\t\treturn false;
+\t\t}
+\t}`);
+        once(`\t\t\tconst view = new Uint8Array(mem.buffer, p, n);
+\t\t\tconst module = new WebAssembly.Module(mem.buffer instanceof ArrayBuffer ? view : view.slice());
+\t\t\tconst f = new WebAssembly.Instance(module, { env: { memory: mem, table: table as unknown as WebAssembly.Table } }).exports.f;
+\t\t\tif (typeof f !== "function") throw new Error("the module exports no function f");
+\t\t\t// cpu = 0: f returns at once, after V8 has compiled it (flags bit 0).
+\t\t\tif (flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\tconst idx = this.#big ? BigInt(slot) : slot;
+\t\t\tconst prev = table.get(idx);
+\t\t\ttable.set(idx, f);
+\t\t\tthis.#fin?.register(module, 0);
+\t\t\t// A compile into an installed slot (after a second kw_cpu_init,
+\t\t\t// which forgets slots) replaces it and keeps the original stub.
+\t\t\tif (this.#saved.has(slot)) this.#freed();
+\t\t\telse this.#saved.set(slot, prev);`,
+          `\t\t\tconst view = new Uint8Array(mem.buffer, p, n);
+\t\t\tconst gen = (this.#asyncGen.get(slot) ?? 0) + 1;
+\t\t\tthis.#asyncGen.set(slot, gen);
+\t\t\tconst idx = this.#big ? BigInt(slot) : slot;
+\t\t\tconst module = compileOrDefer(mem.buffer instanceof ArrayBuffer ? view : view.slice(), !(mem.buffer instanceof ArrayBuffer), slot, gen);
+\t\t\tif (module === null) {
+\t\t\t\tif (this.#saved.has(slot)) {
+\t\t\t\t\ttable.set(idx, this.#saved.get(slot));
+\t\t\t\t\tif (!this.#asyncPending.has(slot)) this.#freed();
+\t\t\t\t} else {
+\t\t\t\t\tthis.#saved.set(slot, table.get(idx));
+\t\t\t\t}
+\t\t\t\tthis.#asyncPending.set(slot, { gen, flags });
+\t\t\t\tst.compiled++;
+\t\t\t\tst.bytes += n;
+\t\t\t\treturn 0;
+\t\t\t}
+\t\t\tconst wasPending = this.#asyncPending.delete(slot);
+\t\t\tconst f = new WebAssembly.Instance(module, { env: { memory: mem, table: table as unknown as WebAssembly.Table } }).exports.f;
+\t\t\tif (typeof f !== "function") throw new Error("the module exports no function f");
+\t\t\t// cpu = 0: f returns at once, after V8 has compiled it (flags bit 0).
+\t\t\tif (flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\tconst prev = table.get(idx);
+\t\t\ttable.set(idx, f);
+\t\t\tthis.#fin?.register(module, 0);
+\t\t\t// A compile into an installed slot (after a second kw_cpu_init,
+\t\t\t// which forgets slots) replaces it and keeps the original stub.
+\t\t\tif (this.#saved.has(slot)) { if (!wasPending) this.#freed(); }
+\t\t\telse this.#saved.set(slot, prev);`);
+        once(`\t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, orig);
+\t\t\tthis.#saved.delete(slot);
+\t\t\tthis.#freed();`,
+          `\t\t\tthis.#asyncGen.set(slot, (this.#asyncGen.get(slot) ?? 0) + 1);
+\t\t\tconst wasPending = this.#asyncPending.delete(slot);
+\t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, orig);
+\t\t\tthis.#saved.delete(slot);
+\t\t\tif (!wasPending) this.#freed();`);
+      }else{
+        once('new WebAssembly.Module(mem.buffer instanceof ArrayBuffer ? view : view.slice())',
+          'mem.buffer instanceof ArrayBuffer ? compile(view) : compile(view.slice(),true)');
+      }
     }else if(path.endsWith('/cpu.ts')){
       once('w.postMessage(init);','initWorker(w,init);');
       once('new URL("./web-cpu-entry.ts",','new URL("./web-cpu-entry.js",');
     }else{
-      once('const init = e.data;','const init = e.data; monitor(init.modules, init.cpu, init.jitPort);');
+      once('const init = e.data;','const init = e.data; monitor(init.modules, init.cpu, init.jitPort, init.jitAsyncPorts ?? init.jitAsyncPort);');
     }
-    return {contents:'import {monitor,compile,initWorker} from "../../../modules.mjs";\n'+contents,loader:'ts'};
+    return {contents:'import {monitor,compile,compileOrDefer,attachAsyncInstaller,initWorker} from "../../../modules.mjs";\n'+contents,loader:'ts'};
   });
 }};

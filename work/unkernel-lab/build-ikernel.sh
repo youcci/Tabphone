@@ -51,11 +51,15 @@ if [[ "${LAB_RB_ICONS:-0}" == 1 ]]; then
   test "$suffix" = -0.3.1-fast-foreground-scalar
   suffix="$suffix-icons"
 fi
+if [[ "${LAB_FORK_SAFE:-0}" == 1 ]]; then
+  test "${LAB_FAST:-0}" = 1
+  suffix="$suffix-forksafe"
+fi
 if [[ "${LAB_PROFILE:-0}" == 1 ]]; then suffix="$suffix-trace"; fi
 case "${LAB_BOOT_WAITS:-0}" in
   0) ;;
   1|steps)
-    test "$suffix" = -0.3.1-fast-foreground-scalar
+    test "$suffix" = -0.3.1-fast-foreground-scalar -o "$suffix" = -0.3.1-fast-foreground-scalar-forksafe
     if [[ "$LAB_BOOT_WAITS" == steps ]]; then suffix="$suffix-steps"; else suffix="$suffix-waits"; fi ;;
   *) echo "Invalid LAB_BOOT_WAITS" >&2; exit 1 ;;
 esac
@@ -101,9 +105,10 @@ p.write_text(s.replace(entry,entry+'''
 p=kernel/'isa_compat.cpp'
 s=p.read_text()
 where='// FJCVTZS truncates'
+early='  if (!g_jscvt && !g_address_pac && !g_generic_pac && !g_rcpc && !g_sha3) return false;\n'
 call='  return rewritten_meanwhile(m.pc);'
-assert s.count(where)==1 and s.count(call)==1
-s=s.replace(where,'#include "fp16.inc"\n\n'+where).replace(call,'''  if (half_instruction(m, insn)) return true;
+assert s.count(where)==1 and s.count(early)==1 and s.count(call)==1
+s=s.replace(where,'#include "fp16.inc"\n\n'+where).replace(early,'').replace(call,'''  if (half_instruction(m, insn)) return true;
   if (rewritten_meanwhile(m.pc)) return true;
   logf("ikernel: unsupported instruction %08x", insn);
   return false;''')
@@ -128,6 +133,7 @@ if kernel.parent.name.endswith('-trace'):
 p.write_text(s)
 PY
 if [[ "${LAB_FAST:-0}" == 1 ]]; then python3 fast-build.py "$src"; fi
+if [[ "${LAB_FORK_SAFE:-0}" == 1 ]]; then python3 fork-safe.py "$src"; fi
 if [[ "${LAB_BOOT_WAITS:-0}" != 0 ]]; then python3 boot-waits.py "$src"; fi
 cmake -S "$src" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \

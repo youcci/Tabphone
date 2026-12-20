@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Identity is intentionally unique to a live File + private overlay. A
 // memory snapshot can only use the exact same three block devices.
-export function block(disks,id,size){
+export function block(disks,id,size,initial=null){
   const name=['scratch','rootfs','data'][id];
-  const identity=crypto.randomUUID();
-  let gen=0,sealed=true;
+  const identity=initial?.identity||crypto.randomUUID();
+  let gen=initial?.gen??0,sealed=true;
   const io=write=>(offset,views)=>{
     if(write&&sealed){gen++;sealed=false;}
-    for(const view of views){
-      disks.transfer(id,offset,view,write);
-      offset+=view.byteLength;
-    }
+    let span=0;
+    if(!write)for(const view of views)span+=view.byteLength;
+    const prev=disks._ioSpan||0;
+    disks._ioSpan=span;
+    try{
+      for(const view of views){
+        disks.transfer(id,offset,view,write);
+        offset+=view.byteLength;
+      }
+    }finally{disks._ioSpan=prev;}
   };
   const snapshotState=()=>({name,identity,gen});
   return {size,readOnly:id===1,read:io(false),write:io(true),close(){},
@@ -50,6 +56,103 @@ export function readAhead(disks,stats){
       }
     }
     return original(id,pos);
+  };
+}
+
+// Adaptive two-tier cache: random reads (<32 KiB, not continuing a stream)
+// fetch only 16 KiB into an isolated small-block LRU so metadata/header probes
+// neither amplify I/O 32x nor evict hot 128 KiB sequential code chunks.
+// Requests >=32 KiB or consecutive 16 KiB hits promote immediately to the
+// 64-stream 128 KiB..1 MiB sequential cache. Immutable file bytes only.
+export function adaptiveReadAhead(disks,stats){
+  const page=4096,small=16*1024,big=128*1024,smallLimit=2048;
+  const smallCache=new Map(),smallNext=new Map(),bigNext=new Map();
+  let lastSmallKey=-1,lastSmallBlock=null;
+  const setSmall=(k,v)=>{
+    if(smallCache.has(k))smallCache.delete(k);
+    else if(smallCache.size>=smallLimit)smallCache.delete(smallCache.keys().next().value);
+    smallCache.set(k,v);
+  };
+  const setBig=(k,v)=>{
+    if(disks.cache.has(k))disks.cache.delete(k);
+    else if(disks.cache.size>=disks.cacheBlocks)disks.cache.delete(disks.cache.keys().next().value);
+    disks.cache.set(k,v);
+  };
+  const track=(map,k,val)=>{
+    if(map.has(k))map.delete(k);
+    else if(map.size>=64)map.delete(map.keys().next().value);
+    map.set(k,val);
+  };
+  const origTransfer=disks.transfer.bind(disks);
+  disks.transfer=(id,pos,bytes,write)=>{
+    const prev=disks._ioSpan||0;
+    if(!prev&&!write)disks._ioSpan=bytes.length;
+    try{return origTransfer(id,pos,bytes,write);}
+    finally{disks._ioSpan=prev;}
+  };
+  disks.base=(id,pos)=>{
+    const bigIndex=Math.floor(pos/big),bigKey=bigIndex*4+id;
+    // 1. Check 128 KiB sequential cache first.
+    let block=disks.lastKey===bigKey?disks.lastBlock:disks.cache.get(bigKey);
+    if(block){
+      if(disks.lastKey!==bigKey){
+        setBig(bigKey,block);
+        disks.lastKey=bigKey;disks.lastBlock=block;
+      }
+      stats.bigHits=(stats.bigHits||0)+1;
+      const start=pos%big;
+      return block.subarray(start,start+page);
+    }
+    // 2. Check isolated 16 KiB small-random cache.
+    const smallIndex=Math.floor(pos/small),smallKey=smallIndex*4+id;
+    let sblock=lastSmallKey===smallKey?lastSmallBlock:smallCache.get(smallKey);
+    if(sblock){
+      if(lastSmallKey!==smallKey){
+        setSmall(smallKey,sblock);
+        lastSmallKey=smallKey;lastSmallBlock=sblock;
+      }
+      stats.smallHits=(stats.smallHits||0)+1;
+      const start=pos%small;
+      return sblock.subarray(start,start+page);
+    }
+    // 3. Decide sequential (128 KiB..1 MiB) vs small-random (16 KiB).
+    const file=disks.files[id];
+    const span=disks._ioSpan||0;
+    const bigPredicted=bigNext.get(bigKey);
+    const smallPredicted=smallNext.has(smallKey);
+    if(span>=32768||bigPredicted||smallPredicted){
+      if(smallPredicted)smallNext.delete(smallKey);
+      const length=bigPredicted||1;
+      bigNext.delete(bigKey);
+      const maxChunks=Math.ceil(file.size/big)-bigIndex;
+      const want=Math.min(Math.max(length,Math.ceil(span/big)),8,maxChunks);
+      let count=1;
+      while(count<want&&!disks.cache.has(bigKey+count*4))count++;
+      track(bigNext,bigKey+4*count,Math.min(8,Math.max(2,length*2)));
+      const offset=bigIndex*big;
+      const bytes=disks.read(file.slice(offset,Math.min(file.size,offset+count*big)));
+      disks.bytesRead+=bytes.length;
+      stats.bigReads=(stats.bigReads||0)+1;
+      if(count>1)stats.prefetched=(stats.prefetched||0)+count-1;
+      for(let i=0;i<count;i++){
+        const part=count===1?bytes:bytes.slice(i*big,(i+1)*big);
+        setBig(bigKey+i*4,part);
+        if(i===0)block=part;
+      }
+      disks.lastKey=bigKey;disks.lastBlock=block;
+      const start=pos%big;
+      return block.subarray(start,start+page);
+    }
+    // Isolated 16 KiB random read: no 128 KiB amplification, no big-cache eviction.
+    track(smallNext,smallKey+4,1);
+    const offset=smallIndex*small;
+    sblock=disks.read(file.slice(offset,Math.min(file.size,offset+small)));
+    disks.bytesRead+=sblock.length;
+    stats.smallReads=(stats.smallReads||0)+1;
+    setSmall(smallKey,sblock);
+    lastSmallKey=smallKey;lastSmallBlock=sblock;
+    const start=pos%small;
+    return sblock.subarray(start,start+page);
   };
 }
 

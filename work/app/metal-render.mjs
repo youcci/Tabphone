@@ -1,11 +1,12 @@
 import {materialBindings} from './metal-material.mjs';
+import {bindGenericRender} from './metal-generic-render.mjs';
 import {brimBindings} from './metal-brim.mjs';
 import {blurBindings} from './metal-blur.mjs';
 import {visibilityBuffer,visibilityMode,visibilityQueries} from './metal-visibility.mjs';
 import {mapBindings} from './metal-maps.mjs';
 import {gpuView,sampledView} from './metal-view.mjs';
 import {siriBindings,snapshotSamples} from './metal-siri.mjs';
-import {bindSamplers,depthAttachment,drawPipeline} from './metal-state.mjs';
+import {bindSamplers,depthAttachment,drawPipeline,resolveDepthAttachment} from './metal-state.mjs';
 import {check,residency,u32,u64} from './metal-wire.mjs';
 
 // A Metal color input sees earlier rasterized primitives, including earlier
@@ -287,13 +288,35 @@ export class Render {
         this.unclippedDepth=!!q(0);break;
       case 4127:case 4128:{
         const key=op===4127?'depthStoreOp':'stencilStoreOp';
-        check(v.byteLength===8&&q(0)<=1&&this.depth?.item[key],'aspect store action');
-        this.depth.item[key]=q(0)?'store':'discard';break;
+        const maxStore=op===4127?3:1;
+        check(v.byteLength===8&&q(0)<=maxStore&&this.depth?.item[key],'aspect store action');
+        if(op===4127){
+          this.depth.depthStore=q(0);
+          this.depth.item[key]=q(0)?'store':'discard';
+        }else{
+          this.depth.item[key]=q(0)?'store':'discard';
+        }
+        break;
       }
+      case 4129:case 4175:
+        check(v.byteLength===8&&!q(0),'aspect store action options');break;
+      case 4131:
+        check(v.byteLength===16&&this.colors[q(1)]&&!q(0),'color store action options');break;
       case 4151:{
         const entry=this.colors[q(4)];
         check(entry&&v.byteLength===48&&!q(2)&&!q(5),'resolve descriptor');
         entry.resolve=q(0)?resolveTarget(entry.t,obj(0),q(3),q(1)):undefined;
+        break;
+      }
+      case 4152:{
+        check(this.depth&&v.byteLength===40&&!q(2)&&!u32(v,32)&&!u32(v,36),'depth resolve descriptor');
+        if(q(0)){
+          const r=obj(0),rLevel=q(3),rSlice=q(1),t=this.depth.texture;
+          check(r?.kind==='texture'&&r.aspect&&r.format.startsWith('depth')&&
+            t.samples===4&&r.samples===1&&rLevel<r.mips&&rSlice<(r.slices??1)&&
+            Math.max(1,r.width>>rLevel)===t.width&&Math.max(1,r.height>>rLevel)===t.height,'depth resolve target');
+          this.depth.depthResolve={target:r,level:rLevel,slice:rSlice,filter:this.depth.depthResolve?.filter??0};
+        }else this.depth.depthResolve=null;
         break;
       }
       case 4132:
@@ -315,6 +338,12 @@ export class Render {
       case 4102:case 4104:case 4105:
         check(v.byteLength===(op===4102?24:op===4104?32:40)&&q(0)<=4,'primitive draw');
         this.draw(q(1),q(2),op===4102?1:q(3),op===4105?q(4):0,undefined,q(0));break;
+      case 4106:{
+        check(v.byteLength===24&&q(0)<=4&&q(2)%4===0,'indirect primitive draw');
+        const indirect={buffer:this.get(q(1),q(2),16,false,true),offset:q(2)};
+        this.draw(0,1,1,0,undefined,q(0),indirect);
+        break;
+      }
       case 4103:case 4107:case 4108:{
         check(v.byteLength===(op===4103?40:op===4107?48:64)&&q(0)<=4&&q(2)<=1,'indexed primitive draw');
         const size=q(1)*(q(2)?4:2),offset=q(4);
@@ -328,10 +357,20 @@ export class Render {
           {buffer,offset,size,base,format:q(2)?'uint32':'uint16'},q(0));
         break;
       }
+      case 4109:{
+        check(v.byteLength===48&&q(0)<=4&&q(1)<=1&&q(5)%4===0,'indirect indexed primitive draw');
+        const align=q(1)?4:2,idxOff=q(3),idxObj=obj(2);
+        check(idxObj?.kind==='buffer'&&idxOff%align===0&&idxOff<idxObj.size,'indirect index buffer');
+        const idxSize=idxObj.size-idxOff;
+        const idxBuf=this.get(q(2),idxOff,idxSize,false,true);
+        const indirect={buffer:this.get(q(4),q(5),20,false,true),offset:q(5)};
+        this.draw(0,1,1,0,{buffer:idxBuf,offset:idxOff,size:idxSize,base:0,format:q(1)?'uint32':'uint16'},q(0),indirect);
+        break;
+      }
       default:throw Error('unsupported render op '+op);
     }
   }
-  draw(start,count,instances,firstInstance,index,primitive=3){
+  draw(start,count,instances,firstInstance,index,primitive=3,indirect=null){
     // Closing a Scientific Calculator popover emits 192 small draws in a
     // single pass. Bound both the number of records and the total work,
     // retaining the original worst-case per-pass vertex budget.
@@ -343,6 +382,26 @@ export class Render {
       firstInstance+instances<=0xffffffff&&this.draws.length<(tile?2048:512)&&verticesSoFar<=128*262144,'draw limit');
     this.vertexCount=verticesSoFar;
     const pipe=this.pipeline,source=this.textures.get(3),distance=this.textures.get(4);
+    if(pipe?.generic){
+      const pipeline=drawPipeline(this,primitive,index);
+      for(let i=0;i<pipe.targetSlots.length;i++){
+        const slotIdx=pipe.targetSlots[i];
+        if(slotIdx===null)continue;
+        const dst=this.colors[slotIdx]?.t;
+        const expected=pipe.descriptor.fragment?.targets?.[i]?.format;
+        check(dst&&dst.format===expected&&dst.samples===pipe.samples,'generic target format '+slotIdx);
+      }
+      if(!pipe.targetSlots.length)check(this.depth&&this.depth.texture.samples===pipe.samples,'generic depth-only target');
+      const {bind,vertices,genericFetches}=bindGenericRender(
+        this,pipe,pipeline,start,count,instances,firstInstance,index,indirect);
+      this.draws.push({
+        pipe,pipeline,bind,vertices,genericFetches,barrier:this.barrier,
+        offset:this.visibilityOffset,stencilRef:this.stencilRef,blendColor:this.blendColor,
+        scissor:this.scissor,viewport:this.viewport,count,start,instances,firstInstance,index,indirect,
+      });
+      this.barrier=false;
+      return;
+    }
     const destination=this.colors[pipe?.slot||0]?.t;
     check(destination&&pipe&&pipe.format===destination.format&&pipe.samples===destination.samples,'target format');
     const pipeline=drawPipeline(this,primitive,index);
@@ -355,7 +414,7 @@ export class Render {
     const gpu=this.cmd.gpu;
     const size=pipe.vector?pipe.vector.size:pipe.colorBytes?464+16*Math.ceil(pipe.colorBytes/16):pipe.maps===78?0:pipe.maps===76?736:pipe.maps===74?64:pipe.siri||pipe.analytic?512:464;
     this.reserve(size);
-    const uniforms=size&&gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    const uniforms=size&&(this.cmd.takeUniform?this.cmd.takeUniform(size):gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}));
     if(size)this.scratch.push(uniforms);
     // Snapshot the Metal slots in the same command encoder, after any
     // preceding blits. The guest owns the matrices and material parameters.
@@ -386,7 +445,7 @@ export class Render {
       const key=[t.format,t.width,t.height].join('/');
       if(!pool.has(key)){
         this.reserve(t.width*t.height*t.bpp);
-        const copy=gpu.createTexture({size:[t.width,t.height],format:t.format,
+        const copy=this.cmd.takeFbCopy?this.cmd.takeFbCopy(t.format,t.width,t.height,t.bpp):gpu.createTexture({size:[t.width,t.height],format:t.format,
           usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
         this.scratch.push(copy);
         pool.set(key,copy);
@@ -433,7 +492,7 @@ export class Render {
         let record=pool.get(key);
         if(!record){
           this.reserve(size);
-          const buffer=gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.STORAGE});
+          const buffer=this.cmd.takeStorage?this.cmd.takeStorage(size):gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.STORAGE});
           this.scratch.push(buffer);
           record={buffer};
           pool.set(key,record);
@@ -497,12 +556,13 @@ export class Render {
       const [id,offset]=pair;
       // The indices can come from an earlier GPU blit. Bind the available
       // vertex range without walking the index stream on the CPU.
-      const size=pipe.path?(firstInstance+instances)*24:index?this.cmd.objects.get(id)?.size-offset:(start+count)*pipe.buffers[i].arrayStride;
+      const size=pipe.path?(firstInstance+instances)*24:(index||indirect)?this.cmd.objects.get(id)?.size-offset:(start+count)*pipe.buffers[i].arrayStride;
       return [this.get(id,offset,size),offset];
     });
-    const coverage=pipe.fixed&&!index&&!pipe.sampled&&pipe.buffers[0]?.arrayStride===16;
+    if(indirect)check(!snapshot,'indirect framebuffer fetch');
+    const coverage=pipe.fixed&&!index&&!indirect&&!pipe.sampled&&pipe.buffers[0]?.arrayStride===16;
     const plan=snapshot&&fetchPlan(primitive,count,instances,this.cullMode,coverage);
-    this.draws.push({pipe,pipeline,snapshot,plan,barrier:this.barrier,offset:this.visibilityOffset,stencilRef:this.stencilRef,blendColor:this.blendColor,bind,vertices,scissor:this.scissor,viewport:this.viewport,count,start,instances,firstInstance,index});
+    this.draws.push({pipe,pipeline,snapshot,plan,barrier:this.barrier,offset:this.visibilityOffset,stencilRef:this.stencilRef,blendColor:this.blendColor,bind,vertices,scissor:this.scissor,viewport:this.viewport,count,start,instances,firstInstance,index,indirect});
     this.barrier=false;
   }
   end(){
@@ -518,18 +578,21 @@ export class Render {
         check(resolve,'missing resolve attachment');
         color.resolveTarget=gpuView(resolve,0,1);
       }
-      if(color!==this.color&&this.draws.some(d=>d.pipe.slot&&this.colors[d.pipe.slot]===entry||d.pipe.readMask&&this.colors[1]===entry)){
+      if(color!==this.color&&this.draws.some(d=>d.pipe.slot&&this.colors[d.pipe.slot]===entry||d.pipe.readMask&&this.colors[1]===entry||d.pipe.generic&&d.pipe.targetSlots.includes(this.colors.indexOf(entry)))){
         // The attachment clear writes only the selected color. Initialize
         // it once and preserve partial clears across changes of target.
         check(!resolve&&t.samples===1,'auxiliary resolve');
+        if(!(store&1))this.sync(t,null);
         if(color.loadOp==='clear')this.encoder.beginRenderPass({colorAttachments:[{...color,storeOp:'store'}]}).end();
       }else if(color!==this.color&&(store&2||store===1&&color.loadOp==='clear')){
+        if(!(store&1))this.sync(t,null);
         this.encoder.beginRenderPass({colorAttachments:[color]}).end();
         if(store&1)this.sync(t,true);
         if(store&2)this.sync(resolve,true);
       }
     }
     if(!this.color&&!this.depth)return;
+    if(this.color?.storeOp==='discard')this.sync(this.target,null);
     checkFetchBudget(this.draws,this.target.width,this.target.height);
     const queries=visibilityQueries(this);
     // Explicit Metal barriers and framebuffer reads split the pass. Carry
@@ -537,6 +600,7 @@ export class Render {
     let splits=0;
     for(const d of this.draws){
       if(d.snapshot&&!d.pipe.slot)splits+=d.plan.total;
+      else if(d.pipe.generic&&(d.pipe.genericPass||d.genericFetches?.length))splits++;
       else if(d.pipe.slot||d.pipe.siri===70||d.pipe.vector?.prior||d.barrier)splits++;
     }
     const begin=reload=>{
@@ -568,7 +632,10 @@ export class Render {
       const auxiliary=d.pipe.slot?this.colors[d.pipe.slot]:null;
       const draw=(first,count,instances=d.instances,base=d.firstInstance)=>{
         bind(d);
-        if(d.index)pass.drawIndexed(count,instances,first,d.index.base,base);
+        if(d.indirect){
+          if(d.index)pass.drawIndexedIndirect(d.indirect.buffer,d.indirect.offset);
+          else pass.drawIndirect(d.indirect.buffer,d.indirect.offset);
+        }else if(d.index)pass.drawIndexed(count,instances,first,d.index.base,base);
         else pass.draw(count,instances,d.start+first,base);
         if(d.offset!==undefined)pass.endOcclusionQuery();
       };
@@ -579,6 +646,36 @@ export class Render {
         if(readSamples)snapshotSamples(this,d.scissor);
         splits--;
         pass=begin(true);
+      }
+      if(d.pipe.generic&&(d.pipe.genericPass||d.genericFetches?.length)){
+        pass.end();
+        for(const {entry:{t,slice},copy} of d.genericFetches||[]){
+          const [x,y,w,h]=d.scissor||[0,0,t.width,t.height];
+          if(w&&h)this.encoder.copyTextureToTexture(
+            {texture:t.handle,mipLevel:t.baseMip||0,origin:[x,y,(t.baseSlice||0)+slice]},
+            {texture:copy,origin:[x,y,0]},[w,h]);
+        }
+        const colorAttachments=d.pipe.targetSlots.map(s=>{
+          if(s===null)return null;
+          const c=this.colors[s];
+          return {...c.color,loadOp:'load',storeOp:'store'};
+        });
+        const ds=this.depth&&{...this.depth.item};
+        if(ds)for(const aspect of ['depth','stencil']){
+          if(!ds[aspect+'LoadOp'])continue;
+          ds[aspect+'LoadOp']='load';ds[aspect+'StoreOp']='store';
+        }
+        pass=this.encoder.beginRenderPass({
+          colorAttachments,depthStencilAttachment:ds||undefined,occlusionQuerySet:queries?.set,
+        });
+        draw(0,d.count);
+        pass.end();
+        for(const s of d.pipe.targetSlots){
+          if(s!==null&&s>0&&this.colors[s]&&(this.colors[s].store&1))this.sync(this.colors[s].t,true);
+        }
+        splits--;
+        pass=begin(true);
+        continue;
       }
       if(!auxiliary&&!d.snapshot){draw(0,d.count);continue;}
       // Read the previous result before each potentially overlapping
@@ -611,5 +708,6 @@ export class Render {
     queries?.resolve();
     if(this.color?.storeOp==='store')this.sync(this.target,true);
     if(this.color?.resolveTarget)this.sync(this.colors[0].resolve,true);
+    if(this.depth?.depthStore&2)resolveDepthAttachment(this.cmd,this.encoder,this.depth,this.sync);
   }
 }

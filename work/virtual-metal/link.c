@@ -21,10 +21,20 @@ enum { Inline=512-16 };
 #ifdef TABPHONE_COMPLETIONS
 #include "completion.h"
 #endif
+#ifdef TABPHONE_MAPPED_IO
+typedef u64 __attribute__((aligned(1))) u64u;
+static void copy_bytes(u8 *dst,const u8 *src,u32 n){
+  while(n>=8){*(u64u *)dst=*(const u64u *)src;dst+=8;src+=8;n-=8;}
+  while(n--)*dst++=*src++;
+}
+#endif
 static u32 header[1024] __attribute__((aligned(Page)));
 static u8 bytes[Limit] __attribute__((aligned(Page)));
 static int tick,disk,regions[Clients+1];
 static u8 *mapped[Clients+1];
+#ifdef TABPHONE_DIRECT_RAM
+static int pagemap_fd=-1;
+#endif
 static struct { int fd; short events,revents; } sockets[Fds];
 
 static void io(int write,void *buf,u32 length,long offset){
@@ -96,6 +106,54 @@ static void forward(int slot,long n){
       if(mapped[id]){SYS(215,mapped[id],Region,0);mapped[id]=0;}
       SYS(57,regions[id],0,0);regions[id]=0;n=0;continue;
     }
+#ifdef TABPHONE_DIRECT_RAM
+    if(op==12){
+      // Resolve guest physical PFNs for mapped[id] + [at, at + n*Page).
+      // Read /proc/self/pagemap first so already-present pages incur zero faults;
+      // only atomic-OR-0 fault pages whose PRESENT bit is not yet populated.
+      if(!mapped[id]||(at&(Page-1))||!n||n>1024||(u64)at+(u64)n*Page>Region)FAIL("invalid pfn query");
+      if(pagemap_fd<0)pagemap_fd=call(56,-100,(long)"/proc/self/pagemap",0,0,0,0);
+      u32 *out=(u32 *)bytes;
+      if(pagemap_fd<0){
+        for(u32 i=0;i<n;i++)out[i]=0;
+        n*=4;continue;
+      }
+      u64 entries[128];
+      u64 base_vpn=((u64)(mapped[id]+at))>>12;
+      for(u32 off=0;off<n;){
+        u32 chunk=n-off;
+        if(chunk>128)chunk=128;
+        long rd=call(67,pagemap_fd,(long)entries,(long)(chunk*8),(long)((base_vpn+off)*8),0,0);
+        if(rd!=(long)(chunk*8)){
+          for(u32 j=0;j<chunk;j++)out[off+j]=0;
+          off+=chunk;continue;
+        }
+        int faulted=0;
+        for(u32 j=0;j<chunk;j++){
+          u64 e=entries[j];
+          if(!(e&(1ULL<<63))||(e&(1ULL<<62))){
+            volatile u32 *cell=(volatile u32 *)(mapped[id]+at+(u64)(off+j)*Page);
+            __atomic_fetch_or(cell,0,__ATOMIC_ACQ_REL);
+            faulted=1;
+          }
+        }
+        if(faulted){
+          rd=call(67,pagemap_fd,(long)entries,(long)(chunk*8),(long)((base_vpn+off)*8),0,0);
+          if(rd!=(long)(chunk*8)){
+            for(u32 j=0;j<chunk;j++)out[off+j]=0;
+            off+=chunk;continue;
+          }
+        }
+        for(u32 j=0;j<chunk;j++){
+          u64 e=entries[j];
+          u64 pfn=(e&(1ULL<<63))&&!(e&(1ULL<<62))?(e&((1ULL<<55)-1)):0;
+          out[off+j]=(pfn&&pfn<0x100000ULL)?(u32)pfn:0;
+        }
+        off+=chunk;
+      }
+      n*=4;continue;
+    }
+#endif
 #ifdef TABPHONE_COMPLETIONS
     if(op==11){
       const u32 wake=header[5];
@@ -120,9 +178,13 @@ static void forward(int slot,long n){
         FAIL("invalid row gaps");
       for(u32 row=0;row<rows;row++){
         u8 *dst=bytes+row*gap;
-        if(mapped[id]){
+        if(mapped[id]&&gap<=256){
           const u8 *src=mapped[id]+pos+row*pitch;
+#ifdef TABPHONE_MAPPED_IO
+          copy_bytes(dst,src,gap);
+#else
           for(u32 j=0;j<gap;j++)dst[j]=src[j];
+#endif
         }else if(call(67,regions[id],(long)dst,gap,pos+row*pitch,0,0)!=gap)
           FAIL("row gap read");
       }
@@ -132,9 +194,16 @@ static void forward(int slot,long n){
     if(op==9){
       if(n==0||n>Inline||(n%8)||at>Limit)FAIL("invalid gather");
       u32 out=0;
+#ifdef TABPHONE_MAPPED_IO
+      if(mapped[id])__atomic_thread_fence(__ATOMIC_ACQUIRE);
+#endif
       for(u32 i=4;i<4+n/4;i+=2){
         u32 pos=header[i],size=header[i+1];
         if(!size||pos>Region||size>Region-pos||size>at-out)FAIL("gather span");
+#ifdef TABPHONE_MAPPED_IO
+        if(mapped[id]&&size<=256)copy_bytes(bytes+out,mapped[id]+pos,size);
+        else
+#endif
         if(call(67,regions[id],(long)(bytes+out),size,pos,0,0)!=size)FAIL("gather read");
         out+=size;
       }
@@ -157,6 +226,32 @@ static void forward(int slot,long n){
       else {io(0,mapped[id]+at,n,Port+Page);n=0;}
       continue;
     }
+#ifdef TABPHONE_MAPPED_IO
+    if(mapped[id]){
+      if(op==2){
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        if(n<=256){
+          copy_bytes(bytes,mapped[id]+at,n);
+          continue;
+        }
+        if(n>Inline&&!(at&(Page-1))&&((n+Page-1)&-Page)<=Region-at){
+          data=mapped[id]+at;
+          continue;
+        }
+      }else if(n>Page&&!(at&(Page-1))){
+        // Direct zero-copy DMA for whole pages, native pwrite64 for the <4 KiB tail.
+        u32 aligned=n&-Page,tail=n-aligned;
+        io(0,mapped[id]+at,aligned,Port+Page);
+        io(0,bytes,tail,Port+Page+aligned);
+        if(call(68,regions[id],(long)bytes,tail,at+aligned,0,0)!=tail)FAIL("region tail write");
+        n=0;continue;
+      }else if(n<=256){
+        copy_bytes(mapped[id]+at,bytes,n);
+        __atomic_thread_fence(__ATOMIC_RELEASE);
+        n=0;continue;
+      }
+    }
+#endif
     if(op==3&&n>Inline)io(0,bytes,n,Port+Page);
     if(call(op==2?67:68,regions[id],(long)bytes,n,at,0,0)!=n)FAIL("region I/O");
     if(op==3)n=0;

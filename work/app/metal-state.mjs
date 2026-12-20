@@ -23,12 +23,29 @@ export function depthAttachment(v,objects){
   const t=objects.get(depth||stencil);
   check(t?.aspect,'invalid depth stencil texture');
   const item={view:gpuView(t,0,1)};
+  let depthStore=0,depthResolve=null;
   function init(name,p,offset){
-    check(!u64(v,p+8)&&[8,12,16,20].every(i=>!u32(v,offset+i)),name+' subresource');
+    const resolveId=u64(v,p+8);
+    check(name==='depth'||!resolveId,name+' subresource');
+    check([8,12,16,20].every(i=>!u32(v,offset+i)),name+' subresource');
     const load=u32(v,offset),store=u32(v,offset+4);
-    check(load<=2&&(store<=1||store===4),name+' load/store');
+    if(name==='depth'){
+      check(load<=2&&store<=4,'depth load/store');
+      depthStore=store;
+      if(resolveId){
+        const r=objects.get(resolveId);
+        const rLevel=u32(v,72),rSlice=u32(v,76),filter=u32(v,84);
+        check(r?.kind==='texture'&&r.aspect&&r.format.startsWith('depth')&&
+          t.samples===4&&r.samples===1&&rLevel<r.mips&&rSlice<(r.slices??1)&&
+          Math.max(1,r.width>>rLevel)===t.width&&Math.max(1,r.height>>rLevel)===t.height&&
+          !u32(v,80)&&filter<=2,'depth resolve target');
+        depthResolve={target:r,level:rLevel,slice:rSlice,filter};
+      }
+    }else{
+      check(load<=2&&(store<=1||store===4),name+' load/store');
+    }
     item[name+'LoadOp']=load===1?'load':'clear';
-    item[name+'StoreOp']=store===1?'store':'discard';
+    item[name+'StoreOp']=(store===1||store===2||store===3)?'store':'discard';
   }
   if(depth){
     check(t.format.startsWith('depth'),'missing depth aspect');
@@ -42,7 +59,75 @@ export function depthAttachment(v,objects){
     init('stencil',88,104);
     item.stencilClearValue=u32(v,144);
   }else if(t.format.endsWith('stencil8'))item.stencilReadOnly=true;
-  return {texture:t,item};
+  return {texture:t,item,depthStore,depthResolve};
+}
+
+const depthResolveShaders=[
+  // filter 0: Sample0
+  `@group(0) @binding(0) var src:texture_depth_multisampled_2d;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+  let p=array<vec2f,3>(vec2f(-1,-1),vec2f(-1,3),vec2f(3,-1));
+  return vec4f(p[i],0,1);
+}
+@fragment fn fs(@builtin(position) p:vec4f)->@builtin(frag_depth) f32 {
+  return textureLoad(src,vec2i(p.xy),0);
+}`,
+  // filter 1: Min
+  `@group(0) @binding(0) var src:texture_depth_multisampled_2d;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+  let p=array<vec2f,3>(vec2f(-1,-1),vec2f(-1,3),vec2f(3,-1));
+  return vec4f(p[i],0,1);
+}
+@fragment fn fs(@builtin(position) p:vec4f)->@builtin(frag_depth) f32 {
+  let c=vec2i(p.xy);
+  return min(min(textureLoad(src,c,0),textureLoad(src,c,1)),min(textureLoad(src,c,2),textureLoad(src,c,3)));
+}`,
+  // filter 2: Max
+  `@group(0) @binding(0) var src:texture_depth_multisampled_2d;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+  let p=array<vec2f,3>(vec2f(-1,-1),vec2f(-1,3),vec2f(3,-1));
+  return vec4f(p[i],0,1);
+}
+@fragment fn fs(@builtin(position) p:vec4f)->@builtin(frag_depth) f32 {
+  let c=vec2i(p.xy);
+  return max(max(textureLoad(src,c,0),textureLoad(src,c,1)),max(textureLoad(src,c,2),textureLoad(src,c,3)));
+}`
+];
+
+export function resolveDepthAttachment(cmd,encoder,depth,sync){
+  if(!depth||!(depth.depthStore&2))return;
+  const r=depth.depthResolve;
+  check(r?.target,'missing depth resolve attachment');
+  const {gpu}=cmd;
+  const owner=cmd.memory?.device??cmd;
+  const cache=owner.depthResolvePipelines??=new Map();
+  const key=r.target.format+'/'+r.filter;
+  let pipe=cache.get(key);
+  if(!pipe){
+    const module=gpu.createShaderModule({label:'Metal MSAA depth resolve',code:depthResolveShaders[r.filter]||depthResolveShaders[0]});
+    pipe=gpu.createRenderPipeline({
+      layout:'auto',
+      vertex:{module,entryPoint:'vs'},
+      fragment:{module,entryPoint:'fs',targets:[]},
+      depthStencil:{format:r.target.format,depthWriteEnabled:true,depthCompare:'always'},
+    });
+    cache.set(key,pipe);
+  }
+  const srcView=depth.texture.handle.createView({aspect:'depth-only',baseMipLevel:depth.texture.baseMip??0,mipLevelCount:1,baseArrayLayer:depth.texture.baseSlice??0,arrayLayerCount:1});
+  const dstView=r.target.handle.createView({
+    dimension:'2d',
+    baseMipLevel:(r.target.baseMip??0)+r.level,mipLevelCount:1,
+    baseArrayLayer:(r.target.baseSlice??0)+r.slice,arrayLayerCount:1,
+  });
+  const ds={view:dstView,depthLoadOp:'clear',depthClearValue:1,depthStoreOp:'store'};
+  if(r.target.format.endsWith('stencil8'))ds.stencilReadOnly=true;
+  const group=gpu.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[{binding:0,resource:srcView}]});
+  const pass=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:ds});
+  pass.setPipeline(pipe);
+  pass.setBindGroup(0,group);
+  pass.draw(3);
+  pass.end();
+  sync(r.target,true);
 }
 
 // Metal keeps these states independent of the pipeline. WebGPU bakes them

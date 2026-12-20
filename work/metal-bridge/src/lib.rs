@@ -4,10 +4,13 @@
 mod blur;
 mod brim;
 mod core_image;
+mod generic_compute;
+mod generic_render;
 mod luma;
 mod maps;
 mod material;
 mod path;
+mod renderbox;
 mod sdf;
 mod siri;
 mod tile;
@@ -148,13 +151,16 @@ fn specialized(
     let luma = matches!(profile, 11 | 12);
     let filter;
     let name = match profile {
+        renderbox::FIRST..=renderbox::LAST => renderbox::NAMES[profile - renderbox::FIRST],
         p if vector::is(p) => vector::NAMES[p - vector::FIRST],
         0..=4 => ENTRIES[profile],
         5..=8 => ENTRIES[profile - 5],
         9 | 10 if !params.is_empty() => ENTRIES[profile - 4],
         143 if params.is_empty() => "compute_average_luma",
         144 if params.is_empty() => "compute_sum_luma",
-        145..=147 if params.is_empty() => core_image::NAMES[profile - 145],
+        145..=147 | 150..=154 if params.is_empty() => {
+            core_image::name(profile).ok_or("profile")?
+        }
         141..=142 if params.is_empty() => path::NAMES[profile - 141],
         138..=140 if params.is_empty() => tile::NAMES[profile - 138],
         118..=137 if params.is_empty() => sdf::NAMES[profile - 118],
@@ -187,6 +193,7 @@ fn specialized(
     if bytes.len() > MAX_LIBRARY {
         return Err("library size");
     }
+    let (bytes, external) = renderbox::split(profile, bytes)?;
     let Library::Metallib(lib) = parse(bytes).map_err(|_| "container")? else {
         return Err("not metallib");
     };
@@ -199,19 +206,24 @@ fn specialized(
     // deadline. Keep the decoder's allocation and instruction budgets in force.
     let mut meter = Meter::new(&Budget::with_deadline(None));
     let code = air::decode(f.bitcode, &mut meter).map_err(|_| "AIR")?;
-    let e = air::specialize(
+    let linked = renderbox::linked(profile, external, &mut meter)?;
+    let e = air::specialize_linked(
         code,
         &air::SpecRequest {
             entry: f.name.to_string(),
             constants,
             ..Default::default()
         },
+        &linked,
         &mut meter,
     )
     .map_err(|_| "specialize")?;
     let vertex = matches!(profile, 4 | 9 | 11 | 80 | 92 | 96 | 118 | 128)
         || (siri || map) && profile.is_multiple_of(2);
-    if (145..=147).contains(&profile) {
+    if (renderbox::FIRST..=renderbox::LAST).contains(&profile) {
+        return renderbox::lower(&e, profile, f.bitcode, params);
+    }
+    if matches!(profile, 145..=147 | 150..=154) {
         return core_image::lower(&e, profile, f.bitcode);
     }
     if matches!(profile, 143 | 144) {
@@ -725,6 +737,50 @@ impl Shader<'_> {
             ),
             _ => return Err("constant kind"),
         })
+    }
+    fn small_int_exp(&self, v: Value) -> Option<u32> {
+        let Value::Const(id) = v else {
+            return None;
+        };
+        let scalar = |cid: ConstId| -> Option<u32> {
+            let c = self.e.module.consts().get(cid)?;
+            let Const::Float(bits) = c.value else {
+                return None;
+            };
+            match self.ty(c.ty).ok()? {
+                Type::Float => {
+                    let f = f32::from_bits(bits as u32);
+                    let n = f as u32;
+                    if (2..=6).contains(&n) && f == n as f32 {
+                        Some(n)
+                    } else {
+                        None
+                    }
+                }
+                Type::Half => match bits {
+                    0x4000 => Some(2),
+                    0x4200 => Some(3),
+                    0x4400 => Some(4),
+                    0x4500 => Some(5),
+                    0x4600 => Some(6),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        if let Some(n) = scalar(id) {
+            return Some(n);
+        }
+        let c = self.e.module.consts().get(id)?;
+        let Const::Aggregate(ids) = &c.value else {
+            return None;
+        };
+        let first = scalar(*ids.first()?)?;
+        if ids.iter().all(|&cid| scalar(cid) == Some(first)) {
+            Some(first)
+        } else {
+            None
+        }
     }
     fn index(&self, v: Value) -> Result<usize> {
         if let Value::Const(id) = v {
@@ -1500,10 +1556,39 @@ impl Shader<'_> {
                 ));
             }
             A::Math(m) => match m.f {
-                M::Pow | M::Powr => "pow",
+                M::Pow | M::Powr => {
+                    if c.args.len() == 2
+                        && matches!(c.args[0], Value::Inst(_) | Value::Arg(_))
+                        && let Some(n) = self.small_int_exp(c.args[1])
+                    {
+                        let x = self.val(c.args[0])?;
+                        return Ok(match n {
+                            2 => format!("({x}*{x})"),
+                            3 => format!("({x}*{x}*{x})"),
+                            4 => format!("(({x}*{x})*({x}*{x}))"),
+                            5 => format!("(({x}*{x})*({x}*{x})*{x})"),
+                            6 => format!("(({x}*{x}*{x})*({x}*{x}*{x}))"),
+                            _ => unreachable!(),
+                        });
+                    }
+                    "pow"
+                }
                 M::Rsqrt => "inverseSqrt",
                 M::Cos => "cos",
                 M::Sin => "sin",
+                M::Tan => "tan",
+                M::Asin => "asin",
+                M::Acos => "acos",
+                M::Atan => "atan",
+                M::Sinh => "sinh",
+                M::Cosh => "cosh",
+                M::Tanh => "tanh",
+                M::Exp => "exp",
+                M::Exp2 => "exp2",
+                M::Log => "log",
+                M::Ceil => "ceil",
+                M::Trunc => "trunc",
+                M::Rint => "round",
                 M::Atan2 if self.fixed && c.args.len() == 2 => "atan2",
                 M::FMin3 | M::FMedian3
                     if self.profile == vector::HILLSHADE && c.args.len() == 3 =>
@@ -2797,6 +2882,90 @@ pub extern "C" fn compile_with_constants(profile: usize, constant_len: usize) ->
     }
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn compile_generic_compute(entry_len: usize, constant_len: usize) -> i32 {
+    let mut out = OUTPUT.lock().unwrap();
+    let input = INPUT.lock().unwrap();
+    if entry_len == 0 || entry_len > 256 || entry_len + constant_len > input.len() {
+        *out = (String::new(), 0, [0; 9]);
+        return 0;
+    }
+    let lib_len = input.len() - entry_len - constant_len;
+    let lib = &input[..lib_len];
+    let entry_bytes = &input[lib_len..lib_len + entry_len];
+    let params = &input[lib_len + entry_len..];
+    let Ok(entry_name) = std::str::from_utf8(entry_bytes) else {
+        *out = ("utf8".to_string(), 0, [0; 9]);
+        return -4;
+    };
+    match generic_compute::compile_generic(lib, entry_name, params) {
+        Ok(code) => {
+            *out = (code, 0, [0; 9]);
+            out.0.len() as i32
+        }
+        Err(e) => {
+            *out = (e.to_string(), 0, [0; 9]);
+            -(out.0.len() as i32)
+        }
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn compile_generic_render(
+    vs_lib_len: usize,
+    vs_name_len: usize,
+    vs_const_len: usize,
+    fs_lib_len: usize,
+    fs_name_len: usize,
+    fs_const_len: usize,
+) -> i32 {
+    let mut out = OUTPUT.lock().unwrap();
+    let input = INPUT.lock().unwrap();
+    let Some(total) = vs_lib_len
+        .checked_add(vs_name_len)
+        .and_then(|n| n.checked_add(vs_const_len))
+        .and_then(|n| n.checked_add(fs_lib_len))
+        .and_then(|n| n.checked_add(fs_name_len))
+        .and_then(|n| n.checked_add(fs_const_len))
+    else {
+        *out = (String::new(), 0, [0; 9]);
+        return 0;
+    };
+    if vs_name_len == 0 || vs_name_len > 256 || fs_name_len > 256 || total != input.len() {
+        *out = (String::new(), 0, [0; 9]);
+        return 0;
+    }
+    let mut at = 0usize;
+    let vs_lib = &input[at..at + vs_lib_len];
+    at += vs_lib_len;
+    let vs_name_bytes = &input[at..at + vs_name_len];
+    at += vs_name_len;
+    let vs_params = &input[at..at + vs_const_len];
+    at += vs_const_len;
+    let fs_lib = &input[at..at + fs_lib_len];
+    at += fs_lib_len;
+    let fs_name_bytes = &input[at..at + fs_name_len];
+    at += fs_name_len;
+    let fs_params = &input[at..at + fs_const_len];
+    let (Ok(vs_name), Ok(fs_name)) = (
+        std::str::from_utf8(vs_name_bytes),
+        std::str::from_utf8(fs_name_bytes),
+    ) else {
+        *out = ("utf8".to_string(), 0, [0; 9]);
+        return -4;
+    };
+    match generic_render::compile_generic_render(
+        vs_lib, vs_name, vs_params, fs_lib, fs_name, fs_params,
+    ) {
+        Ok(code) => {
+            *out = (code, 0, [0; 9]);
+            out.0.len() as i32
+        }
+        Err(e) => {
+            *out = (e.to_string(), 0, [0; 9]);
+            -(out.0.len() as i32)
+        }
+    }
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn result() -> *const u8 {
     OUTPUT.lock().unwrap().0.as_ptr()
 }
@@ -2921,5 +3090,17 @@ mod tests {
             assert!(translate(bytes, 0).is_err());
         }
         assert_eq!(translate(&[], 9), Err("profile"));
+    }
+    #[test]
+    fn core_image_profiles_resolve_without_collisions() {
+        assert_eq!(core_image::name(145), Some(core_image::NAMES[0]));
+        assert_eq!(core_image::name(147), Some(core_image::NAMES[2]));
+        assert_eq!(core_image::name(148), None);
+        assert_eq!(core_image::name(149), None);
+        for (i, p) in (150..=154).enumerate() {
+            assert_eq!(core_image::name(p), Some(core_image::NAMES[3 + i]));
+            assert!(translate(b"MTLB", p).is_err());
+        }
+        assert_eq!(core_image::name(155), None);
     }
 }

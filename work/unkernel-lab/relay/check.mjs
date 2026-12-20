@@ -119,3 +119,15 @@ test('a slow browser throttles a 32 MiB transfer without disconnecting other TCP
   assert.deepEqual(seen,[0,512,2]);
   ws.emit('close');
 });
+
+test('IPv6 outbound allows public unicast and blocks private/ULA/link-local/mapped ranges',async()=>{
+  // Public unicast IPv6 literal & bracketed form + AAAA fallback
+  assert.equal(await destination('2606:4700:4700::1111',()=>assert.fail('unexpected DNS')),'2606:4700:4700::1111');
+  assert.equal(await destination('[2606:4700:4700::1111]',()=>assert.fail('unexpected DNS')),'2606:4700:4700::1111');
+  assert.equal(await destination('ipv6.example.com',async()=>{throw Object.assign(Error('ENODATA'),{code:'ENODATA'});},async()=>['2606:4700:4700::1111']),'2606:4700:4700::1111');
+  // Block loopback, ULA, link-local, multicast, unspecified, documentation, and IPv4-mapped IPv6
+  for(const bad of ['::','::1','fc00::1','fd12:3456::1','fe80::1','ff02::1','::ffff:127.0.0.1','::ffff:1.1.1.1','2001:db8::1','[fd00::1]']){
+    await assert.rejects(destination(bad,()=>assert.fail('unexpected DNS')),{code:'EACCES'});
+  }
+  await assert.rejects(destination('mixed.example.com',async()=>['2606:4700:4700::1111','fe80::1']),{code:'EACCES'});
+});

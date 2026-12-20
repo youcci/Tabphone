@@ -41,12 +41,19 @@ export function cpuCounters(stats,trackPairs=false){
     victims:group(205+100+6,'byCompiled lost bothCompiled halved halvedLost retireAll icInvalidate cross15 cross16'),
     // Reserved hb slots after Gx.mark_drops, populated by the separate bstats kernel.
     broadcast:group(205+137,'checks overflow missing tags marked unknown'),
+    cohereFiltered:sums[205+143],
     countdown:Array.from(sums.slice(205+115,205+135)),
     interpreted:group(397,'never countdown staticTail dynamicTail staticReturns dynamicReturns dropLoss resetLoss drops resetDrops'),
     regions:group(397+10,'compiles skips fails shortened evictions frees grows members'),
     freed:group(437+59,'grow exitGrow clock ring other'),
+    chain:group(205+160,'chained chainLeft v2Xfer'),
+    exits:{entries:sums[437],handbacks:sums[438],side:sums[439],direct:sums[440],jalr:sums[441],
+      regionHops:sums[437+15],regionStale:sums[437+16],regionStop:sums[437+17],regionOut:sums[437+18],
+      sameRegion:sums[437+19],selfLoop:sums[437+20],otherRegion:sums[437+21],otherFull:sums[437+22],
+      stop:sums[437+24],sideRegion:sums[437+25]},
     ops:nonzero(11),handedBack:nonzero(205),
     fp:group(11+166,'addD addS subD subS mulD mulS divD divS sqrt absNeg movReg convert round minMax nmul signed unsigned toSigned toUnsigned otherConversions select movImm madd compare memory other'),
+    hbClass:group(397+19,'fp simdMove simdMath simdMem crypto ordered otherMemory system register other'),
     genericClasses:group(397+29,'fp simdMove simdMath simdMem crypto ordered otherMemory system register other')
   };
 }

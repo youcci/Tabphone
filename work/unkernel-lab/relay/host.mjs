@@ -7,8 +7,9 @@ import {attachRelay} from './outbound.mjs';
 
 // No directory walking. Neither the relay nor the HTTP server needs a path
 // to the visitor's disks, IPAs, browser profile or guest storage.
-export const assets=['index.html','ui.js','worker.js','web-cpu-entry.js','ikernel-system',
-  'unkernel-system','kwbox','probe','astc','kit','record','compiler','NOTICES.txt'];
+export const assets=['index.html','ui.js','worker.js','web-cpu-entry.js','io-worker.js',
+  'ckpt-worker.js','jit-worker.js','audio-worklet.js','ikernel-system',
+  'unkernel-system','kwbox','probe','astc','lz4','kit','record','compiler','NOTICES.txt'];
 
 export async function privateSite(dir){
   const files=new Map(assets.map(name=>[name,readFileSync(join(dir,name))]));

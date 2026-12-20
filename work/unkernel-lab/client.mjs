@@ -13,7 +13,7 @@ export function platformIssue(system,env=globalThis,backend='unkernel'){
 }
 export async function runGuest(files,opts,notify,signal){
   if(typeof LAB_RECOVER!=='undefined'&&LAB_RECOVER&&opts.system&&opts.backend==='unkernel'&&
-     !opts.alternate&&!opts.bootAttempt)
+     !opts.alternate&&!opts.bootAttempt&&!opts.resumeSaved)
     return recoverBoot((send,bootAttempt)=>runGuest(files,{...opts,bootAttempt},send,signal),notify,signal);
   const issue=platformIssue(opts.system,globalThis,opts.backend);
   if(issue)throw Error(issue);
@@ -29,6 +29,8 @@ export async function runGuest(files,opts,notify,signal){
   }));
   signal.throwIfAborted();
   const worker=new Worker(opts.system&&LAB_DIAGNOSTIC?'./diagnostic.js':'./worker.js',{type:'module'});
+  const {createOffscreen,...workerOpts}=opts;
+  const off=createOffscreen?createOffscreen(worker):null;
   const samples=[];
   let startTime;
   const input=data=>worker.postMessage({...data,type:'input'});
@@ -49,11 +51,15 @@ export async function runGuest(files,opts,notify,signal){
           if(data.type==='done')resolve({backend:opts.backend,samples});
         }catch(e){reject(e);}
       };
-      worker.postMessage({...opts,binaries,files},Object.values(binaries).map(b=>b.buffer));
+      const transfer=Object.values(binaries).map(b=>b.buffer);
+      if(off?.offscreen)transfer.push(off.offscreen);
+      worker.postMessage({...workerOpts,binaries,files,...(off?.offscreen?{offscreen:off.offscreen}:{})},transfer);
+      off?.observe?.();
     });
   }finally{
     signal.removeEventListener('abort',abort);
     clearTimeout(timer);
+    off?.cleanup?.();
     worker.terminate();
   }
 }

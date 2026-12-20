@@ -33,7 +33,7 @@ const program=write=>`
     let x=id.x*4u+i;
     if(x>=dims.x){break;}
     let p=vec2i(i32(x),i32(y));
-    let j=layoutXR.x*y+x;
+    let j=layoutXR.w+layoutXR.x*y+x;
     let shift=8u*i;
     ${write?`
     let c=textureLoad(image,p,0);
@@ -59,25 +59,32 @@ export function syncXR(cmd,t,write,get,encoder,scratch,reserve,overwrite=false){
   cmd.xrPipelines??=[];
   const pipeline=cmd.xrPipelines[+write]??=gpu.createComputePipeline({layout:'auto',
     compute:{module:gpu.createShaderModule({code:program(write)}),entryPoint:'main'}});
-  // Reuse temporary storage within a command buffer, in encoder order.
-  if(!scratch.xr||scratch.xr.size<size){
-    reserve(size);
-    scratch.xr=gpu.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
-    scratch.push(scratch.xr);
+  const maxStorage=gpu.limits?.maxStorageBufferBindingSize??(128<<20);
+  const direct=!!((buffer.usage&GPUBufferUsage.STORAGE)&&buffer.size<=maxStorage);
+  let target=buffer;
+  if(!direct){
+    // Reuse temporary storage within a command buffer, in encoder order.
+    if(!scratch.xr||scratch.xr.size<size){
+      reserve(size);
+      scratch.xr=gpu.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
+      scratch.push(scratch.xr);
+    }
+    target=scratch.xr;
   }
-  const staging=scratch.xr;
   reserve(16);
   const params=gpu.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM,mappedAtCreation:true});
   scratch.push(params);
-  new Uint32Array(params.getMappedRange()).set([pitch/4,(alpha-offset)/4,stride/4]);
+  new Uint32Array(params.getMappedRange()).set(direct?
+    [pitch/4,alpha/4,stride/4,offset/4]:
+    [pitch/4,(alpha-offset)/4,stride/4,0]);
   params.unmap();
-  encoder.copyBufferToBuffer(buffer,offset,staging,0,size);
+  if(!direct)encoder.copyBufferToBuffer(buffer,offset,target,0,size);
   const group=gpu.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
-    {binding:0,resource:{buffer:staging,size}},{binding:1,resource:t.handle.createView()},
+    {binding:0,resource:direct?{buffer:target}:{buffer:target,size}},{binding:1,resource:t.handle.createView()},
     {binding:2,resource:{buffer:params}}]});
   const pass=encoder.beginComputePass();
   pass.setPipeline(pipeline);pass.setBindGroup(0,group);
   pass.dispatchWorkgroups(Math.ceil(t.width/32),Math.ceil(t.height/8));
   pass.end();
-  if(write)encoder.copyBufferToBuffer(staging,0,buffer,offset,size);
+  if(write&&!direct)encoder.copyBufferToBuffer(target,0,buffer,offset,size);
 }

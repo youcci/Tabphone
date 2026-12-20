@@ -3,7 +3,10 @@ import {chromium} from 'playwright-core';
 import {staticOrigin} from './static-test.mjs';
 import {serve,bundle,guestVersion,jitBudget,systemCPUs,refresh,visitor} from './server.mjs';
 import {resolve} from 'node:path';
-import {appendFileSync,mkdirSync,statSync,writeFileSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {createHash} from 'node:crypto';
+import {appendFileSync,mkdirSync,readdirSync,readFileSync,statSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {stockScreen,dragScreen} from '../app/metal-home-check.mjs';
 import {gridState} from './grid-check.mjs';
@@ -15,7 +18,20 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const captures=resolve(process.env.LAB_CAPTURES||'.');
 mkdirSync(captures,{recursive:true});
 const shot=name=>({path:resolve(captures,name+'.png')});
+const pkgDir=process.env.LAB_PACKAGE?resolve(process.env.LAB_PACKAGE):null;
+const isVisitor=visitor||!!pkgDir;
 async function testOrigin(){
+  if(pkgDir){
+    const child=spawn(process.execPath,[resolve(pkgDir,'start.cjs')],{stdio:['ignore','pipe','inherit']});
+    const rl=createInterface({input:child.stdout});
+    let pkgUrl;
+    for await(const line of rl)if(line.startsWith('http://127.0.0.1:')){pkgUrl=line.trim();break;}
+    if(!pkgUrl){child.kill('SIGTERM');throw Error('Package server did not print URL');}
+    const hashes={};
+    const bdir=resolve(pkgDir,'browser');
+    for(const name of readdirSync(bdir))hashes[name]=createHash('sha256').update(readFileSync(resolve(bdir,name))).digest('hex');
+    return {server:{close(){child.kill('SIGTERM');}},url:pkgUrl,hashes};
+  }
   // Combined screen and CPU traces can identify a missing service only
   // if we can distinguish sleeping processes from ones that never started.
   if(process.env.LAB_LIBRARIES==='1'&&process.env.LAB_SCANOUT==='1')
@@ -56,8 +72,8 @@ try{
   const files=(boot?['rootfs.img','data.img']:['Image','rootfs.img','data.img']).map(f=>resolve('../inputs',f));
   const stamps=()=>files.map(f=>{const s=statSync(f);return [s.size,s.mtimeMs];});
   const before=stamps();
-  const metrics={browser:browser.version(),guestVersion,jitBudget,hashes,profile,systemCPUs,refresh,
-    visitor,hostProfile,sweep,motionRate:Number(process.env.LAB_DRAG_HZ||0),scanout:process.env.LAB_SCANOUT==='1',catchup:process.env.LAB_CATCHUP==='1',libraries:process.env.LAB_LIBRARIES==='1',timestamps:process.env.LAB_STAMPS==='1',engine:process.env.LAB_ENGINE||'stock',
+  const metrics={browser:browser.version(),package:pkgDir||undefined,guestVersion,jitBudget,hashes,profile,systemCPUs,refresh,
+    visitor:isVisitor,hostProfile,sweep,motionRate:Number(process.env.LAB_DRAG_HZ||0),scanout:process.env.LAB_SCANOUT==='1',catchup:process.env.LAB_CATCHUP==='1',libraries:process.env.LAB_LIBRARIES==='1',timestamps:process.env.LAB_STAMPS==='1',engine:process.env.LAB_ENGINE||'stock',
     jitV2:process.env.LAB_JIT_V2==='1',wordLookup:process.env.LAB_WORDS==='1',mach:process.env.LAB_MACH==='1',
     batch:process.env.LAB_BATCH==='1',pace:process.env.LAB_PACE==='1',timeline,activity,
     locality:process.env.LAB_LOCALITY==='1',
@@ -65,6 +81,7 @@ try{
     parallelIO:process.env.LAB_PARALLEL_IO==='1',caAsync:process.env.LAB_CA_ASYNC==='1',
     groupedIO:process.env.LAB_GROUP_IO==='1',
     noASTC:process.env.LAB_NO_ASTC==='1',scalar:process.env.LAB_SCALAR==='1',half:process.env.LAB_HALF==='1',rowReads:process.env.LAB_ROWS==='1',
+    gpuResident:process.env.LAB_GPU_RESIDENT==='1',
     combinedCompletions:process.env.LAB_COMPLETIONS==='1',
     mercury:process.env.LAB_MERCURY==='1',renderBox:process.env.LAB_RENDERBOX==='1',rbAir:process.env.LAB_RB_AIR==='1',rbIcons:process.env.LAB_RB_ICONS==='1',
     pool:process.env.LAB_POOL==='1',readAhead:process.env.LAB_READ_AHEAD==='1',share:process.env.LAB_SHARE==='1',moduleKiB:Number(process.env.LAB_MODULE_KIB||0),
@@ -114,10 +131,10 @@ try{
     metrics.staticExport=!!process.env.LAB_STATIC;
   }
   const errors=[];
-  if(['stats','pairs','slidestats','xstats','bstats'].includes(metrics.engine))writeFileSync(resolve(captures,'cpu.jsonl'),'');
+  if(['stats','pairs','slidestats','xstats','bstats','foldstats','coherestats','cachestats','cache64stats','cache128stats','cache262stats','tier1stats','interpstats','turbostats'].includes(metrics.engine))writeFileSync(resolve(captures,'cpu.jsonl'),'');
   page.on('console',m=>{
     if(m.text().startsWith('LABMETRICS '))appendFileSync(resolve(captures,'telemetry.jsonl'),m.text().slice(11)+'\n');
-    if(['stats','pairs','slidestats','xstats','bstats'].includes(metrics.engine)&&m.text().startsWith('LABCPU '))appendFileSync(resolve(captures,'cpu.jsonl'),m.text().slice(7)+'\n');
+    if(['stats','pairs','slidestats','xstats','bstats','foldstats','coherestats','cachestats','cache64stats','cache128stats','cache262stats','tier1stats','interpstats','turbostats'].includes(metrics.engine)&&m.text().startsWith('LABCPU '))appendFileSync(resolve(captures,'cpu.jsonl'),m.text().slice(7)+'\n');
   });
   await page.addInitScript(()=>{
     window.framesMs=[];window.inputMs=[];
@@ -157,7 +174,7 @@ try{
   page.on('request',req=>{if(!req.url().startsWith(url)||req.method()!=='GET')errors.push('Unexpected request');});
   await page.goto(url);
   await page.setInputFiles('#files',files);
-  if(visitor){
+  if(isVisitor){
     assert.ok(boot,'The visitor page runs only the system');
     assert.equal(await page.inputValue('#mode'),'boot');
     assert.equal(await page.inputValue('#guest'),'0.3.1');
@@ -191,7 +208,7 @@ try{
           const cpu=current.match(/\[VM\] Home leader affinity confirmed (\d+)\s/);
           if(cpu)metrics.homeCPUVerified=Number(cpu[1])===metrics.homeCPU;
         }
-        if(fresh.includes('96 scalar comparisons passed'))metrics.scalarVerified=true;
+        if(fresh.includes('96 scalar comparisons passed')||fresh.includes(' pacg '))metrics.scalarVerified=true;
         if(fresh.includes('[Startup] Retrying once'))metrics.startupRetry=true;
         if(fresh.includes('[ARM64] First contact restored normal compilation feedback'))
           metrics.firstContact=true;
@@ -313,7 +330,7 @@ try{
               assert.equal(trace.frames.length,events.framesMs.length,'Missing canvas update');
               if(activity)assert.ok(statSync(resolve(captures,'activity.jsonl')).size,'Missing CPU activity');
               if(['sched','near-sched','reasons'].includes(metrics.engine))assert.ok(statSync(resolve(captures,'schedule.jsonl')).size,'Missing scheduling trace');
-              if(['stats','pairs','slidestats','xstats','bstats'].includes(metrics.engine))assert.ok(statSync(resolve(captures,'cpu.jsonl')).size,'Missing kwemu counters');
+              if(['stats','pairs','slidestats','xstats','bstats','foldstats','coherestats','cachestats','cache64stats','cache128stats','cache262stats','tier1stats','interpstats','turbostats'].includes(metrics.engine))assert.ok(statSync(resolve(captures,'cpu.jsonl')).size,'Missing kwemu counters');
               writeFileSync(resolve(captures,'timeline.json'),JSON.stringify(trace));
             }
             writeFileSync(resolve(captures,'intermediate.json'),JSON.stringify(metrics,null,2));

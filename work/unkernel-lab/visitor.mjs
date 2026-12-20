@@ -27,7 +27,7 @@ export function visitorPage(input,relay=false){
   replace(/<div id="bench" hidden>[\s\S]*?<\/div>/,'<div id="bench" hidden></div>');
   replace(/<details open><summary>Guest console/,'<details><summary>Guest console');
   replace(/<div id="probe"><\/div>/,
-    '<p class="small">Use a recent 64-bit desktop Chromium browser with hardware WebGPU. Keep this tab visible. Save &amp; pause keeps a checkpoint in this tab only.</p><div id="probe" hidden></div>');
+    '<p class="small">Use a recent 64-bit desktop Chromium browser with hardware WebGPU. Keep this tab visible. Save &amp; pause stores a local checkpoint in this browser.</p><div id="probe" hidden></div>');
   replace(/<\/style>/,'#actions .primary{flex:1}#controls button{padding-inline:13px}#stage{min-height:0}#phone{width:min(calc(100% - 18px),clamp(225px,calc((100vh - 256px) * .462),340px))}@media(max-width:860px){#phone{width:min(calc(100% - 18px),280px)}}\n</style>');
   return html;
 }
@@ -35,6 +35,7 @@ export function visitorPage(input,relay=false){
 // Names here must match the system paths selected by client.mjs.
 export function visitorAssets(paths,customKernel){
   const keys=['ikernel-system','kwbox','probe','astc','kit','record','compiler',
+    ...(paths.lz4?['lz4']:[]),
     customKernel?'unkernel-system':'unkernel'];
   return Object.fromEntries(keys.map(key=>{
     if(!paths[key])throw Error('Missing system asset '+key);

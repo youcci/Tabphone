@@ -2,13 +2,14 @@
 // A single-use checkpoint, scoped to this worker. Disk overlays, Metal
 // objects and the display remain alive. The CPU and RAM are re-created.
 // No guest data leaves the worker. A refused save leaves the VM running.
-export async function checkpoint(vm,gpu){
+export async function checkpoint(vm,gpu,opts={}){
   const idle=()=>!gpu.link.active&&!gpu.link.answer;
   if(!idle())throw Error('Metal is busy');
   const snapshot=await vm.snapshot({
-    dropCaches:false,
+    dropCaches:!!opts.dropCaches,
     async commit(_snapshot,signal){
       if(!idle())throw Error('Metal is busy');
+      if(gpu.display?.flush)await gpu.display.flush();
       await gpu.gpu.queue.onSubmittedWorkDone();
       signal.throwIfAborted();
       if(!idle())throw Error('Metal changed during capture');

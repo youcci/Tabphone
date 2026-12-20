@@ -11,6 +11,7 @@ export class LocalDisks {
     this.lastKey=-1;
     this.shared=new WeakSet();
     this.bytesRead=0;
+    this.onWrite=null;
   }
   get dirty(){return this.layers[2].size*page;}
   base(id,pos) {
@@ -56,6 +57,7 @@ export class LocalDisks {
           map.set(index,value);
         }
         value.set(bytes.subarray(i,i+n),off);
+        if(this.onWrite)this.onWrite(id,index);
       }else if(value)bytes.set(value.subarray(off,off+n),i);
       else if(id)bytes.set(this.base(id,pos-off).subarray(off,off+n),i);
       else bytes.fill(0,i,i+n);

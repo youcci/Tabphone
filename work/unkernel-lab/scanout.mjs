@@ -5,7 +5,7 @@ export function observeScanout(display){
   const count={presents:0,clears:0,staged:0,hardware:0,unstaged:0,sameSurface:0,
     panelFrames:0,removed:0,release:0,overwritten:0};
   let last;
-  const {present,commit,release}=display;
+  const {present,commit,commitGpu,stageAsync,release}=display;
   display.present=function(id){
     if(!id){count.clears++;last=undefined;return present.call(this,id);}
     count.presents++;
@@ -26,10 +26,24 @@ export function observeScanout(display){
     count.removed+=before+staged.size-this.frames.size;
     return result;
   };
+  if(commitGpu)display.commitGpu=function(writes,stagedGpu){
+    const before=this.gpuFrames.size;
+    count.staged+=stagedGpu.size;
+    for(const id of stagedGpu.keys())if(this.gpuFrames.has(id))count.overwritten++;
+    const result=commitGpu.call(this,writes,stagedGpu);
+    count.removed+=before+stagedGpu.size-this.gpuFrames.size;
+    return result;
+  };
+  if(stageAsync)display.stageAsync=function(surface,...rest){
+    if(this.pending.has(surface))count.overwritten++;
+    count.staged++;
+    return stageAsync.call(this,surface,...rest);
+  };
   display.release=function(object){
-    const before=this.frames.size;
+    const before=this.frames.size+(this.pending?.size??0)+(this.gpuFrames?.size??0);
     const result=release.call(this,object);
-    count.release+=before-this.frames.size;
+    const after=this.frames.size+(this.pending?.size??0)+(this.gpuFrames?.size??0);
+    count.release+=before-after;
     return result;
   };
   return count;

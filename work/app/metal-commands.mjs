@@ -1,10 +1,32 @@
 import {syncXR} from './metal-xr.mjs';
 import {generateMips} from './metal-mips.mjs';
 import {depthState} from './metal-state.mjs';
-import {Compute,computePipeline} from './metal-compute.mjs';
+import {Compute,computePipeline,prewarmChannelPipelines} from './metal-compute.mjs';
 import {Render,transferTexture,copyTexture} from './metal-render.mjs';
+import {VideoPass,createVideoSession} from './metal-video.mjs';
 import {uploadLibrary,texture,pipeline,sampler,heapTextureSize} from './metal-pipeline.mjs';
 import {check,operations,view,u32,u64} from './metal-wire.mjs';
+
+const linearRepackWGSL=`
+struct Params { rowWords: u32, height: u32, srcBase: u32, srcStride: u32, dstBase: u32, dstStride: u32 };
+@group(0) @binding(0) var<storage,read> src: array<u32>;
+@group(0) @binding(1) var<storage,read_write> dst: array<u32>;
+@group(0) @binding(2) var<uniform> p: Params;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= p.rowWords || id.y >= p.height) { return; }
+  dst[p.dstBase + id.y * p.dstStride + id.x] = src[p.srcBase + id.y * p.srcStride + id.x];
+}`;
+
+export function prewarmCommandPipelines(gpu,owner){
+  prewarmChannelPipelines(gpu,owner);
+  if(!gpu?.createComputePipelineAsync||owner.linearRepackPipeline)return;
+  try{
+    const module=gpu.createShaderModule({code:linearRepackWGSL});
+    gpu.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:'main'}})
+      .then(p=>{owner.linearRepackPipeline??=p;})
+      .catch(()=>{});
+  }catch{}
+}
 
 // Merge overlapping accesses, leaving unrelated shared bytes untouched.
 export function ranges(spans){
@@ -29,6 +51,84 @@ export class MetalCommands{
     Object.assign(this,{gpu,memory,log,compiler});
     this.objects=new Map();
     this.allocated=0;
+    this._uPool=new Map();this._uCount=0;this._uBytes=0;
+    this._fbPool=new Map();this._fbCount=0;this._fbBytes=0;
+    this._sPool=new Map();this._sCount=0;this._sBytes=0;
+  }
+  takeUniform(size){
+    const list=this._uPool.get(size);
+    if(list?.length){
+      this._uCount--;this._uBytes-=size;
+      const p=this.memory.device?.profile;
+      if(p)p.recycledUniforms=(p.recycledUniforms||0)+1;
+      return list.pop();
+    }
+    const buf=this.gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    buf._poolU=size;
+    return buf;
+  }
+  takeFbCopy(format,width,height,bpp){
+    const key=format+'/'+width+'/'+height;
+    const list=this._fbPool.get(key);
+    const bytes=width*height*bpp;
+    if(list?.length){
+      this._fbCount--;this._fbBytes-=bytes;
+      const p=this.memory.device?.profile;
+      if(p)p.recycledFbCopies=(p.recycledFbCopies||0)+1;
+      return list.pop();
+    }
+    const tex=this.gpu.createTexture({size:[width,height],format,
+      usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
+    tex._poolFb={key,bytes};
+    return tex;
+  }
+  takeStorage(size){
+    const list=this._sPool.get(size);
+    if(list?.length){
+      this._sCount--;this._sBytes-=size;
+      return list.pop();
+    }
+    const buf=this.gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.STORAGE});
+    buf._poolS=size;
+    return buf;
+  }
+  releaseTransient(item){
+    if(this._closed){item.destroy();return;}
+    if(item._poolU){
+      const size=item._poolU;
+      if(this._uCount<256&&this._uBytes+size<=2*1024*1024){
+        let list=this._uPool.get(size);
+        if(!list)this._uPool.set(size,list=[]);
+        list.push(item);this._uCount++;this._uBytes+=size;
+        return;
+      }
+    }else if(item._poolFb){
+      const {key,bytes}=item._poolFb;
+      if(this._fbCount<8&&this._fbBytes+bytes<=64*1024*1024){
+        let list=this._fbPool.get(key);
+        if(!list)this._fbPool.set(key,list=[]);
+        list.push(item);this._fbCount++;this._fbBytes+=bytes;
+        return;
+      }
+    }else if(item._poolS){
+      const size=item._poolS;
+      if(this._sCount<4&&this._sBytes+size<=1024*1024){
+        let list=this._sPool.get(size);
+        if(!list)this._sPool.set(size,list=[]);
+        list.push(item);this._sCount++;this._sBytes+=size;
+        return;
+      }
+    }
+    item.destroy();
+  }
+  disposeTransients(){
+    this._closed=true;
+    for(const list of this._uPool.values())for(const b of list)b.destroy();
+    for(const list of this._fbPool.values())for(const t of list)t.destroy();
+    for(const list of this._sPool.values())for(const b of list)b.destroy();
+    this._uPool.clear();this._uCount=0;this._uBytes=0;
+    this._fbPool.clear();this._fbCount=0;this._fbBytes=0;
+    this._sPool.clear();this._sCount=0;this._sBytes=0;
   }
   // An app transition can retain multiple 23 MiB half-float surfaces in
   // addition to both screens. Bound their combined cost across clients.
@@ -61,13 +161,96 @@ export class MetalCommands{
     this.memory.listeners?.delete(id);
     this.objects.delete(id);
     if(object.allocation&&--object.allocation.refs)return;
+    object.gpuResident=false;
     this.memory.device?.display?.release(object);
     object.handle?.destroy();
     object.placement?.heap.placements.delete(object.placement);
     this.allocated-=object.size;
   }
-  close(){for(const id of this.objects.keys())this.remove(id);}
+  async flushResident(surface=0){
+    const toFlush=[];
+    for(const obj of this.objects.values()){
+      if(obj.kind==='buffer'&&obj.gpuResident&&obj.at&&obj.gpuResidentRange&&
+         (!surface||obj.gpuResidentSurface===surface)){
+        toFlush.push(obj);
+      }
+    }
+    if(!toFlush.length)return;
+    const gpu=this.gpu,pool=this.memory.device?.readbacks;
+    const encoder=gpu.createCommandEncoder();
+    const maps=[];
+    for(const b of toFlush){
+      const [start,end]=b.gpuResidentRange;
+      const size=Math.ceil((end-start)/4)*4;
+      const to=pool?.take(size)??gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      encoder.copyBufferToBuffer(b.handle,start,to,0,size);
+      maps.push([b,start,end-start,to]);
+    }
+    gpu.queue.submit([encoder.finish()]);
+    await Promise.all(maps.map(([,,,to])=>to.mapAsync(GPUMapMode.READ)));
+    for(const [b,start,n,to] of maps){
+      try{
+        const mapped=new Uint8Array(to.getMappedRange(),0,n);
+        const meta=b.gpuResidentMeta;
+        if(b.gpuResidentPaddingUntouched&&meta&&meta.pitch>meta.row&&meta.height>1&&meta.offset>=start&&
+           meta.offset+(meta.height-1)*meta.pitch+meta.row<=start+n){
+          const merged=new Uint8Array(await this.memory.read(b.at+start,n));
+          const base=meta.offset-start;
+          for(let y=0;y<meta.height;y++){
+            const p=base+y*meta.pitch;
+            merged.set(mapped.subarray(p,p+meta.row),p);
+          }
+          await this.memory.write(b.at+start,merged);
+        }else{
+          await this.memory.write(b.at+start,mapped);
+        }
+        b.gpuResident=false;
+        b.gpuResidentPaddingUntouched=false;
+      }finally{
+        to.unmap();
+        if(pool)pool.release(to);else to.destroy();
+      }
+    }
+  }
+  close(){
+    for(const id of this.objects.keys())this.remove(id);
+    this.disposeTransients();
+    this._prevMicroDone=null;
+    this.linearStaging?.destroy();
+    this.linearStaging=null;
+  }
   async control(bytes,seq,cap){
+    const okLen=bytes.length>=24;
+    const v=okLen?view(bytes):null,op=okLen?u32(v,0):0,id=okLen?u64(v,16):0;
+    const had=okLen&&this.objects.has(id);
+    const res=await this._control(bytes,seq,cap);
+    if(okLen&&!had&&op!==513&&op!==536&&op!==538&&op!==530&&op!==524&&op!==531){
+      const created=this.objects.get(id);
+      if(created){
+        created._create={op,bytes:Uint8Array.from(bytes),seq,cap};
+        const depIds=[];
+        if(op===525&&bytes.length>=40)depIds.push(u64(v,24),u64(v,32));
+        else if((op===526||op===518||op===535)&&bytes.length>=32)depIds.push(u64(v,24));
+        else if(op===519&&bytes.length>=48)depIds.push(u64(v,40));
+        else if((op===520||op===521||op===539)&&bytes.length>=40)depIds.push(u64(v,32));
+        if(depIds.length){
+          const deps=[];
+          for(const depId of depIds){
+            if(!depId||depId===id||deps.some(([x])=>x===depId))continue;
+            const depObj=this.objects.get(depId);
+            if(depObj)deps.push([depId,depObj]);
+          }
+          if(deps.length)created._deps=deps;
+        }
+        if(created.allocation&&!created.allocation.create){
+          created.allocation.create=created._create;
+          created.allocation.ownerId=id;
+        }
+      }
+    }
+    return res;
+  }
+  async _control(bytes,seq,cap){
     const v=view(bytes),op=u32(v,0),id=u64(v,16);
     check(bytes.length>=24&&bytes.length%8===0,'control length');
     check(Math.floor(id/2**40)===this.memory.id,'resource namespace');
@@ -96,6 +279,7 @@ export class MetalCommands{
       return;
     }
     if(op===529){this.objects.set(id,{kind:'fence',size:0});return;}
+    if(op===541){createVideoSession(this,id,v);return;}
     if(op===514||op===515){
       const shared=op===515;
       const at=shared?u64(v,32):0,length=u64(v,shared?40:32);
@@ -106,7 +290,8 @@ export class MetalCommands{
     }
     if(op===517||op===516||op===518){
       const size=u64(v,op===516?32:40);
-      check(size>0&&size<=32<<20&&this.allocated+size<=this.capacity,'buffer limit '+size);
+      const maxBuffer=Math.min(64<<20,this.gpu.limits?.maxStorageBufferBindingSize??(128<<20));
+      check(size>0&&size<=maxBuffer&&this.allocated+size<=this.capacity,'buffer limit '+size);
       let at=op===516?0:u64(v,32);
       let placement;
       if(op===518){
@@ -115,7 +300,7 @@ export class MetalCommands{
         at=heap.shared?heap.at+at:0;
       }
       if(at)this.memory.validate(at,size);
-      const usage=GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST|GPUBufferUsage.VERTEX|GPUBufferUsage.INDEX|GPUBufferUsage.UNIFORM;
+      const usage=GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST|GPUBufferUsage.VERTEX|GPUBufferUsage.INDEX|GPUBufferUsage.UNIFORM|GPUBufferUsage.STORAGE|(GPUBufferUsage.INDIRECT||0);
       const handle=this.gpu.createBuffer({size:Math.ceil(size/4)*4,usage});
       placement?.heap.placements.add(placement);
       this.objects.set(id,{kind:'buffer',handle,at,size,placement});
@@ -131,8 +316,9 @@ export class MetalCommands{
     const gpu=this.gpu,ops=operations(bytes);
     const signals=new Map(),values=new Map(),glass=new Set();
     let scratchBytes=0,transfers=0;
-    const buffers=new Map(),dirty=new Map(),scratch=[],readbacks=[];
-    const get=(id,offset,n,write=false,texels=false)=>{
+    const buffers=new Map(),dirty=new Map(),scratch=[],readbacks=[],asyncDisplay=[],stagedGpu=new Map();
+    let asyncTransferred=false;
+    const getRaw=(id,offset,n,write=false,texels=false)=>{
       const b=this.objects.get(id);
       check(b?.kind==='buffer'&&n>0&&offset+n<=b.size&&(texels||!(offset%4||n%4)),'buffer range');
       if(b.at){
@@ -147,6 +333,52 @@ export class MetalCommands{
         if(write)record(dirty);
       }
       return b.handle;
+    };
+    // Keep linear textures resident in WebGPU across passes of one command
+    // buffer, deferring writeback until an aliasing buffer access or submit.
+    const resident=new Map();
+    const overlaps=(b1,lo1,hi1,b2,lo2,hi2)=>b1===b2?lo1<hi2&&lo2<hi1:
+      !!(b1.at&&b2.at&&b1.at+lo1<b2.at+hi2&&b2.at+lo2<b1.at+hi1);
+    const linearBounds=t=>{
+      const b=this.objects.get(t.linear.id);
+      check(b?.kind==='buffer','buffer range');
+      const lo=t.linear.offset;
+      const hi=t.xr?t.linear.end:lo+t.linear.pitch*(t.height-1)+t.width*t.bpp;
+      return {b,lo,hi};
+    };
+    const flushOverlapping=(b,lo,hi,except=null)=>{
+      if(!resident.size||!b)return;
+      for(const [handle,entry] of resident){
+        if(handle===except||!entry.dirty)continue;
+        if(overlaps(b,lo,hi,entry.b,entry.lo,entry.hi)){
+          emitSync(entry.t,true);
+          entry.dirty=false;
+        }
+      }
+    };
+    const invalidateOverlapping=(b,lo,hi,except=null)=>{
+      if(!resident.size||!b)return;
+      flushOverlapping(b,lo,hi,except);
+      for(const [handle,entry] of resident){
+        if(handle===except)continue;
+        if(overlaps(b,lo,hi,entry.b,entry.lo,entry.hi))resident.delete(handle);
+      }
+    };
+    const flushAll=()=>{
+      for(const entry of resident.values()){
+        if(entry.dirty){
+          emitSync(entry.t,true);
+          entry.dirty=false;
+        }
+      }
+    };
+    const get=(id,offset,n,write=false,texels=false)=>{
+      const b=this.objects.get(id);
+      if(b?.kind==='buffer'&&resident.size){
+        if(write)invalidateOverlapping(b,offset,offset+n);
+        else flushOverlapping(b,offset,offset+n);
+      }
+      return getRaw(id,offset,n,write,texels);
     };
     const temporaryLimit=this.temporaryCapacity;
     const reserve=n=>{
@@ -175,27 +407,32 @@ export class MetalCommands{
     // texture. Never decode stale bytes from a GPU-written source.
     const expand=async(b,offset,span,pitch,w,h,image,block)=>{
       check(b?.kind==='buffer'&&b.at&&span>0&&offset+span<=b.size,'ASTC needs a shared upload buffer');
+      flushOverlapping(b,offset,offset+span);
       const start=b.at+offset;
       for(const [object,writes] of dirty)for(const [lo,hi] of writes)
         check(object.at+lo>=start+span||object.at+hi<=start,'ASTC upload after an overlapping GPU write');
       const bytesPerRow=Math.ceil(w/64)*256,size=bytesPerRow*h;
-      reserve(size);
       const source=await this.memory.read(start,span);
       const before=performance.now();
-      const pixels=this.memory.device.astcDecoder(source,w,h,pitch,block);
-      check(pixels.length===size,'ASTC pixel size');
-      const buffer=gpu.createBuffer({size,usage:GPUBufferUsage.COPY_SRC,mappedAtCreation:true});
-      scratch.push(buffer);
-      new Uint8Array(buffer.getMappedRange()).set(pixels);
-      buffer.unmap();
-      encoder.copyBufferToTexture({buffer,bytesPerRow},image,[w,h,1]);
+      const usedGpu=!!this.memory.device.gpuAstcDecoder?.(encoder,source,w,h,pitch,image,block,scratch,reserve);
+      if(!usedGpu){
+        reserve(size);
+        const pixels=this.memory.device.astcDecoder(source,w,h,pitch,block);
+        check(pixels.length===size,'ASTC pixel size');
+        const buffer=gpu.createBuffer({size,usage:GPUBufferUsage.COPY_SRC,mappedAtCreation:true});
+        scratch.push(buffer);
+        new Uint8Array(buffer.getMappedRange()).set(pixels);
+        buffer.unmap();
+        encoder.copyBufferToTexture({buffer,bytesPerRow},image,[w,h,1]);
+      }
       if(profile){
         profile.astcUploads=(profile.astcUploads||0)+1;
         profile.astcMs=(profile.astcMs||0)+performance.now()-before;
+        if(usedGpu)profile.astcGpuUploads=(profile.astcGpuUploads||0)+1;
       }
       if(!this.usedAstcDecoder){
         this.usedAstcDecoder=true;
-        this.log('WASM decoded ASTC '+block+'x'+block+' upload '+w+'x'+h);
+        this.log((usedGpu?'WebGPU compute':'WASM')+' decoded ASTC '+block+'x'+block+' upload '+w+'x'+h);
       }
     };
     // A linear Metal texture aliases an MTLBuffer. Synchronize at encoder
@@ -203,29 +440,68 @@ export class MetalCommands{
     const display=this.memory.device?.display;
     const writesForDisplay=new Map();
     const collectPadding=this.memory.device?.collectPadding;
-    const candidates=new Map();
-    const sync=(t,write)=>{
-      if(!t.linear)return;
-      if(display&&write&&t.linear.surface){
-        const buffer=this.objects.get(t.linear.id);
-        writesForDisplay.set(t.linear.surface,{buffer,linear:t.linear,
-          allocation:t.allocation,width:t.width,height:t.height});
-      }
+    const candidates=[];
+    const emitSync=(t,write)=>{
       const {id,offset,pitch}=t.linear;
       const row=t.width*(t.xr?4:t.bpp);
-      const span=pitch*(t.height-1)+row;
+      const span=t.xr?t.linear.end-offset:pitch*(t.height-1)+row;
       // Only a complete, single-plane write can skip the upload. Defer
       // that decision until every other use in the command is known.
       const owner=this.objects.get(id);
       const isolated=!!(collectPadding&&write&&owner?.at&&t.linear.surface&&
         !t.linear.stride&&row>=1024&&t.height>1&&pitch>=row&&
         !((offset|span|row|pitch)&3)&&(pitch-row)*(t.height-1)<=4<<20);
-      if(isolated)candidates.set(owner,{buffer:owner,offset,row,pitch,height:t.height,span,id});
-      if(t.xr)return syncXR(this,t,write,get,encoder,scratch,reserve,isolated);
+      if(isolated)candidates.push([owner,{buffer:owner,offset,row,pitch,height:t.height,span,id}]);
+      if(t.xr)return syncXR(this,t,write,getRaw,encoder,scratch,reserve,isolated);
       // The IOSurface row padding belongs to the guest, too.
-      if(!isolated&&write&&pitch>row&&t.height>1)get(id,offset,span,false,true);
-      const buffer=get(id,offset,span,write,true);
+      if(!isolated&&write&&pitch>row&&t.height>1)getRaw(id,offset,span,false,true);
+      const buffer=getRaw(id,offset,span,write,true);
       const rows=pitch%256===0?t.height:1;
+      const alignedPitch=Math.ceil(row/256)*256,alignedSize=alignedPitch*t.height;
+      const maxStorage=gpu.limits?.maxStorageBufferBindingSize??(128<<20);
+      if(rows===1&&t.height>1&&!((offset|pitch|row)&3)&&alignedSize<=Math.min(64<<20,maxStorage)&&
+        buffer.size<=maxStorage&&(buffer.usage&GPUBufferUsage.STORAGE)&&gpu.createComputePipeline){
+        // Repack unaligned linear IOSurfaces with one full-image copy and one
+        // compute pass instead of issuing thousands of single-row WebGPU copies.
+        budget(2);
+        const ownerDev=this.memory.device??this;
+        const pipeline=ownerDev.linearRepackPipeline??=gpu.createComputePipeline({layout:'auto',
+          compute:{module:gpu.createShaderModule({code:linearRepackWGSL}),entryPoint:'main'}});
+        if(!this.linearStaging||this.linearStaging.size<alignedSize){
+          if(this.linearStaging)scratch.push(this.linearStaging);
+          this.linearStaging=gpu.createBuffer({size:alignedSize,
+            usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST});
+        }
+        const stagingBuf=this.linearStaging;
+        reserve(32);
+        const params=gpu.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM,mappedAtCreation:true});
+        scratch.push(params);
+        const rowWords=row>>>2,pitchWords=pitch>>>2,alignedWords=alignedPitch>>>2,offWords=offset>>>2;
+        new Uint32Array(params.getMappedRange()).set(write?
+          [rowWords,t.height,0,alignedWords,offWords,pitchWords]:
+          [rowWords,t.height,offWords,pitchWords,0,alignedWords]);
+        params.unmap();
+        const dispatch=()=>{
+          const group=gpu.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+            {binding:0,resource:{buffer:write?stagingBuf:buffer}},
+            {binding:1,resource:{buffer:write?buffer:stagingBuf}},
+            {binding:2,resource:{buffer:params}}]});
+          const pass=encoder.beginComputePass();
+          pass.setPipeline(pipeline);pass.setBindGroup(0,group);
+          pass.dispatchWorkgroups(Math.ceil(rowWords/16),Math.ceil(t.height/16));
+          pass.end();
+        };
+        const img={texture:t.handle,origin:[0,0,0]};
+        const lin={buffer:stagingBuf,offset:0,bytesPerRow:alignedPitch};
+        if(write){
+          encoder.copyTextureToBuffer(img,lin,[t.width,t.height]);
+          dispatch();
+        }else{
+          dispatch();
+          encoder.copyBufferToTexture(lin,img,[t.width,t.height]);
+        }
+        return;
+      }
       budget(t.height/rows);
       for(let y=0;y<t.height;y+=rows){
         const src={buffer,offset:offset+y*pitch,bytesPerRow:rows>1?pitch:undefined};
@@ -234,7 +510,40 @@ export class MetalCommands{
         else encoder.copyBufferToTexture(src,dst,[t.width,rows]);
       }
     };
-    let render,compute,wait,active=0,scope=true;
+    const sync=(t,write)=>{
+      if(!t.linear)return;
+      if(write===null){
+        const entry=resident.get(t.handle);
+        if(entry){
+          if(entry.dirty){
+            emitSync(entry.t,true);
+            entry.dirty=false;
+          }
+          resident.delete(t.handle);
+        }
+        return;
+      }
+      const {b,lo,hi}=linearBounds(t);
+      if(write){
+        if(display&&t.linear.surface){
+          writesForDisplay.set(t.linear.surface,{surface:t.linear.surface,buffer:b,linear:t.linear,
+            allocation:t.allocation,width:t.width,height:t.height,texture:t});
+        }
+        invalidateOverlapping(b,lo,hi,t.handle);
+        const entry=resident.get(t.handle);
+        if(entry){entry.dirty=true;entry.t=t;}
+        else resident.set(t.handle,{t,b,lo,hi,dirty:true});
+        return;
+      }
+      if(resident.has(t.handle)){
+        if(profile)profile.residentHits=(profile.residentHits||0)+1;
+        return;
+      }
+      flushOverlapping(b,lo,hi,t.handle);
+      emitSync(t,false);
+      resident.set(t.handle,{t,b,lo,hi,dirty:false});
+    };
+    let render,compute,video,wait,active=0,scope=true;
     gpu.pushErrorScope('validation');
     try{
       for(const [op,v] of ops){
@@ -271,16 +580,22 @@ export class MetalCommands{
           check(!active,'nested render');active=1;
           render=new Render(v,this,get,encoder,scratch,sync,reserve);continue;
         }
+        if(op===9){
+          check(!active,'nested video');active=9;
+          video=new VideoPass(v,this,sync);continue;
+        }
         if(op===4){
           check(active&&!v.byteLength,'encoder end');
           if(active===1){
             render.end();
             for(const {pipe} of render.draws)if(pipe.glassProgram)glass.add(pipe.glassProgram);
           }
+          if(active===9)video=null;
           active=0;continue;
         }
         if(active===1){render.op(op,v);continue;}
         if(active===2){const pending=compute.op(op,v,dirty);if(pending)await pending;continue;}
+        if(active===9){await video.op(op,v);continue;}
         check(active===3,'unsupported encoder '+op);
         switch(op){
           case 12289:case 12290:case 12291:case 12292:{
@@ -330,12 +645,33 @@ export class MetalCommands{
         }
       }
       check(!active,'unclosed encoder');
+      flushAll();
       const encoded=profile?performance.now():0;
+      const gpuResidentEnabled=!!this.memory.device?.gpuResident;
+      const displayByBuf=new Map();
+      if(display&&gpuResidentEnabled&&!wait){
+        for(const [surface,info] of writesForDisplay){
+          if(info.buffer?.at&&info.linear?.scanout&&info.width===display.w&&info.height===display.h&&
+             display.presentedSurfaces?.has(surface)&&!display.multiClientSurfaces?.has(surface)){
+            displayByBuf.set(info.buffer,info);
+          }
+        }
+      }
       const restoreRows=new Map();
       for(const [b,r] of candidates){
         const writes=dirty.get(b);
+        if(b.gpuResident)continue;
         if(buffers.has(b)||writes?.length!==1||writes[0][0]!==r.offset||writes[0][1]!==r.offset+r.span){
-          get(r.id,r.offset,r.span,false,true);
+          getRaw(r.id,r.offset,r.span,false,true);
+          continue;
+        }
+        if(displayByBuf.has(b)){
+          b.gpuResidentMeta={offset:r.offset,row:r.row,pitch:r.pitch,height:r.height};
+          b.gpuResidentPaddingUntouched=r.pitch>r.row;
+          if(profile){
+            profile.isolatedRasters=(profile.isolatedRasters||0)+1;
+            profile.omittedUploadBytes=(profile.omittedUploadBytes||0)+r.row*r.height;
+          }
           continue;
         }
         if(r.pitch>r.row){
@@ -348,9 +684,18 @@ export class MetalCommands{
         }
       }
       const spans=[],uploads=[];
-      for(const [b,reads] of buffers)for(const [start,end] of ranges(reads)){
-        spans.push([b.at+start,end-start]);
-        uploads.push([b.handle,start]);
+      for(const [b,reads] of buffers){
+        if(b.gpuResident){
+          if(profile){
+            profile.residentUploadsOmitted=(profile.residentUploadsOmitted||0)+1;
+            profile.residentOmittedBytes=(profile.residentOmittedBytes||0)+b.size;
+          }
+          continue;
+        }
+        for(const [start,end] of ranges(reads)){
+          spans.push([b.at+start,end-start]);
+          uploads.push([b.handle,start]);
+        }
       }
       const upload=(i,data)=>{
         const [handle,start]=uploads[i];
@@ -361,29 +706,130 @@ export class MetalCommands{
       };
       if(spans.length&&this.memory.readBatch)await this.memory.readBatch(spans,upload);
       else for(let i=0;i<spans.length;i++)upload(i,await this.memory.read(...spans[i]));
-      for(const [b,writes] of dirty)for(const [start,end] of ranges(writes)){
-        const size=Math.ceil((end-start)/4)*4;
-        const to=pool?.take(size)??gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-        readbacks.push([b.at+start,to,end-start,restoreRows.get(b)]);
-        encoder.copyBufferToBuffer(b.handle,start,to,0,size);
+
+      for(const [b,writes] of dirty){
+        const merged=ranges(writes);
+        const dispInfo=displayByBuf.get(b);
+        const canResident=!!(dispInfo&&merged.length===1&&!restoreRows.has(b));
+        if(canResident){
+          const [start,end]=merged[0];
+          b.gpuResident=true;
+          b.gpuResidentSurface=dispInfo.surface;
+          b.gpuResidentRange=[start,end];
+          b.gpuResidentMeta??={offset:dispInfo.linear.offset,
+            row:dispInfo.width*(dispInfo.texture.xr?4:dispInfo.texture.bpp),
+            pitch:dispInfo.linear.pitch,height:dispInfo.height};
+          if(profile)profile.residentWritebacksOmitted=(profile.residentWritebacksOmitted||0)+1;
+          if(display.offscreen&&resident.has(dispInfo.texture?.handle)&&
+             display.stageGpu(encoder,dispInfo.surface,dispInfo,stagedGpu)){
+            continue;
+          }
+          const size=Math.ceil((end-start)/4)*4;
+          const to=pool?.take(size)??gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+          encoder.copyBufferToBuffer(b.handle,start,to,0,size);
+          asyncDisplay.push([b.at+start,to,end-start,dispInfo]);
+          continue;
+        }
+        const hadUntouchedPadding=b.gpuResident&&b.gpuResidentPaddingUntouched&&b.gpuResidentMeta;
+        b.gpuResident=false;
+        b.gpuResidentPaddingUntouched=false;
+        let restore=restoreRows.get(b);
+        if(!restore&&hadUntouchedPadding&&collectPadding&&merged.length===1){
+          const m=b.gpuResidentMeta;
+          const [start,end]=merged[0];
+          if(m.pitch>m.row&&m.height>1&&m.offset>=start&&m.offset+(m.height-1)*m.pitch+m.row<=end){
+            restore=await collectPadding(this.memory,{buffer:b,offset:m.offset,row:m.row,pitch:m.pitch,height:m.height});
+          }
+        }
+        for(const [start,end] of merged){
+          const size=Math.ceil((end-start)/4)*4;
+          const to=pool?.take(size)??gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+          readbacks.push([b.at+start,to,end-start,restore]);
+          encoder.copyBufferToBuffer(b.handle,start,to,0,size);
+        }
       }
       const prepared=profile?performance.now():0;
-      const command=encoder.finish();
-      // Validate before submission to avoid committing any part of an
-      // invalid frame or acknowledging its event timeline.
+      const commands=[encoder.finish()];
+      const canPipelineMicro=!!(!readbacks.length&&!dirty.size&&!wait&&this.memory.device?.gpuResident);
+      if(!readbacks.length&&(asyncDisplay.length||stagedGpu.size||canPipelineMicro)){
+        // Pipelined GPU-resident display or GPU-private micro-pass submission:
+        // submit immediately onto the FIFO WebGPU queue without blocking on an
+        // IPC round-trip per micro-pass, keeping bounded backpressure.
+        if(asyncDisplay.length&&display.inFlight?.size>=2)await display.waitSlot();
+        if(canPipelineMicro){
+          this._microInFlight=(this._microInFlight||0)+1;
+          if(this._microInFlight>=8){
+            this._microInFlight=0;
+            if(this._prevMicroDone)await this._prevMicroDone;
+            this._prevMicroDone=Promise.resolve(gpu.queue.onSubmittedWorkDone()).catch(()=>{});
+          }
+        }else{
+          this._microInFlight=0;
+        }
+        gpu.queue.submit(commands);
+        scope=false;
+        gpu.popErrorScope().then(err=>{
+          if(err)this.memory.device?.onAsyncError?.(Error('GPU validation '+err.message.slice(0,200)));
+        });
+        const mapped=profile?performance.now():0;
+        if(stagedGpu.size&&display===this.memory.device?.display)display.commitGpu(writesForDisplay,stagedGpu);
+        for(const [address,to,n,info] of asyncDisplay){
+          display.stageAsync(info.surface,info,to,address,n,null,pool);
+        }
+        asyncTransferred=true;
+        // Defer recycling pooled uniforms/fb-copies on pipelined async submissions until
+        // the GPU queue finishes reading them, preventing Dawn/Metal writeBuffer hazards.
+        const deferred=[];
+        let keep=0;
+        for(let i=0;i<scratch.length;i++){
+          const b=scratch[i];
+          if(b._poolU||b._poolFb||b._poolS)deferred.push(b);
+          else scratch[keep++]=b;
+        }
+        scratch.length=keep;
+        if(deferred.length){
+          Promise.resolve(gpu.queue.onSubmittedWorkDone()).then(()=>{
+            for(const b of deferred)this.releaseTransient(b);
+          },()=>{
+            for(const b of deferred)b.destroy();
+          });
+        }
+        reusable=true;
+        if(profile){
+          const end=performance.now();
+          profile.submissions++;
+          profile.pipelinedSubmissions=(profile.pipelinedSubmissions||0)+1;
+          if(canPipelineMicro)profile.pipelinedMicro=(profile.pipelinedMicro||0)+1;
+          profile.commandMs+=end-start;
+          profile.encodeMs+=encoded-start;
+          profile.uploadMs+=prepared-encoded;
+          profile.waitMs+=mapped-prepared;
+          profile.writebackMs+=end-mapped;
+        }
+        for(const [event,value] of values)event.value=value;
+        if(glass.size){
+          const programs=[...glass].join(', ');
+          if(this.lastGlass!==programs)this.log('QuartzCore glass executed: '+programs);
+          this.lastGlass=programs;
+        }
+        this.log('WebGPU completed '+ops.length+' Metal ops, '+dirty.size+' shared write'+(dirty.size===1?'':'s'));
+        return signals;
+      }
+      this._microInFlight=0;
+      // Submit inside the same validation scope so encoding, submission, and
+      // readback mapping pipeline over a single GPU-process round trip.
+      // Submitting an invalid GPUCommandBuffer is a WebGPU no-op, and the
+      // error scope is checked before any guest write, display commit, or
+      // event acknowledgement.
+      gpu.queue.submit(commands);
       scope=false;
-      const invalid=await gpu.popErrorScope();
-      if(invalid)throw Error('Invalid Metal encoding '+invalid.message.slice(0,200));
-      gpu.pushErrorScope('validation');scope=true;
-      gpu.queue.submit([command]);
-      scope=false;
-      // Submission validation and mapping can proceed concurrently. Both
-      // must succeed before any guest write or event acknowledgement.
       const validation=gpu.popErrorScope();
-      const completion=readbacks.length?Promise.all(readbacks.map(([,to])=>to.mapAsync(GPUMapMode.READ))):
-        gpu.queue.onSubmittedWorkDone();
-      const [error]=await Promise.all([validation,completion]);
-      if(error)throw Error('GPU validation '+error.message.slice(0,120));
+      const completion=readbacks.length?Promise.all(readbacks.map(([,to])=>Promise.resolve(to.mapAsync(GPUMapMode.READ)).catch(e=>e))):
+        Promise.resolve(gpu.queue.onSubmittedWorkDone()).catch(e=>e);
+      const [error,done]=await Promise.all([validation,completion]);
+      if(error)throw Error('GPU validation '+error.message.slice(0,200));
+      if(done instanceof Error)throw done;
+      if(Array.isArray(done))for(const item of done)if(item instanceof Error)throw item;
       const mapped=profile?performance.now():0;
       const staged=new Map();
       for(const [address,to,n,restore] of readbacks){
@@ -392,6 +838,14 @@ export class MetalCommands{
         await this.memory.write(address,data);
         display?.stage(writesForDisplay,address,data,staged);
         to.unmap();
+      }
+      if(display===this.memory.device?.display){
+        if(stagedGpu.size)display.commitGpu(writesForDisplay,stagedGpu);
+        else display?.commit(writesForDisplay,staged);
+        for(const [address,to,n,info] of asyncDisplay){
+          display.stageAsync(info.surface,info,to,address,n,null,pool);
+        }
+        asyncTransferred=true;
       }
       reusable=true;
       if(profile){
@@ -405,7 +859,6 @@ export class MetalCommands{
         profile.waitMs+=mapped-prepared;
         profile.writebackMs+=end-mapped;
       }
-      if(display===this.memory.device?.display)display?.commit(writesForDisplay,staged);
       for(const [event,value] of values)event.value=value;
       if(wait){
         wait.signals=signals;
@@ -430,11 +883,18 @@ export class MetalCommands{
       throw error;
     }finally{
       if(scope)await gpu.popErrorScope();
+      if(!asyncTransferred){
+        for(const [,to] of asyncDisplay)to.destroy();
+        for(const entry of stagedGpu.values())display?.releaseGpuTex(entry.slot);
+      }
       for(const [,to] of readbacks){
         if(reusable&&pool)pool.release(to);
         else to.destroy();
       }
-      for(const buffer of scratch)buffer.destroy();
+      for(const buffer of scratch){
+        if(reusable&&(buffer._poolU||buffer._poolFb||buffer._poolS))this.releaseTransient(buffer);
+        else buffer.destroy();
+      }
     }
   }
 }

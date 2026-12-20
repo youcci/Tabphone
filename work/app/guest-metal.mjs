@@ -9,15 +9,61 @@ export async function setupMetalDisk(disks,archive,record,wasm,log){
   if(!archive?.length||archive.length>port-65536)throw Error('Missing Metal guest tools');
   const adapter=await navigator.gpu?.requestAdapter();
   if(!adapter||adapter.info?.isFallbackAdapter)throw Error('Hardware WebGPU required');
-  const requiredFeatures=['depth32float-stencil8','depth-clip-control'].filter(name=>adapter.features.has(name));
-  if(adapter.features.has('texture-formats-tier1'))requiredFeatures.push('texture-formats-tier1');
+  const requiredFeatures=['depth32float-stencil8','depth-clip-control','texture-formats-tier1',
+    'float32-blendable','float32-filterable'].filter(name=>adapter.features.has(name));
+  if(adapter.features.has('shader-f16'))requiredFeatures.push('shader-f16');
   if(adapter.features.has('texture-compression-astc')){
     requiredFeatures.push('texture-compression-astc');
     if(adapter.features.has('texture-compression-unaligned'))requiredFeatures.push('texture-compression-unaligned');
   }
-  const gpu=await adapter.requestDevice({requiredFeatures});
+  const requiredLimits={};
+  if(adapter.limits){
+    if(adapter.limits.maxTextureDimension2D>8192)requiredLimits.maxTextureDimension2D=8192;
+    else if(adapter.limits.maxTextureDimension2D>=4096)requiredLimits.maxTextureDimension2D=adapter.limits.maxTextureDimension2D;
+    if(adapter.limits.maxStorageBufferBindingSize){
+      requiredLimits.maxStorageBufferBindingSize=Math.min(256<<20,adapter.limits.maxStorageBufferBindingSize);
+    }
+    if(adapter.limits.maxBufferSize){
+      requiredLimits.maxBufferSize=Math.min(256<<20,adapter.limits.maxBufferSize);
+    }
+    if(adapter.limits.maxStorageBuffersPerShaderStage>8){
+      requiredLimits.maxStorageBuffersPerShaderStage=Math.min(16,adapter.limits.maxStorageBuffersPerShaderStage);
+    }
+    if(adapter.limits.maxComputeWorkgroupStorageSize>16384){
+      requiredLimits.maxComputeWorkgroupStorageSize=Math.min(32768,adapter.limits.maxComputeWorkgroupStorageSize);
+    }
+    if(adapter.limits.maxComputeInvocationsPerWorkgroup>256){
+      requiredLimits.maxComputeInvocationsPerWorkgroup=Math.min(1024,adapter.limits.maxComputeInvocationsPerWorkgroup);
+    }
+    if(adapter.limits.maxTextureArrayLayers>256){
+      requiredLimits.maxTextureArrayLayers=Math.min(2048,adapter.limits.maxTextureArrayLayers);
+    }
+  }
+  let gpu;
+  try{
+    gpu=await adapter.requestDevice({requiredFeatures,...(Object.keys(requiredLimits).length?{requiredLimits}:{})});
+  }catch{
+    gpu=await adapter.requestDevice({requiredFeatures});
+  }
   const {instance}=await WebAssembly.instantiate(wasm);
   const controller=new VirtualMetal(gpu,record,log,instance.exports);
+  controller.supportsRenderBox=gpu.features.has('shader-f16');
+  controller.supportsFloat32Blend=gpu.features.has('float32-blendable');
+  controller.supportsF16=gpu.features.has('shader-f16');
+  controller.gpuLimits={
+    maxStorageBuffersPerShaderStage:gpu.limits?.maxStorageBuffersPerShaderStage??8,
+    maxComputeWorkgroupStorageSize:gpu.limits?.maxComputeWorkgroupStorageSize??16384,
+    maxTextureDimension2D:gpu.limits?.maxTextureDimension2D??4096,
+    maxBufferSize:gpu.limits?.maxBufferSize??(256<<20),
+    features:Array.from(gpu.features??[]),
+    vendor:adapter.info?.vendor||'',
+    architecture:adapter.info?.architecture||'',
+  };
+  controller.deviceLost=null;
+  gpu.lost?.then?.(info=>{
+    controller.deviceLost={reason:info?.reason||'unknown',message:info?.message||''};
+    log('WebGPU device lost ('+controller.deviceLost.reason+'): '+controller.deviceLost.message);
+  }).catch(()=>{});
   // A swap partition starts beyond the relay. The disk is never saved.
   const mbr=new Uint8Array(512),v=new DataView(mbr.buffer);
   mbr[450]=0x82;
@@ -47,6 +93,192 @@ export class MetalLink{
     // Incoming socket packets have a separate small staging area. Large
     // transfers go straight into the requested view, up to 4 MiB at a time.
     this.payload=new Uint8Array(65536+176);
+    // Zero-copy Direct Metal RAM over guest SharedArrayBuffer (guarded by kernel tp_shmem_evict_gen).
+    this.directEnabled=false;
+    this.directActive=false;
+    this.directVerified=false;
+    this.directFailed=false;
+    this.ramBytes=null;
+    this.evictGen=null;
+    this.lastEvictGen=0;
+    this.fenceWord=typeof SharedArrayBuffer==='function'?new Int32Array(new SharedArrayBuffer(4)):null;
+    this.pfnTables=new Map();
+    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
+    this._directScratch=null;
+    this._sabWriteOk=true;
+  }
+  enableDirectRam(on=true){
+    this.directEnabled=!!on;
+    this.directActive=!!(this.directEnabled&&this.ramBytes&&this.evictGen&&!this.directFailed);
+  }
+  attachDirectRam(buffer,evictGenView){
+    this.pfnTables.clear();
+    this.directVerified=false;
+    this.directFailed=false;
+    if(buffer&&evictGenView){
+      this.ramBytes=ArrayBuffer.isView(buffer)?new Uint8Array(buffer.buffer,buffer.byteOffset,buffer.byteLength):new Uint8Array(buffer);
+      this.evictGen=evictGenView;
+      this.lastEvictGen=Atomics.load(evictGenView,0);
+      this.directActive=this.directEnabled;
+    }else{
+      this.ramBytes=null;
+      this.evictGen=null;
+      this.directActive=false;
+    }
+  }
+  resetDirectRamCache(){
+    this.pfnTables.clear();
+    this.directVerified=false;
+    if(this.evictGen)this.lastEvictGen=Atomics.load(this.evictGen,0);
+  }
+  _checkEvict(){
+    const gen=Atomics.load(this.evictGen,0);
+    if(gen!==this.lastEvictGen){
+      this.pfnTables.clear();
+      this.lastEvictGen=gen;
+      this.directStats.evictions++;
+    }
+    return gen;
+  }
+  _pfnTable(id){
+    let t=this.pfnTables.get(id);
+    if(!t){t=new Uint32Array(65536);this.pfnTables.set(id,t);}
+    return t;
+  }
+  async _ensurePfns(id,startPage,endPage){
+    const table=this._pfnTable(id);
+    const maxPages=this.ramBytes.byteLength>>>12;
+    let p=startPage;
+    while(p<=endPage){
+      if(table[p]){p++;continue;}
+      const runStart=p;
+      while(p<=endPage&&!table[p]&&(p-runStart)<1024)p++;
+      const count=p-runStart;
+      this.directStats.pfnQueries++;
+      this.directStats.pfnPages+=count;
+      const raw=await this.post(12,count,id,runStart*page);
+      const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+      for(let i=0;i<count;i++){
+        const pfn=dv.getUint32(i*4,true);
+        if(!pfn||pfn>=maxPages)return false;
+        table[runStart+i]=pfn;
+      }
+    }
+    return true;
+  }
+  _contiguousView(table,at,n){
+    if(!n)return this.ramBytes.subarray(0,0);
+    const startPage=at>>>12,endPage=(at+n-1)>>>12;
+    const pfn0=table[startPage];
+    if(!pfn0)return null;
+    for(let p=startPage+1;p<=endPage;p++){
+      if(table[p]!==pfn0+(p-startPage))return null;
+    }
+    const base=pfn0*page+(at&(page-1));
+    return this.ramBytes.subarray(base,base+n);
+  }
+  _takeScratch(n){
+    if(!this._directScratch||this._directScratch.byteLength<n){
+      const cap=Math.max(4096,2**Math.ceil(Math.log2(n)));
+      this._directScratch=new Uint8Array(cap);
+    }
+    return this._directScratch.subarray(0,n);
+  }
+  async readBatchDirect(id,spans,consume){
+    if(!this.directActive||!this.directVerified||!spans.length)return false;
+    // Only take the direct batch path when every span is within the 256 MiB
+    // shared region and either <= 256 KiB or already PFN-cached.
+    for(const [at,n] of spans){
+      if(n<=0||at<0||at+n>(256<<20))return false;
+      const sp=at>>>12,ep=(at+n-1)>>>12;
+      if(n>262144&&!this._allPfnsCached(id,sp,ep))return false;
+    }
+    let gen=this._checkEvict();
+    for(const [at,n] of spans){
+      if(!await this._ensurePfns(id,at>>>12,(at+n-1)>>>12)){
+        this._checkEvict();
+        return false;
+      }
+    }
+    gen=Atomics.load(this.evictGen,0);
+    if(gen!==this.lastEvictGen){
+      this._checkEvict();
+      return false;
+    }
+    const table=this.pfnTables.get(id);
+    if(!table)return false;
+    for(let i=0;i<spans.length;i++){
+      const [at,n]=spans[i];
+      let view=this._sabWriteOk?this._contiguousView(table,at,n):null;
+      let usedZeroCopy=false;
+      if(view){
+        try{
+          consume(i,view);
+          usedZeroCopy=true;
+        }catch(err){
+          if(err instanceof TypeError){
+            // Browser WebGPU rejected SharedArrayBuffer in writeBuffer; fall back to pooled copy.
+            this._sabWriteOk=false;
+            view=null;
+          }else{
+            throw err;
+          }
+        }
+      }
+      if(usedZeroCopy){
+        if(Atomics.load(this.evictGen,0)===gen){
+          this.directStats.zeroCopyHits++;
+          this.directStats.zeroCopyBytes+=n;
+          this.directStats.readBytes+=n;
+          continue;
+        }
+        // Evicted mid-upload: re-read safely via mailbox and re-consume.
+        this._checkEvict();
+        this.directStats.fallbacks++;
+        consume(i,await this.post(2,n,id,at));
+        gen=Atomics.load(this.evictGen,0);
+        continue;
+      }
+      const scratch=this._takeScratch(n);
+      if(this._copyFromRam(table,at,n,scratch,0)&&Atomics.load(this.evictGen,0)===gen){
+        consume(i,scratch);
+        this.directStats.pooledHits++;
+        this.directStats.pooledBytes+=n;
+        this.directStats.readBytes+=n;
+      }else{
+        this._checkEvict();
+        this.directStats.fallbacks++;
+        consume(i,await this.post(2,n,id,at));
+        gen=Atomics.load(this.evictGen,0);
+      }
+    }
+    return true;
+  }
+  _copyFromRam(table,at,n,out,outOff=0){
+    const ram=this.ramBytes;
+    let rem=n,pos=at,dst=outOff;
+    while(rem>0){
+      const pfn=table[pos>>>12];
+      if(!pfn)return false;
+      const off=pos&(page-1);
+      const take=Math.min(rem,page-off);
+      out.set(ram.subarray(pfn*page+off,pfn*page+off+take),dst);
+      pos+=take;dst+=take;rem-=take;
+    }
+    return true;
+  }
+  _copyToRam(table,at,src){
+    const ram=this.ramBytes;
+    let rem=src.byteLength,pos=at,offSrc=0;
+    while(rem>0){
+      const pfn=table[pos>>>12];
+      if(!pfn)return false;
+      const off=pos&(page-1);
+      const take=Math.min(rem,page-off);
+      ram.set(src.subarray(offSrc,offSrc+take),pfn*page+off);
+      pos+=take;offSrc+=take;rem-=take;
+    }
+    return true;
   }
   access(offset,bytes,write){
     const header=offset<page;
@@ -108,7 +340,7 @@ export class MetalLink{
     const n=typeof data==='number'?data:data.byteLength;
     if(n>limit||this.answer)throw Error('Invalid Metal transaction');
     if(this.controller.profile&&typeof data!=='number')this.controller.profile.sentBytes+=n;
-    const size=code===2?n:code===9||code===10?at:0;
+    const size=code===2?n:code===9||code===10?at:code===12?n*4:0;
     if(target&&target.length!==size)throw Error('Metal destination size');
     if(size>inline)target??=new Uint8Array(size);
     if(typeof data!=='number'){
@@ -119,7 +351,77 @@ export class MetalLink{
     this.replyReady?.();
     if(code!==1)return new Promise(resolve=>{this.answer={code,size,resolve,target};});
   }
-  read(id,at,n,target){return this.post(2,n,id,at,target);}
+  _allPfnsCached(id,startPage,endPage){
+    const table=this.pfnTables.get(id);
+    if(!table)return false;
+    for(let p=startPage;p<=endPage;p++)if(!table[p])return false;
+    return true;
+  }
+  read(id,at,n,target){
+    if(this.directActive&&n>0&&at>=0&&at+n<=(256<<20)){
+      const startPage=at>>>12,endPage=(at+n-1)>>>12;
+      if(!this.directVerified){
+        // Verify on a small read (<= 64 KiB) so large one-shot boot uploads don't pay pagemap overhead.
+        if(n<=65536)return this._readDirect(id,at,n,target);
+        return this.post(2,n,id,at,target);
+      }
+      // Large one-shot cold transfers (> 256 KiB, e.g. 4 MiB metallib chunks) are faster over
+      // link.c's single-shot direct DMA than resolving 64..1024 cold PFNs through pagemap.
+      if(n<=262144||this._allPfnsCached(id,startPage,endPage))return this._readDirect(id,at,n,target);
+    }
+    return this.post(2,n,id,at,target);
+  }
+  async _readDirect(id,at,n,target){
+    const startPage=at>>>12,endPage=(at+n-1)>>>12;
+    if(!this.directVerified){
+      const gen0=this._checkEvict();
+      const ok=await this._ensurePfns(id,startPage,endPage);
+      const ref=await this.post(2,n,id,at,target);
+      if(ok&&Atomics.load(this.evictGen,0)===gen0){
+        const table=this.pfnTables.get(id);
+        const checkLen=Math.min(n,4096);
+        const probe=new Uint8Array(checkLen);
+        if(table&&this._copyFromRam(table,at,checkLen,probe)){
+          let nonZero=false,match=true;
+          for(let i=0;i<checkLen;i++){
+            if(ref[i]!==probe[i]){match=false;break;}
+            if(ref[i]!==0)nonZero=true;
+          }
+          if(!match){
+            if(Atomics.load(this.evictGen,0)===gen0){
+              this.directFailed=true;
+              this.directActive=false;
+              this.pfnTables.clear();
+              this.log?.('Direct Metal RAM self-check mismatch; using mailbox');
+            }else{
+              this._checkEvict();
+            }
+          }else if(nonZero){
+            this.directVerified=true;
+            this.log?.('Direct Metal RAM active (zero-copy SharedArrayBuffer verified)');
+          }
+        }
+      }
+      return ref;
+    }
+    let gen=this._checkEvict();
+    const ok=await this._ensurePfns(id,startPage,endPage);
+    if(ok){
+      gen=Atomics.load(this.evictGen,0);
+      if(gen===this.lastEvictGen){
+        const table=this.pfnTables.get(id);
+        const out=target??new Uint8Array(n);
+        if(table&&this._copyFromRam(table,at,n,out)&&Atomics.load(this.evictGen,0)===gen){
+          this.directStats.readHits++;
+          this.directStats.readBytes+=n;
+          return out;
+        }
+      }
+      this._checkEvict();
+    }
+    this.directStats.fallbacks++;
+    return this.post(2,n,id,at,target);
+  }
   gather(id,spans,target){
     if(!spans.length||spans.length>inline/8)throw Error('Metal gather count');
     let total=0;
@@ -129,19 +431,152 @@ export class MetalLink{
         throw Error('Metal gather span');
     }
     this.gathers++;this.spans+=spans.length;
+    if(this.directActive&&this.directVerified)return this._gatherDirect(id,spans,total,target);
     return this.post(9,new Uint8Array(new Uint32Array(spans.flat()).buffer),id,total,target);
   }
-  write(id,at,data){return this.post(3,data,id,at);}
+  async _gatherDirect(id,spans,total,target){
+    let gen=this._checkEvict();
+    let ok=true;
+    for(const [at,n] of spans){
+      if(!await this._ensurePfns(id,at>>>12,(at+n-1)>>>12)){ok=false;break;}
+    }
+    if(ok){
+      gen=Atomics.load(this.evictGen,0);
+      if(gen===this.lastEvictGen){
+        const table=this.pfnTables.get(id);
+        const out=target??new Uint8Array(total);
+        let off=0,copied=!!table;
+        if(copied){
+          for(const [at,n] of spans){
+            if(!this._copyFromRam(table,at,n,out,off)){copied=false;break;}
+            off+=n;
+          }
+        }
+        if(copied&&Atomics.load(this.evictGen,0)===gen){
+          this.directStats.gatherHits++;
+          this.directStats.readBytes+=total;
+          return out;
+        }
+      }
+      this._checkEvict();
+    }
+    this.directStats.fallbacks++;
+    return this.post(9,new Uint8Array(new Uint32Array(spans.flat()).buffer),id,total,target);
+  }
+  readRowGaps(id,pos,gap,pitch,count,total){
+    if(this.directActive&&this.directVerified){
+      const endByte=pos+pitch*(count-1)+gap;
+      const startPage=pos>>>12,endPage=(endByte-1)>>>12;
+      if(endByte<=(256<<20)&&((endPage-startPage+1)<=64||this._allPfnsCached(id,startPage,endPage))){
+        return this._readRowGapsDirect(id,pos,gap,pitch,count,total);
+      }
+    }
+    const fields=new Uint32Array([pos,gap,pitch,count]);
+    return this.post(10,new Uint8Array(fields.buffer),id,total);
+  }
+  async _readRowGapsDirect(id,pos,gap,pitch,count,total){
+    const endByte=pos+pitch*(count-1)+gap;
+    if(endByte<=(256<<20)){
+      let gen=this._checkEvict();
+      const ok=await this._ensurePfns(id,pos>>>12,(endByte-1)>>>12);
+      if(ok){
+        gen=Atomics.load(this.evictGen,0);
+        if(gen===this.lastEvictGen){
+          const table=this.pfnTables.get(id);
+          const out=new Uint8Array(total);
+          let copied=!!table;
+          if(copied){
+            for(let i=0;i<count;i++){
+              if(!this._copyFromRam(table,pos+i*pitch,gap,out,i*gap)){copied=false;break;}
+            }
+          }
+          if(copied&&Atomics.load(this.evictGen,0)===gen){
+            this.directStats.rowHits++;
+            this.directStats.readBytes+=total;
+            return out;
+          }
+        }
+        this._checkEvict();
+      }
+      this.directStats.fallbacks++;
+    }
+    const fields=new Uint32Array([pos,gap,pitch,count]);
+    return this.post(10,new Uint8Array(fields.buffer),id,total);
+  }
+  write(id,at,data){
+    const src=data instanceof Uint8Array?data:new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
+    const n=src.byteLength;
+    if(this.directActive&&this.directVerified&&n>0&&at>=0&&at+n<=(256<<20)){
+      if(n<=262144||this._allPfnsCached(id,at>>>12,(at+n-1)>>>12))return this._writeDirect(id,at,src,data);
+    }
+    return this.post(3,data,id,at);
+  }
+  async _writeDirect(id,at,src,data){
+    const n=src.byteLength;
+    const startPage=at>>>12,endPage=(at+n-1)>>>12;
+    let gen=this._checkEvict();
+    const ok=await this._ensurePfns(id,startPage,endPage);
+    if(ok){
+      gen=Atomics.load(this.evictGen,0);
+      if(gen===this.lastEvictGen){
+        const table=this.pfnTables.get(id);
+        if(table&&this._copyToRam(table,at,src)){
+          if(this.fenceWord)Atomics.store(this.fenceWord,0,1);
+          if(Atomics.load(this.evictGen,0)===gen){
+            this.directStats.writeHits++;
+            this.directStats.writeBytes+=n;
+            return new Uint8Array(0);
+          }
+        }
+      }
+      this._checkEvict();
+    }
+    this.directStats.fallbacks++;
+    return this.post(3,data,id,at);
+  }
   async zero(id,at,size){
+    if(this.evictGen)this._checkEvict();
+    const genBefore=this.evictGen?Atomics.load(this.evictGen,0):0;
+    const table=this.pfnTables.get(id);
+    if(table&&size>0){
+      const s=at>>>12,e=Math.min(65535,(at+size-1)>>>12);
+      table.fill(0,s,e+1);
+    }
     // Use the ordinary bounded mailbox. The relay discards the pages
     // locally so no texture-sized region has to cross the bus.
-    for(let i=0;i<size;i+=limit)await this.post(8,Math.min(size-i,limit),id,at+i);
+    let chunks=0;
+    for(let i=0;i<size;i+=limit){
+      chunks++;
+      await this.post(8,Math.min(size-i,limit),id,at+i);
+    }
+    const after=this.pfnTables.get(id);
+    if(after&&size>0){
+      const s=at>>>12,e=Math.min(65535,(at+size-1)>>>12);
+      after.fill(0,s,e+1);
+    }
+    // Each op=8 fallocate(PUNCH_HOLE) unconditionally invokes shmem_undo_range()
+    // once on the 256 MiB memfd (+1 to tp_shmem_evict_gen). Since we already
+    // cleared client `id`'s exact punched page range above, advance lastEvictGen
+    // when the observed delta matches our exact chunk count (preserving all other
+    // cached PFNs); any larger delta indicates an external eviction and triggers
+    // a full PFN cache clear on the next access.
+    if(this.evictGen&&chunks>0){
+      const genAfter=Atomics.load(this.evictGen,0);
+      if(genAfter===genBefore+chunks)this.lastEvictGen=genAfter;
+    }
   }
   wake(slot,bytes){return this.post(5,bytes,slot);}
-  close(id){return this.post(6,0,id);}
+  close(id){
+    this.pfnTables.delete(id);
+    return this.post(6,0,id);
+  }
 }
 
 export const metalFlags=' --gpu @tab-metal --gpu-not cameracaptured --guest-env CA_DISABLE_PRECOMPILED_PIPELINES=1 --guest-env RB_DISABLE_GPU=1 --guest-env CA_DISABLE_COMPUTE_BLUR=1 --guest-env CA_DISABLE_BACKDROP_COMPUTE=1 ';
+export function effectiveMetalFlags(gpu,enableRenderBox=false){
+  if(enableRenderBox&&gpu?.supportsRenderBox)return metalFlags.replace(' --guest-env RB_DISABLE_GPU=1','');
+  return metalFlags;
+}
 export const runMetal=`
 (
 set -e

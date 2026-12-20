@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Persistent local OPFS WebGPU GPURenderPipeline prewarming cache for Tabphone v6.
+// Records minimal descriptor + WGSL payloads of hot guest render pipelines keyed by
+// (compilerDigest, GPU feature set) and compiles them asynchronously via
+// device.createRenderPipelineAsync() in parallel batches during early boot before
+// SpringBoard draws its first frame. Never exported or shared off-device.
+
+import { hashBytes } from './opfs-shader-cache.mjs';
+
+const DIR_NAME = 'tabphone-v6-pipeline-cache';
+const META_NAME = 'meta.json';
+const LOG_NAME = 'cache.bin';
+const FORMAT_VERSION = 1;
+const RECORD_MAGIC = 0x54505031; // 'TPP1'
+const MAX_CACHE_BYTES = 12 * 1024 * 1024;
+const MAX_ENTRIES = 256;
+const PREWARM_BATCH = 8;
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+async function getRootDir(opfsRoot) {
+  if (opfsRoot) return opfsRoot;
+  if (!globalThis.navigator?.storage?.getDirectory) return null;
+  return navigator.storage.getDirectory();
+}
+
+export async function clearOpfsPipelineCache(opfsRoot = null) {
+  try {
+    const root = await getRootDir(opfsRoot);
+    if (!root) return false;
+    await root.removeEntry(DIR_NAME, { recursive: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function gpuFeatureDigest(gpu) {
+  if (!gpu?.features) return 'none';
+  return [...gpu.features].sort().join(',');
+}
+
+function buildDescriptor(gpu, rec) {
+  const module = gpu.createShaderModule({ label: rec.label || 'Guest Pipeline', code: rec.code });
+  const descriptor = {
+    layout: 'auto',
+    vertex: { module, entryPoint: 'vs', buffers: rec.buffers },
+    primitive: { frontFace: 'cw' },
+    multisample: { count: rec.samples, alphaToCoverageEnabled: !!(rec.flags & 1) },
+  };
+  if (rec.targets !== undefined && rec.targets !== null) {
+    descriptor.fragment = { module, entryPoint: 'fs', targets: rec.targets };
+  }
+  if (rec.depthFormat) {
+    descriptor.depthStencil = {
+      format: rec.depthFormat,
+      depthWriteEnabled: false,
+      depthCompare: 'always',
+    };
+  }
+  return descriptor;
+}
+
+export async function openOpfsPipelineCache({
+  gpu,
+  compilerBytes,
+  opfsRoot = null,
+  maxBytes = MAX_CACHE_BYTES,
+  prewarm = true,
+} = {}) {
+  if (!gpu || !compilerBytes?.byteLength) return null;
+  const root = await getRootDir(opfsRoot);
+  if (!root) return null;
+
+  const cacheDigest = hashBytes(compilerBytes) + '|' + gpuFeatureDigest(gpu);
+  const readyMap = new Map();
+  const inflightMap = new Map();
+  const knownKeys = new Set();
+  const loadedRecords = [];
+
+  let handle = null;
+  let writePos = 0;
+  let loaded = 0;
+  let prewarmed = 0;
+  let hits = 0;
+  let inflightHits = 0;
+  let misses = 0;
+  let saved = 0;
+  let failed = 0;
+  let disabled = false;
+  let closed = false;
+  let dirty = false;
+  const pendingWrites = [];
+
+  try {
+    const dir = await root.getDirectoryHandle(DIR_NAME, { create: true });
+    let match = false;
+    try {
+      const mh = await dir.getFileHandle(META_NAME, { create: false });
+      const meta = JSON.parse(await (await mh.getFile()).text());
+      match = meta?.version === FORMAT_VERSION && meta?.cacheDigest === cacheDigest;
+    } catch {}
+
+    const logFile = await dir.getFileHandle(LOG_NAME, { create: true });
+    if (typeof logFile.createSyncAccessHandle !== 'function') return null;
+    handle = await logFile.createSyncAccessHandle();
+
+    if (!match) {
+      handle.truncate(0);
+      handle.flush();
+      const metaFile = await dir.getFileHandle(META_NAME, { create: true });
+      const mh = await metaFile.createSyncAccessHandle();
+      try {
+        const bytes = enc.encode(JSON.stringify({ version: FORMAT_VERSION, cacheDigest }));
+        mh.truncate(0);
+        mh.write(bytes, { at: 0 });
+        mh.flush();
+      } finally {
+        mh.close();
+      }
+      writePos = 0;
+    } else {
+      const size = handle.getSize();
+      if (size > 0 && size <= maxBytes) {
+        const buf = new Uint8Array(size);
+        const got = handle.read(buf, { at: 0 });
+        const dv = new DataView(buf.buffer, buf.byteOffset, got);
+        let pos = 0;
+        while (pos + 8 <= got && loadedRecords.length < MAX_ENTRIES) {
+          const magic = dv.getUint32(pos, true);
+          const len = dv.getUint32(pos + 4, true);
+          const recLen = 8 + len;
+          if (magic !== RECORD_MAGIC || len === 0 || len > 524288 || pos + recLen > got) break;
+          try {
+            const rec = JSON.parse(dec.decode(buf.subarray(pos + 8, pos + recLen)));
+            if (rec?.key && typeof rec.code === 'string' && (Array.isArray(rec.targets) || rec.targets === null) && !knownKeys.has(rec.key)) {
+              knownKeys.add(rec.key);
+              loadedRecords.push(rec);
+              loaded++;
+            }
+          } catch {
+            break;
+          }
+          pos += recLen;
+        }
+        writePos = pos;
+        if (pos < got) handle.truncate(pos);
+      } else if (size > maxBytes) {
+        handle.truncate(0);
+        writePos = 0;
+      }
+    }
+  } catch {
+    try { handle?.close(); } catch {}
+    return null;
+  }
+
+  let prewarmPromise = Promise.resolve();
+  if (prewarm && loadedRecords.length && typeof gpu.createRenderPipelineAsync === 'function') {
+    prewarmPromise = (async () => {
+      for (let i = 0; i < loadedRecords.length && !closed; i += PREWARM_BATCH) {
+        const slice = loadedRecords.slice(i, i + PREWARM_BATCH);
+        await Promise.all(slice.map(async (rec) => {
+          if (closed || readyMap.has(rec.key)) return;
+          const p = (async () => {
+            try {
+              const descriptor = buildDescriptor(gpu, rec);
+              const pipeHandle = await gpu.createRenderPipelineAsync(descriptor);
+              const baked = { handle: pipeHandle, descriptor };
+              readyMap.set(rec.key, baked);
+              prewarmed++;
+              return baked;
+            } catch {
+              failed++;
+              return null;
+            } finally {
+              inflightMap.delete(rec.key);
+            }
+          })();
+          inflightMap.set(rec.key, p);
+          await p;
+        }));
+      }
+    })();
+  }
+
+  return {
+    cacheDigest,
+    prewarmPromise,
+    async get(key) {
+      const ready = readyMap.get(key);
+      if (ready) {
+        hits++;
+        return ready;
+      }
+      const pending = inflightMap.get(key);
+      if (pending) {
+        const res = await pending;
+        if (res) {
+          inflightHits++;
+          return res;
+        }
+      }
+      misses++;
+      return null;
+    },
+    put(key, rec) {
+      if (!key || !rec?.code || knownKeys.has(key) || knownKeys.size >= MAX_ENTRIES) return false;
+      knownKeys.add(key);
+      if (disabled || !handle) return false;
+      try {
+        const payload = enc.encode(JSON.stringify({
+          key,
+          label: rec.label,
+          buffers: rec.buffers,
+          targets: rec.targets,
+          samples: rec.samples,
+          flags: rec.flags,
+          depthFormat: rec.depthFormat ?? null,
+          code: rec.code,
+        }));
+        const recLen = 8 + payload.byteLength;
+        if (recLen > 524288 || writePos + recLen > maxBytes) return false;
+        const out = new Uint8Array(recLen);
+        const dv = new DataView(out.buffer);
+        dv.setUint32(0, RECORD_MAGIC, true);
+        dv.setUint32(4, payload.byteLength, true);
+        out.set(payload, 8);
+        pendingWrites.push(out);
+        dirty = true;
+        return true;
+      } catch {
+        disabled = true;
+        return false;
+      }
+    },
+    flush(maxBatch = Infinity) {
+      if (!handle || disabled || (!pendingWrites.length && !dirty)) return 0;
+      let writtenCount = 0;
+      try {
+        while (pendingWrites.length && writtenCount < maxBatch) {
+          const out = pendingWrites[0];
+          if (writePos + out.byteLength > maxBytes) {
+            pendingWrites.length = 0;
+            break;
+          }
+          const written = handle.write(out, { at: writePos });
+          if (written !== out.byteLength) {
+            disabled = true;
+            pendingWrites.length = 0;
+            return writtenCount;
+          }
+          pendingWrites.shift();
+          writePos += out.byteLength;
+          saved++;
+          writtenCount++;
+        }
+        if (!pendingWrites.length && dirty) {
+          handle.flush();
+          dirty = false;
+        }
+      } catch {
+        disabled = true;
+        pendingWrites.length = 0;
+      }
+      return writtenCount;
+    },
+    close() {
+      closed = true;
+      this.flush(Infinity);
+      try { handle?.close(); } catch {}
+      handle = null;
+    },
+    stats() {
+      return { loaded, prewarmed, hits, inflightHits, misses, saved, pending: pendingWrites.length, failed, bytes: writePos };
+    },
+  };
+}
