@@ -1,0 +1,25 @@
+services:
+  tabphone:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      ENABLE_RELAY: "${ENABLE_RELAY:-true}"
+      MAX_RELAY_CLIENTS: "${MAX_RELAY_CLIENTS:-8}"
+      # Strongly recommended for public Coolify deployments:
+      # Set AUTH_PASSWORD (HTTP Basic Auth) and/or ACCESS_TOKEN (secret URL path /<token>/)
+      AUTH_USER: "${AUTH_USER:-tabphone}"
+      AUTH_PASSWORD: "${AUTH_PASSWORD:-}"
+      ACCESS_TOKEN: "${ACCESS_TOKEN:-}"
+      # Optional: pin canonical origin (e.g. https://tabphone.yourdomain.com)
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

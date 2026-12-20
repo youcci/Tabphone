@@ -1,0 +1,15 @@
+# Send only the exact files needed for the Tabphone v11 Docker build (~23 MB context)
+*
+!Dockerfile
+!docker/
+!docker/server.mjs
+!work/
+!work/unkernel-lab/
+!work/unkernel-lab/relay/
+!work/unkernel-lab/relay/package.json
+!work/unkernel-lab/relay/host.mjs
+!work/unkernel-lab/relay/outbound.mjs
+!outputs/
+!outputs/Tabphone-v11/
+!outputs/Tabphone-v11/browser/
+!outputs/Tabphone-v11/browser/**
