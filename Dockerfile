@@ -25,7 +25,7 @@ RUN ./node_modules/.bin/esbuild \
 FROM node:22-alpine AS runtime
 WORKDIR /app
 
-RUN addgroup -S tabphone && adduser -S -G tabphone tabphone
+RUN apk add --no-cache curl && addgroup -S tabphone && adduser -S -G tabphone tabphone
 
 COPY --from=builder /build/server.cjs /app/server.cjs
 COPY outputs/Tabphone-v11/browser /app/browser
@@ -41,7 +41,7 @@ ENV NODE_ENV=production \
 
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:${PORT}/healthz >/dev/null || exit 1
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:${PORT}/healthz >/dev/null || exit 1
 
 CMD ["node", "/app/server.cjs"]
