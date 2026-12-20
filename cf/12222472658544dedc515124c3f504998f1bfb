@@ -1,0 +1,14 @@
+Dockerfile
+  h_f0c464c471478b 28,44-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf12222472658544dedc515124c3f504998f1bfb",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
