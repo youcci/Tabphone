@@ -1,0 +1,20 @@
+.dockerignore
+  h_f0c464c471478b 1-15
+Dockerfile
+  h_f0c464c471478b 1-47
+docker-compose.yml
+  h_f0c464c471478b 1-25
+docker/server.mjs
+  h_f0c464c471478b 1-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a94749de8c7f96aa659b7590b9fbe3b419601809",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
