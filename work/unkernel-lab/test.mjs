@@ -572,7 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor>/);
+  assert.match(html,/<body data-visitor data-version="v12">/);
+  assert.match(html,/<span id="appVersion" class="ver">v12<\/span>/);
+  assert.match(visitorPage(template,true,'v12'),/<title>Tabphone v12 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);

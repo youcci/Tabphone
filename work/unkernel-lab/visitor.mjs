@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Build a standalone system launcher from the same layout as the lab.
 // Reject template changes instead of shipping inactive benchmark controls.
-export function visitorPage(input,relay=false){
+export function visitorPage(input,relay=false,version='v12'){
   let html=input;
+  const ver=String(version||'').replace(/[^a-zA-Z0-9._-]/g,'');
   function replace(pattern,text){
     if(!pattern.test(html))throw Error('Review visitor template for '+pattern);
     html=html.replace(pattern,text);
   }
-  replace(/<title>Tabphone Lab<\/title>/,'<title>Tabphone</title>');
-  replace(/<body>/,'<body data-visitor>');
+  replace(/<title>Tabphone Lab<\/title>/,ver?`<title>Tabphone ${ver}</title>`:'<title>Tabphone</title>');
+  replace(/<body>/,ver?`<body data-visitor data-version="${ver}">`:'<body data-visitor>');
   if(relay){
-    replace(/<title>Tabphone<\/title>/,'<title>Tabphone Internet</title>');
+    replace(/<title>Tabphone[^<]*<\/title>/,ver?`<title>Tabphone ${ver} · Internet</title>`:'<title>Tabphone Internet</title>');
     replace(/>moschee.io public data<\/label>/,'>Internet access for all apps</label>');
     replace(/Adapt the session copy[^<]*/,'Allow iOS and installed apps to reach the public internet through your private relay. Only install apps you trust. Networking leaves IPAs untouched.');
   }
   replace(/<\/span>Tabphone Lab /,'</span>Tabphone ');
+  if(ver)replace(/<span id="appVersion" class="ver">[^<]*<\/span>/,`<span id="appVersion" class="ver">${ver}</span>`);
   replace(/<div id="chart">.*?(?=<div id="phone">)/,'');
   replace(/<h1>Carryseed on unkernel<\/h1>\n<p>Boot iOS .*?<\/p>/,
     '<h1>Start a local iOS session</h1>\n<p>Choose your prepared Carryseed disks together or one at a time. They stay on this computer. Stopping the session or closing the tab discards your changes.</p>');

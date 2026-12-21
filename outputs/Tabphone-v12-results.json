@@ -41,8 +41,8 @@
       "sha256": "a48c0928c3428948f406752e42c48faad5423cee1434b301ab4708faa78bf42b"
     },
     "browser/index.html": {
-      "bytes": 14453,
-      "sha256": "1fc066fe7e964701b7a213f451060654e07688a6a080cb1a8de0c4f19000ac1b"
+      "bytes": 14694,
+      "sha256": "1605412d29834b93ef42c5a3140c294aa71f5ff34c688f855925d2954a144652"
     },
     "browser/io-worker.js": {
       "bytes": 15025,
@@ -111,12 +111,12 @@
   },
   "archives": {
     "Tabphone-v12.zip": {
-      "bytes": 7944286,
-      "sha256": "668fdc89385909006b201d74bae3748a259796430241f2a77976afe2a88d1ba7"
+      "bytes": 7944357,
+      "sha256": "b48af0f604afd8bede12b7db0d2150418b991d8260a923e6c0a819c180f9605c"
     },
     "Tabphone-v12-source.zip": {
-      "bytes": 4378217,
-      "sha256": "fc8abebcdeb60c36df437d56aabe8515edba7f1e7837f1ecd01a4f5791452e19"
+      "bytes": 4364124,
+      "sha256": "f066d5549a3dd1c67890f3f77b7ee40e522c25d64d4999791361553fb480ded4"
     }
   },
   "testSuites": {

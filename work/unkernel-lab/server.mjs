@@ -141,11 +141,15 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
     if(clockDivisor===1)html=html.replace('value="boot">Experimental system boot','value="boot" selected>System boot · normal clock');
   }
   if(clockDivisor!==1)html=html.replace('value="boot">Experimental system boot','value="boot" selected>System boot · ⅛ speed clock');
-  if(standalone)html=visitorPage(html,relay);
-  else if(existsSync(base+'ikernel-0.3.1')){
-    html=html.replace('value="0.3.1" disabled',guestVersion==='0.3.1'?'value="0.3.1" selected':'value="0.3.1"');
-    const alt=guestVersion==='workspace'?'ikernel-0.3.1':'ikernel';
-    assets.set('ikernel-alt',readFileSync(base+alt));
+  const version=process.env.LAB_VERSION||'v12';
+  if(standalone)html=visitorPage(html,relay,version);
+  else{
+    html=html.replace(/<span id="appVersion" class="ver">[^<]*<\/span>/,`<span id="appVersion" class="ver">${version}</span>`);
+    if(existsSync(base+'ikernel-0.3.1')){
+      html=html.replace('value="0.3.1" disabled',guestVersion==='0.3.1'?'value="0.3.1" selected':'value="0.3.1"');
+      const alt=guestVersion==='workspace'?'ikernel-0.3.1':'ikernel';
+      assets.set('ikernel-alt',readFileSync(base+alt));
+    }
   }
   assets.set('',html);
   for(const [name,file] of Object.entries({
