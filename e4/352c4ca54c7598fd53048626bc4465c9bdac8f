@@ -1,0 +1,84 @@
+.dockerignore
+  h_f0c464c471478b 1,13-15
+Dockerfile
+  h_f0c464c471478b 24,31
+docker/server.mjs
+  h_f0c464c471478b 3,85,167
+outputs/Tabphone-v12-report.md
+  h_f0c464c471478b 1-205
+outputs/Tabphone-v12-results.json
+  h_f0c464c471478b 1-1691
+"outputs/Tabphone-v12/Open Tabphone Internet.command"
+  h_f0c464c471478b 1-5
+outputs/Tabphone-v12/README.md
+  h_f0c464c471478b 1-31
+outputs/Tabphone-v12/RELAY-LICENSES.txt
+  h_f0c464c471478b 1-45
+outputs/Tabphone-v12/browser/NOTICES.txt
+  h_f0c464c471478b 1-3563
+outputs/Tabphone-v12/browser/audio-worklet.js
+  h_f0c464c471478b 1-79
+outputs/Tabphone-v12/browser/ckpt-worker.js
+  h_f0c464c471478b 1-492
+outputs/Tabphone-v12/browser/index.html
+  h_f0c464c471478b 1-136
+outputs/Tabphone-v12/browser/io-worker.js
+  h_f0c464c471478b 1-423
+outputs/Tabphone-v12/browser/jit-worker.js
+  h_f0c464c471478b 1-559
+outputs/Tabphone-v12/browser/ui.js
+  h_f0c464c471478b 1-4378
+outputs/Tabphone-v12/browser/web-cpu-entry.js
+  h_f0c464c471478b 1-1165
+outputs/Tabphone-v12/browser/worker.js
+  h_f0c464c471478b 1-55950
+outputs/Tabphone-v12/start.cjs
+  h_f0c464c471478b 1-4948
+work/unkernel-lab/adapter.mjs
+  h_f0c464c471478b 67,69,84-89,95-98,408-409,422-423,427,465-466,472,495
+work/unkernel-lab/bench-fps-v12.mjs
+  h_f0c464c471478b 1-297
+work/unkernel-lab/build-ikernel-v12.sh
+  h_f0c464c471478b 1-130
+work/unkernel-lab/jit-worker.mjs
+  h_f0c464c471478b 15,58-59,275-281,317-320
+work/unkernel-lab/kw-rebuild.sh
+  h_f0c464c471478b 95-98,168,203,209,302-311,363
+work/unkernel-lab/kw-v12-linux.py
+  h_f0c464c471478b 1-84
+work/unkernel-lab/kw-v12-opt-test.zig
+  h_f0c464c471478b 1-233
+work/unkernel-lab/kw-v12-opt.py
+  h_f0c464c471478b 1-554
+work/unkernel-lab/kw-v3-pauth.zig
+  h_f0c464c471478b 86-89,91-105,108,117-118,121-122,125-142,145-181,184,194,199,201,207
+work/unkernel-lab/modules.mjs
+  h_f0c464c471478b 8-9,33-51,56,61-65,71,76,82,172-173,219-224,229,242,387-388
+work/unkernel-lab/relay/README.md
+  h_f0c464c471478b 1,10,31
+work/unkernel-lab/relay/build.mjs
+  h_f0c464c471478b 20,24,27-29
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 48-49,69,72,109,134,193,195-200
+work/unkernel-lab/session.mjs
+  h_f0c464c471478b 6,55,60-62,86
+work/unkernel-lab/test.mjs
+  h_f0c464c471478b 2470-2527
+work/unkernel-lab/ui.mjs
+  h_f0c464c471478b 368-371,373-374,387-397,399,401,593
+work/unkernel-lab/v12-ikernel.py
+  h_f0c464c471478b 1-289
+work/unkernel-lab/worker.mjs
+  h_f0c464c471478b 3,73-74,183,187-192,203,230-232,235,240,793-794,796,822
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4352c4ca54c7598fd53048626bc4465c9bdac8f",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
