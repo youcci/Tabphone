@@ -64,8 +64,9 @@ export const adapter={name:'lab-worker',setup(build){
   const ioPool=process.env.LAB_IO_POOL==='1';
   const touchSched=process.env.LAB_TOUCH_SCHED==='1';
   const directRam=process.env.LAB_DIRECT_RAM==='1';
+  const dynJit=Number(process.env.LAB_JIT_BOOT_THRESH||0)>0||Number(process.env.LAB_JIT_UI_THRESH||0)>0||process.env.LAB_JIT_WAKE==='1';
   const schedEngine=['sched','near-sched','reasons'].includes(process.env.LAB_ENGINE);
-  if(schedEngine||ioPool||touchSched||directRam){
+  if(schedEngine||ioPool||touchSched||directRam||dynJit){
     build.onLoad({filter:/\/vendor\/js\/core\/kernel\.ts$/},({path})=>{
       let source=readFileSync(path,'utf8');
       const marker='this.bootTime = performance.now();';
@@ -80,12 +81,20 @@ export const adapter={name:'lab-worker',setup(build){
         imports+='import {attachIoPoolPoller} from "../../../io-pool.mjs";\n';
         hook+='\n\t\tattachIoPoolPoller(this);';
       }
-      if(touchSched||directRam){
-        const syms=[...(touchSched?['attachYieldWord']:[]),...(directRam?['attachDirectRamSource']:[])];
+      if(touchSched||directRam||dynJit){
+        const syms=[
+          ...(touchSched?['attachYieldWord']:[]),
+          ...(directRam?['attachDirectRamSource']:[]),
+          ...(dynJit?['attachJitThresholdWord','attachJitReadyWord']:[]),
+        ];
         imports+=`import {${syms.join(',')}} from "../../../modules.mjs";\n`;
       }
       if(touchSched){
         hook+='\n\t\tif(ex.tp_yield_us instanceof WebAssembly.Global)attachYieldWord(new Int32Array(this.memory.buffer,addr("tp_yield_us"),1));';
+      }
+      if(dynJit){
+        hook+='\n\t\tif(ex.tp_jit_threshold instanceof WebAssembly.Global)attachJitThresholdWord(new Int32Array(this.memory.buffer,addr("tp_jit_threshold"),1));';
+        hook+='\n\t\tif(ex.tp_jit_ready instanceof WebAssembly.Global)attachJitReadyWord(new Int32Array(this.memory.buffer,addr("tp_jit_ready"),32));';
       }
       if(directRam){
         hook+='\n\t\tattachDirectRamSource(this.memory.buffer,ex.tp_shmem_evict_gen instanceof WebAssembly.Global?new Int32Array(this.memory.buffer,addr("tp_shmem_evict_gen"),1):null);';
@@ -396,6 +405,8 @@ export const adapter={name:'lab-worker',setup(build){
         contents='import {phaseCost} from "../../../modules.mjs";\n'+contents;
       }
       if(process.env.LAB_ASYNC_JIT==='1'){
+        once('if (st.retained >= this.#nudgeAt) this.#nudge();',
+          'if (st.retained >= this.#nudgeAt && (!isTouchActive() || st.retained >= (this.#limit >> 1))) this.#nudge();');
         once('\t#saved = new Map<number, unknown>();',
           '\t#saved = new Map<number, unknown>();\n\t#asyncGen = new Map<number, number>();\n\t#asyncPending = new Map<number, { gen: number; flags: number }>();');
         once('\t\tthis.#buf = undefined;\n\t}',
@@ -408,11 +419,12 @@ export const adapter={name:'lab-worker',setup(build){
 \t\tthis.#asyncPending.delete(slot);
 \t\ttry {
 \t\t\tconst mem = this.#opts.memory();
-\t\t\tconst f = new WebAssembly.Instance(module, { env: { memory: mem, table: this.#table as unknown as WebAssembly.Table } }).exports.f;
+\t\t\tconst inst = new WebAssembly.Instance(module, { env: { memory: mem, table: this.#table as unknown as WebAssembly.Table } });
+\t\t\tconst f = inst.exports.f;
 \t\t\tif (typeof f !== "function") return false;
 \t\t\tif (pend.flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
 \t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, f);
-\t\t\tthis.#fin?.register(module, 0);
+\t\t\tthis.#fin?.register(inst, 0);
 \t\t\treturn true;
 \t\t} catch {
 \t\t\treturn false;
@@ -450,13 +462,14 @@ export const adapter={name:'lab-worker',setup(build){
 \t\t\t\treturn 0;
 \t\t\t}
 \t\t\tconst wasPending = this.#asyncPending.delete(slot);
-\t\t\tconst f = new WebAssembly.Instance(module, { env: { memory: mem, table: table as unknown as WebAssembly.Table } }).exports.f;
+\t\t\tconst inst = new WebAssembly.Instance(module, { env: { memory: mem, table: table as unknown as WebAssembly.Table } });
+\t\t\tconst f = inst.exports.f;
 \t\t\tif (typeof f !== "function") throw new Error("the module exports no function f");
 \t\t\t// cpu = 0: f returns at once, after V8 has compiled it (flags bit 0).
 \t\t\tif (flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
 \t\t\tconst prev = table.get(idx);
 \t\t\ttable.set(idx, f);
-\t\t\tthis.#fin?.register(module, 0);
+\t\t\tthis.#fin?.register(inst, 0);
 \t\t\t// A compile into an installed slot (after a second kw_cpu_init,
 \t\t\t// which forgets slots) replaces it and keeps the original stub.
 \t\t\tif (this.#saved.has(slot)) { if (!wasPending) this.#freed(); }
@@ -479,6 +492,6 @@ export const adapter={name:'lab-worker',setup(build){
     }else{
       once('const init = e.data;','const init = e.data; monitor(init.modules, init.cpu, init.jitPort, init.jitAsyncPorts ?? init.jitAsyncPort);');
     }
-    return {contents:'import {monitor,compile,compileOrDefer,attachAsyncInstaller,initWorker} from "../../../modules.mjs";\n'+contents,loader:'ts'};
+    return {contents:'import {monitor,compile,compileOrDefer,attachAsyncInstaller,initWorker,isTouchActive} from "../../../modules.mjs";\n'+contents,loader:'ts'};
   });
 }};

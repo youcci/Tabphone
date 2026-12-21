@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {tuneKernel,stockBudget} from './jit-tuning.mjs';
-import {beginModules,moduleStats,notifyBootSettled,setDirectRamTarget} from './modules.mjs';
+import {beginModules,moduleStats,notifyBootSettled,setDirectRamTarget,isTouchActive} from './modules.mjs';
 import {exitReason,queueStats} from './diagnostics.mjs';
 import {check} from './validate.mjs';
 import {Readbacks} from './readbacks.mjs';
@@ -70,7 +70,8 @@ function until(re,cmd){
     if(text)output(new Uint8Array());
   });
 }
-async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData}){
+async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData,benchTimeline}){
+  const liveTimeline=!!(LAB_TIMELINE&&benchTimeline!==false);
   const online=system&&backend==='unkernel'&&publicData===true;
   const [image,root,data]=files;
   if(!['unkernel','vetro'].includes(backend)||system&&backend!=='unkernel') throw Error('Unexpected backend');
@@ -179,9 +180,16 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     beginModules(LAB_MODULE_KIB*1024,LAB_SHARE,LAB_WORDS,LAB_PHASE,{
       asyncJit,
       asyncMinBytes:typeof LAB_ASYNC_JIT_MIN!=='undefined'?LAB_ASYNC_JIT_MIN:2048,
+      asyncTouchMinBytes:typeof LAB_ASYNC_JIT_TOUCH_MIN!=='undefined'?LAB_ASYNC_JIT_TOUCH_MIN:0,
       jitWorkers:hostProfile.jitWorkers,
       opfsJit,
       engineDigest:opfsJit&&binaries.kernel?hashBytes(binaries.kernel):'',
+      jitBootThreshold:typeof LAB_JIT_BOOT_THRESH!=='undefined'?LAB_JIT_BOOT_THRESH:0,
+      jitUiThreshold:typeof LAB_JIT_UI_THRESH!=='undefined'?LAB_JIT_UI_THRESH:0,
+      jitIdleThreshold:typeof LAB_JIT_IDLE_THRESH!=='undefined'?LAB_JIT_IDLE_THRESH:0,
+      jitUiAtPanel:typeof LAB_JIT_UI_AT_PANEL!=='undefined'&&LAB_JIT_UI_AT_PANEL,
+      jitWake:typeof LAB_JIT_WAKE!=='undefined'&&LAB_JIT_WAKE,
+      touchYieldUs:typeof LAB_TOUCH_YIELD_US!=='undefined'?LAB_TOUCH_YIELD_US:6000,
     });
   }
   let bootSettledNotified=false,bootBlocksSaved=false,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
@@ -192,7 +200,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     recentFps=((seq-lastSeqSeen)*1000)/dt;
     lastSeqSeen=seq;lastTickAt=now;
     // Never write or fsync OPFS caches on the GPU worker thread during active touch/drag!
-    if(push&&!push.idle())return;
+    if((push&&!push.idle())||isTouchActive())return;
     if(seq>0){
       if(!bootSettledNotified){
         bootSettledNotified=true;
@@ -219,15 +227,17 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   let overlayFlushTick=0;
   if(overlayTracker){
     setInterval(()=>{
-      if(phase!=='running'||(gpu.display?.sequence??0)<5||(push&&!push.idle()))return;
+      // Never block the GPU/CPU0 worker thread with synchronous LZ4 + OPFS fsync
+      // while the display is actively animating (> 3 fps) or during touch input!
+      if(phase!=='running'||(gpu.display?.sequence??0)<5||(push&&!push.idle())||isTouchActive()||recentFps>3)return;
       overlayFlushTick++;
       // Wait for SpringBoard boot burst to settle before periodic background appends.
-      if(overlayFlushTick>=2)void overlayTracker.flush(false,512);
+      if(overlayFlushTick>=2)void overlayTracker.flush(false,128);
     },20000);
   }
   if(LAB_TELEMETRY&&system){
     gpu.profile={receivedBytes:0,sentBytes:0,reusedBytes:0,runMs:0,commandMs:0,submissions:0,encodeMs:0,uploadMs:0,waitMs:0,writebackMs:0};
-    if(LAB_TIMELINE)traceTransfers(gpu.link);
+    if(liveTimeline)traceTransfers(gpu.link);
     gpu.profile.astc=gpu.gpu.features.has('texture-compression-astc');
     const t=performance.now();
     setInterval(()=>{
@@ -780,11 +790,10 @@ mount -t ext4 -o noatime,commit=120 /dev/${uk?'w':'v'}da /data && test -x /data/
     await run('vsock',`/tmp/kwbox tty serve &
 cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
     // Occasional snapshots during boot distinguish memory pressure from
-    // waiting on a WebGPU pipeline. Keep this out of both timing guests.
-    write(`( for n in $(seq 1 24); do sleep 30
+    // waiting on a WebGPU pipeline. Keep heavy ps scans out of normal runs.
+    write(`( for n in $(seq 1 12); do sleep 60
       awk '/MemAvailable:/{print "[VM] Available RAM", int($2/1024), "MiB"}' /proc/meminfo
-      ps -eo pcpu=,rss=,comm= --sort=-pcpu 2>/dev/null | head -5
-      ${LAB_PROFILE?'ps -eo state=,comm=,wchan= | grep -E "SpringBoard|MobileTimer|Preferences|backboardd|metal-link"':''}
+      ${LAB_PROFILE?'ps -eo pcpu=,rss=,comm= --sort=-pcpu 2>/dev/null | head -5; ps -eo state=,comm=,wchan= | grep -E "SpringBoard|MobileTimer|Preferences|backboardd|metal-link"':''}
     done ) &\n`);
     // Match the system boot's early priority hint. It runs only in the
     // disposable system guest, and is absent from both comparison guests.
@@ -810,7 +819,7 @@ cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
     const useRenderBox=typeof LAB_RENDERBOX!=='undefined'&&LAB_RENDERBOX&&!(typeof LAB_RB_ICONS!=='undefined'&&LAB_RB_ICONS);
     const activeMetalFlags=effectiveMetalFlags(gpu,useRenderBox);
     const cmd=(LAB_LATENCY&&!alternate?'taskset 2 ':'')+'ikernel --root /data/root '+activeMetalFlags+
-      (LAB_TIMELINE?' --log frames':'')+(LAB_REDUCED?' --phone-display 780x1688@2':'')+
+      (liveTimeline?' --log frames':'')+(LAB_REDUCED?' --phone-display 780x1688@2':'')+
       ' --refresh '+LAB_REFRESH+' --panel-port 27042'+layers+paths+
       ' --guest-env CA_DISABLE_COMPRESSED_CG_IMAGES=1 /sbin/launchd; echo BOOTEXIT=$?';
     const msg=await until(/panel link on|BOOTEXIT=/,cmd);

@@ -2467,3 +2467,61 @@ test('Tabphone v11 OPFS rootfs boot-block LZ4 cache saves, preloads into disks.c
   const pre3=await m3.preloadBlocks(fakeDisks3);
   assert.equal(pre3.loaded,0,'stale rootfs blob rejected on stamp mismatch');
 });
+
+test('Tabphone v12 two-tier dynamic JIT threshold switches cleanly across boot, tap, sustained drag, and idle',async()=>{
+  const {beginModules,attachJitThresholdWord,attachYieldWord,setTouchActive,isTouchActive}=await import('./modules.mjs');
+  beginModules(4096*1024,false,true,false,{
+    jitBootThreshold:262144,
+    jitUiThreshold:65536,
+    jitIdleThreshold:262144,
+    touchYieldUs:6000,
+  });
+  const thWord=new Int32Array(new SharedArrayBuffer(4));
+  const yWord=new Int32Array(new SharedArrayBuffer(4));
+  attachJitThresholdWord(thWord);
+  attachYieldWord(yWord);
+  assert.equal(Atomics.load(thWord,0),262144,'boot threshold initialized');
+  assert.equal(Atomics.load(yWord,0),20000,'idle yield initialized');
+  assert.equal(isTouchActive(),false);
+
+  // Quick tap (sustainedDrag=false) uses gentle 2x UI threshold (131072) to avoid cold app-launch churn.
+  setTouchActive(true,1500,false);
+  assert.equal(isTouchActive(),true);
+  assert.equal(Atomics.load(yWord,0),6000,'touch yield applied');
+  assert.equal(Atomics.load(thWord,0),131072,'tap uses 2x UI threshold');
+
+  // Sustained drag (sustainedDrag=true) drops to full UI threshold (65536).
+  setTouchActive(true,1500,true);
+  assert.equal(Atomics.load(thWord,0),65536,'sustained drag drops to UI threshold');
+
+  // Touch release restores idle threshold and 20ms yield cleanly.
+  setTouchActive(false,0);
+  assert.equal(isTouchActive(),false);
+  assert.equal(Atomics.load(thWord,0),262144,'idle threshold restored');
+  assert.equal(Atomics.load(yWord,0),20000,'idle yield restored');
+});
+
+test('Tabphone v12 engine-v12.wasm maintains exact 80-import ABI parity and exports tp_jit_threshold + tp_jit_ready',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const m11=await WebAssembly.compile(readFileSync('engine-v11.wasm'));
+  const m12=await WebAssembly.compile(readFileSync('engine-v12.wasm'));
+  const i11=WebAssembly.Module.imports(m11).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i12=WebAssembly.Module.imports(m12).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.deepEqual(i12,i11,'exact 80-import ABI parity with engine-v11.wasm');
+  const ex12=new Set(WebAssembly.Module.exports(m12).map(x=>`${x.name}:${x.kind}`));
+  assert.ok(ex12.has('tp_jit_threshold:global'),'exports tp_jit_threshold global');
+  assert.ok(ex12.has('tp_jit_ready:global'),'exports tp_jit_ready global');
+  assert.ok(ex12.has('tp_yield_us:global'),'preserves tp_yield_us global');
+  assert.ok(ex12.has('tp_shmem_evict_gen:global'),'preserves tp_shmem_evict_gen global');
+});
+
+test('Tabphone v12 runtime guards prevent mid-animation OPFS overlay stalls and mid-drag GC nudges',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const adapterSrc=readFileSync('adapter.mjs','utf8');
+  const workerSrc=readFileSync('worker.mjs','utf8');
+  const uiSrc=readFileSync('ui.mjs','utf8');
+  assert.ok(adapterSrc.includes('this.#fin?.register(inst, 0)'),'FinalizationRegistry tracks freed Instance, not cached Module');
+  assert.ok(adapterSrc.includes('!isTouchActive() || st.retained >= (this.#limit >> 1)'),'defers non-urgent GC nudges during active touch');
+  assert.ok(workerSrc.includes('isTouchActive()||recentFps>3'),'guards periodic OPFS overlay flush against active >3fps animations');
+  assert.ok(uiSrc.includes('phase===1&&!window.labTimeline'),'production rAF pointermove coalescing active even when LAB_TIMELINE is enabled');
+});

@@ -3,7 +3,7 @@ import {Panel, inputPacket} from '../app/panel.mjs';
 import {stampSwipe,touchPacket,nowMs} from './touch-clock.mjs';
 import {inputStream} from './input.mjs';
 import {MetalDisplay} from '../app/metal-display.mjs';
-import {firstContact,setTouchActive} from './modules.mjs';
+import {firstContact,setTouchActive,notifyPanelReady} from './modules.mjs';
 
 // The host connection is to the emulated Linux loopback via kwbox + vsock.
 // Display-sized Metal presents travel directly to the browser. The panel
@@ -52,12 +52,14 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
   // does not imply that SpringBoard has already processed the gesture.
   const stats={posted:0,sent:0,lastWriteMs:0};
   gpu.inputStats=stats;
+  let dragMoves=0;
   const send=async event=>{
     if(LAB_PHASE&&event.phase===0&&firstContact())
       emit('tty','[ARM64] First contact restored normal compilation feedback\n');
     if(typeof LAB_TOUCH_SCHED!=='undefined'&&LAB_TOUCH_SCHED&&event.phase!==undefined){
-      if(event.phase===0||event.phase===1)setTouchActive(true);
-      else if(event.phase===2||event.phase===3)setTouchActive(false,1500);
+      if(event.phase===0){dragMoves=0;setTouchActive(true,1500,false);}
+      else if(event.phase===1){dragMoves++;setTouchActive(true,1500,dragMoves>=4);}
+      else if(event.phase===2||event.phase===3){dragMoves=0;setTouchActive(false,1500);}
     }
     const bytes=LAB_STAMPS?touchPacket(event,sync):inputPacket(event);
     if(event.hostPictures!==undefined)return writer.write(bytes);
@@ -81,6 +83,7 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
     timed.idle=push.idle;
     onInput(timed);
   }else onInput(push);
+  notifyPanelReady();
   emit('panel',true);
   for await (const bytes of socket.readable)panel.feed(bytes);
   throw Error('Panel connection closed');

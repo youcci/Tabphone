@@ -5,7 +5,8 @@ const stride=16, base=16*stride*4, slots=1<<18;
 export let shared;
 let counts, table, cpu, limit, total=0;
 let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
-let yieldView=null, touchTimer=null;
+let yieldView=null, touchTimer=null, jitThreshView=null, jitReadyView=null;
+let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, touchYieldUs=6000;
 let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null;
 const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
 
@@ -29,32 +30,56 @@ export function shardForKey(key,numShards){
 }
 export function attachYieldWord(view){
   yieldView=view;
-  if(yieldView)Atomics.store(yieldView,0,isTouchActive()?6000:20000);
+  if(yieldView)Atomics.store(yieldView,0,isTouchActive()?touchYieldUs:20000);
+}
+export function attachJitThresholdWord(view){
+  jitThreshView=view;
+  if(jitThreshView&&jitBootThreshold>=64)Atomics.store(jitThreshView,0,jitBootThreshold|0);
+}
+export function setJitThreshold(thresh){
+  if(jitThreshView&&thresh>=64)Atomics.store(jitThreshView,0,thresh|0);
+}
+export function attachJitReadyWord(view){
+  jitReadyView=view;
+  if(jitReadyView&&jitWakeEnabled){
+    for(const w of jitWorkers){
+      try{w.postMessage({t:'attach-ready',buffer:jitReadyView.buffer,byteOffset:jitReadyView.byteOffset});}catch{}
+    }
+  }
+}
+export function notifyPanelReady(){
+  if(jitUiAtPanel&&jitUiThreshold>=64)setJitThreshold(jitUiThreshold);
 }
 export function isTouchActive(){
   return !!(shared?.touchActive&&Atomics.load(shared.touchActive,0));
 }
-export function setTouchActive(active,holdMs=1500){
+export function setTouchActive(active,holdMs=1500,sustainedDrag=false){
   if(!shared?.touchActive)return;
   if(touchTimer){clearTimeout(touchTimer);touchTimer=null;}
   if(active){
     Atomics.store(shared.touchActive,0,1);
-    if(yieldView)Atomics.store(yieldView,0,6000);
+    if(yieldView)Atomics.store(yieldView,0,touchYieldUs);
+    if(jitUiThreshold>=64){
+      const tapThresh=jitIdleThreshold>=64?Math.min(jitIdleThreshold,jitUiThreshold*2):jitUiThreshold*2;
+      setJitThreshold(sustainedDrag?jitUiThreshold:tapThresh);
+    }
   }else if(holdMs>0){
     touchTimer=setTimeout(()=>{
       touchTimer=null;
       Atomics.store(shared.touchActive,0,0);
       if(yieldView)Atomics.store(yieldView,0,20000);
+      if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
     },holdMs);
   }else{
     Atomics.store(shared.touchActive,0,0);
     if(yieldView)Atomics.store(yieldView,0,20000);
+    if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
   }
 }
 
 function remember(key,entry){
   if(!limit||entry.bytes.length>limit)return;
-  const maxEntries=limit>=(1<<20)?12288:256;
+  const maxEntries=limit>=(1<<20)?4096:256;
   if(cache.has(key)){total-=cache.get(key).bytes.length;cache.delete(key);}
   while(total+entry.bytes.length>limit||cache.size>=maxEntries){
     const first=cache.keys().next().value;
@@ -144,6 +169,8 @@ export function attachAsyncInstaller(fn){
 }
 export function notifyBootSettled(){
   bootSettled=true;
+  if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
+  else if(jitUiThreshold>=64)setJitThreshold(jitUiThreshold);
   for(const w of jitWorkers){
     try{w.postMessage({t:'boot-settled'});}catch{}
   }
@@ -189,10 +216,17 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   bootSettled=false;
   recordedCount=0;
   recordedKeys.clear();
+  jitBootThreshold=Number(opts.jitBootThreshold||0);
+  jitUiThreshold=Number(opts.jitUiThreshold||0);
+  jitIdleThreshold=Number(opts.jitIdleThreshold||0);
+  jitUiAtPanel=!!opts.jitUiAtPanel;
+  jitWakeEnabled=!!opts.jitWake;
+  touchYieldUs=Math.min(20000,Math.max(1000,Number(opts.touchYieldUs||6000)));
   const phase=phased?new Int32Array(new SharedArrayBuffer(4)):null;
   const touchActive=new Int32Array(new SharedArrayBuffer(4));
   const asyncJit=!!opts.asyncJit;
   const asyncMinBytes=Number.isFinite(opts.asyncMinBytes)?opts.asyncMinBytes:2048;
+  const asyncTouchMinBytes=Number.isFinite(opts.asyncTouchMinBytes)&&opts.asyncTouchMinBytes>0?opts.asyncTouchMinBytes:asyncMinBytes;
   const opfsJit=!!opts.opfsJit;
   const reqShards=Number(opts.jitWorkers||1);
   const numShards=reqShards>=4?4:reqShards>=2?2:1;
@@ -205,6 +239,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
     touchActive,
     asyncJit,
     asyncMinBytes,
+    asyncTouchMinBytes,
     opfsJit,
     jitWorkers:(asyncJit||opfsJit)?numShards:0,
   };
@@ -349,7 +384,8 @@ export function compileOrDefer(bytes,owned,slot,gen){
   const keep=shared.words&&owned&&bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
   const keptBytes=keep?bytes:bytes.slice();
   const targetPort=asyncPorts.length?asyncPorts[shardForKey(key,asyncPorts.length)]:null;
-  if(shared.asyncJit&&targetPort&&asyncInstaller&&bytes.length>=shared.asyncMinBytes&&asyncInFlight<64){
+  const minBytes=isTouchActive()?shared.asyncTouchMinBytes:shared.asyncMinBytes;
+  if(shared.asyncJit&&targetPort&&asyncInstaller&&bytes.length>=minBytes&&asyncInFlight<128){
     counts[5]+=Math.round((performance.now()-t)*1000);
     counts[13]++;
     asyncInFlight++;

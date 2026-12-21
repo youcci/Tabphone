@@ -75,8 +75,6 @@ const sbox = [16]u4{ 11, 6, 8, 15, 12, 0, 9, 14, 3, 7, 4, 5, 13, 2, 1, 10 };
 const inv_sbox = [16]u4{ 5, 14, 13, 8, 10, 11, 1, 9, 2, 6, 15, 0, 4, 12, 7, 3 };
 const perm = [16]u4{ 0, 11, 6, 13, 10, 1, 12, 7, 5, 14, 3, 8, 15, 4, 9, 2 };
 const inv_perm = [16]u4{ 0, 5, 15, 10, 13, 8, 2, 7, 11, 14, 4, 1, 6, 3, 9, 12 };
-const tweak_perm = [16]u4{ 6, 5, 14, 15, 0, 1, 2, 3, 7, 12, 13, 4, 8, 9, 10, 11 };
-const inv_tweak_perm = [16]u4{ 4, 5, 6, 7, 11, 1, 0, 8, 12, 13, 14, 15, 9, 10, 2, 3 };
 const rc = [8]u64{
     0x0000_0000_0000_0000, 0x1319_8a2e_0370_7344,
     0xa409_3822_299f_31d0, 0x082e_fa98_ec4e_6c89,
@@ -85,16 +83,29 @@ const rc = [8]u64{
 };
 const alpha: u64 = 0xc0ac_29b7_c97c_50dd;
 
-fn subCells(x: u64, box: [16]u4) u64 {
-    var out: u64 = 0;
-    inline for (0..16) |i| {
-        const nib: usize = @intCast((x >> (4 * i)) & 0xf);
-        out |= @as(u64, box[nib]) << (4 * i);
+fn makeSbox256(comptime box: [16]u4) [256]u8 {
+    var lut: [256]u8 = undefined;
+    for (0..256) |i| {
+        lut[i] = @as(u8, box[i & 0xf]) | (@as(u8, box[i >> 4]) << 4);
     }
-    return out;
+    return lut;
 }
 
-fn shuffleCells(x: u64, p: [16]u4) u64 {
+const sbox256 = makeSbox256(sbox);
+const inv_sbox256 = makeSbox256(inv_sbox);
+
+inline fn subCells(x: u64, comptime lut: [256]u8) u64 {
+    return @as(u64, lut[@as(u8, @truncate(x))]) |
+        (@as(u64, lut[@as(u8, @truncate(x >> 8))]) << 8) |
+        (@as(u64, lut[@as(u8, @truncate(x >> 16))]) << 16) |
+        (@as(u64, lut[@as(u8, @truncate(x >> 24))]) << 24) |
+        (@as(u64, lut[@as(u8, @truncate(x >> 32))]) << 32) |
+        (@as(u64, lut[@as(u8, @truncate(x >> 40))]) << 40) |
+        (@as(u64, lut[@as(u8, @truncate(x >> 48))]) << 48) |
+        (@as(u64, lut[@as(u8, @truncate(x >> 56))]) << 56);
+}
+
+inline fn shuffleCells(x: u64, comptime p: [16]u4) u64 {
     var out: u64 = 0;
     inline for (0..16) |i| {
         const nib = (x >> (4 * @as(u6, p[i]))) & 0xf;
@@ -103,56 +114,74 @@ fn shuffleCells(x: u64, p: [16]u4) u64 {
     return out;
 }
 
-inline fn rotCell(v: u64, comptime r: u6) u64 {
-    return ((v << r) | (v >> (4 - r))) & 0xf;
+inline fn rotRow1(r: u64) u64 {
+    return ((r << 1) & 0xeeee) | ((r >> 3) & 0x1111);
 }
 
-fn mixCols(x: u64) u64 {
-    var out: u64 = 0;
-    inline for (0..4) |col| {
-        const c0 = (x >> (4 * (12 + col))) & 0xf;
-        const c1 = (x >> (4 * (8 + col))) & 0xf;
-        const c2 = (x >> (4 * (4 + col))) & 0xf;
-        const c3 = (x >> (4 * col)) & 0xf;
-        const t0 = rotCell(c1, 1) ^ rotCell(c2, 2) ^ rotCell(c3, 1);
-        const t1 = rotCell(c0, 1) ^ rotCell(c2, 1) ^ rotCell(c3, 2);
-        const t2 = rotCell(c0, 2) ^ rotCell(c1, 1) ^ rotCell(c3, 1);
-        const t3 = rotCell(c0, 1) ^ rotCell(c1, 2) ^ rotCell(c2, 1);
-        out |= (t0 << (4 * (12 + col))) | (t1 << (4 * (8 + col))) | (t2 << (4 * (4 + col))) | (t3 << (4 * col));
-    }
-    return out;
+inline fn rotRow2(r: u64) u64 {
+    return ((r << 2) & 0xcccc) | ((r >> 2) & 0x3333);
 }
 
-fn tweakUpdate(t: u64) u64 {
-    var out: u64 = 0;
-    inline for (0..16) |i| {
-        const idx = tweak_perm[i];
-        var nib = (t >> (4 * @as(u6, idx))) & 0xf;
-        if (i == 0 or i == 1 or i == 3 or i == 4 or i == 8 or i == 11 or i == 13) {
-            const b0 = nib & 1;
-            const b1 = (nib >> 1) & 1;
-            nib = ((b0 ^ b1) << 3) | (nib >> 1);
-        }
-        out |= nib << (4 * i);
-    }
-    return out;
+inline fn mixCols(x: u64) u64 {
+    const r0 = (x >> 48) & 0xffff;
+    const r1 = (x >> 32) & 0xffff;
+    const r2 = (x >> 16) & 0xffff;
+    const r3 = x & 0xffff;
+    const r0_1 = rotRow1(r0);
+    const r0_2 = rotRow2(r0);
+    const r1_1 = rotRow1(r1);
+    const r1_2 = rotRow2(r1);
+    const r2_1 = rotRow1(r2);
+    const r2_2 = rotRow2(r2);
+    const r3_1 = rotRow1(r3);
+    const r3_2 = rotRow2(r3);
+    const t0 = r1_1 ^ r2_2 ^ r3_1;
+    const t1 = r0_1 ^ r2_1 ^ r3_2;
+    const t2 = r0_2 ^ r1_1 ^ r3_1;
+    const t3 = r0_1 ^ r1_2 ^ r2_1;
+    return (t0 << 48) | (t1 << 32) | (t2 << 16) | t3;
 }
 
-fn tweakInvUpdate(t: u64) u64 {
-    var out: u64 = 0;
-    inline for (0..16) |i| {
-        var nib = (t >> (4 * i)) & 0xf;
-        if (i == 0 or i == 1 or i == 3 or i == 4 or i == 8 or i == 11 or i == 13) {
-            const b3 = (nib >> 3) & 1;
-            const b0 = nib & 1;
-            nib = ((nib << 1) & 0xe) | (b3 ^ b0);
-        }
-        out |= nib << (4 * @as(u6, tweak_perm[i]));
-    }
-    return out;
+// SWAR LFSR masks for tweak nibbles i in {0, 1, 3, 4, 8, 11, 13}.
+const lfsr_nib_mask: u64 = 0x00f0_f00f_000f_f0ff;
+const lfsr_b0_mask: u64 = 0x0010_1001_0001_1011;
+const lfsr_hi3_mask: u64 = 0x00e0_e00e_000e_e0ee;
+const lfsr_lo3_mask: u64 = 0x0070_7007_0007_7077;
+
+inline fn tweakUpdate(t: u64) u64 {
+    // Permute nibbles per tweak_perm = {6,5,14,15, 0,1,2,3, 7,12,13,4, 8,9,10,11}.
+    const p: u64 =
+        ((t >> 24) & 0x0000_0000_0000_000f) | // i=0 <- 6
+        ((t >> 16) & 0x0000_0000_0000_00f0) | // i=1 <- 5
+        ((t >> 48) & 0x0000_0000_0000_ff00) | // i=2,3 <- 14,15
+        ((t & 0x0000_0000_0000_ffff) << 16) | // i=4..7 <- 0..3
+        ((t & 0x0000_0000_f000_0000) << 4) | // i=8 <- 7
+        ((t >> 12) & 0x0000_0ff0_0000_0000) | // i=9,10 <- 12,13
+        ((t & 0x0000_0000_000f_0000) << 28) | // i=11 <- 4
+        ((t & 0x0000_ffff_0000_0000) << 16); // i=12..15 <- 8..11
+    const m = p & lfsr_nib_mask;
+    const top = ((m ^ (m >> 1)) & lfsr_b0_mask) << 3;
+    const rest = (m >> 1) & lfsr_lo3_mask;
+    return (p & ~lfsr_nib_mask) | top | rest;
 }
 
-fn computePac(data: u64, modifier: u64, key0: u64, key1: u64) u64 {
+inline fn tweakInvUpdate(t: u64) u64 {
+    const m = t & lfsr_nib_mask;
+    const b0 = ((m >> 3) ^ m) & lfsr_b0_mask;
+    const rest = (m << 1) & lfsr_hi3_mask;
+    const u = (t & ~lfsr_nib_mask) | rest | b0;
+    // Inverse of tweak_perm: dst[tweak_perm[i]] = src[i].
+    return ((u >> 16) & 0x0000_0000_0000_ffff) | // 0..3 <- 4..7
+        ((u >> 28) & 0x0000_0000_000f_0000) | // 4 <- 11
+        ((u & 0x0000_0000_0000_00f0) << 16) | // 5 <- 1
+        ((u & 0x0000_0000_0000_000f) << 24) | // 6 <- 0
+        ((u >> 4) & 0x0000_0000_f000_0000) | // 7 <- 8
+        ((u >> 16) & 0x0000_ffff_0000_0000) | // 8..11 <- 12..15
+        ((u & 0x0000_0ff0_0000_0000) << 12) | // 12,13 <- 9,10
+        ((u & 0x0000_0000_0000_ff00) << 48); // 14,15 <- 2,3
+}
+
+pub fn computePac(data: u64, modifier: u64, key0: u64, key1: u64) u64 {
     const w0 = key0;
     const w1 = ((key0 >> 1) | (key0 << 63)) ^ (key0 >> 63);
     const k0 = key1;
@@ -162,20 +191,20 @@ fn computePac(data: u64, modifier: u64, key0: u64, key1: u64) u64 {
     inline for (0..5) |i| {
         s ^= k0 ^ t ^ rc[i];
         if (i != 0) s = mixCols(shuffleCells(s, perm));
-        s = subCells(s, sbox);
+        s = subCells(s, sbox256);
         t = tweakUpdate(t);
     }
     s ^= k0 ^ t ^ rc[5];
     s = shuffleCells(s, perm);
-    s = subCells(s, sbox);
+    s = subCells(s, sbox256);
     s = mixCols(s);
-    s = subCells(s, inv_sbox);
+    s = subCells(s, inv_sbox256);
     s = shuffleCells(s, inv_perm);
     s ^= k1 ^ t ^ rc[5];
     inline for (0..5) |j| {
         const i = 4 - j;
         t = tweakInvUpdate(t);
-        s = subCells(s, inv_sbox);
+        s = subCells(s, inv_sbox256);
         if (i != 0) s = shuffleCells(mixCols(s), inv_perm);
         s ^= k1 ^ t ^ rc[i];
     }

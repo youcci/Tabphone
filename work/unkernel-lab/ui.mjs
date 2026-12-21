@@ -365,12 +365,13 @@ const multiTouch=createMultiTouchBridge({
   stamp:LAB_STAMPS?eventTime:null,
 });
 function bindPointer(el){
-  // 60 Hz pointermove coalescing: never drops gesture edges (down/up/cancel)
-  // while capping high-rate 120/240 Hz mouse/trackpad floods smoothly.
-  let pendingMove=null,moveRaf=0,lastWheelPinch=0;
+  // High-rate (>125 Hz) pointermove coalescing: delivers 60-120 Hz moves immediately
+  // with 0 ms rAF latency while capping 240-1000 Hz gaming mice smoothly without
+  // ever dropping gesture edges (down/up/cancel).
+  let pendingMove=null,moveTimer=0,lastMoveSent=0,lastWheelPinch=0;
   const flushMove=()=>{
-    moveRaf=0;
-    if(pendingMove&&send){const ev=pendingMove;pendingMove=null;send(ev);}
+    moveTimer=0;
+    if(pendingMove&&send){const ev=pendingMove;pendingMove=null;lastMoveSent=performance.now();send(ev);}
   };
   ['pointerdown','pointermove','pointerup','pointercancel'].forEach((name,phase)=>{
     el.addEventListener(name,e=>{
@@ -383,12 +384,21 @@ function bindPointer(el){
       const r=($('phone')||el).getBoundingClientRect();
       const pt=mapScreenPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,screenOrient);
       const ev={phase,...(LAB_STAMPS?{at:eventTime(e)}:{}),x:pt.x,y:pt.y};
-      if(phase===1&&!LAB_TIMELINE){
-        pendingMove=ev;
-        if(!moveRaf)moveRaf=requestAnimationFrame(flushMove);
+      if(phase===1&&!window.labTimeline){
+        const now=performance.now(),rem=8-(now-lastMoveSent);
+        if(rem>0){
+          pendingMove=ev;
+          if(!moveTimer)moveTimer=setTimeout(flushMove,Math.ceil(rem));
+        }else{
+          if(moveTimer){clearTimeout(moveTimer);moveTimer=0;}
+          pendingMove=null;
+          lastMoveSent=now;
+          send(ev);
+        }
       }else{
-        if(moveRaf){cancelAnimationFrame(moveRaf);moveRaf=0;}
+        if(moveTimer){clearTimeout(moveTimer);moveTimer=0;}
         if(pendingMove&&phase>=2){send(pendingMove);pendingMove=null;}
+        if(phase===0)lastMoveSent=0;
         send(ev);
         if(phase>=2)pointer=null;
       }
@@ -580,7 +590,7 @@ async function startSession({resumeSaved=false}={}){
       const persistData=!!(overlayFeatureOn&&$('persistData')?.checked);
       if($('persistData'))$('persistData').disabled=true;
       if($('resetOverlay'))$('resetOverlay').disabled=true;
-      const run=await runGuest(files,{backend,system,alternate,publicData,rounds:system?1:6,createOffscreen,resumeSaved,persistData},(d,input)=>{
+      const run=await runGuest(files,{backend,system,alternate,publicData,rounds:system?1:6,createOffscreen,resumeSaved,persistData,benchTimeline:!!window.labTimeline},(d,input)=>{
         const {type,value}=d;
         if(type==='overlay-flushed'){if(pendingOverlayFlush)pendingOverlayFlush();return;}
         if(type==='overlay'){

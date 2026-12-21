@@ -92,6 +92,10 @@ if test "${KW_V11:-0}" = 1; then
   for file in kw-fold.py kw-fold-test.zig kw-cohere.py kw-cohere.inc kw-cohere-test.zig kw-cache.py kw-cache-test.zig kw-near-test.zig kw-remap-test.zig kw-v3-isa.py kw-v3-pauth.zig kw-v3-isa-test.zig kw-v3-linux.py kw-v4-fp16.py kw-v4-fp16-test.zig kw-v4-chain.py kw-v4-chain-test.zig kw-v4-linux.py kw-v5-opt.py kw-v5-opt-test.zig kw-v5-linux.py kw-v6-opt.py kw-v6-opt-test.zig kw-v6-linux.py kw-v7-opt.py kw-v7-opt-test.zig kw-v7-linux.py kw-v8-opt.py kw-v8-opt-test.zig kw-v8-linux.py kw-v9-opt.py kw-v9-opt-test.zig kw-v9-linux.py kw-v10-opt.py kw-v10-opt-test.zig kw-v10-linux.py kw-v11-opt.py kw-v11-opt-test.zig kw-v11-linux.py; do docker cp "$file" "$container:/build/$file"; done
   variants='v11'
 fi
+if test "${KW_V12:-0}" = 1; then
+  for file in kw-fold.py kw-fold-test.zig kw-cohere.py kw-cohere.inc kw-cohere-test.zig kw-cache.py kw-cache-test.zig kw-near-test.zig kw-remap-test.zig kw-v3-isa.py kw-v3-pauth.zig kw-v3-isa-test.zig kw-v3-linux.py kw-v4-fp16.py kw-v4-fp16-test.zig kw-v4-chain.py kw-v4-chain-test.zig kw-v4-linux.py kw-v5-opt.py kw-v5-opt-test.zig kw-v5-linux.py kw-v6-opt.py kw-v6-opt-test.zig kw-v6-linux.py kw-v7-opt.py kw-v7-opt-test.zig kw-v7-linux.py kw-v8-opt.py kw-v8-opt-test.zig kw-v8-linux.py kw-v9-opt.py kw-v9-opt-test.zig kw-v9-linux.py kw-v10-opt.py kw-v10-opt-test.zig kw-v10-linux.py kw-v11-opt.py kw-v11-opt-test.zig kw-v11-linux.py kw-v12-opt.py kw-v12-opt-test.zig kw-v12-linux.py; do docker cp "$file" "$container:/build/$file"; done
+  variants='v12'
+fi
 if test "${KW_CACHE:-0}" = 1; then KW_COHERE=1; fi
 if test "${KW_COHERE:-0}" = 1; then KW_FOLD=1; fi
 if test "${KW_STACK:-0}" = 1 || test "${KW_NEAR:-0}" = 1 || test "${KW_REASONS:-0}" = 1; then KW_FOLD=1; fi
@@ -161,6 +165,7 @@ if [[ " $KW_VARIANTS " == *' v8 '* ]]; then python3 kw-v8-opt.py /v8; fi
 if [[ " $KW_VARIANTS " == *' v9 '* ]]; then python3 kw-v9-opt.py /v9; fi
 if [[ " $KW_VARIANTS " == *' v10 '* ]]; then python3 kw-v10-opt.py /v10; fi
 if [[ " $KW_VARIANTS " == *' v11 '* ]]; then python3 kw-v11-opt.py /v11; fi
+if [[ " $KW_VARIANTS " == *' v12 '* ]]; then python3 kw-v12-opt.py /v12; fi
 if [[ " $KW_VARIANTS " == *' slim '* ]]; then python3 kw-slim.py /slim; fi
 if [[ " $KW_VARIANTS " == *' stack '* ]]; then python3 kw-stack.py /stack; fi
 if [[ " $KW_VARIANTS " == *' near '* ]]; then python3 kw-near.py /near; fi
@@ -195,13 +200,13 @@ for name in $KW_VARIANTS; do
       bash kw-layout.sh /build/vendor/build/kernel-smp/vmlinux "$name"
       continue;;
   esac
-  case "$name" in wide|linear|ring|retain|moves|history|pairs|runs|span|slide|xlate|broadcast|heat|fold|cohere|cache|v3isa|v4|v5|v6|v7|v8|v9|v10|v11|slim|stack|near|remap|spare|guard) cd "/$name";; bstats) cd /broadcast;; xstats) cd /xlate;; slidestats) cd /slide;; esac
+  case "$name" in wide|linear|ring|retain|moves|history|pairs|runs|span|slide|xlate|broadcast|heat|fold|cohere|cache|v3isa|v4|v5|v6|v7|v8|v9|v10|v11|v12|slim|stack|near|remap|spare|guard) cd "/$name";; bstats) cd /broadcast;; xstats) cd /xlate;; slidestats) cd /slide;; esac
   counters=false
   if [[ "$name" == stats || "$name" == slidestats || "$name" == xstats || "$name" == bstats || "$name" == pairs ]]; then counters=true; fi
   export KSRC=/build/vendor/src/linux-wasm-kernel KW_BUILD=/build/vendor/build
   prefix=/build/vendor/build/core-$name
   budget=65536
-  if [[ "$name" == base262 || "$name" == heat || "$name" == fold || "$name" == cohere || "$name" == cache || "$name" == v3isa || "$name" == v4 || "$name" == v5 || "$name" == v6 || "$name" == v7 || "$name" == v8 || "$name" == v9 || "$name" == v10 || "$name" == v11 || "$name" == slim || "$name" == stack || "$name" == near || "$name" == remap || "$name" == spare || "$name" == guard ]]; then budget=262144;fi
+  if [[ "$name" == base262 || "$name" == heat || "$name" == fold || "$name" == cohere || "$name" == cache || "$name" == v3isa || "$name" == v4 || "$name" == v5 || "$name" == v6 || "$name" == v7 || "$name" == v8 || "$name" == v9 || "$name" == v10 || "$name" == v11 || "$name" == v12 || "$name" == slim || "$name" == stack || "$name" == near || "$name" == remap || "$name" == spare || "$name" == guard ]]; then budget=262144;fi
   zig build -j4 -Dkwemu-jit=true -Dkwemu-jit-threshold="$budget" -Dkwemu-atomics=true -Dkwemu-stats="$counters" --prefix "$prefix"
   if [[ "$name" != base && "$name" != base262 && "$name" != stats ]]; then
     zig build test -j2 -Dkwemu-jit=true -Dkwemu-jit-threshold="$budget" --summary all
@@ -296,6 +301,16 @@ assert s.count(m) == 1
 p.write_text(s.replace(m, m + "\t\tpython3 /build/kw-v11-linux.py \"$ksrc\"\n"))
 '
   fi
+  if [[ "$name" == v12 ]]; then
+    python3 -c '
+from pathlib import Path
+p = Path("/v12/kernel/build.sh")
+s = p.read_text()
+m = "\t\tgit -C \"$ksrc\" checkout -q -b kw-arm64-user\n"
+assert s.count(m) == 1
+p.write_text(s.replace(m, m + "\t\tpython3 /build/kw-v12-linux.py \"$ksrc\"\n"))
+'
+  fi
   # The instruction-only variants keep the kernel ABI and the CPU object size.
   # cache enlarges KW_CPU_SIZE to 22 MiB so kernel/build.sh runs from /cache.
   case "$name" in retain|moves|history|pairs|runs|span|slide|slidestats|xlate|xstats|broadcast|bstats|heat|fold|cohere|stack|near|remap|spare|guard) cd /build;; esac
@@ -345,7 +360,7 @@ for name in $variants; do
     fi
   fi
   budget=65536
-  if [[ "$name" == base262 || "$name" == heat || "$name" == fold || "$name" == cohere || "$name" == cache || "$name" == v3isa || "$name" == v4 || "$name" == v5 || "$name" == v6 || "$name" == v7 || "$name" == v8 || "$name" == v9 || "$name" == v10 || "$name" == v11 || "$name" == slim || "$name" == stack || "$name" == near || "$name" == remap || "$name" == spare || "$name" == guard ]]; then budget=262144;fi
+  if [[ "$name" == base262 || "$name" == heat || "$name" == fold || "$name" == cohere || "$name" == cache || "$name" == v3isa || "$name" == v4 || "$name" == v5 || "$name" == v6 || "$name" == v7 || "$name" == v8 || "$name" == v9 || "$name" == v10 || "$name" == v11 || "$name" == v12 || "$name" == slim || "$name" == stack || "$name" == near || "$name" == remap || "$name" == spare || "$name" == guard ]]; then budget=262144;fi
   if [[ "$name" == reasons && ! -f tmp/ios-stages.json ]]; then
     # A standalone CPU build has no private guest component map.
     node --input-type=module -e '

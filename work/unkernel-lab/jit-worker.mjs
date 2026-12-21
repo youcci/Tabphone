@@ -12,7 +12,7 @@ const FLAG_LZ4 = 1;
 const RECORD_HDR = 24; // [magic, keyHi, keyLo, rawLen, flags, compLen]
 const MAX_OPFS_BYTES = 32 * 1024 * 1024;
 const MAX_OPFS_ENTRIES = 12288;
-const MAX_MEM_CACHE = 8192;
+const MAX_MEM_CACHE = 2048;
 const PREWARM_BATCH = 16;
 const FALLBACK_SETTLE_MS = 180000;
 
@@ -55,6 +55,8 @@ let opfsMaxEntries = MAX_OPFS_ENTRIES;
 let opfsEnabled = false;
 let bootSettled = false;
 let activeCompiles = 0;
+let jitReady = null;
+const lastWake = new Float64Array(32);
 const writeQueue = [];
 let writeTimer = null;
 let settleTimer = null;
@@ -270,6 +272,13 @@ function handlePortMessage(cpuId, port, data) {
     (module) => {
       activeCompiles = Math.max(0, activeCompiles - 1);
       port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, other: !!other, hot: !!hot });
+      if (jitReady && cpuId >= 0 && cpuId < 32) {
+        const now = performance.now();
+        if (now - lastWake[cpuId] >= 1.5) {
+          lastWake[cpuId] = now;
+          Atomics.store(jitReady, cpuId, 1);
+        }
+      }
     },
     () => {
       activeCompiles = Math.max(0, activeCompiles - 1);
@@ -303,6 +312,10 @@ self.onmessage = ({ data }) => {
       bootSettled = true;
       if (writeQueue.length && !writeTimer) writeTimer = setTimeout(drainPersist, 250);
     }
+    return;
+  }
+  if (data.t === 'attach-ready' && data.buffer instanceof SharedArrayBuffer && Number.isFinite(data.byteOffset)) {
+    jitReady = new Int32Array(data.buffer, data.byteOffset, 32);
     return;
   }
   if (data.t === 'attach' && data.port) {
