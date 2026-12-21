@@ -1,0 +1,26 @@
+outputs/Tabphone-v12-results.json
+  h_f0c464c471478b 44-45,114-115,118-119
+outputs/Tabphone-v12/browser/index.html
+  h_f0c464c471478b 5,11,83-84
+work/unkernel-lab/index.html
+  h_f0c464c471478b 11,83
+work/unkernel-lab/relay/build.mjs
+  h_f0c464c471478b 20
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 144-152
+work/unkernel-lab/test.mjs
+  h_f0c464c471478b 575-577
+work/unkernel-lab/visitor.mjs
+  h_f0c464c471478b 4,6,11-12,14,19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4024e9c648a7c1352fba710a9f8d1b1bddcf108",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
