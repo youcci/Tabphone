@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {tuneKernel,stockBudget} from './jit-tuning.mjs';
-import {beginModules,moduleStats,notifyBootSettled,setDirectRamTarget,isTouchActive} from './modules.mjs';
+import {beginModules,moduleStats,notifyBootSettled,setDirectRamTarget,isTouchActive,isAnimActive} from './modules.mjs';
 import {exitReason,queueStats} from './diagnostics.mjs';
 import {check} from './validate.mjs';
 import {Readbacks} from './readbacks.mjs';
@@ -196,6 +196,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       jitIdleThreshold:typeof LAB_JIT_IDLE_THRESH!=='undefined'?LAB_JIT_IDLE_THRESH:0,
       jitUiAtPanel:typeof LAB_JIT_UI_AT_PANEL!=='undefined'&&LAB_JIT_UI_AT_PANEL,
       jitWake:typeof LAB_JIT_WAKE!=='undefined'&&LAB_JIT_WAKE,
+      pageHeatThresh:typeof LAB_PAGE_HEAT_THRESH!=='undefined'?LAB_PAGE_HEAT_THRESH:0,
       touchYieldUs:typeof LAB_TOUCH_YIELD_US!=='undefined'?LAB_TOUCH_YIELD_US:6000,
       animYieldUs:typeof LAB_ANIM_YIELD_US!=='undefined'?LAB_ANIM_YIELD_US:0,
       cpu0TouchYieldUs:typeof LAB_CPU0_YIELD_US!=='undefined'?LAB_CPU0_YIELD_US:1000,
@@ -209,8 +210,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     const dt=Math.max(100,now-lastTickAt);
     recentFps=((seq-lastSeqSeen)*1000)/dt;
     lastSeqSeen=seq;lastTickAt=now;
-    // Never write or fsync OPFS caches on the GPU worker thread during active touch/drag!
-    if((push&&!push.idle())||isTouchActive())return;
+    // Never write or fsync OPFS caches on the GPU worker thread during active touch/drag/animation!
+    if((push&&!push.idle())||isTouchActive()||isAnimActive())return;
     if(seq>0&&(gpu.liveGlass||seq>=20)){
       if(!bootSettledNotified){
         bootSettledNotified=true;
@@ -222,16 +223,17 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
           bootManifestSaved=true;
           void bootManifest.save();
         }
-        shaderCache?.flush(8);
-        pipelineCache?.flush(8);
+        shaderCache?.flush(16);
+        pipelineCache?.flush(16);
       }
       // Start cooperative time-sliced LZ4 boot-block OPFS snapshot only once SpringBoard
-      // settles to idle frame rate (<= 2.5 fps, allowing the 1 fps Home clock hand) and no touch.
+      // settles to idle frame rate (<= 2.5 fps, allowing the 1 fps Home clock hand) and no touch/anim.
       if(!bootBlocksSaved&&seq>=30&&bootManifest&&recentFps<=2.5){
         bootBlocksSaved=true;
         void bootManifest.saveBlocks(disks,()=>{
           if(phase!=='running')return 'abort';
           if(push&&!push.idle())return true;
+          if(isTouchActive()||isAnimActive())return true;
           return recentFps>3;
         });
       }
@@ -248,7 +250,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     setInterval(()=>{
       // Never block the GPU/CPU0 worker thread with synchronous LZ4 + OPFS fsync
       // while the display is actively animating (> 3 fps) or during touch input!
-      if(phase!=='running'||(gpu.display?.sequence??0)<5||(push&&!push.idle())||isTouchActive()||recentFps>3)return;
+      if(phase!=='running'||(gpu.display?.sequence??0)<5||(push&&!push.idle())||isTouchActive()||recentFps>3||isAnimActive())return;
       overlayFlushTick++;
       // Wait for SpringBoard boot burst to settle before periodic background appends.
       if(overlayFlushTick>=2)void overlayTracker.flush(false,128);

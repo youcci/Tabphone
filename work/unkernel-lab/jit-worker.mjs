@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Dedicated background WebAssembly JIT compiler + LZ4-compressed local OPFS
-// hot JIT prewarm cache worker for Tabphone v10. Runs WebAssembly.compile()
-// off vCPU threads and stores 3x more hot Wasm modules in OPFS via lz4.wasm.
+// Dedicated background WebAssembly JIT compiler + 2-lane UI-priority scheduler +
+// direct UI-cluster broadcast + LZ4-compressed local OPFS hot JIT prewarm cache
+// for Tabphone v14. Runs WebAssembly.compile() off vCPU threads, prioritizes
+// UI/compositor/foreground-app CPUs (2..11) ahead of background daemons, shares
+// canonical compiled modules directly across cluster siblings with zero CPU 0 hop,
+// and stores hot UI + boot Wasm modules in OPFS via lz4.wasm.
 
 import { initLz4Wasm, lz4Compress, lz4Decompress } from './lz4.mjs';
 
@@ -15,6 +18,24 @@ const MAX_OPFS_ENTRIES = 16384;
 const MAX_MEM_CACHE = 8192;
 const PREWARM_BATCH = 16;
 const FALLBACK_SETTLE_MS = 180000;
+const MAX_CONCURRENT_HI = 8;
+const MAX_CONCURRENT_LO_BOOT = 8;
+const MAX_CONCURRENT_LO_POST = 4;
+const ENABLE_CLUSTER_BROADCAST = true;
+const MAX_CLUSTER_QUEUE = 128;
+
+const UI_CLUSTERS = [
+  [2, 3, 4],      // backboardd / compositor
+  [5, 6, 7],      // SpringBoard
+  [8, 9, 10, 11], // foreground .app
+];
+
+function clusterSiblings(cpuId) {
+  if (cpuId >= 2 && cpuId <= 4) return UI_CLUSTERS[0];
+  if (cpuId >= 5 && cpuId <= 7) return UI_CLUSTERS[1];
+  if (cpuId >= 8 && cpuId <= 11) return UI_CLUSTERS[2];
+  return null;
+}
 
 const enc = new TextEncoder();
 const lz4Hash = new Int32Array(1 << 14);
@@ -45,6 +66,15 @@ async function ensureLz4() {
 const compiled = new Map();
 const persistedKeys = new Set();
 const ports = new Map(); // cpuId -> MessagePort
+const prewarmedItems = []; // OPFS-prewarmed { key, bytes, module, entry } for late-attaching CPUs
+const clusterPending = new Map(); // cpuId -> Array<{key, bytes, module}>
+let clusterFlushTimer = null;
+
+// 2-lane priority compile queues: UI cluster (2..11) preempts background CPUs post-boot.
+const hiQueue = [];
+const loQueue = [];
+let activeHi = 0;
+let activeLo = 0;
 
 let shardId = 0;
 let shardCount = 1;
@@ -54,7 +84,6 @@ let opfsMaxBytes = MAX_OPFS_BYTES;
 let opfsMaxEntries = MAX_OPFS_ENTRIES;
 let opfsEnabled = false;
 let bootSettled = false;
-let activeCompiles = 0;
 let jitReady = null;
 const lastWake = new Float64Array(32);
 const writeQueue = [];
@@ -100,11 +129,11 @@ function enqueuePersist(key, bytes) {
 function drainPersist() {
   writeTimer = null;
   if (!opfsEnabled || !opfsHandle || !writeQueue.length) return;
-  if (activeCompiles > 0) {
+  if (activeHi + activeLo > 0 || hiQueue.length > 0) {
     writeTimer = setTimeout(drainPersist, 1000);
     return;
   }
-  const batch = writeQueue.splice(0, 8);
+  const batch = writeQueue.splice(0, 16);
   for (const item of batch) {
     const rawLen = item.bytes.byteLength;
     const comp = rawLen >= 128 ? lz4Compress(item.bytes, lz4Hash, lz4Scratch, rawLen - 16) : null;
@@ -139,9 +168,117 @@ function drainPersist() {
     }
   }
   if (writeQueue.length) {
-    writeTimer = setTimeout(drainPersist, 500);
+    writeTimer = setTimeout(drainPersist, 400);
   } else {
     try { opfsHandle.flush(); } catch {}
+  }
+}
+
+function flushClusterBroadcasts() {
+  clusterFlushTimer = null;
+  for (const [sib, items] of clusterPending) {
+    if (!items.length) continue;
+    const target = ports.get(sib);
+    if (!target) {
+      items.length = 0;
+      continue;
+    }
+    const batch = items.splice(0, 16);
+    try {
+      target.postMessage({ t: 'prewarm-batch', items: batch });
+    } catch {
+      items.length = 0;
+    }
+  }
+  for (const items of clusterPending.values()) {
+    if (items.length) {
+      clusterFlushTimer = setTimeout(flushClusterBroadcasts, 4);
+      break;
+    }
+  }
+}
+
+function broadcastToCluster(cpuId, key, entry, module) {
+  if (!ENABLE_CLUSTER_BROADCAST || !bootSettled) return;
+  const sibs = clusterSiblings(cpuId);
+  if (!sibs) return;
+  entry.bmask = (entry.bmask || 0) | (1 << cpuId);
+  let queued = false;
+  for (const sib of sibs) {
+    if (sib === cpuId) continue;
+    const bit = 1 << sib;
+    if (entry.bmask & bit) continue;
+    if (!ports.has(sib)) continue;
+    entry.bmask |= bit;
+    let q = clusterPending.get(sib);
+    if (!q) {
+      q = [];
+      clusterPending.set(sib, q);
+    }
+    if (q.length < MAX_CLUSTER_QUEUE) {
+      q.push({ key, bytes: entry.bytes, module });
+      queued = true;
+    }
+  }
+  if (queued && !clusterFlushTimer) {
+    clusterFlushTimer = setTimeout(flushClusterBroadcasts, 2);
+  }
+}
+
+function startCompileJob(job) {
+  const { cpuId, port, slot, gen, key, bytes, hot, other, isHi } = job;
+  let entry = compiled.get(key);
+  let promise;
+  let cached = false;
+  if (entry && bytesEqual(entry.bytes, bytes)) {
+    promise = entry.promise;
+    cached = true;
+    entry.bmask = (entry.bmask || 0) | (1 << cpuId);
+    enqueuePersist(key, entry.bytes);
+  } else {
+    const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    promise = WebAssembly.compile(copy);
+    entry = { bytes: copy, promise, bmask: 1 << cpuId };
+    rememberCompiled(key, entry);
+    if (hot) enqueuePersist(key, copy);
+  }
+  if (isHi) activeHi++;
+  else activeLo++;
+  promise.then(
+    (module) => {
+      if (isHi) activeHi = Math.max(0, activeHi - 1);
+      else activeLo = Math.max(0, activeLo - 1);
+      try {
+        port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, other: !!other, hot: !!hot, cached });
+      } catch {}
+      if (jitReady && bootSettled && isHi) {
+        const now = performance.now();
+        if (now - lastWake[cpuId] >= 2.0) {
+          lastWake[cpuId] = now;
+          Atomics.store(jitReady, cpuId, 1);
+        }
+      }
+      if (isHi && (other || cached)) broadcastToCluster(cpuId, key, entry, module);
+      pumpQueues();
+    },
+    () => {
+      if (isHi) activeHi = Math.max(0, activeHi - 1);
+      else activeLo = Math.max(0, activeLo - 1);
+      try {
+        port.postMessage({ t: 'compile-error', slot, gen, key });
+      } catch {}
+      pumpQueues();
+    },
+  );
+}
+
+function pumpQueues() {
+  while (hiQueue.length && activeHi < MAX_CONCURRENT_HI) {
+    startCompileJob(hiQueue.shift());
+  }
+  const loCap = bootSettled ? MAX_CONCURRENT_LO_POST : MAX_CONCURRENT_LO_BOOT;
+  while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < 4)) {
+    startCompileJob(loQueue.shift());
   }
 }
 
@@ -224,8 +361,9 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
     return;
   }
 
-  // Compile saved hot modules asynchronously in parallel batches and send to CPU 0
-  // so they land in the shared modules.mjs LRU cache before iOS daemons need them.
+  // Compile saved hot modules asynchronously in parallel batches and deliver directly
+  // to CPU 0 and every attached secondary CPU off CPU 0 (late-attaching CPUs receive
+  // prewarmedItems via dripPrewarmToCpu on attach).
   const cpu0 = ports.get(0);
   if (!cpu0 || !prewarmRecords.length) return;
   for (let i = 0; i < prewarmRecords.length; i += PREWARM_BATCH) {
@@ -233,19 +371,51 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
     const results = await Promise.all(slice.map(async (item) => {
       try {
         const module = await WebAssembly.compile(item.bytes);
-        rememberCompiled(item.key, { bytes: item.bytes, promise: Promise.resolve(module) });
-        return { key: item.key, bytes: item.bytes, module };
+        const entry = { bytes: item.bytes, promise: Promise.resolve(module), bmask: 0 };
+        rememberCompiled(item.key, entry);
+        return { key: item.key, bytes: item.bytes, module, entry };
       } catch {
         return null;
       }
     }));
     const ok = results.filter(Boolean);
     if (ok.length) {
-      cpu0.postMessage({ t: 'prewarm-batch', items: ok });
+      for (const r of ok) {
+        if (prewarmedItems.length < MAX_MEM_CACHE) prewarmedItems.push(r);
+      }
+      const msgItems = ok.map(({ key, bytes, module }) => ({ key, bytes, module }));
+      for (const [cid, p] of ports) {
+        try {
+          p.postMessage({ t: 'prewarm-batch', items: msgItems });
+          const bit = 1 << cid;
+          for (const r of ok) r.entry.bmask |= bit;
+        } catch {}
+      }
     }
     // Yield briefly between batches so urgent live async compiles get immediate priority.
     await new Promise((r) => setTimeout(r, 0));
   }
+}
+
+function dripPrewarmToCpu(cpuId, port) {
+  if (!prewarmedItems.length) return;
+  const bit = 1 << cpuId;
+  let idx = 0;
+  const step = () => {
+    if (ports.get(cpuId) !== port) return;
+    const batch = [];
+    while (idx < prewarmedItems.length && batch.length < PREWARM_BATCH) {
+      const r = prewarmedItems[idx++];
+      if (r.entry.bmask & bit) continue;
+      r.entry.bmask |= bit;
+      batch.push({ key: r.key, bytes: r.bytes, module: r.module });
+    }
+    if (batch.length) {
+      try { port.postMessage({ t: 'prewarm-batch', items: batch }); } catch { return; }
+    }
+    if (idx < prewarmedItems.length) setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
 }
 
 function handlePortMessage(cpuId, port, data) {
@@ -256,35 +426,36 @@ function handlePortMessage(cpuId, port, data) {
   }
   if (data.t !== 'compile') return;
   const { slot, gen, key, bytes, hot, other } = data;
-  let promise;
+  const isHi = cpuId >= 2 && cpuId <= 11;
+  // Fast cache hit: resolve immediately without queueing behind slow compiles!
   const existing = compiled.get(key);
   if (existing && bytesEqual(existing.bytes, bytes)) {
-    promise = existing.promise;
+    existing.bmask = (existing.bmask || 0) | (1 << cpuId);
     enqueuePersist(key, existing.bytes);
-  } else {
-    const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    promise = WebAssembly.compile(copy);
-    rememberCompiled(key, { bytes: copy, promise });
-    if (hot) enqueuePersist(key, copy);
-  }
-  activeCompiles++;
-  promise.then(
-    (module) => {
-      activeCompiles = Math.max(0, activeCompiles - 1);
-      port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, other: !!other, hot: !!hot });
-      if (jitReady && bootSettled && cpuId >= 2 && cpuId <= 11) {
-        const now = performance.now();
-        if (now - lastWake[cpuId] >= 2.0) {
-          lastWake[cpuId] = now;
-          Atomics.store(jitReady, cpuId, 1);
+    existing.promise.then(
+      (module) => {
+        try {
+          port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, other: !!other, hot: !!hot, cached: true });
+        } catch {}
+        if (jitReady && bootSettled && isHi) {
+          const now = performance.now();
+          if (now - lastWake[cpuId] >= 2.0) {
+            lastWake[cpuId] = now;
+            Atomics.store(jitReady, cpuId, 1);
+          }
         }
-      }
-    },
-    () => {
-      activeCompiles = Math.max(0, activeCompiles - 1);
-      port.postMessage({ t: 'compile-error', slot, gen, key });
-    },
-  );
+        if (isHi) broadcastToCluster(cpuId, key, existing, module);
+      },
+      () => {
+        try { port.postMessage({ t: 'compile-error', slot, gen, key }); } catch {}
+      },
+    );
+    return;
+  }
+  const job = { cpuId, port, slot, gen, key, bytes, hot, other, isHi };
+  if (isHi) hiQueue.push(job);
+  else loQueue.push(job);
+  pumpQueues();
 }
 
 self.onmessage = ({ data }) => {
@@ -323,10 +494,13 @@ self.onmessage = ({ data }) => {
     ports.get(cpuId)?.close();
     ports.set(cpuId, data.port);
     data.port.onmessage = (ev) => handlePortMessage(cpuId, data.port, ev.data);
+    if (prewarmedItems.length) dripPrewarmToCpu(cpuId, data.port);
     return;
   }
   if (data.t === 'close') {
     if (writeTimer) { clearTimeout(writeTimer); writeTimer = null; }
+    if (clusterFlushTimer) { clearTimeout(clusterFlushTimer); clusterFlushTimer = null; }
+    clusterPending.clear();
     drainPersist();
     try { opfsHandle?.flush(); } catch {}
     try { opfsHandle?.close(); } catch {}

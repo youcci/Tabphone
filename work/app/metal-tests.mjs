@@ -2033,3 +2033,37 @@ test('Tabphone v13 piggyback sel=5 batch on sel=0 executes lifecycle ops before 
   assert.deepEqual(order,[['control',513,1],['drain',4<<20],['control',513,2],['control',516,3]]);
   assert.equal(vm.profile.piggybackBatches,2);
 });
+
+test('Tabphone v14 Direct-RAM atomic wakes slot (reserved bit 2) updates q.complete+128 monotonically',async()=>{
+  const {VirtualMetal}=await import('./virtual-metal.mjs');
+  const {MetalLink}=await import('./guest-metal.mjs');
+  const rec=new Uint8Array(48+1480);
+  const rv=new DataView(rec.buffer);
+  rv.setUint32(0,0x56444749,true);rv.setUint32(4,3,true);rv.setUint32(36,1480,true);
+  const vm=new VirtualMetal({features:new Set()},rec,()=>{},null);
+  assert.equal(new DataView(vm.record.buffer).getUint32(44,true)&7,7,'advertises bits 0,1,2');
+
+  const ram=new SharedArrayBuffer(64*4096);
+  const evictGen=new Int32Array(new SharedArrayBuffer(4));
+  Atomics.store(evictGen,0,1);
+  const link=new MetalLink(vm,()=>{});
+  link.enableDirectRam(true);
+  link.attachDirectRam(ram,evictGen);
+  link.directVerified=true;
+  const pfnTable=link._pfnTable(1);
+  pfnTable[1]=5; // region offset 4096 -> physical frame 5 (byte offset 20480)
+
+  assert.equal(link.writeDirectU64Atomic(1,4096+128,42n),true);
+  const ram64=new BigInt64Array(ram);
+  assert.equal(Atomics.load(ram64,(5*4096+128)>>>3),42n);
+  assert.equal(link.directStats.wakesDirectHits,1);
+
+  // Unaligned or uncached page returns false safely without touching RAM
+  assert.equal(link.writeDirectU64Atomic(1,4096+129,99n),false);
+  assert.equal(link.writeDirectU64Atomic(1,8192+128,99n),false);
+
+  // Eviction invalidates PFN table and returns false safely
+  Atomics.store(evictGen,0,2);
+  assert.equal(link.writeDirectU64Atomic(1,4096+128,43n),false);
+  assert.equal(link.directStats.evictions,1);
+});

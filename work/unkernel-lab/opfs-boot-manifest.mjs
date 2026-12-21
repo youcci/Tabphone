@@ -291,13 +291,13 @@ export async function openOpfsBootManifest({
         let writtenCount = 0;
         const recHdr = new Uint8Array(REC_HDR);
         const rdv = new DataView(recHdr.buffer);
-        const SLICE = shouldPause ? 4 : work.length;
+        const SLICE = shouldPause ? 1 : work.length;
         let inSlice = 0;
         for (const [id, idx, k] of work) {
           if (shouldPause) {
             let pauseState = shouldPause();
             while (pauseState === true) {
-              await new Promise(r => setTimeout(r, 250));
+              await new Promise(r => setTimeout(r, 400));
               pauseState = shouldPause();
             }
             if (pauseState === 'abort') break;

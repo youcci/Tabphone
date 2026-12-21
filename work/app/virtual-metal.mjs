@@ -70,8 +70,9 @@ export class VirtualMetal{
     word(v,8,region);
     // Only the baseline wire protocol. Do not opt into native pages,
     // deferred pipelines, video queues or display ownership.
-    // Record reserved bits: bit 0 = piggyback sel=5 on sel=0, bit 1 = piggyback sel=5 on sel=0x105.
-    word(v,16,sharedNames);word(v,24,sharedNames);put(v,32,0);put(v,44,3);
+    // Record reserved bits: bit 0 = piggyback sel=5 on sel=0, bit 1 = piggyback sel=5 on sel=0x105,
+    // bit 2 = Direct-RAM monotonic client wakes counter at q.complete + 128 for zero-syscall sel=0x107.
+    word(v,16,sharedNames);word(v,24,sharedNames);put(v,32,0);put(v,44,7);
     prewarmCommandPipelines(gpu,this);
     prewarmDisplayPipeline(gpu,this);
   }
@@ -705,6 +706,9 @@ class Client{
         this.validate(b,256+e);this.validate(d,256+f);
         this.queues.set(a,{id:a,submit:b,complete:d,inSize:e,outSize:f,pending:[]});
         await this.write(b+128,new Uint8Array([1,0,0,0]));
+        if(this.link?.directActive&&this.link?.directVerified){
+          await this.link._ensurePfns(this.id,d>>>12,d>>>12).catch(()=>{});
+        }
         this.log('Metal queue opened');
         return ok(0);
       }
@@ -874,6 +878,13 @@ class Client{
     for(const slot of this.waiting)await this.link.wake(slot,reply(0,[this.wakes]).bytes);
     this.waiting.clear();
   }
+  publishWakesShm(){
+    if(!this.link?.writeDirectU64Atomic)return;
+    const w=BigInt(this.wakes);
+    for(const q of this.queues.values()){
+      this.link.writeDirectU64Atomic(this.id,q.complete+128,w);
+    }
+  }
   async complete(q,events,seq){
     const state=view(await this.read(q.complete,72));
     let produced=wide(state,0);
@@ -909,5 +920,6 @@ class Client{
     const words=new BigUint64Array([BigInt(produced),seq===null?state.getBigUint64(8,true):BigInt(seq)]);
     await this.write(q.complete,new Uint8Array(words.buffer));
     this.wakes++;
+    this.publishWakesShm();
   }
 }

@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v13">/);
-  assert.match(html,/<span id="appVersion" class="ver">v13<\/span>/);
-  assert.match(visitorPage(template,true,'v13'),/<title>Tabphone v13 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v14">/);
+  assert.match(html,/<span id="appVersion" class="ver">v14<\/span>/);
+  assert.match(visitorPage(template,true,'v14'),/<title>Tabphone v14 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -2630,4 +2630,72 @@ test('Tabphone v13 engine-v13.wasm maintains exact 80-import ABI parity and expo
   assert.ok(ex13.has('tp_jit_ready:global'),'preserves tp_jit_ready global');
   assert.ok(ex13.has('tp_yield_us:global'),'preserves tp_yield_us global');
   assert.ok(ex13.has('tp_shmem_evict_gen:global'),'preserves tp_shmem_evict_gen global');
+});
+
+test('Tabphone v14 tp_page_heat_thresh stays 0 during boot and activates on notifyBootSettled',async()=>{
+  const {beginModules,attachPageHeatWord,notifyBootSettled,setPageHeatThreshold}=await import('./modules.mjs');
+  beginModules(8192*1024,true,true,false,{pageHeatThresh:65536});
+  const ph=new Int32Array(new SharedArrayBuffer(4));
+  Atomics.store(ph,0,999);
+  attachPageHeatWord(ph);
+  assert.equal(Atomics.load(ph,0),0,'page heat stays 0 during cold boot');
+  notifyBootSettled();
+  assert.equal(Atomics.load(ph,0),65536,'page heat activates on bootSettled');
+  setPageHeatThreshold(0);
+  assert.equal(Atomics.load(ph,0),0,'disables cleanly');
+  beginModules(0);
+});
+
+test('Tabphone v14 publishCompletion notifies publishWakesShm after incrementing wakes',async()=>{
+  const {publishCompletion}=await import('./completion.mjs');
+  let wakesPublished=0;
+  const fakeClient={
+    id:1,
+    wakes:0,
+    waiting:new Set([3]),
+    validate(){},
+    publishWakesShm(){wakesPublished=this.wakes;},
+    device:{profile:{}},
+    link:{directActive:true,directVerified:true,post(){return Promise.resolve(new Uint8Array(4));}},
+  };
+  const q={complete:4096,outSize:4096,pending:[]};
+  const ev=new Uint8Array(48);
+  const ok=await publishCompletion(fakeClient,q,[ev],1,()=>({bytes:new Uint8Array(176)}));
+  assert.equal(ok,true);
+  assert.equal(fakeClient.wakes,1);
+  assert.equal(wakesPublished,1);
+});
+
+test('Tabphone v14 engine-v14.wasm maintains exact 80-import ABI parity and exports tp_page_heat_thresh',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v14.wasm'))return;
+  const m13=await WebAssembly.compile(readFileSync('engine-v13.wasm'));
+  const m14=await WebAssembly.compile(readFileSync('engine-v14.wasm'));
+  const i13=WebAssembly.Module.imports(m13).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i14=WebAssembly.Module.imports(m14).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.deepEqual(i14,i13,'exact 80-import ABI parity with engine-v13.wasm');
+  const ex14=new Set(WebAssembly.Module.exports(m14).map(x=>`${x.name}:${x.kind}`));
+  assert.ok(ex14.has('tp_page_heat_thresh:global'),'exports tp_page_heat_thresh global');
+  assert.ok(ex14.has('tp_yield_cpu0_us:global'),'preserves tp_yield_cpu0_us global');
+  assert.ok(ex14.has('tp_jit_thresh_ui:global'),'preserves tp_jit_thresh_ui global');
+  assert.ok(ex14.has('tp_jit_threshold:global'),'preserves tp_jit_threshold global');
+  assert.ok(ex14.has('tp_jit_ready:global'),'preserves tp_jit_ready global');
+  assert.ok(ex14.has('tp_yield_us:global'),'preserves tp_yield_us global');
+  assert.ok(ex14.has('tp_shmem_evict_gen:global'),'preserves tp_shmem_evict_gen global');
+});
+
+test('Tabphone v14 off-CPU-0 selective cluster sharing, OPFS prewarm drip, and 4 MiB Direct-RAM guards',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const modSrc=readFileSync('modules.mjs','utf8');
+  const jitSrc=readFileSync('jit-worker.mjs','utf8');
+  const bootSrc=readFileSync('opfs-boot-manifest.mjs','utf8');
+  const workerSrc=readFileSync('worker.mjs','utf8');
+  const metalSrc=readFileSync('../app/guest-metal.mjs','utf8');
+  assert.ok(modSrc.includes('if(other&&!shared?.asyncJit)'),'asyncJit avoids flooding CPU 0 peer hub');
+  assert.ok(modSrc.includes('if(cached){'),'counts jit-worker cache hits in moduleStats');
+  assert.ok(jitSrc.includes('const ENABLE_CLUSTER_BROADCAST = true;'),'selective UI-cluster broadcast enabled');
+  assert.ok(jitSrc.includes('dripPrewarmToCpu(cpuId, data.port)'),'late-attaching CPUs get direct OPFS prewarm off CPU 0');
+  assert.ok(bootSrc.includes('const SLICE = shouldPause ? 1 : work.length;'),'saveBlocks yields every 1 MiB chunk');
+  assert.ok(workerSrc.includes('if(isTouchActive()||isAnimActive())return true;'),'saveBlocks pauses on active touch or animation');
+  assert.ok(metalSrc.includes('if(n>4194304&&!this._allPfnsCached(id,sp,ep))return false;'),'Direct-RAM batch limit raised to 4 MiB');
 });

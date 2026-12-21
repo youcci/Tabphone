@@ -64,7 +64,7 @@ export const adapter={name:'lab-worker',setup(build){
   const ioPool=process.env.LAB_IO_POOL==='1';
   const touchSched=process.env.LAB_TOUCH_SCHED==='1';
   const directRam=process.env.LAB_DIRECT_RAM==='1';
-  const dynJit=Number(process.env.LAB_JIT_BOOT_THRESH||0)>0||Number(process.env.LAB_JIT_UI_THRESH||0)>0||process.env.LAB_JIT_WAKE==='1';
+  const dynJit=Number(process.env.LAB_JIT_BOOT_THRESH||0)>0||Number(process.env.LAB_JIT_UI_THRESH||0)>0||Number(process.env.LAB_PAGE_HEAT_THRESH||0)>0||process.env.LAB_JIT_WAKE==='1';
   const schedEngine=['sched','near-sched','reasons'].includes(process.env.LAB_ENGINE);
   if(schedEngine||ioPool||touchSched||directRam||dynJit){
     build.onLoad({filter:/\/vendor\/js\/core\/kernel\.ts$/},({path})=>{
@@ -85,7 +85,7 @@ export const adapter={name:'lab-worker',setup(build){
         const syms=[
           ...(touchSched?['attachYieldWord','attachCpu0YieldWord']:[]),
           ...(directRam?['attachDirectRamSource']:[]),
-          ...(dynJit?['attachJitThresholdWord','attachJitUiThresholdWord','attachJitReadyWord']:[]),
+          ...(dynJit?['attachJitThresholdWord','attachJitUiThresholdWord','attachJitReadyWord','attachPageHeatWord']:[]),
         ];
         imports+=`import {${syms.join(',')}} from "../../../modules.mjs";\n`;
       }
@@ -97,6 +97,7 @@ export const adapter={name:'lab-worker',setup(build){
         hook+='\n\t\tif(ex.tp_jit_threshold instanceof WebAssembly.Global)attachJitThresholdWord(new Int32Array(this.memory.buffer,addr("tp_jit_threshold"),1));';
         hook+='\n\t\tif(ex.tp_jit_thresh_ui instanceof WebAssembly.Global)attachJitUiThresholdWord(new Int32Array(this.memory.buffer,addr("tp_jit_thresh_ui"),1));';
         hook+='\n\t\tif(ex.tp_jit_ready instanceof WebAssembly.Global)attachJitReadyWord(new Int32Array(this.memory.buffer,addr("tp_jit_ready"),32));';
+        hook+='\n\t\tif(ex.tp_page_heat_thresh instanceof WebAssembly.Global)attachPageHeatWord(new Int32Array(this.memory.buffer,addr("tp_page_heat_thresh"),1));';
       }
       if(directRam){
         hook+='\n\t\tattachDirectRamSource(this.memory.buffer,ex.tp_shmem_evict_gen instanceof WebAssembly.Global?new Int32Array(this.memory.buffer,addr("tp_shmem_evict_gen"),1):null);';

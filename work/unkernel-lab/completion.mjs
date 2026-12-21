@@ -31,6 +31,7 @@ export async function publishCompletion(client,q,events,seq,reply){
   if(status!==0&&status!==1&&status!==3)throw Error('Rejected Metal completion');
   if(wake)client.waiting.delete(wake);
   client.wakes++;
+  client.publishWakesShm?.();
   const p=client.device.profile;
   if(p){
     p.combinedCompletions=(p.combinedCompletions||0)+1;

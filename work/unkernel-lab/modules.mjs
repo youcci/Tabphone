@@ -5,8 +5,8 @@ const stride=16, base=16*stride*4, slots=1<<18;
 export let shared;
 let counts, table, cpu, limit, total=0;
 let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
-let yieldView=null, cpu0YieldView=null, touchTimer=null, animTimer=null, animActive=false, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null;
-let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000;
+let yieldView=null, cpu0YieldView=null, touchTimer=null, animTimer=null, animActive=false, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null, pageHeatView=null;
+let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, pageHeatThresh=0, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000;
 let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null;
 const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
 
@@ -79,6 +79,13 @@ export function attachJitUiThresholdWord(view){
     const initial=panelReady&&jitUiAtPanel&&jitUiThreshold>=64?jitUiThreshold:jitBootThreshold>=64?jitBootThreshold:262144;
     Atomics.store(jitUiThreshView,0,initial|0);
   }
+}
+export function attachPageHeatWord(view){
+  pageHeatView=view;
+  if(pageHeatView)Atomics.store(pageHeatView,0,bootSettled&&pageHeatThresh>=4096?(pageHeatThresh|0):0);
+}
+export function setPageHeatThreshold(thresh){
+  if(pageHeatView)Atomics.store(pageHeatView,0,thresh>=4096?(thresh|0):0);
 }
 export function setJitThreshold(thresh){
   if(thresh<64)return;
@@ -170,7 +177,7 @@ function listen(id,port){
     const entry={key,bytes,module,remote:true};
     remember(key,entry);
     counts[8]++;
-    if(cpu===0)for(const [other,p] of peers)if(other!==id)offer(p,entry);
+    if(cpu===0&&!isTouchActive()&&!isAnimActive())for(const [other,p] of peers)if(other!==id)offer(p,entry);
   };
   port.onmessageerror=()=>{counts[10]++;};
   if(cpu===0&&prewarmOrder.length)dripPrewarm(peer);
@@ -186,10 +193,10 @@ function listenAsync(port,shard=0){
         if(cache.has(key))continue;
         const entry={key,bytes,module,remote:true};
         remember(key,entry);
-        prewarmOrder.push(key);
+        if(cpu===0&&!shared?.asyncJit)prewarmOrder.push(key);
         counts[15]++;
       }
-      if(cpu===0)for(const p of peers.values())dripPrewarm(p);
+      if(cpu===0&&!shared?.asyncJit)for(const p of peers.values())dripPrewarm(p);
       return;
     }
     if(data.t==='compile-error'){
@@ -198,12 +205,19 @@ function listenAsync(port,shard=0){
     }
     if(data.t==='compiled'){
       asyncInFlight=Math.max(0,asyncInFlight-1);
-      const {slot,gen,key,bytes,module,other,hot}=data;
+      const {slot,gen,key,bytes,module,other,hot,cached}=data;
       if(!(module instanceof WebAssembly.Module))return;
+      if(cached){
+        counts[4]++;
+        counts[9]++;
+      }
       if(limit&&bytes instanceof Uint8Array&&bytes.length<=limit){
-        const entry={key,bytes,module};
+        const entry={key,bytes,module,remote:!!cached};
         remember(key,entry);
-        if(other)for(const p of peers.values())offer(p,entry);
+        // When asyncJit is active, jit-worker handles deduplication + off-CPU-0
+        // selective UI-cluster broadcast so CPU 0 (WebGPU/display) is never
+        // flooded by 15-way WebAssembly.Module structured-clones.
+        if(other&&!shared?.asyncJit)for(const p of peers.values())offer(p,entry);
       }
       if(asyncInstaller&&asyncInstaller(slot,gen,module)){
         counts[14]++;
@@ -220,6 +234,7 @@ export function notifyBootSettled(){
   syncYieldWord();
   if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
   else if(jitUiThreshold>=64)setJitThreshold(jitUiThreshold);
+  if(pageHeatThresh>=4096)setPageHeatThreshold(pageHeatThresh);
   for(const w of jitWorkers){
     try{w.postMessage({t:'boot-settled'});}catch{}
   }
@@ -274,6 +289,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   jitIdleThreshold=Number(opts.jitIdleThreshold||0);
   jitUiAtPanel=!!opts.jitUiAtPanel;
   jitWakeEnabled=!!opts.jitWake;
+  pageHeatThresh=Number(opts.pageHeatThresh||0);
   touchYieldUs=Math.min(20000,Math.max(1000,Number(opts.touchYieldUs||6000)));
   animYieldUs=opts.animYieldUs>0?Math.min(20000,Math.max(1000,Number(opts.animYieldUs))):touchYieldUs;
   cpu0TouchYieldUs=Math.min(20000,Math.max(500,Number(opts.cpu0TouchYieldUs||1000)));

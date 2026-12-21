@@ -99,11 +99,12 @@ export class MetalLink{
     this.directVerified=false;
     this.directFailed=false;
     this.ramBytes=null;
+    this.ramI64=null;
     this.evictGen=null;
     this.lastEvictGen=0;
     this.fenceWord=typeof SharedArrayBuffer==='function'?new Int32Array(new SharedArrayBuffer(4)):null;
     this.pfnTables=new Map();
-    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
+    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,wakesDirectHits:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
     this._directScratch=null;
     this._sabWriteOk=true;
   }
@@ -117,11 +118,13 @@ export class MetalLink{
     this.directFailed=false;
     if(buffer&&evictGenView){
       this.ramBytes=ArrayBuffer.isView(buffer)?new Uint8Array(buffer.buffer,buffer.byteOffset,buffer.byteLength):new Uint8Array(buffer);
+      this.ramI64=(this.ramBytes.byteOffset&7)===0?new BigInt64Array(this.ramBytes.buffer,this.ramBytes.byteOffset,this.ramBytes.byteLength>>>3):null;
       this.evictGen=evictGenView;
       this.lastEvictGen=Atomics.load(evictGenView,0);
       this.directActive=this.directEnabled;
     }else{
       this.ramBytes=null;
+      this.ramI64=null;
       this.evictGen=null;
       this.directActive=false;
     }
@@ -187,11 +190,11 @@ export class MetalLink{
   async readBatchDirect(id,spans,consume){
     if(!this.directActive||!this.directVerified||!spans.length)return false;
     // Only take the direct batch path when every span is within the 256 MiB
-    // shared region and either <= 256 KiB or already PFN-cached.
+    // shared region and either <= 4 MiB (1 single 1024-page PFN query) or already PFN-cached.
     for(const [at,n] of spans){
       if(n<=0||at<0||at+n>(256<<20))return false;
       const sp=at>>>12,ep=(at+n-1)>>>12;
-      if(n>262144&&!this._allPfnsCached(id,sp,ep))return false;
+      if(n>4194304&&!this._allPfnsCached(id,sp,ep))return false;
     }
     let gen=this._checkEvict();
     for(const [at,n] of spans){
@@ -278,6 +281,23 @@ export class MetalLink{
       ram.set(src.subarray(offSrc,offSrc+take),pfn*page+off);
       pos+=take;offSrc+=take;rem-=take;
     }
+    return true;
+  }
+  writeDirectU64Atomic(id,at,value){
+    if(!this.directActive||!this.directVerified||!this.ramI64||(at&7)!==0||at<0||at+8>(256<<20))return false;
+    const gen=this._checkEvict();
+    const table=this.pfnTables.get(id);
+    if(!table)return false;
+    const pfn=table[at>>>12];
+    if(!pfn)return false;
+    const byteOff=pfn*page+(at&(page-1));
+    if(byteOff+8>this.ramBytes.byteLength)return false;
+    Atomics.store(this.ramI64,byteOff>>>3,BigInt(value));
+    if(Atomics.load(this.evictGen,0)!==gen){
+      this._checkEvict();
+      return false;
+    }
+    this.directStats.wakesDirectHits=(this.directStats.wakesDirectHits||0)+1;
     return true;
   }
   access(offset,bytes,write){
