@@ -15,7 +15,8 @@ import {
 import {createAudioOut} from './vendor/js/web/audio.ts';
 
 const $=id=>document.getElementById(id);
-const status=s=>$('status').textContent=s;
+let lastStatusText='',displayVisible=false;
+const status=s=>{if(s!==lastStatusText){lastStatusText=s;$('status').textContent=s;}};
 const controls=[...document.querySelectorAll('#controls button')];
 const deviceButtons=[...document.querySelectorAll('#deviceControls button:not(#resetOverlay), #deviceControls input[type="range"], #deviceControls input[type="number"], #deviceControls input[type="text"], #deviceControls select, #clipAuto')];
 const visitor=document.body.hasAttribute('data-visitor');
@@ -365,13 +366,14 @@ const multiTouch=createMultiTouchBridge({
   stamp:LAB_STAMPS?eventTime:null,
 });
 function bindPointer(el){
-  // High-rate (>125 Hz) pointermove coalescing: delivers 60-120 Hz moves immediately
-  // with 0 ms rAF latency while capping 240-1000 Hz gaming mice smoothly without
-  // ever dropping gesture edges (down/up/cancel).
+  // Zero-latency 125 Hz (8 ms) pointermove coalescing: never defers moves to
+  // requestAnimationFrame (which adds 16.7-33 ms frame-skip jitter), while
+  // bounding 250-1000 Hz mice so SpringBoard isn't flooded mid-frame.
   let pendingMove=null,moveTimer=0,lastMoveSent=0,lastWheelPinch=0;
   const flushMove=()=>{
     moveTimer=0;
-    if(pendingMove&&send){const ev=pendingMove;pendingMove=null;lastMoveSent=performance.now();send(ev);}
+    if(!pendingMove||!send)return;
+    const ev=pendingMove;pendingMove=null;lastMoveSent=performance.now();send(ev);
   };
   ['pointerdown','pointermove','pointerup','pointercancel'].forEach((name,phase)=>{
     el.addEventListener(name,e=>{
@@ -385,15 +387,16 @@ function bindPointer(el){
       const pt=mapScreenPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,screenOrient);
       const ev={phase,...(LAB_STAMPS?{at:eventTime(e)}:{}),x:pt.x,y:pt.y};
       if(phase===1&&!window.labTimeline){
-        const now=performance.now(),rem=8-(now-lastMoveSent);
-        if(rem>0){
-          pendingMove=ev;
-          if(!moveTimer)moveTimer=setTimeout(flushMove,Math.ceil(rem));
-        }else{
+        const now=performance.now();
+        const wait=8-(now-lastMoveSent);
+        if(wait<=0){
           if(moveTimer){clearTimeout(moveTimer);moveTimer=0;}
           pendingMove=null;
           lastMoveSent=now;
           send(ev);
+        }else{
+          pendingMove=ev;
+          if(!moveTimer)moveTimer=setTimeout(flushMove,wait);
         }
       }else{
         if(moveTimer){clearTimeout(moveTimer);moveTimer=0;}
@@ -710,8 +713,11 @@ async function startSession({resumeSaved=false}={}){
             status(value?'Display awake':'Display asleep · press Power');
         }
         if(type==='frame'){
-          $('empty').hidden=true;
-          canvas.style.visibility='visible';
+          if(!displayVisible){
+            displayVisible=true;
+            $('empty').hidden=true;
+            canvas.style.visibility='visible';
+          }
           if(!d.directGpu)display.show(d);
           canvas.dataset.frames=++frames;
           if(canvas.dataset.checkpoint==='running'&&canvas.dataset.power!=='off')
@@ -752,6 +758,7 @@ async function startSession({resumeSaved=false}={}){
     $('networkStatus').textContent=networkHint;
     $('start').disabled=$('mode').disabled=$('guest').disabled=$('pickarea').disabled=false;
     if(system){
+      displayVisible=false;
       canvas.style.visibility='hidden';
       $('empty').textContent='Display off';
       $('empty').hidden=false;

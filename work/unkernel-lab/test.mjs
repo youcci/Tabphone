@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v12">/);
-  assert.match(html,/<span id="appVersion" class="ver">v12<\/span>/);
-  assert.match(visitorPage(template,true,'v12'),/<title>Tabphone v12 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v13">/);
+  assert.match(html,/<span id="appVersion" class="ver">v13<\/span>/);
+  assert.match(visitorPage(template,true,'v13'),/<title>Tabphone v13 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -2526,4 +2526,108 @@ test('Tabphone v12 runtime guards prevent mid-animation OPFS overlay stalls and 
   assert.ok(adapterSrc.includes('!isTouchActive() || st.retained >= (this.#limit >> 1)'),'defers non-urgent GC nudges during active touch');
   assert.ok(workerSrc.includes('isTouchActive()||recentFps>3'),'guards periodic OPFS overlay flush against active >3fps animations');
   assert.ok(uiSrc.includes('phase===1&&!window.labTimeline'),'production rAF pointermove coalescing active even when LAB_TIMELINE is enabled');
+});
+
+test('Tabphone v13 per-CPU CPU0 yield, animation-aware pacing, and UI-only JIT threshold work cleanly',async()=>{
+  const {beginModules,attachYieldWord,attachCpu0YieldWord,attachJitThresholdWord,attachJitUiThresholdWord,notifyPanelReady,notifyBootSettled,notifyDisplayFrame,setTouchActive,isAnimActive}=await import('./modules.mjs');
+  beginModules(8192*1024,false,true,false,{
+    jitBootThreshold:262144,
+    jitUiThreshold:65536,
+    jitIdleThreshold:262144,
+    jitUiAtPanel:true,
+    touchYieldUs:6000,
+    animYieldUs:6000,
+    cpu0TouchYieldUs:1000,
+    cpu0IdleYieldUs:4000,
+  });
+  const yAll=new Int32Array(new SharedArrayBuffer(4));
+  const yCpu0=new Int32Array(new SharedArrayBuffer(4));
+  const thBoot=new Int32Array(new SharedArrayBuffer(4));
+  const thUi=new Int32Array(new SharedArrayBuffer(4));
+  attachYieldWord(yAll);
+  attachCpu0YieldWord(yCpu0);
+  attachJitThresholdWord(thBoot);
+  attachJitUiThresholdWord(thUi);
+
+  assert.equal(Atomics.load(yAll,0),20000,'boot CPUs 1..15 at 20 ms');
+  assert.equal(Atomics.load(yCpu0,0),20000,'boot CPU 0 at 20 ms');
+  assert.equal(Atomics.load(thBoot,0),262144,'boot/bg CPUs at 262k');
+  assert.equal(Atomics.load(thUi,0),262144,'UI CPUs at 262k before panel');
+
+  // Panel connects during cold boot -> CPU 0 AND CPUs 1..15 stay 20 ms even on early boot frames!
+  notifyPanelReady();
+  notifyDisplayFrame(100);
+  notifyDisplayFrame(150);
+  assert.equal(Atomics.load(yCpu0,0),20000,'CPU 0 stays 20 ms during cold boot');
+  assert.equal(Atomics.load(yAll,0),20000,'CPUs 1..15 stay 20 ms during cold boot');
+  assert.equal(Atomics.load(thUi,0),65536,'UI CPUs adopt warm threshold');
+  assert.equal(Atomics.load(thBoot,0),262144,'bg CPUs remain strictly 262144');
+
+  // Boot settles (liveGlass) -> wait out pre-boot frame window, then verify idle + 60 Hz pacing!
+  notifyBootSettled();
+  assert.equal(Atomics.load(yCpu0,0),1000,'CPU 0 drops to 1 ms if boot animation is still active');
+  assert.equal(Atomics.load(yAll,0),6000,'CPUs 1..15 drop to 6 ms if boot animation is still active');
+  await new Promise(r=>setTimeout(r,650));
+  assert.equal(isAnimActive(),false,'animActive expires cleanly after 600 ms idle');
+  assert.equal(Atomics.load(yCpu0,0),4000,'CPU 0 drops to 4 ms idle after liveGlass');
+  assert.equal(Atomics.load(yAll,0),20000,'CPUs 1..15 return to 20 ms idle');
+
+  // 1 Hz Home clock tick (dt = 1000 ms) must NOT trigger animation mode!
+  notifyDisplayFrame(1000);
+  notifyDisplayFrame(2000);
+  assert.equal(isAnimActive(),false,'1 Hz clock hand does not trigger anim mode');
+  assert.equal(Atomics.load(yCpu0,0),4000);
+
+  // 60 Hz animation (dt = 16.7 ms) triggers anim mode -> CPU 0 at 1 ms, CPUs 1..15 at 6 ms!
+  notifyDisplayFrame(2016.7);
+  assert.equal(isAnimActive(),true,'60 Hz animation activates low-latency pacing');
+  assert.equal(Atomics.load(yCpu0,0),1000,'CPU 0 drops to 1 ms during animation');
+  assert.equal(Atomics.load(yAll,0),6000,'CPUs 1..15 drop to 6 ms during animation');
+
+  // Touch release while animActive stays in low-latency mode until animation stops
+  setTouchActive(true,1500,true);
+  setTouchActive(false,0);
+  assert.equal(Atomics.load(yCpu0,0),1000,'CPU 0 stays 1 ms while animation continues');
+  // Cleanup timer
+  beginModules(0);
+});
+
+test('Tabphone v13 Direct-RAM completion bypasses op=11 mailbox round-trip when no waiter needs wake',async()=>{
+  const {publishCompletion}=await import('./completion.mjs');
+  let posts=0;
+  const fakeClient={
+    id:1,
+    wakes:0,
+    waiting:new Set(),
+    validate(){},
+    device:{profile:{}},
+    link:{directActive:true,directVerified:true,post(){posts++;return Promise.resolve(new Uint8Array(4));}},
+  };
+  const q={complete:4096,outSize:4096,pending:[]};
+  const ev=new Uint8Array(48);
+  // No waiting socket + verified Direct RAM -> returns false (uses 0-roundtrip Direct-RAM SAB write!)
+  const usedMailbox=await publishCompletion(fakeClient,q,[ev],1,()=>({bytes:new Uint8Array(176)}));
+  assert.equal(usedMailbox,false);
+  assert.equal(posts,0);
+  // With a waiting socket -> combines ring write + socket wake in 1 op=11 round-trip!
+  fakeClient.waiting.add(3);
+  const usedWake=await publishCompletion(fakeClient,q,[ev],2,()=>({bytes:new Uint8Array(176)}));
+  assert.equal(usedWake,true);
+  assert.equal(posts,1);
+});
+
+test('Tabphone v13 engine-v13.wasm maintains exact 80-import ABI parity and exports tp_yield_cpu0_us + tp_jit_thresh_ui',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const m12=await WebAssembly.compile(readFileSync('engine-v12.wasm'));
+  const m13=await WebAssembly.compile(readFileSync('engine-v13.wasm'));
+  const i12=WebAssembly.Module.imports(m12).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i13=WebAssembly.Module.imports(m13).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.deepEqual(i13,i12,'exact 80-import ABI parity with engine-v12.wasm');
+  const ex13=new Set(WebAssembly.Module.exports(m13).map(x=>`${x.name}:${x.kind}`));
+  assert.ok(ex13.has('tp_yield_cpu0_us:global'),'exports tp_yield_cpu0_us global');
+  assert.ok(ex13.has('tp_jit_thresh_ui:global'),'exports tp_jit_thresh_ui global');
+  assert.ok(ex13.has('tp_jit_threshold:global'),'preserves tp_jit_threshold global');
+  assert.ok(ex13.has('tp_jit_ready:global'),'preserves tp_jit_ready global');
+  assert.ok(ex13.has('tp_yield_us:global'),'preserves tp_yield_us global');
+  assert.ok(ex13.has('tp_shmem_evict_gen:global'),'preserves tp_shmem_evict_gen global');
 });

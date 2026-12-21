@@ -274,6 +274,7 @@ export class MetalDisplay {
         this.offscreen.lastBind=gf.slot.bind;
         this.drawOffscreen(gf.slot.bind);
         if(prevSlot&&prevSlot!==gf.slot)this.releaseGpuTex(prevSlot);
+        this.onPresent?.();
         this.show({type:'frame',command:'SwapEnd',surface,w:gf.w,h:gf.h,format:gf.format,swap,directGpu:true});
       };
       if(this.pendingPresents>0){

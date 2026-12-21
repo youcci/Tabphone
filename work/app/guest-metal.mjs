@@ -103,7 +103,7 @@ export class MetalLink{
     this.lastEvictGen=0;
     this.fenceWord=typeof SharedArrayBuffer==='function'?new Int32Array(new SharedArrayBuffer(4)):null;
     this.pfnTables=new Map();
-    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
+    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
     this._directScratch=null;
     this._sabWriteOk=true;
   }
@@ -536,10 +536,39 @@ export class MetalLink{
   }
   async zero(id,at,size){
     if(this.evictGen)this._checkEvict();
+    const s=at>>>12,e=Math.min(65535,(at+size-1)>>>12);
+    // In-place Direct-RAM zero scrub for small/medium reused allocations (<= 512 KiB)
+    // whose pages are already PFN-cached: scrubs directly in SharedArrayBuffer with
+    // 0 op=8 mailbox round-trips, 0 fallocate(PUNCH_HOLE) syscalls, 0 evictGen bumps,
+    // and 0 guest page re-faults. Large allocations (> 512 KiB) still punch holes to
+    // return physical RAM to Linux.
+    if(size>0&&size<=524288&&this.directActive&&this.directVerified&&this.ramBytes&&
+       this._allPfnsCached(id,s,e)){
+      const gen=Atomics.load(this.evictGen,0);
+      const table=this.pfnTables.get(id);
+      if(table&&gen===this.lastEvictGen){
+        const ram=this.ramBytes;
+        let rem=size,pos=at,ok=true;
+        while(rem>0){
+          const pfn=table[pos>>>12];
+          if(!pfn){ok=false;break;}
+          const off=pos&(page-1),take=Math.min(rem,page-off);
+          ram.fill(0,pfn*page+off,pfn*page+off+take);
+          pos+=take;rem-=take;
+        }
+        if(ok){
+          if(this.fenceWord)Atomics.store(this.fenceWord,0,1);
+          if(Atomics.load(this.evictGen,0)===gen){
+            this.directStats.zeroDirectHits++;
+            return;
+          }
+        }
+        this._checkEvict();
+      }
+    }
     const genBefore=this.evictGen?Atomics.load(this.evictGen,0):0;
     const table=this.pfnTables.get(id);
     if(table&&size>0){
-      const s=at>>>12,e=Math.min(65535,(at+size-1)>>>12);
       table.fill(0,s,e+1);
     }
     // Use the ordinary bounded mailbox. The relay discards the pages

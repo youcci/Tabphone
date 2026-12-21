@@ -1462,15 +1462,28 @@ test('DirectMetalRam self-verifies SAB reads/writes, invalidates on evictGen/zer
   assert.equal(link.directStats.evictions,1);
   assert.equal(mailboxCalls.length,callsBeforeEvict+1);
   assert.equal(mailboxCalls.at(-1).code,12);
-  // 7. zero() preserves untouched clients when evictGen advances by exact chunk count,
-  //    but clears all tables when an external eviction occurs concurrently; close() deletes client.
+  // 7. zero() scrubs cached <= 512 KiB ranges directly in-place (zero op=8 mailbox calls,
+  //    zero evictions), falls back to op=8 for uncached/>512 KiB ranges while preserving
+  //    untouched clients when evictGen advances by exact chunk count, catches concurrent
+  //    external eviction, and close() deletes client.
   await link.read(2,0,16);
   const c2PfnBefore=link.pfnTables.get(2)[0];
   assert.ok(c2PfnBefore>0);
+  const callsBeforeDirectZero=mailboxCalls.length;
   await link.zero(1,0,4096);
+  assert.equal(mailboxCalls.length,callsBeforeDirectZero,'in-place Direct-RAM zero avoids op=8 mailbox');
+  assert.equal(link.directStats.zeroDirectHits,1);
+  assert.equal(ramBytes[10*4096],0,'page 0 scrubbed to zero directly in SAB');
+  assert.equal(ramBytes[10*4096+4095],0);
+  // Uncached range -> op=8 path clears only client 1 PFN range and preserves client 2 PFN
+  link.pfnTables.get(1)[0]=0;
+  await link.zero(1,0,4096);
+  assert.equal(mailboxCalls.length,callsBeforeDirectZero+1);
+  assert.equal(mailboxCalls.at(-1).code,8);
   assert.equal(link.pfnTables.get(1)[0],0);
   assert.equal(link.pfnTables.get(2)[0],c2PfnBefore,'untouched client PFN preserved across own zero()');
-  // Concurrent external eviction during zero() MUST invalidate all tables on next access
+  // Concurrent external eviction during op=8 zero() MUST invalidate all tables on next access
+  link.pfnTables.get(1)[1]=0;
   const origPost=link.post;
   link.post=async(code,data,id,at,target)=>{
     if(code===8)Atomics.add(evict,0,1); // simulate concurrent external shmem_undo_range
@@ -1846,4 +1859,177 @@ test('Generic AIR->WGSL render pipeline caches in OPFS, supports instancing, com
   sampler(cmd,20,sdv,3);
   assert.equal(objects.get(20).descriptor.compare,'less');
   assert.equal(objects.get(20).descriptor.addressModeW,'repeat');
+});
+
+test('Tabphone v13 fastGpuSubmit skips per-submission error scopes and batches deferred transient recycling',async()=>{
+  const {MetalCommands}=await import('./metal-commands.mjs');
+  const savedUsage=globalThis.GPUBufferUsage;
+  globalThis.GPUBufferUsage={UNIFORM:64,COPY_DST:8,STORAGE:128,MAP_READ:1};
+  try{
+  let pushes=0,pops=0,workDoneCalls=0,submits=0;
+  let resolveDone;
+  const gpu={
+    pushErrorScope(){pushes++;},
+    popErrorScope(){pops++;return Promise.resolve(null);},
+    createCommandEncoder:()=>({finish:()=>({})}),
+    createBuffer:({size})=>({size,destroy(){this.destroyed=true;}}),
+    queue:{
+      submit(){submits++;},
+      onSubmittedWorkDone(){
+        workDoneCalls++;
+        return new Promise(r=>{resolveDone=r;});
+      },
+    },
+  };
+  const device={gpuResident:true,fastGpuSubmit:true,clients:new Map()};
+  const cmd=new MetalCommands(gpu,{device},()=>{},null);
+  // 1. Batched deferred transient recycling: 4 micro-passes share 1 onSubmittedWorkDone fence!
+  const bufs=[cmd.takeUniform(256),cmd.takeUniform(256),cmd.takeUniform(256),cmd.takeUniform(256)];
+  cmd.queueDeferredTransients([bufs[0]]);
+  cmd.queueDeferredTransients([bufs[1]]);
+  cmd.queueDeferredTransients([bufs[2]]);
+  cmd.queueDeferredTransients([bufs[3]]);
+  assert.equal(workDoneCalls,0,'deferred transients wait for frame flush instead of creating per-pass fences');
+  cmd.flushDeferredTransients();
+  assert.equal(workDoneCalls,1,'single GPU fence created for entire frame batch');
+  resolveDone();
+  await new Promise(r=>setTimeout(r,0));
+  assert.equal(cmd._uCount,4,'all 4 pooled uniforms recycled safely after single fence');
+  // 2. fastGpuSubmit skips pushErrorScope/popErrorScope on pipelined execute()
+  const empty=new Uint8Array(0);
+  await cmd.execute(empty);
+  assert.equal(submits,1);
+  assert.equal(pushes,0,'fastGpuSubmit skips pushErrorScope IPC');
+  assert.equal(pops,0,'fastGpuSubmit skips popErrorScope IPC');
+  // 3. Default mode (fastGpuSubmit=false) retains full validation error scopes
+  device.fastGpuSubmit=false;
+  await cmd.execute(empty);
+  assert.equal(pushes,1);
+  assert.equal(pops,1);
+  cmd.disposeTransients();
+  }finally{
+    globalThis.GPUBufferUsage=savedUsage;
+  }
+});
+
+test('Tabphone v13 fused 1-RT kPresent (op=11, nin=8) handles immediate, deferred poll, and unsupported surfaces',async()=>{
+  const {VirtualMetal}=await import('./virtual-metal.mjs');
+  const rec=new Uint8Array(48+1480);
+  const rv=new DataView(rec.buffer);
+  rv.setUint32(0,0x56444749,true);rv.setUint32(4,3,true);rv.setUint32(36,1480,true);
+  const vm=new VirtualMetal({features:new Set()},rec,()=>{},null);
+  vm.profile={};
+  const presented=[];
+  let allowPresent=true;
+  vm.display={
+    sequence:0,
+    present(s){
+      if(!allowPresent)return false;
+      this.sequence++;
+      presented.push(s);
+      return true;
+    },
+  };
+  const waitEv={kind:'event',shared:true,value:5n};
+  const sigEv={kind:'event',shared:true,value:1n};
+  vm.ports.set(10,waitEv);
+  vm.ports.set(20,sigEv);
+  const woke=[];
+  const link={async wake(slot,bytes){woke.push({slot,bytes});}};
+  const makeFusedReq=(surf,wn,wv,ms,sn,sv)=>{
+    const b=new Uint8Array(176),dv=new DataView(b.buffer);
+    dv.setUint32(0,0x4b4c4749,true);dv.setUint32(4,11,true);dv.setUint32(28,8,true);
+    dv.setBigUint64(48,BigInt(surf),true);
+    dv.setBigUint64(72,BigInt(wn),true);dv.setBigUint64(80,BigInt(wv),true);
+    dv.setBigUint64(88,BigInt(ms),true);
+    dv.setBigUint64(96,BigInt(sn),true);dv.setBigUint64(104,BigInt(sv),true);
+    return b;
+  };
+  // 1. Immediate ready wait -> presents and signals in 1 round-trip (status=0, out[0]=3)
+  const r1=await vm.packet(link,3,makeFusedReq(77,10,5,1000,20,2));
+  const v1=new DataView(r1.bytes.buffer);
+  assert.equal(v1.getUint32(0,true),0);
+  assert.equal(Number(v1.getBigUint64(48,true)),3,'copied(1) | signaled(2)');
+  assert.deepEqual(presented,[77]);
+  assert.equal(sigEv.value,2n);
+  assert.equal(vm.profile.fusedPresents,1);
+  // 2. Deferred wait -> returns null, then poll() presents + signals + wakes slot once waitEv advances!
+  const r2=await vm.packet(link,4,makeFusedReq(88,10,6,1000,20,3));
+  assert.equal(r2,null,'parks in displayWaits until waitEv reaches 6');
+  assert.equal(vm.displayWaits.size,1);
+  waitEv.value=6n;
+  await vm.poll(link);
+  assert.equal(vm.displayWaits.size,0);
+  assert.deepEqual(presented,[77,88]);
+  assert.equal(sigEv.value,3n);
+  assert.equal(woke.length,1);
+  assert.equal(woke[0].slot,4);
+  const v2=new DataView(woke[0].bytes.buffer);
+  assert.equal(v2.getUint32(0,true),0);
+  assert.equal(Number(v2.getBigUint64(48,true)),3);
+  // 3. Unsupported surface -> returns kIOReturnUnsupported without signaling sigEv
+  allowPresent=false;
+  const r3=await vm.packet(link,5,makeFusedReq(99,10,6,1000,20,4));
+  const v3=new DataView(r3.bytes.buffer);
+  assert.equal(v3.getUint32(0,true),0xe00002c7);
+  assert.equal(Number(v3.getBigUint64(48,true)),0,'wait succeeded, not copied, not signaled');
+  assert.equal(sigEv.value,3n,'sigEv left untouched on unsupported fallback');
+  // 4. Legacy nin=3 kPresent stays 100% compatible
+  allowPresent=true;
+  const leg=new Uint8Array(176),ldv=new DataView(leg.buffer);
+  ldv.setUint32(0,0x4b4c4749,true);ldv.setUint32(4,11,true);ldv.setUint32(28,3,true);
+  ldv.setBigUint64(48,101n,true);
+  const r4=await vm.packet(link,6,leg);
+  assert.equal(new DataView(r4.bytes.buffer).getUint32(0,true),0);
+  assert.equal(Number(new DataView(r4.bytes.buffer).getBigUint64(48,true)),1);
+  // 5. Record reserved bit 0 advertises piggyback batch support
+  assert.equal(new DataView(vm.record.buffer).getUint32(44,true)&1,1);
+});
+
+test('Tabphone v13 piggyback sel=5 batch on sel=0 executes lifecycle ops before draining queue',async()=>{
+  const {VirtualMetal}=await import('./virtual-metal.mjs');
+  const rec=new Uint8Array(48+1480);
+  const rv=new DataView(rec.buffer);
+  rv.setUint32(0,0x56444749,true);rv.setUint32(4,3,true);rv.setUint32(36,1480,true);
+  const vm=new VirtualMetal({features:new Set()},rec,()=>{},null);
+  vm.submitBatch=true;
+  vm.profile={};
+  const openReq=new Uint8Array(176),odv=new DataView(openReq.buffer);
+  odv.setUint32(0,0x4b4c4749,true);odv.setUint32(4,2,true);
+  const openRep=await vm.packet({},1,openReq);
+  const cid=Number(new DataView(openRep.bytes.buffer).getBigUint64(16,true));
+  const client=vm.clients.get(cid);
+  client.open=true;
+  const order=[];
+  client.commands.control=async(msg,seq)=>{order.push(['control',new DataView(msg.buffer,msg.byteOffset,msg.byteLength).getUint32(0,true),seq]);};
+  client.drain=async(q)=>{order.push(['drain',q.submit]);};
+  client.queues.set(cid*2**40+1,{id:cid*2**40+1,submit:4<<20,complete:(4<<20)+65536,inSize:4096,outSize:4096,pending:[]});
+  // Build a piggybacked sel=5 destroy (type 513, size 24) inside a sel=0 packet!
+  const body=new Uint8Array(24),bdv=new DataView(body.buffer);
+  bdv.setUint32(0,513,true);bdv.setUint32(4,24,true);bdv.setBigUint64(16,(BigInt(cid)<<40n)+9n,true);
+  const subReq=new Uint8Array(176+24),sdv=new DataView(subReq.buffer);
+  sdv.setUint32(0,0x4b4c4749,true);sdv.setUint32(4,4,true);sdv.setUint32(24,0,true);
+  sdv.setUint32(28,1,true);sdv.setUint32(36,24,true);sdv.setBigUint64(48,BigInt(4<<20),true);
+  subReq.set(body,176);
+  const subRep=await vm.packet({},1,subReq);
+  assert.equal(new DataView(subRep.bytes.buffer).getUint32(0,true),0);
+  assert.deepEqual(order,[['control',513,1],['drain',4<<20]]);
+  assert.equal(vm.profile.piggybackBatches,1);
+  assert.equal(vm.profile.batchedOps,1);
+
+  // Also test piggybacked sel=5 batch on sel=0x105 (control) via reserved bit 1
+  assert.equal(new DataView(vm.record.buffer).getUint32(44,true)&3,3);
+  const ctrlMsg=new Uint8Array(24),cdv=new DataView(ctrlMsg.buffer);
+  cdv.setUint32(0,516,true);cdv.setUint32(4,24,true);cdv.setBigUint64(16,(BigInt(cid)<<40n)+10n,true);
+  const ctrlReq=new Uint8Array(176+48),qdv=new DataView(ctrlReq.buffer);
+  qdv.setUint32(0,0x4b4c4749,true);qdv.setUint32(4,4,true);qdv.setUint32(24,0x105,true);
+  qdv.setUint32(28,1,true);qdv.setUint32(32,1,true);qdv.setUint32(36,48,true);
+  qdv.setBigUint64(48,24n,true);
+  ctrlReq.set(body,176);
+  ctrlReq.set(ctrlMsg,176+24);
+  const ctrlRep=await vm.packet({},1,ctrlReq);
+  assert.equal(new DataView(ctrlRep.bytes.buffer).getUint32(0,true),0);
+  assert.equal(Number(new DataView(ctrlRep.bytes.buffer).getBigUint64(48,true)),3,'control seq advances after batch');
+  assert.deepEqual(order,[['control',513,1],['drain',4<<20],['control',513,2],['control',516,3]]);
+  assert.equal(vm.profile.piggybackBatches,2);
 });

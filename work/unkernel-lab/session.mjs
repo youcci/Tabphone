@@ -2,8 +2,9 @@
 import {Panel, inputPacket} from '../app/panel.mjs';
 import {stampSwipe,touchPacket,nowMs} from './touch-clock.mjs';
 import {inputStream} from './input.mjs';
+import {frameMoves} from './move-sampling.mjs';
 import {MetalDisplay} from '../app/metal-display.mjs';
-import {firstContact,setTouchActive,notifyPanelReady} from './modules.mjs';
+import {firstContact,setTouchActive,notifyPanelReady,notifyDisplayFrame} from './modules.mjs';
 
 // The host connection is to the emulated Linux loopback via kwbox + vsock.
 // Display-sized Metal presents travel directly to the browser. The panel
@@ -12,12 +13,15 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
   const socket=await vm.connect(27042);
   const writer=socket.writable.getWriter();
   const width=LAB_REDUCED?780:1170,height=LAB_REDUCED?1688:2532;
+  let paced=null;
   function show(frame,transfer) {
     if(frame.type==='frame'){
       // The panel fallback can also forward the last offscreen IOSurface
       // (for example the small Maps preview in a location permission sheet).
       // Only a full phone framebuffer may replace the displayed frame.
       if(frame.w!==width||frame.h!==height)return;
+      if(typeof LAB_TOUCH_SCHED!=='undefined'&&LAB_TOUCH_SCHED)notifyDisplayFrame();
+      paced?.frame?.();
       if(gpu.display?.offscreen&&!frame.directGpu&&frame.pixels){
         gpu.display.showSoftware(frame);
         frame={type:'frame',command:frame.command,w:frame.w,h:frame.h,directGpu:true};
@@ -35,6 +39,7 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
   const panel=new Panel(show);
   if(!gpu.display){
     gpu.display=new MetalDisplay(width,height,show);
+    gpu.display.onPresent=()=>gpu.flushDeferredTransients?.();
     if(gpu._restoredDisplayMeta){
       const m=gpu._restoredDisplayMeta;
       gpu.display.sequence=m.sequence;
@@ -74,10 +79,12 @@ export async function connect(vm, gpu, emit, onInput, sync=null) {
       began:performance.timeOrigin+t,ended:performance.timeOrigin+performance.now()});
   };
   await send({hostPictures:false});
-  const push=inputStream(send,seconds=>new Promise(r=>setTimeout(r,seconds*1000*LAB_INPUT_SCALE)),
+  const rawPush=inputStream(send,seconds=>new Promise(r=>setTimeout(r,seconds*1000*LAB_INPUT_SCALE)),
     err=>emit('error','Panel input failed: '+err),
     LAB_PACE?()=>performance.now()/(1000*LAB_INPUT_SCALE):null,
     LAB_CATCHUP&&sync?nowMs:null);
+  if(typeof LAB_FRAME_PACING!=='undefined'&&LAB_FRAME_PACING)paced=frameMoves(rawPush,{maxSilenceMs:33});
+  const push=paced||rawPush;
   if(LAB_STAMPS&&sync){
     const timed=data=>data.swipe?stampSwipe(push,data.at):push(data);
     timed.idle=push.idle;

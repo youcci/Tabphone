@@ -54,6 +54,31 @@ export class MetalCommands{
     this._uPool=new Map();this._uCount=0;this._uBytes=0;
     this._fbPool=new Map();this._fbCount=0;this._fbBytes=0;
     this._sPool=new Map();this._sCount=0;this._sBytes=0;
+    this._deferredTransients=[];this._deferredFlushTimer=null;
+  }
+  queueDeferredTransients(items){
+    if(!items.length)return;
+    for(let i=0;i<items.length;i++)this._deferredTransients.push(items[i]);
+    if(this._deferredTransients.length>=64){
+      this.flushDeferredTransients();
+    }else if(!this._deferredFlushTimer){
+      this._deferredFlushTimer=setTimeout(()=>this.flushDeferredTransients(),4);
+    }
+  }
+  flushDeferredTransients(){
+    if(this._deferredFlushTimer){clearTimeout(this._deferredFlushTimer);this._deferredFlushTimer=null;}
+    if(!this._deferredTransients.length)return;
+    const batch=this._deferredTransients;
+    this._deferredTransients=[];
+    if(this._closed){
+      for(const b of batch)b.destroy();
+      return;
+    }
+    Promise.resolve(this.gpu.queue.onSubmittedWorkDone()).then(()=>{
+      for(const b of batch)this.releaseTransient(b);
+    },()=>{
+      for(const b of batch)b.destroy();
+    });
   }
   takeUniform(size){
     const list=this._uPool.get(size);
@@ -123,6 +148,9 @@ export class MetalCommands{
   }
   disposeTransients(){
     this._closed=true;
+    if(this._deferredFlushTimer){clearTimeout(this._deferredFlushTimer);this._deferredFlushTimer=null;}
+    for(const b of this._deferredTransients)b.destroy();
+    this._deferredTransients=[];
     for(const list of this._uPool.values())for(const b of list)b.destroy();
     for(const list of this._fbPool.values())for(const t of list)t.destroy();
     for(const list of this._sPool.values())for(const b of list)b.destroy();
@@ -543,8 +571,9 @@ export class MetalCommands{
       emitSync(t,false);
       resident.set(t.handle,{t,b,lo,hi,dirty:false});
     };
-    let render,compute,video,wait,active=0,scope=true;
-    gpu.pushErrorScope('validation');
+    const useScope=!this.memory.device?.fastGpuSubmit;
+    let render,compute,video,wait,active=0,scope=useScope;
+    if(useScope)gpu.pushErrorScope('validation');
     try{
       for(const [op,v] of ops){
         const q=i=>u64(v,i*8);
@@ -767,10 +796,12 @@ export class MetalCommands{
           this._microInFlight=0;
         }
         gpu.queue.submit(commands);
-        scope=false;
-        gpu.popErrorScope().then(err=>{
-          if(err)this.memory.device?.onAsyncError?.(Error('GPU validation '+err.message.slice(0,200)));
-        });
+        if(scope){
+          scope=false;
+          gpu.popErrorScope().then(err=>{
+            if(err)this.memory.device?.onAsyncError?.(Error('GPU validation '+err.message.slice(0,200)));
+          });
+        }
         const mapped=profile?performance.now():0;
         if(stagedGpu.size&&display===this.memory.device?.display)display.commitGpu(writesForDisplay,stagedGpu);
         for(const [address,to,n,info] of asyncDisplay){
@@ -778,7 +809,7 @@ export class MetalCommands{
         }
         asyncTransferred=true;
         // Defer recycling pooled uniforms/fb-copies on pipelined async submissions until
-        // the GPU queue finishes reading them, preventing Dawn/Metal writeBuffer hazards.
+        // the GPU queue finishes reading them, batching into one fence per frame/burst.
         const deferred=[];
         let keep=0;
         for(let i=0;i<scratch.length;i++){
@@ -787,13 +818,7 @@ export class MetalCommands{
           else scratch[keep++]=b;
         }
         scratch.length=keep;
-        if(deferred.length){
-          Promise.resolve(gpu.queue.onSubmittedWorkDone()).then(()=>{
-            for(const b of deferred)this.releaseTransient(b);
-          },()=>{
-            for(const b of deferred)b.destroy();
-          });
-        }
+        if(deferred.length)this.queueDeferredTransients(deferred);
         reusable=true;
         if(profile){
           const end=performance.now();
@@ -808,6 +833,10 @@ export class MetalCommands{
         }
         for(const [event,value] of values)event.value=value;
         if(glass.size){
+          if(this.memory.device&&!this.memory.device.liveGlass){
+            this.memory.device.liveGlass=true;
+            this.memory.device.onLiveGlass?.();
+          }
           const programs=[...glass].join(', ');
           if(this.lastGlass!==programs)this.log('QuartzCore glass executed: '+programs);
           this.lastGlass=programs;
@@ -822,8 +851,7 @@ export class MetalCommands{
       // error scope is checked before any guest write, display commit, or
       // event acknowledgement.
       gpu.queue.submit(commands);
-      scope=false;
-      const validation=gpu.popErrorScope();
+      const validation=scope?(scope=false,gpu.popErrorScope()):Promise.resolve(null);
       const completion=readbacks.length?Promise.all(readbacks.map(([,to])=>Promise.resolve(to.mapAsync(GPUMapMode.READ)).catch(e=>e))):
         Promise.resolve(gpu.queue.onSubmittedWorkDone()).catch(e=>e);
       const [error,done]=await Promise.all([validation,completion]);
@@ -866,6 +894,10 @@ export class MetalCommands{
       }
       // Count glass only once the submitted draws and shared readbacks finish.
       if(glass.size){
+        if(this.memory.device&&!this.memory.device.liveGlass){
+          this.memory.device.liveGlass=true;
+          this.memory.device.onLiveGlass?.();
+        }
         const programs=[...glass].join(', ');
         if(this.lastGlass!==programs)this.log('QuartzCore glass executed: '+programs);
         this.lastGlass=programs;

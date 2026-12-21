@@ -5,8 +5,8 @@ const stride=16, base=16*stride*4, slots=1<<18;
 export let shared;
 let counts, table, cpu, limit, total=0;
 let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
-let yieldView=null, touchTimer=null, jitThreshView=null, jitReadyView=null;
-let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, touchYieldUs=6000;
+let yieldView=null, cpu0YieldView=null, touchTimer=null, animTimer=null, animActive=false, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null;
+let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000;
 let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null;
 const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
 
@@ -28,16 +28,62 @@ export function shardForKey(key,numShards){
   if(numShards<=1)return 0;
   return Number((key>>4n)&BigInt(numShards-1));
 }
+function syncYieldWord(){
+  const activeTouch=isTouchActive();
+  if(yieldView){
+    const target=activeTouch?touchYieldUs:(bootSettled&&animActive)?animYieldUs:20000;
+    Atomics.store(yieldView,0,target);
+  }
+  if(cpu0YieldView){
+    const target=(activeTouch||(bootSettled&&animActive))?cpu0TouchYieldUs:bootSettled?cpu0IdleYieldUs:20000;
+    Atomics.store(cpu0YieldView,0,target);
+  }
+}
 export function attachYieldWord(view){
   yieldView=view;
-  if(yieldView)Atomics.store(yieldView,0,isTouchActive()?touchYieldUs:20000);
+  syncYieldWord();
+}
+export function attachCpu0YieldWord(view){
+  cpu0YieldView=view;
+  syncYieldWord();
+}
+export function isAnimActive(){
+  return animActive;
+}
+export function notifyDisplayFrame(now=performance.now()){
+  if(!yieldView&&!cpu0YieldView)return;
+  const dt=lastFrameAt?now-lastFrameAt:Infinity;
+  lastFrameAt=now;
+  // Ignore 1 Hz idle Home Screen clock hand (dt ~ 1000 ms); activate only when
+  // consecutive frames arrive faster than ~3.3 FPS (<= 300 ms apart).
+  if(dt<=300){
+    if(!animActive){
+      animActive=true;
+      syncYieldWord();
+    }
+    if(animTimer)clearTimeout(animTimer);
+    animTimer=setTimeout(()=>{
+      animTimer=null;
+      animActive=false;
+      syncYieldWord();
+    },600);
+  }
 }
 export function attachJitThresholdWord(view){
   jitThreshView=view;
   if(jitThreshView&&jitBootThreshold>=64)Atomics.store(jitThreshView,0,jitBootThreshold|0);
 }
+export function attachJitUiThresholdWord(view){
+  jitUiThreshView=view;
+  if(jitUiThreshView){
+    const initial=panelReady&&jitUiAtPanel&&jitUiThreshold>=64?jitUiThreshold:jitBootThreshold>=64?jitBootThreshold:262144;
+    Atomics.store(jitUiThreshView,0,initial|0);
+  }
+}
 export function setJitThreshold(thresh){
-  if(jitThreshView&&thresh>=64)Atomics.store(jitThreshView,0,thresh|0);
+  if(thresh<64)return;
+  if(jitUiThreshView)Atomics.store(jitUiThreshView,0,thresh|0);
+  else if(jitThreshView)Atomics.store(jitThreshView,0,thresh|0);
 }
 export function attachJitReadyWord(view){
   jitReadyView=view;
@@ -48,6 +94,8 @@ export function attachJitReadyWord(view){
   }
 }
 export function notifyPanelReady(){
+  panelReady=true;
+  syncYieldWord();
   if(jitUiAtPanel&&jitUiThreshold>=64)setJitThreshold(jitUiThreshold);
 }
 export function isTouchActive(){
@@ -58,7 +106,7 @@ export function setTouchActive(active,holdMs=1500,sustainedDrag=false){
   if(touchTimer){clearTimeout(touchTimer);touchTimer=null;}
   if(active){
     Atomics.store(shared.touchActive,0,1);
-    if(yieldView)Atomics.store(yieldView,0,touchYieldUs);
+    syncYieldWord();
     if(jitUiThreshold>=64){
       const tapThresh=jitIdleThreshold>=64?Math.min(jitIdleThreshold,jitUiThreshold*2):jitUiThreshold*2;
       setJitThreshold(sustainedDrag?jitUiThreshold:tapThresh);
@@ -67,19 +115,19 @@ export function setTouchActive(active,holdMs=1500,sustainedDrag=false){
     touchTimer=setTimeout(()=>{
       touchTimer=null;
       Atomics.store(shared.touchActive,0,0);
-      if(yieldView)Atomics.store(yieldView,0,20000);
+      syncYieldWord();
       if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
     },holdMs);
   }else{
     Atomics.store(shared.touchActive,0,0);
-    if(yieldView)Atomics.store(yieldView,0,20000);
+    syncYieldWord();
     if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
   }
 }
 
 function remember(key,entry){
   if(!limit||entry.bytes.length>limit)return;
-  const maxEntries=limit>=(1<<20)?4096:256;
+  const maxEntries=limit>=(8<<20)?8192:limit>=(1<<20)?4096:256;
   if(cache.has(key)){total-=cache.get(key).bytes.length;cache.delete(key);}
   while(total+entry.bytes.length>limit||cache.size>=maxEntries){
     const first=cache.keys().next().value;
@@ -169,6 +217,7 @@ export function attachAsyncInstaller(fn){
 }
 export function notifyBootSettled(){
   bootSettled=true;
+  syncYieldWord();
   if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
   else if(jitUiThreshold>=64)setJitThreshold(jitUiThreshold);
   for(const w of jitWorkers){
@@ -216,12 +265,19 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   bootSettled=false;
   recordedCount=0;
   recordedKeys.clear();
+  if(animTimer){clearTimeout(animTimer);animTimer=null;}
+  animActive=false;
+  panelReady=false;
+  lastFrameAt=0;
   jitBootThreshold=Number(opts.jitBootThreshold||0);
   jitUiThreshold=Number(opts.jitUiThreshold||0);
   jitIdleThreshold=Number(opts.jitIdleThreshold||0);
   jitUiAtPanel=!!opts.jitUiAtPanel;
   jitWakeEnabled=!!opts.jitWake;
   touchYieldUs=Math.min(20000,Math.max(1000,Number(opts.touchYieldUs||6000)));
+  animYieldUs=opts.animYieldUs>0?Math.min(20000,Math.max(1000,Number(opts.animYieldUs))):touchYieldUs;
+  cpu0TouchYieldUs=Math.min(20000,Math.max(500,Number(opts.cpu0TouchYieldUs||1000)));
+  cpu0IdleYieldUs=Math.min(20000,Math.max(500,Number(opts.cpu0IdleYieldUs||4000)));
   const phase=phased?new Int32Array(new SharedArrayBuffer(4)):null;
   const touchActive=new Int32Array(new SharedArrayBuffer(4));
   const asyncJit=!!opts.asyncJit;

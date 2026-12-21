@@ -70,7 +70,8 @@ export class VirtualMetal{
     word(v,8,region);
     // Only the baseline wire protocol. Do not opt into native pages,
     // deferred pipelines, video queues or display ownership.
-    word(v,16,sharedNames);word(v,24,sharedNames);put(v,32,0);
+    // Record reserved bits: bit 0 = piggyback sel=5 on sel=0, bit 1 = piggyback sel=5 on sel=0x105.
+    word(v,16,sharedNames);word(v,24,sharedNames);put(v,32,0);put(v,44,3);
     prewarmCommandPipelines(gpu,this);
     prewarmDisplayPipeline(gpu,this);
   }
@@ -79,6 +80,9 @@ export class VirtualMetal{
     this.videoCaps=count?caps:null;
     if(count)this.log(`WebCodecs video decode caps enabled (${[caps.h264?'H.264':null,caps.hevc?'HEVC':null,(caps.hevc10&&caps.p010)?'HEVC-10b/P010':null].filter(Boolean).join(', ')})`);
     return count;
+  }
+  flushDeferredTransients(){
+    for(const c of this.clients.values())c.commands.flushDeferredTransients();
   }
   async flushResident(){
     for(const c of this.clients.values())await c.commands.flushResident();
@@ -353,15 +357,42 @@ export class VirtualMetal{
       this._restoring=false;
     }
   }
+  async _completeFusedPresent(link,surface,sigEv,sigVal,waitOk){
+    if(!this.display.present(surface)){
+      if(surface&&!this.missed){this.missed=true;this.log('Panel scanout for IOSurface '+surface);}
+      return {resp:reply(unsupported,[waitOk?0:4]),signaled:false};
+    }
+    if(this.display.sequence===1)this.log('Metal display copied IOSurface '+surface);
+    let out=1|(waitOk?0:4),signaled=false;
+    if(sigEv){
+      out|=2;
+      if(sigVal>sigEv.value){
+        sigEv.value=sigVal;
+        await this.changed(sigEv);
+        signaled=true;
+      }
+    }
+    if(this.profile)this.profile.fusedPresents=(this.profile.fusedPresents||0)+1;
+    return {resp:reply(0,[out]),signaled};
+  }
   // Hold the reply while the display waits. The relay can then forward the
   // command that signals it, even when both arrive on the same virtual CPU.
   async poll(link){
-    for(const [slot,{event,value,until}] of this.displayWaits){
+    let signaledAny=false;
+    for(const [slot,entry] of [...this.displayWaits]){
+      const {event,value,until,fused}=entry;
       const ready=event.value>=value;
       if(!ready&&performance.now()<until)continue;
       this.displayWaits.delete(slot);
-      await link.wake(slot,reply(ready?0:0xe00002d6,[event.value]).bytes);
+      if(fused&&this.display){
+        const {resp,signaled}=await this._completeFusedPresent(link,fused.surface,fused.sigEv,fused.sigVal,ready);
+        if(signaled)signaledAny=true;
+        await link.wake(slot,resp.bytes);
+      }else{
+        await link.wake(slot,reply(ready?0:0xe00002d6,[event.value]).bytes);
+      }
     }
+    if(signaledAny)await this.resume(link);
   }
   async port(slot,c,op,v,nin,nout){
     if(op===5){
@@ -472,14 +503,42 @@ export class VirtualMetal{
       }
       if(op===11&&this.display){
         // The display connection uses plain_call without a client token.
-        if(c||nin!==3||nout||get(v,36)||get(v,52))return reply(invalid);
+        if(c||nout||get(v,36)||get(v,52))return reply(invalid);
         const surface=get(v,48);
-        if(!this.display.present(surface)){
-          if(surface&&!this.missed){this.missed=true;this.log('Panel scanout for IOSurface '+surface);}
-          return reply(unsupported);
+        if(nin===3){
+          if(!this.display.present(surface)){
+            if(surface&&!this.missed){this.missed=true;this.log('Panel scanout for IOSurface '+surface);}
+            return reply(unsupported);
+          }
+          if(this.display.sequence===1)this.log('Metal display copied IOSurface '+surface);
+          return reply(0,[1]);
         }
-        if(this.display.sequence===1)this.log('Metal display copied IOSurface '+surface);
-        return reply(0,[1]);
+        if(nin===8){
+          // Fused 1-round-trip Wait + Present + Signal (Tabphone v13):
+          // in[0]=surface, in[1]=since_ns, in[2]=period_ns,
+          // in[3]=wait_name, in[4]=wait_val, in[5]=timeout_ms,
+          // in[6]=sig_name, in[7]=sig_val.
+          const waitName=wide(v,72),waitVal=v.getBigUint64(80,true),timeoutMs=wide(v,88);
+          const sigName=wide(v,96),sigVal=v.getBigUint64(104,true);
+          const waitEv=waitName?this.ports.get(waitName):null;
+          if(waitName&&!waitEv)return reply(invalid);
+          const sigEv=sigName?this.ports.get(sigName):null;
+          if(sigName&&!sigEv)return reply(invalid);
+          if(waitEv&&waitEv.value<waitVal){
+            if(timeoutMs>0){
+              this.displayWaits.set(slot,{event:waitEv,value:waitVal,until:performance.now()+timeoutMs,
+                fused:{surface,sigEv,sigVal}});
+              return null;
+            }
+            const {resp,signaled}=await this._completeFusedPresent(link,surface,sigEv,sigVal,false);
+            if(signaled)await this.resume(link);
+            return resp;
+          }
+          const {resp,signaled}=await this._completeFusedPresent(link,surface,sigEv,sigVal,true);
+          if(signaled)await this.resume(link);
+          return resp;
+        }
+        return reply(invalid);
       }
       if(op!==4||!c)return reply(unsupported);
       const input=Array.from({length:nin},(_,i)=>wide(v,48+8*i));
@@ -573,6 +632,11 @@ class Client{
       await this.link.write(this.id,at+i,bytes.subarray(i,i+transferLimit));
   }
   async method(slot,sel,input,nout,cap,body){
+    const prof=this.device.profile;
+    if(prof){
+      const sc=prof.selectors??={};
+      sc[sel]=(sc[sel]||0)+1;
+    }
     const [a,b,d,e,f]=input;
     const ok=(...out)=>out.length===nout?reply(0,out):reply(invalid);
     if(sel===3&&a===undefined)return ok(sharedNames,(1<<14)|(1<<6)|(this.device.submitBatch?2:0),1);
@@ -652,21 +716,63 @@ class Client{
         this.queues.delete(a);return ok();
       }
       case 0x105:{
-        if(body.length<24||body.length%8||nout!==1||cap>65536)return reply(invalid);
+        let msg=body;
+        if(input.length===1&&a>0&&a<body.length){
+          if(!this.device.submitBatch)return reply(unsupported);
+          const messages=batchMessages(body.subarray(0,a),this.id);
+          if(!messages)return reply(invalid);
+          for(const message of messages){
+            try{await this.commands.control(message,this.serial+1,0);}
+            catch(error){
+              this.log('Rejected GPU call 0x105 batch ('+error.message+')');
+              return reply(invalid);
+            }
+            this.serial++;
+          }
+          const pb=this.device.profile;
+          if(pb){
+            pb.batches=(pb.batches||0)+1;
+            pb.piggybackBatches=(pb.piggybackBatches||0)+1;
+            pb.batchedOps=(pb.batchedOps||0)+messages.length;
+          }
+          msg=body.subarray(a);
+        }else if(input.length){
+          return reply(invalid);
+        }
+        if(msg.length<24||msg.length%8||nout!==1||cap>65536)return reply(invalid);
         const p=this.device.profile;
         if(p){
-          const type=get(view(body),0);
+          const type=get(view(msg),0);
           const ops=p.lifecycle??={};
           ops[type]=(ops[type]||0)+1;
         }
         const seq=++this.serial;
-        const event=await this.commands.control(body,seq,cap);
+        const event=await this.commands.control(msg,seq,cap);
         return reply(0,[seq],event?.subarray(0,cap));
       }
       case 0x107:
         if(a!==this.wakes)return ok(this.wakes);
         this.waiting.add(slot);return null;
       case 0:{
+        if(body.length){
+          if(!this.device.submitBatch)return reply(unsupported);
+          const messages=batchMessages(body,this.id);
+          if(!messages)return reply(invalid);
+          for(const message of messages){
+            try{await this.commands.control(message,this.serial+1,0);}
+            catch(error){
+              this.log('Rejected GPU call 0 batch ('+error.message+')');
+              return reply(invalid);
+            }
+            this.serial++;
+          }
+          const p=this.device.profile;
+          if(p){
+            p.batches=(p.batches||0)+1;
+            p.piggybackBatches=(p.piggybackBatches||0)+1;
+            p.batchedOps=(p.batchedOps||0)+messages.length;
+          }
+        }
         const q=[...this.queues.values()].find(q=>q.submit===a);
         if(!q)return reply(invalid);
         await this.drain(q);

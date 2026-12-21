@@ -33,7 +33,7 @@ export function sampleMoves(input,hz,{now=()=>performance.now(),later=setTimeout
 // Let each new guest picture release one pending move. While the guest
 // is busy, preserve corners and bound both distance and time between
 // moves. Only real input samples with their original times are sent.
-export function frameMoves(input,{now=()=>performance.now(),later=setTimeout,cancel=clearTimeout}={}){
+export function frameMoves(input,{now=()=>performance.now(),later=setTimeout,cancel=clearTimeout,maxSilenceMs=80}={}){
   let pending,timer,previous,deadline;
   function flush(){
     if(timer!==undefined)cancel(timer);
@@ -41,7 +41,7 @@ export function frameMoves(input,{now=()=>performance.now(),later=setTimeout,can
     if(!pending)return;
     previous=pending;
     pending=undefined;
-    deadline=now()+80;
+    deadline=now()+maxSilenceMs;
     input(previous);
   }
   function push(event){

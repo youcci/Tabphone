@@ -20,7 +20,7 @@ export function inputStream(send,wait,fail,clock=null,stampClock=null){
         if(!scheduled)deadline=undefined;
         else if(event.phase===0||deadline===undefined)deadline=clock();
         await send(event);
-        const gap=event.delay??(event.phase===0 ? .016 : event.phase===1 ? .006 : 0);
+        const gap=event.delay??(event.phase===0 ? .016 : (event.phase===1 && events.queue.length ? .004 : 0));
         if(stampClock&&event.delay!=null&&Number.isFinite(event.at)&&(event.phase===0||event.phase===1)){
           // Carryseed sees the scheduled times in IDTM. Don't let a late
           // timer push every remaining sample back by another full period.

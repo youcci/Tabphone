@@ -127,7 +127,14 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   let live=false;
   const videoCapsPromise=system&&typeof LAB_WEBCODECS_VIDEO!=='undefined'&&LAB_WEBCODECS_VIDEO
     ?probeWebCodecsSupport().catch(()=>null):Promise.resolve(null);
-  const gpu=await setupMetalDisk(disks,binaries.kit,binaries.record,binaries.compiler,s=>{if(systemLog)emit('gpu',s);if(!live)gpuLog.push(s);});
+  let gpuDoneLogs=0;
+  const gpu=await setupMetalDisk(disks,binaries.kit,binaries.record,binaries.compiler,s=>{
+    if(!live)gpuLog.push(s);
+    if(systemLog){
+      if(live&&!liveTimeline&&s.startsWith('WebGPU completed ')&&++gpuDoneLogs>20)return;
+      emit('gpu',s);
+    }
+  });
   if(uk&&typeof LAB_DIRECT_RAM!=='undefined'&&LAB_DIRECT_RAM){
     gpu.link.enableDirectRam(true);
     setDirectRamTarget(gpu.link);
@@ -190,9 +197,12 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       jitUiAtPanel:typeof LAB_JIT_UI_AT_PANEL!=='undefined'&&LAB_JIT_UI_AT_PANEL,
       jitWake:typeof LAB_JIT_WAKE!=='undefined'&&LAB_JIT_WAKE,
       touchYieldUs:typeof LAB_TOUCH_YIELD_US!=='undefined'?LAB_TOUCH_YIELD_US:6000,
+      animYieldUs:typeof LAB_ANIM_YIELD_US!=='undefined'?LAB_ANIM_YIELD_US:0,
+      cpu0TouchYieldUs:typeof LAB_CPU0_YIELD_US!=='undefined'?LAB_CPU0_YIELD_US:1000,
+      cpu0IdleYieldUs:typeof LAB_CPU0_IDLE_YIELD_US!=='undefined'?LAB_CPU0_IDLE_YIELD_US:4000,
     });
   }
-  let bootSettledNotified=false,bootBlocksSaved=false,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
+  let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
   const maybeSettleCaches=()=>{
     const seq=gpu.display?.sequence??0;
     const now=performance.now();
@@ -201,14 +211,17 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     lastSeqSeen=seq;lastTickAt=now;
     // Never write or fsync OPFS caches on the GPU worker thread during active touch/drag!
     if((push&&!push.idle())||isTouchActive())return;
-    if(seq>0){
+    if(seq>0&&(gpu.liveGlass||seq>=20)){
       if(!bootSettledNotified){
         bootSettledNotified=true;
         notifyBootSettled();
-        void bootManifest?.save();
       }
-      // Flush shader/pipeline OPFS caches when not mid-drag or heavy animation.
+      // Flush boot manifest and shader/pipeline OPFS caches only when not mid-drag or animating.
       if(recentFps<=3){
+        if(!bootManifestSaved&&bootManifest){
+          bootManifestSaved=true;
+          void bootManifest.save();
+        }
         shaderCache?.flush(8);
         pipelineCache?.flush(8);
       }
@@ -222,6 +235,12 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
           return recentFps>3;
         });
       }
+    }
+  };
+  gpu.onLiveGlass=()=>{
+    if(!bootSettledNotified){
+      bootSettledNotified=true;
+      notifyBootSettled();
     }
   };
   let overlayFlushTick=0;
@@ -635,6 +654,7 @@ print('ok')`;
         onOutput:output});
       vm=await open(loaded.snapshot);
       live=true;
+      if(LAB_GPU_RESIDENT)gpu.fastGpuSubmit=true;
       emit('tty',`[Snapshot] Restored saved browser session in ${((performance.now()-tResume)/1000).toFixed(2)} s (${activeCpus} vCPUs, ${activeMemMiB} MiB RAM)\n`);
       setInterval(()=>{
         if(!vm||phase!=='running')return;
@@ -773,6 +793,7 @@ mount -t ext4 -o noatime,commit=120 /dev/${uk?'w':'v'}da /data && test -x /data/
   if(!test.includes('test -b /dev/vdc')||!test.trim().endsWith(')'))throw Error('Unexpected Metal setup');
   await run('metal',test);
   live=true;
+  if(system&&LAB_GPU_RESIDENT)gpu.fastGpuSubmit=true;
   if(system){
     if(LAB_STAMPS&&!alternate){
       touchClock=await calibrate(()=>until(/LABUPTIME=[^\r\n]*[\r\n]/,
@@ -788,6 +809,11 @@ mount -t ext4 -o noatime,commit=120 /dev/${uk?'w':'v'}da /data && test -x /data/
     }
     await run('kwbox',extra);
     await run('vsock',`/tmp/kwbox tty serve &
+if [ "$(nproc 2>/dev/null || echo 1)" -ge 8 ]; then
+  for mp in $(ps -eo pid=,comm= | awk '$2=="metal-link"{print $1}'); do
+    renice -n -10 -p "$mp" >/dev/null 2>&1 || true
+  done
+fi
 cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
     // Occasional snapshots during boot distinguish memory pressure from
     // waiting on a WebGPU pipeline. Keep heavy ps scans out of normal runs.
@@ -819,7 +845,7 @@ cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
     const useRenderBox=typeof LAB_RENDERBOX!=='undefined'&&LAB_RENDERBOX&&!(typeof LAB_RB_ICONS!=='undefined'&&LAB_RB_ICONS);
     const activeMetalFlags=effectiveMetalFlags(gpu,useRenderBox);
     const cmd=(LAB_LATENCY&&!alternate?'taskset 2 ':'')+'ikernel --root /data/root '+activeMetalFlags+
-      (liveTimeline?' --log frames':'')+(LAB_REDUCED?' --phone-display 780x1688@2':'')+
+      (liveTimeline||(typeof LAB_LOG_FRAMES!=='undefined'&&LAB_LOG_FRAMES)?' --log frames':'')+(LAB_REDUCED?' --phone-display 780x1688@2':'')+
       ' --refresh '+LAB_REFRESH+' --panel-port 27042'+layers+paths+
       ' --guest-env CA_DISABLE_COMPRESSED_CG_IMAGES=1 /sbin/launchd; echo BOOTEXIT=$?';
     const msg=await until(/panel link on|BOOTEXIT=/,cmd);

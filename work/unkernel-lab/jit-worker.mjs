@@ -11,8 +11,8 @@ const RECORD_MAGIC = 0x54504a32; // 'TPJ2'
 const FLAG_LZ4 = 1;
 const RECORD_HDR = 24; // [magic, keyHi, keyLo, rawLen, flags, compLen]
 const MAX_OPFS_BYTES = 32 * 1024 * 1024;
-const MAX_OPFS_ENTRIES = 12288;
-const MAX_MEM_CACHE = 2048;
+const MAX_OPFS_ENTRIES = 16384;
+const MAX_MEM_CACHE = 8192;
 const PREWARM_BATCH = 16;
 const FALLBACK_SETTLE_MS = 180000;
 
@@ -272,9 +272,9 @@ function handlePortMessage(cpuId, port, data) {
     (module) => {
       activeCompiles = Math.max(0, activeCompiles - 1);
       port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, other: !!other, hot: !!hot });
-      if (jitReady && cpuId >= 0 && cpuId < 32) {
+      if (jitReady && bootSettled && cpuId >= 2 && cpuId <= 11) {
         const now = performance.now();
-        if (now - lastWake[cpuId] >= 1.5) {
+        if (now - lastWake[cpuId] >= 2.0) {
           lastWake[cpuId] = now;
           Atomics.store(jitReady, cpuId, 1);
         }

@@ -1,0 +1,137 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabphone v13 · Internet</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#212e29;background:#f6f7f3;font:15px/1.45 system-ui,sans-serif}
+main{width:min(1140px,96%);margin:0 auto}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:74px;border-bottom:1px solid #d6ddd4;font-weight:650;font-size:20px;letter-spacing:-.7px}
+header span:first-child{display:grid;place-items:center;background:#174c3e;color:white;border-radius:10px;width:33px;height:33px}
+header .ver{font-size:12px;font-weight:600;letter-spacing:0;color:#174c3e;background:#e4ece7;border:1px solid #cad8d0;border-radius:999px;padding:2px 9px;line-height:1.4}
+small,.small{font-size:13px;color:#586860;letter-spacing:0;font-weight:450}.end{margin-left:auto}
+section{display:grid;grid-template-columns:1fr 1fr;gap:5%;padding:26px 0}
+#stage{background:radial-gradient(#c9d1c7 1px,transparent 1.5px) 0 0/24px 24px,#e6ebe3;border-radius:22px;display:grid;place-items:center;min-height:650px;padding:24px}
+#phone{box-sizing:content-box;width:min(calc(100% - 18px),max(280px,33vh));aspect-ratio:1170/2532;position:relative;background:#101513;border:9px solid #141916;box-shadow:0 0 0 3px #8f9992,0 16px 30px #15281e25;border-radius:42px;overflow:hidden;transition:aspect-ratio .15s ease,width .15s ease}
+#phone.landscape-l,#phone.landscape-r{width:min(calc(100% - 18px),520px);aspect-ratio:2532/1170}
+#screen{position:absolute;height:100%;width:100%;touch-action:none;cursor:crosshair;outline:none}
+#phone.landscape-l #screen,#phone.landscape-r #screen{width:calc(100% * 1170 / 2532);height:calc(100% * 2532 / 1170);top:50%;left:50%}
+#phone.landscape-l #screen{transform:translate(-50%,-50%) rotate(-90deg)}
+#phone.landscape-r #screen{transform:translate(-50%,-50%) rotate(90deg)}
+#phone:has(#screen:focus-visible),#phone:has(#screen:focus){box-shadow:0 0 0 3px #165543,0 16px 30px #15281e30}
+#deviceControls{margin-top:14px;border-bottom:1px solid #d6ddd4;padding-bottom:12px}
+#deviceControls[hidden]{display:none}
+#deviceControls .row{margin-top:10px;gap:8px}
+#deviceControls button,#deviceControls select{padding:7px 11px;font-size:13px}
+#deviceControls input[type="number"],#deviceControls input[type="text"]{font:inherit;font-size:13px;border:1px solid #d2dacf;border-radius:8px;padding:6px 8px;background:white;color:inherit;width:96px}
+#deviceControls input[type="text"]{flex:1;min-width:140px;width:auto}
+#deviceControls button[aria-pressed="true"]{background:#165543;color:white;border-color:#165543}
+#deviceControls label{display:flex;align-items:center;gap:8px;font-size:13px;color:#42524a;cursor:pointer}
+#deviceControls input[type="range"]{accent-color:#165543;flex:1;min-width:110px}
+#empty{position:absolute;inset:0;display:grid;align-content:center;text-align:center;color:#dbe4dc;padding:22px;font-size:14px;pointer-events:none}
+#empty[hidden]{display:none}
+#controls{margin:14px 0 0;justify-content:center}
+h1{font-size:clamp(28px,3vw,40px);font-weight:620;letter-spacing:-1.6px;line-height:1.13;margin:13px 0 12px}
+h2{font-size:16px;margin:0;font-weight:650;letter-spacing:-.3px}p{margin:8px 0 21px;color:#526058}
+button,select{font:inherit;font-weight:550;font-size:14px;border:1px solid #d2dacf;background:white;color:inherit;padding:10px 16px;border-radius:10px;cursor:pointer}
+button:hover:enabled,select:hover:enabled{border-color:#174c3e}
+button:disabled,select:disabled{opacity:.52;cursor:default}
+.primary{color:white;background:#165543;border-color:#165543}#files{display:none}
+#pickarea{display:block;text-align:left;width:100%;padding:18px;border:1px dashed #95a59b;border-radius:14px;background:#fff;cursor:pointer}
+#pickarea strong{color:#165543;display:block;font-weight:600;margin-bottom:3px}
+#actions{margin:16px 0 12px}#actions select{flex:auto}
+#savedSession{margin:0 0 18px}#savedSession[hidden]{display:none}
+#publicAccess{margin-top:14px}
+#publicAccess label{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+#publicData{margin:0;width:16px;height:16px;accent-color:#165543}
+#networkStatus{margin:4px 0 0 24px}
+#status{font-weight:600;overflow-wrap:anywhere}#time,table,pre{font-variant-numeric:tabular-nums}
+table{width:100%;font-size:14px;border-collapse:collapse;margin:10px 0}
+th,td{font-weight:450;text-align:right;padding:8px 0;border-bottom:1px solid #dde2da}
+th{font-size:13px;color:#597265}th:first-child,td:first-child{text-align:left}
+#results{border-top:1px solid #d6ddd4;padding-top:18px}
+#probe{font-size:13px;color:#1b6654}
+#installer{margin-top:16px;border-block:1px solid #d6ddd4;padding:15px 0}
+#installer[hidden],#ipaProgress[hidden]{display:none}
+#installer[data-hover]{outline:2px dashed #165543;outline-offset:6px;border-radius:8px}
+#installIPA{display:flex;align-items:center;gap:8px;color:#165543;white-space:nowrap}
+#ipaStatus{flex:1;min-width:165px;overflow-wrap:anywhere;line-height:1.45}
+#ipaStatus[data-kind="error"]{color:#982f20}
+#ipaStatus[data-kind="success"]{color:#156044;font-weight:600}
+#ipaProgress{display:block;width:100%;height:6px;margin-top:12px;accent-color:#165543}
+#installedApps:not(:empty){margin-top:12px;gap:8px}
+#installedApps button{max-width:100%;overflow-wrap:anywhere;font-size:13px;padding:8px 12px}
+details{margin-top:20px}summary{cursor:pointer;font-size:14px}
+#perfHud[hidden]{display:none}
+#hudGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:10px;padding:12px;border:1px solid #d6ddd4;border-radius:12px;background:#fff;font-size:12px;font-variant-numeric:tabular-nums}
+#hudGrid div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eef1ec;padding-bottom:4px}
+#hudGrid span{color:#586860}#hudGrid b{font-weight:600;color:#174c3e;text-align:right}
+pre{height:160px;background:#15221e;color:#dbefe7;border-radius:12px;padding:12px;font:11px/1.5 ui-monospace,monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#benchNote{margin:0 0 10px}article{min-width:0}
+#chart{display:none;width:min(410px,95%);background:#f9fbf8;padding:26px;border-radius:20px;box-shadow:0 12px 30px #15281e0d}
+.compare #chart{display:block}.compare #controls,.compare #phone{display:none}
+#chart h2{font-size:23px;letter-spacing:-.7px;margin-bottom:8px}
+#chart .metric{margin:24px 0 0}.metric b{font-weight:550}
+#chart .track{border-radius:8px;height:10px;background:#e6ebe3;margin-top:6px;overflow:hidden}
+.track div{height:100%;background:#16715b;border-radius:7px}.track:last-child div{background:#9eafbf}
+#chart .legend{display:flex;gap:14px;align-items:center;margin-top:24px;font-size:13px}
+.legend span:before{content:'';display:inline-block;width:11px;height:11px;border-radius:100%;background:#16715b;margin-right:6px}.legend span+span:before{background:#9eafbf}
+#empty{background:#101513}
+@media(max-width:860px){section{grid-template-columns:1fr;gap:14px}article{grid-row:1}main{width:min(94%,560px)}#stage{min-height:0}header{font-size:18px}header small{font-size:12px}}
+#actions .primary{flex:1}#controls button{padding-inline:13px}#stage{min-height:0}#phone{width:min(calc(100% - 18px),clamp(225px,calc((100vh - 256px) * .462),340px))}@media(max-width:860px){#phone{width:min(calc(100% - 18px),280px)}}
+</style></head>
+<body data-visitor data-version="v13"><main>
+<header><span>T</span>Tabphone <span id="appVersion" class="ver">v13</span><small class="end">Local WASM · WebGPU</small></header>
+<section><div>
+<div id="stage"><div id="phone"><canvas id="screen" tabindex="0" aria-label="iOS screen (click to type, Escape to release keyboard)"></canvas><div id="empty">Display off</div></div></div>
+<div class="row" id="controls"><button data-key="48" disabled>Power</button><button id="swipe" disabled>Swipe up</button><button data-key="64" disabled>Home</button><button id="mute" type="button" hidden disabled>Sound</button><button id="snapshot" title="Save this session in memory until you resume, stop or close this tab" disabled>Save &amp; pause</button></div>
+</div>
+<article>
+<h1>Start a local iOS session</h1>
+<p>Choose your prepared Carryseed disks together or one at a time. They stay on this computer. Stopping the session or closing the tab discards your changes.</p>
+<input id="files" type="file" multiple>
+<button id="pickarea"><strong>Choose or drop the two Carryseed disks</strong><span id="names" class="small">rootfs.img · data.img</span></button>
+<select id="guest" hidden aria-label="Guest kernel"><option value="0.3.1" selected>Carryseed 0.3.1</option></select>
+<div id="publicAccess" hidden>
+<label><input type="checkbox" id="publicData" aria-describedby="networkStatus" autocomplete="off">Internet access for all apps</label>
+<p id="networkStatus" class="small" role="status">Allow iOS and installed apps to reach the public internet through your private relay. Only install apps you trust. Networking leaves IPAs untouched.</p>
+</div>
+<div class="row" id="actions"><select id="mode" hidden aria-label="Run mode"><option value="boot" selected>System boot</option></select><button id="start" class="primary" disabled>Start</button><button id="stop" disabled>Stop</button></div>
+<div class="row" id="savedSession" hidden><button id="resumeSaved" class="primary" type="button" disabled>Resume saved session</button><button id="clearSaved" type="button" disabled>Clear saved</button><span id="savedInfo" class="small"></span></div>
+<div id="results"><div class="row"><span id="status" role="status">Waiting for files</span><span class="end small" id="time"></span></div>
+<p class="small" id="hint">The display may sleep during startup. Press Power and swipe up on the Lock Screen.</p>
+<div id="bench" hidden></div>
+<p class="small">Use a recent 64-bit desktop Chromium browser with hardware WebGPU. Keep this tab visible. Save &amp; pause stores a local checkpoint in this browser.</p><div id="probe" hidden></div>
+<div id="installer" hidden>
+<input type="file" id="ipaFile" accept=".ipa" hidden>
+<div class="row"><button id="installIPA" type="button" disabled><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v10m-4-4 4 4 4-4M3 12v4q0 1 1 1h12q1 0 1-1v-4"/></svg>Install IPA</button>
+<span class="small" role="status" id="ipaStatus"></span></div>
+<progress id="ipaProgress" max="100" aria-label="App installation" hidden></progress>
+<div class="row" id="installedApps"></div>
+</div>
+<details id="deviceControls" hidden><summary>Device controls (rotation, GPS, storage, hardware)</summary>
+<div class="row"><button type="button" data-orient="1" aria-pressed="true" disabled>Portrait</button><button type="button" data-orient="3" aria-pressed="false" disabled>Landscape L</button><button type="button" data-orient="4" aria-pressed="false" disabled>Landscape R</button><button type="button" id="zoomIn" disabled>Zoom in</button><button type="button" id="zoomOut" disabled>Zoom out</button></div>
+<div class="row"><label>Compass <input id="compassHeading" type="range" min="0" max="359" value="0" disabled><span id="compassValue" class="small">0°</span></label></div>
+<div class="row"><select id="gpsPreset" aria-label="Location preset" disabled><option value="">GPS preset…</option><option value="37.7749,-122.4194">San Francisco</option><option value="40.7128,-74.0060">New York</option><option value="51.5074,-0.1278">London</option><option value="52.5200,13.4050">Berlin</option><option value="35.6762,139.6503">Tokyo</option><option value="-33.8688,151.2093">Sydney</option></select><input id="gpsLat" type="number" step="0.0001" min="-90" max="90" placeholder="Lat" aria-label="Latitude" disabled><input id="gpsLon" type="number" step="0.0001" min="-180" max="180" placeholder="Lon" aria-label="Longitude" disabled><button type="button" id="gpsApply" disabled>Set GPS</button><span id="gpsStatus" class="small"></span></div>
+<div class="row"><input id="clipInput" type="text" placeholder="Unicode text to send to guest clipboard" aria-label="Unicode clipboard text" disabled><button type="button" id="clipSend" disabled>Send text</button><button type="button" id="clipRead" disabled>Read guest</button><label><input type="checkbox" id="clipAuto" autocomplete="off" disabled>Auto-sync</label><input id="importFile" type="file" accept=".png,.jpg,.jpeg,.heic,.webp,.gif,.pdf,.txt,.md,.json,.csv,.zip" hidden><button type="button" id="importBtn" disabled>Import file</button><span id="bridgeStatus" class="small"></span></div>
+<div class="row"><button type="button" id="micToggle" aria-pressed="false" disabled>Mic: Off</button><button type="button" id="camToggle" aria-pressed="false" disabled>Camera: Off</button><span id="mediaStatus" class="small"></span><span id="gamepadStatus" class="small end">No gamepad</span></div>
+<div class="row"><label><input type="checkbox" id="persistData" autocomplete="off">Keep apps &amp; data across sessions</label><button type="button" id="resetOverlay">Reset saved data</button><span id="overlayStatus" class="small"></span></div>
+<div class="row"><label><input type="checkbox" id="autoSaveSnap" autocomplete="off">Auto-save local checkpoint after unlock</label></div>
+<div class="row"><label><input type="checkbox" id="instantBoot" autocomplete="off">Instant boot (auto-resume saved session when disks match)</label></div>
+<p class="small" style="margin:8px 0 0">Click the screen to type or paste (Esc releases focus). Drop .ipa, photos, or documents onto the page while running. Option/Alt + scroll or multi-touch zooms.</p>
+</details>
+<details id="perfHud" hidden><summary>Performance HUD &amp; diagnostics</summary><div id="hudGrid">
+<div><span>Display FPS</span><b id="hudFps">—</b></div>
+<div><span>WebGPU Frame / Upload</span><b id="hudGpu">—</b></div>
+<div><span>ARM64 JIT Blocks</span><b id="hudJit">—</b></div>
+<div><span>JIT Compile / Prewarmed</span><b id="hudJitCache">—</b></div>
+<div><span>Direct RAM Zero-Copy</span><b id="hudDirect">—</b></div>
+<div><span>OPFS Overlay / Dedup</span><b id="hudOverlay">—</b></div>
+<div><span>Shader / Pipeline Cache</span><b id="hudCaches">—</b></div>
+<div><span>WebGPU Limits / Health</span><b id="hudHealth">—</b></div>
+<div><span>zram Swap / Boot Cache</span><b id="hudZram">—</b></div>
+</div></details>
+<details><summary>Guest console</summary><pre id="log"></pre><button id="saveLog" disabled>Save local log</button></details>
+</div>
+</article></section>
+</main><script type="module" src="./ui.js"></script></body></html>

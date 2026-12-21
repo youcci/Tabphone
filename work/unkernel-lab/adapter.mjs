@@ -83,17 +83,19 @@ export const adapter={name:'lab-worker',setup(build){
       }
       if(touchSched||directRam||dynJit){
         const syms=[
-          ...(touchSched?['attachYieldWord']:[]),
+          ...(touchSched?['attachYieldWord','attachCpu0YieldWord']:[]),
           ...(directRam?['attachDirectRamSource']:[]),
-          ...(dynJit?['attachJitThresholdWord','attachJitReadyWord']:[]),
+          ...(dynJit?['attachJitThresholdWord','attachJitUiThresholdWord','attachJitReadyWord']:[]),
         ];
         imports+=`import {${syms.join(',')}} from "../../../modules.mjs";\n`;
       }
       if(touchSched){
         hook+='\n\t\tif(ex.tp_yield_us instanceof WebAssembly.Global)attachYieldWord(new Int32Array(this.memory.buffer,addr("tp_yield_us"),1));';
+        hook+='\n\t\tif(ex.tp_yield_cpu0_us instanceof WebAssembly.Global)attachCpu0YieldWord(new Int32Array(this.memory.buffer,addr("tp_yield_cpu0_us"),1));';
       }
       if(dynJit){
         hook+='\n\t\tif(ex.tp_jit_threshold instanceof WebAssembly.Global)attachJitThresholdWord(new Int32Array(this.memory.buffer,addr("tp_jit_threshold"),1));';
+        hook+='\n\t\tif(ex.tp_jit_thresh_ui instanceof WebAssembly.Global)attachJitUiThresholdWord(new Int32Array(this.memory.buffer,addr("tp_jit_thresh_ui"),1));';
         hook+='\n\t\tif(ex.tp_jit_ready instanceof WebAssembly.Global)attachJitReadyWord(new Int32Array(this.memory.buffer,addr("tp_jit_ready"),32));';
       }
       if(directRam){

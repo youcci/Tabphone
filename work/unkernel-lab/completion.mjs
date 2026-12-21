@@ -10,10 +10,12 @@ export async function publishCompletion(client,q,events,seq,reply){
      size>16<<20||(size&(size-1))||at+256+size>256<<20||
      (seq!==null&&(!Number.isSafeInteger(seq)||seq<0)))throw Error('Invalid Metal completion');
   client.validate(at,256+size);
-  // Only fold a wake that would have immediately followed this group.
-  // Pending commands must finish first. Multiple waiters retain their order.
+  // When no guest waiter needs an immediate socket wake and Direct Metal RAM is
+  // verified, writing the completion ring directly in SharedArrayBuffer avoids a
+  // full guest block-mailbox round-trip on every non-blocking micro-pass.
   const wake=client.waiting.size===1&&!q.pending.length&&length+16+176<=496
     ?client.waiting.values().next().value:0;
+  if(!wake&&client.link?.directActive&&client.link?.directVerified)return false;
   if(!Number.isInteger(wake)||wake<0||wake>64)throw Error('Invalid Metal waiter');
   const data=new Uint8Array(16+length+(wake?176:0)),v=new DataView(data.buffer);
   v.setUint32(0,size,true);v.setUint32(4,wake,true);

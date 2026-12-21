@@ -1,0 +1,1811 @@
+{
+  "release": "Tabphone-v13",
+  "baseline": "Tabphone-v12",
+  "date": "2026-12-21",
+  "guest": {
+    "ios": "26 (24B156)",
+    "carryseed": "0.3.1",
+    "ikernel": "ikernel-0.3.1-v13 (fused 1-RT kPresent nin=8 + strict-FIFO piggyback sel=5 onto sel=0 & sel=0x105 + zero-context-save B_thread_selfid 372 fast-SVC + gentle CPU 0 bg exclusion + all v12..v7 patches)",
+    "kernel": "linux-wasm-kernel 7.3.4+ SMP (engine-v13.wasm: dedicated tp_yield_cpu0_us 500..20000 us + UI-cluster tp_jit_thresh_ui + warm_shift=4 & 2-stage V8 guard + all v12..v3 optimizations; exact 80-import ABI parity)"
+  },
+  "host": {
+    "browser": "Chromium 160.0.8195.19",
+    "webgpu": true,
+    "wasmJspi": true,
+    "wasmAtomics": true,
+    "wasmSimd128": true,
+    "opfs": true,
+    "webCodecs": true,
+    "audioWorklet": true
+  },
+  "portability": "100% portable local browser execution across x86_64 and ARM64 desktop PCs (Windows/Linux/macOS; Apple/NVIDIA/AMD/Intel WebGPU); offline by default with opt-in private dual-stack IPv4+IPv6 outbound relay; zero simulated iOS UI, zero remote execution, zero clock acceleration, zero app-specific hacks.",
+  "assets": {
+    "browser/astc": {
+      "bytes": 55500,
+      "sha256": "49975768d4c8cce6c5b346a2160047e012aa0434a8f1cc7e2e8c2f4830cf8437"
+    },
+    "browser/audio-worklet.js": {
+      "bytes": 2706,
+      "sha256": "8fc3da26ebf68f1b92980157cf26237c70fa2b0db8e233fde38ad35724e3637e"
+    },
+    "browser/ckpt-worker.js": {
+      "bytes": 17480,
+      "sha256": "1f5159b212ed430e332c68bdf6cef93164d274b74e675bb2838f48950ef2b609"
+    },
+    "browser/compiler": {
+      "bytes": 2602562,
+      "sha256": "b525250dd89cf1bf5ed1cb6def22fc9c6d09cff582b82a91a94f040a372cedae"
+    },
+    "browser/ikernel-system": {
+      "bytes": 1363272,
+      "sha256": "02c013d23e34f7070cb7215c5bedbb062c32ea2b19f5cc7ebf8ea44791b76ad2"
+    },
+    "browser/index.html": {
+      "bytes": 14694,
+      "sha256": "c9f868530daa9ce7b9cc3dfc974f087a72f6198b0d994a63ec67039fe64959b6"
+    },
+    "browser/io-worker.js": {
+      "bytes": 15025,
+      "sha256": "38b653704424ecd68df0ad1ae0ea03022574b0733633fa74e8509349f72fe12a"
+    },
+    "browser/jit-worker.js": {
+      "bytes": 18481,
+      "sha256": "ea1c10e59582ace62b5dad8287b895f4b2a5ae8dbacae3ad45ee64e5f133d062"
+    },
+    "browser/kit": {
+      "bytes": 2580480,
+      "sha256": "da157d5a2eb694b77d3d5df401a6ab31abeeed5e80c17782185f65ae15f4f991"
+    },
+    "browser/kwbox": {
+      "bytes": 174208,
+      "sha256": "65d054279256faf45234ce28ad90742ae69d62ec191ff371076ead2b89c9647b"
+    },
+    "browser/lz4": {
+      "bytes": 96676,
+      "sha256": "38b39cb3dea66475c1254d4c971281bbbf95e8b66b6c98259e722fe430513db9"
+    },
+    "browser/NOTICES.txt": {
+      "bytes": 196805,
+      "sha256": "81fcda5f6f7e306a3d7cd40a541e78b664c01b501b814d4d33b333d8850aa186"
+    },
+    "browser/probe": {
+      "bytes": 2232136,
+      "sha256": "29531b966feb25beb786aa5f58444086717df37106b809dcafbd34ab6a1340c8"
+    },
+    "browser/record": {
+      "bytes": 13272,
+      "sha256": "d5a259c3b7a946a6129b02c6032c854b954f5942631f765233bbcc012d6a0019"
+    },
+    "browser/ui.js": {
+      "bytes": 166751,
+      "sha256": "ccf24fd6b7f6977c2c628e66d302c95078f250964bc301a688ed59e004d142c4"
+    },
+    "browser/unkernel-system": {
+      "bytes": 12186552,
+      "sha256": "09c4999f13e371f59cb2ec35c52c374b791f61d57a81e11ee3b3c38d669f85bf"
+    },
+    "browser/web-cpu-entry.js": {
+      "bytes": 38470,
+      "sha256": "d835d300115217f2abcd0ea893d7ba254c1130b70aea05d8de348c0d7b77fe8e"
+    },
+    "browser/worker.js": {
+      "bytes": 2129272,
+      "sha256": "7a1bba80818da26906543520f13dc7d36185fa07191d10cd4f6811f2663c2263"
+    },
+    "Open Tabphone Internet.command": {
+      "bytes": 156,
+      "sha256": "ae003845f75b4b01ea77fd7f96386b9a3150f2a13c1a64b25882fc3bedb2e681"
+    },
+    "README.md": {
+      "bytes": 8243,
+      "sha256": "f3ce538543cf081402ae2e9f8fff175ff4de9ec17ee82cf800b765db277d0f0c"
+    },
+    "RELAY-LICENSES.txt": {
+      "bytes": 2287,
+      "sha256": "0d8e6c6419bd68598f768c335724c6c62e89a7ada2c08b22f797cf524ea7cb3b"
+    },
+    "start.cjs": {
+      "bytes": 173048,
+      "sha256": "b4c6ee870d1c1b72334b7daf6c4455da7d6c957025a47968824effc12a3b9e0e"
+    }
+  },
+  "unitAndProtocolTests": {
+    "zigFull6ModeSuite": {
+      "pass": true,
+      "modes": 6,
+      "a64Chain": "202/202",
+      "a64NoSimd": "202/202",
+      "a64NoFma": "202/202",
+      "a64V2NoTail": "202/202",
+      "jitFuzzPrograms": 300,
+      "jitFuzzCompiles": 4056,
+      "kbenchMips": 2481,
+      "failures": 0
+    },
+    "unkernelLabTests": "88/88",
+    "metalTests": "59/59",
+    "completionsCheck": "4/4",
+    "relayUnitCheck": "7/7",
+    "metalBridgeCargoTest": "13/13",
+    "browserSubsystemChecks": [
+      "check-generic-render.mjs",
+      "check-webcodecs-browser.mjs (hwH264+hwHevc+hwHevc10/P010)",
+      "check-astc.mjs",
+      "check-rows.mjs (73 comparisons)",
+      "check-ycbcr.mjs (3/3)",
+      "renderbox/check.mjs",
+      "check-ipa.mjs (5/5)",
+      "relay/check-browser.mjs --boot --online (offline default + 18/18 glass + live TCP 200 + UDP DNS)"
+    ]
+  },
+  "pairedOffscreenFps": {
+    "design": "Cooled reversed A-B-B-A (p1-v13 -> p1-v12 -> p2-v12 -> p2-v13, 45s cooldowns), OffscreenCanvas directGpu, packaged builds",
+    "v12_avg": {
+      "firstGlassSec": 82.68,
+      "homeSec": 87.79,
+      "unlockGapSec": 5.11,
+      "clockMs": 5135,
+      "stopwatchMs": 1305,
+      "returnMs": 1629.5,
+      "controlCenterMs": 3777,
+      "settingsMs": 7250,
+      "unlockAnimFps": 30.33,
+      "unlockAnimMedianDtMs": 26.58,
+      "unlockAnimPct60Hz": 18.65,
+      "stopwatchDigitalFps": 27.36,
+      "stopwatchAnalogFps": 28.89,
+      "controlCenterDrag5sFps": 42.3,
+      "controlCenterDrag5sMedianDtMs": 20.67,
+      "controlCenterDrag5sP95DtMs": 41.14,
+      "controlCenterDrag5sPct60Hz": 41.15,
+      "settingsScrollCold5sFps": 21.1,
+      "settingsScrollCold5sMedianDtMs": 20.08,
+      "settingsScrollWarm5sFps": 38.3,
+      "settingsScrollWarm5sMedianDtMs": 19.23,
+      "settingsScrollWarm5sPct60Hz": 55.95,
+      "homeIntraPan5sFps": 7.2,
+      "homeCrossDrag8sFps": 14.88
+    },
+    "v13_avg": {
+      "firstGlassSec": 79.86,
+      "homeSec": 83.77,
+      "unlockGapSec": 3.91,
+      "clockMs": 4983.5,
+      "stopwatchMs": 1329.5,
+      "returnMs": 1571.5,
+      "controlCenterMs": 3746.5,
+      "settingsMs": 7303,
+      "unlockAnimFps": 40.67,
+      "unlockAnimMedianDtMs": 22.41,
+      "unlockAnimPct60Hz": 31.65,
+      "stopwatchDigitalFps": 29.98,
+      "stopwatchAnalogFps": 29.98,
+      "controlCenterDrag5sFps": 43.5,
+      "controlCenterDrag5sMedianDtMs": 20.91,
+      "controlCenterDrag5sP95DtMs": 39.95,
+      "controlCenterDrag5sPct60Hz": 42.05,
+      "settingsScrollCold5sFps": 23.6,
+      "settingsScrollCold5sMedianDtMs": 19.1,
+      "settingsScrollWarm5sFps": 35.2,
+      "settingsScrollWarm5sMedianDtMs": 18.91,
+      "settingsScrollWarm5sPct60Hz": 55.7,
+      "homeIntraPan5sFps": 9.6,
+      "homeCrossDrag8sFps": 14.5,
+      "fusedPresentsPerRun": {
+        "stopwatch": 180,
+        "controlCenter": 188.5,
+        "settingsScroll": 320.5
+      },
+      "piggybackBatchesPerRun": {
+        "stopwatch": 557.5,
+        "controlCenter": 107,
+        "settingsScroll": 375,
+        "homeCrossDrag": 301.5
+      }
+    },
+    "runs": [
+      {
+        "run": "p1-v13",
+        "offscreenDirectGpu": true,
+        "package": "/Users/youcci/Github/Tabphone/outputs/Tabphone-v13",
+        "firstGlassSec": 75.45,
+        "homeSec": 78.96,
+        "clockMs": 4953,
+        "stopwatchMs": 1314,
+        "returnMs": 1527,
+        "controlCenterMs": 3631,
+        "settingsMs": 7322,
+        "unlockAnim": {
+          "frames": 61,
+          "durationMs": 1500,
+          "fps": 40.67,
+          "perSecond": [
+            39
+          ],
+          "minSecFps": 39,
+          "maxSecFps": 39,
+          "medianDtMs": 22.02,
+          "p95DtMs": 48.22,
+          "maxGapMs": 67.04,
+          "pct60HzFrames": 38.3
+        },
+        "stopwatchDigital": {
+          "frames": 120,
+          "durationMs": 4003,
+          "fps": 29.98,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.16,
+          "p95DtMs": 41.66,
+          "maxGapMs": 50.36,
+          "pct60HzFrames": 3.4
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 150,
+          "durationMs": 5003,
+          "fps": 29.98,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.2,
+          "p95DtMs": 38.53,
+          "maxGapMs": 46.3,
+          "pct60HzFrames": 0
+        },
+        "controlCenterDrag5s": {
+          "frames": 218,
+          "durationMs": 5000,
+          "fps": 43.6,
+          "perSecond": [
+            36,
+            46,
+            46,
+            44,
+            46
+          ],
+          "minSecFps": 36,
+          "maxSecFps": 46,
+          "medianDtMs": 21.09,
+          "p95DtMs": 40.66,
+          "maxGapMs": 54.83,
+          "pct60HzFrames": 41
+        },
+        "settingsScrollCold5s": {
+          "frames": 117,
+          "durationMs": 5000,
+          "fps": 23.4,
+          "perSecond": [
+            10,
+            11,
+            32,
+            22,
+            42
+          ],
+          "minSecFps": 10,
+          "maxSecFps": 42,
+          "medianDtMs": 18.09,
+          "p95DtMs": 200.76,
+          "maxGapMs": 361.5,
+          "pct60HzFrames": 58.6
+        },
+        "settingsScrollWarm5s": {
+          "frames": 177,
+          "durationMs": 5000,
+          "fps": 35.4,
+          "perSecond": [
+            34,
+            35,
+            37,
+            39,
+            32
+          ],
+          "minSecFps": 32,
+          "maxSecFps": 39,
+          "medianDtMs": 18.75,
+          "p95DtMs": 50.64,
+          "maxGapMs": 180.34,
+          "pct60HzFrames": 55.1
+        },
+        "homeIntraPan5s": {
+          "frames": 34,
+          "durationMs": 5000,
+          "fps": 6.8,
+          "perSecond": [
+            12,
+            0,
+            10,
+            6,
+            6
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 12,
+          "medianDtMs": 31.33,
+          "p95DtMs": 968.06,
+          "maxGapMs": 1172.12,
+          "pct60HzFrames": 3
+        },
+        "homeCrossDrag8s": {
+          "frames": 197,
+          "durationMs": 8000,
+          "fps": 24.63,
+          "perSecond": [
+            25,
+            22,
+            20,
+            27,
+            21,
+            28,
+            29,
+            25
+          ],
+          "minSecFps": 20,
+          "maxSecFps": 29,
+          "medianDtMs": 34.01,
+          "p95DtMs": 65.19,
+          "maxGapMs": 219.04,
+          "pct60HzFrames": 2
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 181,
+            "submissions": 542,
+            "pipelined": 542,
+            "syncSubs": 0,
+            "fusedPresents": 181,
+            "piggybackBatches": 558,
+            "selectors": {
+              "0x0": 542,
+              "0x105": 16,
+              "0x107": 724
+            },
+            "encodeMs": 201.9,
+            "uploadMs": 251.8,
+            "waitMs": 3.9,
+            "writebackMs": 1.6,
+            "commandMs": 459.2,
+            "jitAttempts": 568,
+            "jitHits": 41,
+            "jitAsyncQueued": 527,
+            "jitCompileMs": 0,
+            "directZc": 972,
+            "directPooled": 461,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "controlCenter": {
+            "frames": 191,
+            "submissions": 206,
+            "pipelined": 204,
+            "syncSubs": 2,
+            "fusedPresents": 190,
+            "piggybackBatches": 113,
+            "selectors": {
+              "0x0": 206,
+              "0x5": 5,
+              "0x101": 5,
+              "0x102": 2,
+              "0x105": 103,
+              "0x106": 1,
+              "0x107": 398,
+              "0x109": 4
+            },
+            "encodeMs": 133.9,
+            "uploadMs": 96.4,
+            "waitMs": 5.9,
+            "writebackMs": 2.8,
+            "commandMs": 239.1,
+            "jitAttempts": 809,
+            "jitHits": 25,
+            "jitAsyncQueued": 784,
+            "jitCompileMs": 0,
+            "directZc": 1409,
+            "directPooled": 906,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "settingsScroll": {
+            "frames": 325,
+            "submissions": 354,
+            "pipelined": 350,
+            "syncSubs": 4,
+            "fusedPresents": 325,
+            "piggybackBatches": 378,
+            "selectors": {
+              "0x0": 354,
+              "0x105": 29,
+              "0x107": 679
+            },
+            "encodeMs": 387.5,
+            "uploadMs": 60,
+            "waitMs": 33.7,
+            "writebackMs": 6.2,
+            "commandMs": 487.3,
+            "jitAttempts": 1432,
+            "jitHits": 87,
+            "jitAsyncQueued": 1345,
+            "jitCompileMs": 0,
+            "directZc": 2084,
+            "directPooled": 663,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "homeCrossDrag": {
+            "frames": 231,
+            "submissions": 239,
+            "pipelined": 239,
+            "syncSubs": 0,
+            "fusedPresents": 227,
+            "piggybackBatches": 505,
+            "selectors": {
+              "0x0": 239,
+              "0x5": 62,
+              "0x101": 4,
+              "0x105": 285,
+              "0x107": 483,
+              "0x109": 3
+            },
+            "encodeMs": 343.2,
+            "uploadMs": 326.3,
+            "waitMs": 2.2,
+            "writebackMs": 4.7,
+            "commandMs": 676.4,
+            "jitAttempts": 779,
+            "jitHits": 33,
+            "jitAsyncQueued": 746,
+            "jitCompileMs": 0,
+            "directZc": 3190,
+            "directPooled": 3279,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 2
+          }
+        }
+      },
+      {
+        "run": "p1-v12",
+        "offscreenDirectGpu": true,
+        "package": "/Users/youcci/Github/Tabphone/outputs/Tabphone-v12",
+        "firstGlassSec": 81.13,
+        "homeSec": 86.24,
+        "clockMs": 5044,
+        "stopwatchMs": 1298,
+        "returnMs": 1663,
+        "controlCenterMs": 3713,
+        "settingsMs": 7196,
+        "unlockAnim": {
+          "frames": 53,
+          "durationMs": 1500,
+          "fps": 35.33,
+          "perSecond": [
+            31
+          ],
+          "minSecFps": 31,
+          "maxSecFps": 31,
+          "medianDtMs": 23.49,
+          "p95DtMs": 43.24,
+          "maxGapMs": 161.01,
+          "pct60HzFrames": 34.6
+        },
+        "stopwatchDigital": {
+          "frames": 109,
+          "durationMs": 4003,
+          "fps": 27.23,
+          "perSecond": [
+            21,
+            30,
+            27,
+            31
+          ],
+          "minSecFps": 21,
+          "maxSecFps": 31,
+          "medianDtMs": 33.63,
+          "p95DtMs": 58.12,
+          "maxGapMs": 169.98,
+          "pct60HzFrames": 13
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 149,
+          "durationMs": 5002,
+          "fps": 29.79,
+          "perSecond": [
+            30,
+            30,
+            29,
+            30,
+            30
+          ],
+          "minSecFps": 29,
+          "maxSecFps": 30,
+          "medianDtMs": 33.68,
+          "p95DtMs": 52.74,
+          "maxGapMs": 60.51,
+          "pct60HzFrames": 10.8
+        },
+        "controlCenterDrag5s": {
+          "frames": 217,
+          "durationMs": 5000,
+          "fps": 43.4,
+          "perSecond": [
+            37,
+            46,
+            43,
+            43,
+            48
+          ],
+          "minSecFps": 37,
+          "maxSecFps": 48,
+          "medianDtMs": 20.22,
+          "p95DtMs": 38.06,
+          "maxGapMs": 98.83,
+          "pct60HzFrames": 47.7
+        },
+        "settingsScrollCold5s": {
+          "frames": 115,
+          "durationMs": 5000,
+          "fps": 23,
+          "perSecond": [
+            11,
+            20,
+            14,
+            23,
+            47
+          ],
+          "minSecFps": 11,
+          "maxSecFps": 47,
+          "medianDtMs": 19.75,
+          "p95DtMs": 179.04,
+          "maxGapMs": 548.68,
+          "pct60HzFrames": 52.6
+        },
+        "settingsScrollWarm5s": {
+          "frames": 220,
+          "durationMs": 5000,
+          "fps": 44,
+          "perSecond": [
+            46,
+            44,
+            47,
+            39,
+            44
+          ],
+          "minSecFps": 39,
+          "maxSecFps": 47,
+          "medianDtMs": 18.09,
+          "p95DtMs": 47.32,
+          "maxGapMs": 103.72,
+          "pct60HzFrames": 64.4
+        },
+        "homeIntraPan5s": {
+          "frames": 43,
+          "durationMs": 5000,
+          "fps": 8.6,
+          "perSecond": [
+            22,
+            1,
+            9,
+            5,
+            6
+          ],
+          "minSecFps": 1,
+          "maxSecFps": 22,
+          "medianDtMs": 33.37,
+          "p95DtMs": 523.14,
+          "maxGapMs": 1153.1,
+          "pct60HzFrames": 2.4
+        },
+        "homeCrossDrag8s": {
+          "frames": 204,
+          "durationMs": 8000,
+          "fps": 25.5,
+          "perSecond": [
+            30,
+            26,
+            23,
+            25,
+            24,
+            24,
+            28,
+            24
+          ],
+          "minSecFps": 23,
+          "maxSecFps": 30,
+          "medianDtMs": 38.1,
+          "p95DtMs": 55.62,
+          "maxGapMs": 214,
+          "pct60HzFrames": 3
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 177,
+            "submissions": 521,
+            "pipelined": 521,
+            "syncSubs": 0,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 199.8,
+            "uploadMs": 243.9,
+            "waitMs": 9.9,
+            "writebackMs": 2.2,
+            "commandMs": 455.8,
+            "jitAttempts": 603,
+            "jitHits": 30,
+            "jitAsyncQueued": 573,
+            "jitCompileMs": 0,
+            "directZc": 593,
+            "directPooled": 812,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "controlCenter": {
+            "frames": 208,
+            "submissions": 213,
+            "pipelined": 211,
+            "syncSubs": 2,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 130.6,
+            "uploadMs": 104.4,
+            "waitMs": 16.5,
+            "writebackMs": 3.1,
+            "commandMs": 254.7,
+            "jitAttempts": 819,
+            "jitHits": 38,
+            "jitAsyncQueued": 781,
+            "jitCompileMs": 0,
+            "directZc": 983,
+            "directPooled": 1231,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "settingsScroll": {
+            "frames": 378,
+            "submissions": 411,
+            "pipelined": 408,
+            "syncSubs": 3,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 453.3,
+            "uploadMs": 74.5,
+            "waitMs": 32.3,
+            "writebackMs": 6,
+            "commandMs": 566.1,
+            "jitAttempts": 1430,
+            "jitHits": 87,
+            "jitAsyncQueued": 1343,
+            "jitCompileMs": 0,
+            "directZc": 1303,
+            "directPooled": 2528,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "homeCrossDrag": {
+            "frames": 243,
+            "submissions": 250,
+            "pipelined": 250,
+            "syncSubs": 0,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 376.7,
+            "uploadMs": 366.3,
+            "waitMs": 5.9,
+            "writebackMs": 3.7,
+            "commandMs": 752.5,
+            "jitAttempts": 685,
+            "jitHits": 28,
+            "jitAsyncQueued": 657,
+            "jitCompileMs": 0,
+            "directZc": 2929,
+            "directPooled": 4212,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 1
+          }
+        }
+      },
+      {
+        "run": "p2-v12",
+        "offscreenDirectGpu": true,
+        "package": "/Users/youcci/Github/Tabphone/outputs/Tabphone-v12",
+        "firstGlassSec": 84.23,
+        "homeSec": 89.34,
+        "clockMs": 5226,
+        "stopwatchMs": 1312,
+        "returnMs": 1596,
+        "controlCenterMs": 3841,
+        "settingsMs": 7304,
+        "unlockAnim": {
+          "frames": 38,
+          "durationMs": 1500,
+          "fps": 25.33,
+          "perSecond": [
+            21
+          ],
+          "minSecFps": 21,
+          "maxSecFps": 21,
+          "medianDtMs": 29.67,
+          "p95DtMs": 109.53,
+          "maxGapMs": 169.38,
+          "pct60HzFrames": 2.7
+        },
+        "stopwatchDigital": {
+          "frames": 110,
+          "durationMs": 4001,
+          "fps": 27.49,
+          "perSecond": [
+            30,
+            27,
+            22,
+            31
+          ],
+          "minSecFps": 22,
+          "maxSecFps": 31,
+          "medianDtMs": 33.18,
+          "p95DtMs": 87.81,
+          "maxGapMs": 198.68,
+          "pct60HzFrames": 10.1
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 140,
+          "durationMs": 5002,
+          "fps": 27.99,
+          "perSecond": [
+            30,
+            30,
+            27,
+            30,
+            23
+          ],
+          "minSecFps": 23,
+          "maxSecFps": 30,
+          "medianDtMs": 33.35,
+          "p95DtMs": 53.8,
+          "maxGapMs": 231.74,
+          "pct60HzFrames": 10.1
+        },
+        "controlCenterDrag5s": {
+          "frames": 206,
+          "durationMs": 5000,
+          "fps": 41.2,
+          "perSecond": [
+            35,
+            44,
+            38,
+            43,
+            46
+          ],
+          "minSecFps": 35,
+          "maxSecFps": 46,
+          "medianDtMs": 21.13,
+          "p95DtMs": 44.21,
+          "maxGapMs": 69.4,
+          "pct60HzFrames": 34.6
+        },
+        "settingsScrollCold5s": {
+          "frames": 96,
+          "durationMs": 5000,
+          "fps": 19.2,
+          "perSecond": [
+            10,
+            15,
+            12,
+            20,
+            39
+          ],
+          "minSecFps": 10,
+          "maxSecFps": 39,
+          "medianDtMs": 20.41,
+          "p95DtMs": 203.18,
+          "maxGapMs": 661.15,
+          "pct60HzFrames": 46.3
+        },
+        "settingsScrollWarm5s": {
+          "frames": 163,
+          "durationMs": 5000,
+          "fps": 32.6,
+          "perSecond": [
+            34,
+            34,
+            33,
+            32,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 34,
+          "medianDtMs": 20.38,
+          "p95DtMs": 63.4,
+          "maxGapMs": 219.44,
+          "pct60HzFrames": 47.5
+        },
+        "homeIntraPan5s": {
+          "frames": 29,
+          "durationMs": 5000,
+          "fps": 5.8,
+          "perSecond": [
+            9,
+            0,
+            12,
+            6,
+            2
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 12,
+          "medianDtMs": 31.47,
+          "p95DtMs": 1260.48,
+          "maxGapMs": 1527.56,
+          "pct60HzFrames": 10.7
+        },
+        "homeCrossDrag8s": {
+          "frames": 34,
+          "durationMs": 8000,
+          "fps": 4.25,
+          "perSecond": [
+            16,
+            2,
+            7,
+            1,
+            5,
+            1,
+            1,
+            1
+          ],
+          "minSecFps": 1,
+          "maxSecFps": 16,
+          "medianDtMs": 31.63,
+          "p95DtMs": 1155.93,
+          "maxGapMs": 1184.66,
+          "pct60HzFrames": 0
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 110,
+            "submissions": 327,
+            "pipelined": 327,
+            "syncSubs": 0,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 125.5,
+            "uploadMs": 173.6,
+            "waitMs": 6.1,
+            "writebackMs": 1.3,
+            "commandMs": 306.4,
+            "jitAttempts": 360,
+            "jitHits": 32,
+            "jitAsyncQueued": 328,
+            "jitCompileMs": 0,
+            "directZc": 294,
+            "directPooled": 589,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "controlCenter": {
+            "frames": 215,
+            "submissions": 216,
+            "pipelined": 214,
+            "syncSubs": 2,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 133.3,
+            "uploadMs": 100.7,
+            "waitMs": 7.3,
+            "writebackMs": 3.3,
+            "commandMs": 244.5,
+            "jitAttempts": 817,
+            "jitHits": 35,
+            "jitAsyncQueued": 782,
+            "jitCompileMs": 0,
+            "directZc": 1370,
+            "directPooled": 931,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "settingsScroll": {
+            "frames": 310,
+            "submissions": 344,
+            "pipelined": 343,
+            "syncSubs": 1,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 329.6,
+            "uploadMs": 61.6,
+            "waitMs": 16.4,
+            "writebackMs": 5.2,
+            "commandMs": 412.7,
+            "jitAttempts": 1366,
+            "jitHits": 92,
+            "jitAsyncQueued": 1274,
+            "jitCompileMs": 0,
+            "directZc": 1588,
+            "directPooled": 1466,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "homeCrossDrag": {
+            "frames": 39,
+            "submissions": 46,
+            "pipelined": 46,
+            "syncSubs": 0,
+            "fusedPresents": 0,
+            "piggybackBatches": 0,
+            "selectors": {},
+            "encodeMs": 63.9,
+            "uploadMs": 127.8,
+            "waitMs": 1.2,
+            "writebackMs": 0.8,
+            "commandMs": 193.6,
+            "jitAttempts": 836,
+            "jitHits": 68,
+            "jitAsyncQueued": 768,
+            "jitCompileMs": 0,
+            "directZc": 532,
+            "directPooled": 627,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 4
+          }
+        }
+      },
+      {
+        "run": "p2-v13",
+        "offscreenDirectGpu": true,
+        "package": "/Users/youcci/Github/Tabphone/outputs/Tabphone-v13",
+        "firstGlassSec": 84.27,
+        "homeSec": 88.58,
+        "clockMs": 5014,
+        "stopwatchMs": 1345,
+        "returnMs": 1616,
+        "controlCenterMs": 3862,
+        "settingsMs": 7284,
+        "unlockAnim": {
+          "frames": 61,
+          "durationMs": 1500,
+          "fps": 40.67,
+          "perSecond": [
+            42
+          ],
+          "minSecFps": 42,
+          "maxSecFps": 42,
+          "medianDtMs": 22.81,
+          "p95DtMs": 43.34,
+          "maxGapMs": 85.49,
+          "pct60HzFrames": 25
+        },
+        "stopwatchDigital": {
+          "frames": 120,
+          "durationMs": 4003,
+          "fps": 29.98,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.44,
+          "p95DtMs": 39.53,
+          "maxGapMs": 52.81,
+          "pct60HzFrames": 3.4
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 150,
+          "durationMs": 5002,
+          "fps": 29.99,
+          "perSecond": [
+            29,
+            31,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 29,
+          "maxSecFps": 31,
+          "medianDtMs": 33.31,
+          "p95DtMs": 37.65,
+          "maxGapMs": 54.98,
+          "pct60HzFrames": 0.7
+        },
+        "controlCenterDrag5s": {
+          "frames": 217,
+          "durationMs": 5000,
+          "fps": 43.4,
+          "perSecond": [
+            42,
+            46,
+            41,
+            44,
+            44
+          ],
+          "minSecFps": 41,
+          "maxSecFps": 46,
+          "medianDtMs": 20.73,
+          "p95DtMs": 39.24,
+          "maxGapMs": 51.29,
+          "pct60HzFrames": 43.1
+        },
+        "settingsScrollCold5s": {
+          "frames": 119,
+          "durationMs": 5000,
+          "fps": 23.8,
+          "perSecond": [
+            11,
+            20,
+            20,
+            33,
+            35
+          ],
+          "minSecFps": 11,
+          "maxSecFps": 35,
+          "medianDtMs": 20.11,
+          "p95DtMs": 154.98,
+          "maxGapMs": 469.12,
+          "pct60HzFrames": 48.3
+        },
+        "settingsScrollWarm5s": {
+          "frames": 175,
+          "durationMs": 5000,
+          "fps": 35,
+          "perSecond": [
+            36,
+            37,
+            36,
+            35,
+            31
+          ],
+          "minSecFps": 31,
+          "maxSecFps": 37,
+          "medianDtMs": 19.08,
+          "p95DtMs": 69.29,
+          "maxGapMs": 196.56,
+          "pct60HzFrames": 56.3
+        },
+        "homeIntraPan5s": {
+          "frames": 62,
+          "durationMs": 5000,
+          "fps": 12.4,
+          "perSecond": [
+            15,
+            33,
+            1,
+            3,
+            10
+          ],
+          "minSecFps": 1,
+          "maxSecFps": 33,
+          "medianDtMs": 30.19,
+          "p95DtMs": 247.6,
+          "maxGapMs": 1279.02,
+          "pct60HzFrames": 4.9
+        },
+        "homeCrossDrag8s": {
+          "frames": 35,
+          "durationMs": 8000,
+          "fps": 4.38,
+          "perSecond": [
+            13,
+            8,
+            3,
+            2,
+            4,
+            0,
+            3,
+            2
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 13,
+          "medianDtMs": 37.3,
+          "p95DtMs": 1179.63,
+          "maxGapMs": 1191.54,
+          "pct60HzFrames": 0
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 179,
+            "submissions": 538,
+            "pipelined": 538,
+            "syncSubs": 0,
+            "fusedPresents": 179,
+            "piggybackBatches": 557,
+            "selectors": {
+              "0x0": 538,
+              "0x105": 19,
+              "0x107": 718
+            },
+            "encodeMs": 203.6,
+            "uploadMs": 238.4,
+            "waitMs": 4,
+            "writebackMs": 1.6,
+            "commandMs": 447.7,
+            "jitAttempts": 540,
+            "jitHits": 36,
+            "jitAsyncQueued": 504,
+            "jitCompileMs": 0,
+            "directZc": 177,
+            "directPooled": 1241,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "controlCenter": {
+            "frames": 187,
+            "submissions": 199,
+            "pipelined": 196,
+            "syncSubs": 3,
+            "fusedPresents": 187,
+            "piggybackBatches": 101,
+            "selectors": {
+              "0x0": 199,
+              "0x5": 8,
+              "0x101": 5,
+              "0x102": 3,
+              "0x105": 100,
+              "0x106": 1,
+              "0x107": 384,
+              "0x109": 4
+            },
+            "encodeMs": 128.9,
+            "uploadMs": 100.9,
+            "waitMs": 13.8,
+            "writebackMs": 4,
+            "commandMs": 247.6,
+            "jitAttempts": 826,
+            "jitHits": 39,
+            "jitAsyncQueued": 787,
+            "jitCompileMs": 0,
+            "directZc": 825,
+            "directPooled": 1359,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "settingsScroll": {
+            "frames": 317,
+            "submissions": 349,
+            "pipelined": 345,
+            "syncSubs": 4,
+            "fusedPresents": 316,
+            "piggybackBatches": 372,
+            "selectors": {
+              "0x0": 349,
+              "0x105": 29,
+              "0x107": 667
+            },
+            "encodeMs": 318.7,
+            "uploadMs": 60.3,
+            "waitMs": 32.7,
+            "writebackMs": 6.3,
+            "commandMs": 417.9,
+            "jitAttempts": 1434,
+            "jitHits": 84,
+            "jitAsyncQueued": 1350,
+            "jitCompileMs": 0,
+            "directZc": 1224,
+            "directPooled": 1739,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 0
+          },
+          "homeCrossDrag": {
+            "frames": 58,
+            "submissions": 63,
+            "pipelined": 63,
+            "syncSubs": 0,
+            "fusedPresents": 57,
+            "piggybackBatches": 98,
+            "selectors": {
+              "0x0": 63,
+              "0x3": 1,
+              "0x100": 1,
+              "0x101": 1,
+              "0x105": 45,
+              "0x107": 123,
+              "0x10b": 1
+            },
+            "encodeMs": 84.4,
+            "uploadMs": 205.9,
+            "waitMs": 0.7,
+            "writebackMs": 1.2,
+            "commandMs": 292.2,
+            "jitAttempts": 845,
+            "jitHits": 47,
+            "jitAsyncQueued": 798,
+            "jitCompileMs": 0,
+            "directZc": 301,
+            "directPooled": 1217,
+            "directZeroHits": 0,
+            "directFallbacks": 0,
+            "directEvictions": 5
+          }
+        }
+      }
+    ]
+  },
+  "quietHostPeakReference": {
+    "note": "Single-run OffscreenCanvas captures under quiet host load (~3-4) during v13 tuning",
+    "ab7_unlockAnimFps": 56.67,
+    "ab7_unlockAnimMedianDtMs": 16.53,
+    "ab7_unlockAnimPct60Hz": 84.5,
+    "ab7_controlCenterDrag5sFps": 47.8,
+    "ab7_homeCrossDrag8sFps": 22.25,
+    "diag_settingsScrollWarm5sFps": 49.6,
+    "diag_settingsScrollWarm5sMedianDtMs": 17.25,
+    "diag_settingsScrollWarm5sPct60Hz": 78.1
+  },
+  "pairedCheckUi": {
+    "design": "3 cooled alternating pairs (p1-v13 -> p1-v12 -> p2-v12 -> p2-v13 -> p3-v13 -> p3-v12, 30s cooldowns)",
+    "v12_median": {
+      "firstGlassS": 82.49,
+      "homeAtS": 86.47,
+      "unlockGapS": 5.27,
+      "clockMs": 5019,
+      "stopwatchMs": 1330,
+      "returnMs": 1547,
+      "dragUpdates": 48,
+      "dragChanged": 43,
+      "dragAvgFps": 5.38,
+      "dragPresents": 71,
+      "totalMs": 123597
+    },
+    "v13_median": {
+      "firstGlassS": 81.37,
+      "homeAtS": 85.37,
+      "unlockGapS": 4,
+      "clockMs": 5119,
+      "stopwatchMs": 1317,
+      "returnMs": 1587,
+      "dragUpdates": 49,
+      "dragChanged": 44,
+      "dragAvgFps": 5.5,
+      "dragPresents": 71,
+      "totalMs": 122432
+    },
+    "v12_mean": {
+      "firstGlassS": 81.67,
+      "homeAtS": 86.95,
+      "unlockGapS": 5.28,
+      "stopwatchMs": 1347.33,
+      "dragUpdates": 45.67,
+      "dragChanged": 41.67,
+      "dragAvgFps": 5.21,
+      "totalMs": 124075
+    },
+    "v13_mean": {
+      "firstGlassS": 80.08,
+      "homeAtS": 84.06,
+      "unlockGapS": 3.98,
+      "stopwatchMs": 1325.33,
+      "dragUpdates": 50.67,
+      "dragChanged": 43.67,
+      "dragAvgFps": 5.46,
+      "totalMs": 121316.33
+    },
+    "runs": [
+      {
+        "run": "p1-v13",
+        "firstGlassS": 77.405,
+        "homeAtS": 81.404,
+        "unlockGapS": 4,
+        "clockMs": 5119,
+        "stopwatchMs": 1317,
+        "returnMs": 1587,
+        "totalMs": 118666,
+        "movement": {
+          "moves": 513,
+          "writes": 453,
+          "display": {
+            "measuredMs": 7798,
+            "longestSampleGapMs": 206,
+            "presents": 66,
+            "clears": 0,
+            "staged": 38,
+            "hardware": 38,
+            "unstaged": 28,
+            "sameSurface": 0,
+            "panelFrames": 0,
+            "removed": 0,
+            "release": 0,
+            "overwritten": 0
+          },
+          "durationMs": 9018,
+          "windowMs": 8000,
+          "updates": 41,
+          "offGrid": 23,
+          "changed": 34,
+          "perSecond": [
+            15,
+            5,
+            3,
+            2,
+            3,
+            0,
+            5,
+            1
+          ],
+          "average": 4.25,
+          "largestGapMs": 1236.58
+        },
+        "inputsUnchanged": true
+      },
+      {
+        "run": "p1-v12",
+        "firstGlassS": 77.304,
+        "homeAtS": 83.887,
+        "unlockGapS": 6.58,
+        "clockMs": 5169,
+        "stopwatchMs": 1329,
+        "returnMs": 1644,
+        "totalMs": 121197,
+        "movement": {
+          "moves": 526,
+          "writes": 470,
+          "display": {
+            "measuredMs": 7800,
+            "longestSampleGapMs": 210,
+            "presents": 67,
+            "clears": 0,
+            "staged": 41,
+            "hardware": 41,
+            "unstaged": 26,
+            "sameSurface": 0,
+            "panelFrames": 0,
+            "removed": 0,
+            "release": 0,
+            "overwritten": 0
+          },
+          "durationMs": 9017,
+          "windowMs": 8000,
+          "updates": 41,
+          "offGrid": 21,
+          "changed": 38,
+          "perSecond": [
+            11,
+            10,
+            3,
+            3,
+            3,
+            0,
+            7,
+            1
+          ],
+          "average": 4.75,
+          "largestGapMs": 1208.99
+        },
+        "inputsUnchanged": true
+      },
+      {
+        "run": "p2-v12",
+        "firstGlassS": 85.223,
+        "homeAtS": 90.492,
+        "unlockGapS": 5.27,
+        "clockMs": 4971,
+        "stopwatchMs": 1330,
+        "returnMs": 1497,
+        "totalMs": 127431,
+        "movement": {
+          "moves": 521,
+          "writes": 461,
+          "display": {
+            "measuredMs": 7809,
+            "longestSampleGapMs": 211,
+            "presents": 73,
+            "clears": 0,
+            "staged": 45,
+            "hardware": 45,
+            "unstaged": 28,
+            "sameSurface": 0,
+            "panelFrames": 0,
+            "removed": 0,
+            "release": 0,
+            "overwritten": 0
+          },
+          "durationMs": 9017,
+          "windowMs": 8000,
+          "updates": 48,
+          "offGrid": 26,
+          "changed": 44,
+          "perSecond": [
+            17,
+            7,
+            6,
+            1,
+            4,
+            1,
+            7,
+            1
+          ],
+          "average": 5.5,
+          "largestGapMs": 1150.9
+        },
+        "inputsUnchanged": true
+      },
+      {
+        "run": "p2-v13",
+        "firstGlassS": 81.471,
+        "homeAtS": 85.406,
+        "unlockGapS": 3.94,
+        "clockMs": 5250,
+        "stopwatchMs": 1345,
+        "returnMs": 1659,
+        "totalMs": 122851,
+        "movement": {
+          "moves": 515,
+          "writes": 464,
+          "display": {
+            "measuredMs": 7809,
+            "longestSampleGapMs": 285,
+            "presents": 84,
+            "clears": 0,
+            "staged": 60,
+            "hardware": 60,
+            "unstaged": 24,
+            "sameSurface": 0,
+            "panelFrames": 0,
+            "removed": 0,
+            "release": 0,
+            "overwritten": 0
+          },
+          "durationMs": 9014,
+          "windowMs": 8000,
+          "updates": 62,
+          "offGrid": 43,
+          "changed": 53,
+          "perSecond": [
+            7,
+            7,
+            3,
+            4,
+            4,
+            0,
+            3,
+            25
+          ],
+          "average": 6.625,
+          "largestGapMs": 1176.59
+        },
+        "inputsUnchanged": true
+      },
+      {
+        "run": "p3-v13",
+        "firstGlassS": 81.37,
+        "homeAtS": 85.368,
+        "unlockGapS": 4,
+        "clockMs": 5092,
+        "stopwatchMs": 1314,
+        "returnMs": 1472,
+        "totalMs": 122432,
+        "movement": {
+          "moves": 532,
+          "writes": 471,
+          "display": {
+            "measuredMs": 7798,
+            "longestSampleGapMs": 213,
+            "presents": 71,
+            "clears": 0,
+            "staged": 46,
+            "hardware": 46,
+            "unstaged": 25,
+            "sameSurface": 0,
+            "panelFrames": 0,
+            "removed": 0,
+            "release": 0,
+            "overwritten": 0
+          },
+          "durationMs": 9010,
+          "windowMs": 8000,
+          "updates": 49,
+          "offGrid": 27,
+          "changed": 44,
+          "perSecond": [
+            17,
+            10,
+            4,
+            2,
+            3,
+            1,
+            6,
+            1
+          ],
+          "average": 5.5,
+          "largestGapMs": 1173.85
+        },
+        "inputsUnchanged": true
+      },
+      {
+        "run": "p3-v12",
+        "firstGlassS": 82.486,
+        "homeAtS": 86.475,
+        "unlockGapS": 3.99,
+        "clockMs": 5019,
+        "stopwatchMs": 1383,
+        "returnMs": 1547,
+        "totalMs": 123597,
+        "movement": {
+          "moves": 517,
+          "writes": 462,
+          "display": {
+            "measuredMs": 7800,
+            "longestSampleGapMs": 208,
+            "presents": 71,
+            "clears": 0,
+            "staged": 47,
+            "hardware": 47,
+            "unstaged": 24,
+            "sameSurface": 0,
+            "panelFrames": 0,
+            "removed": 0,
+            "release": 0,
+            "overwritten": 0
+          },
+          "durationMs": 9016,
+          "windowMs": 8000,
+          "updates": 48,
+          "offGrid": 29,
+          "changed": 43,
+          "perSecond": [
+            15,
+            9,
+            3,
+            4,
+            4,
+            0,
+            7,
+            1
+          ],
+          "average": 5.375,
+          "largestGapMs": 1184.67
+        },
+        "inputsUnchanged": true
+      }
+    ]
+  },
+  "bootReliability5of5": {
+    "passed": 5,
+    "total": 5,
+    "retries": 0,
+    "medianFirstFrameSeconds": 13.59,
+    "runs": [
+      {
+        "run": 1,
+        "firstFrameSeconds": 13.64,
+        "retries": 0,
+        "inputsUnchanged": true
+      },
+      {
+        "run": 2,
+        "firstFrameSeconds": 13.61,
+        "retries": 0,
+        "inputsUnchanged": true
+      },
+      {
+        "run": 3,
+        "firstFrameSeconds": 13.591,
+        "retries": 0,
+        "inputsUnchanged": true
+      },
+      {
+        "run": 4,
+        "firstFrameSeconds": 12.695,
+        "retries": 0,
+        "inputsUnchanged": true
+      },
+      {
+        "run": 5,
+        "firstFrameSeconds": 12.731,
+        "retries": 0,
+        "inputsUnchanged": true
+      }
+    ]
+  },
+  "opfsWarmAndCheckpoints": {
+    "package": "/Users/youcci/Github/Tabphone/outputs/Tabphone-v13",
+    "cold": {
+      "firstFrameS": 13.028,
+      "firstGlassS": 75.092,
+      "homeS": 79.823
+    },
+    "warm": {
+      "firstFrameS": 13.256,
+      "firstGlassS": 83.323,
+      "homeS": 89.718,
+      "jitPrewarmed": 1840,
+      "manifestMatch": null,
+      "hud": {
+        "fps": "12.7 fps (176 frames)",
+        "gpu": "1.9 ms / 0.9 ms",
+        "jit": "20823 (14098 live)",
+        "jitCache": "0 ms · 1840 cached",
+        "direct": "60% (173.1 MiB)",
+        "overlay": "0 MiB · 0 dedup",
+        "caches": "74/146 · 43/126",
+        "health": "10 sbuf · 10 feat",
+        "zram": "zram 1.5G · 0 blks"
+      }
+    },
+    "checkpoints": {
+      "baseSaveMs": 4399,
+      "baseInfo": "",
+      "deltaSaveMs": 3546,
+      "deltaInfo": "",
+      "instantBootMs": 2720
+    },
+    "coldLogExcerpts": [],
+    "warmLogExcerpts": [
+      "LABMETRICS {\"ms\":48005.215000003576,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":19173,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":13988,\"poolMs\":61895.16499823332,\"prefetched\":10079,\"smallReads\":5200,\"manifestHits\":1508,\"cacheHits\":12696,\"poolJoined\":755},\"jit\":{\"attempts\":12983,\"bytes\":134436788,\"sameWorkerEstimate\":72,\"otherWorkerEstimate\":2205,\"hits\":1816,\"lookupUs\":192090,\"compileUs\":0,\"shared\":12942,\"received\":12362,\"remoteHits\":1757,\"cloneFailures\":0,\"asyncQueued\":11167,\"asyncInstalled\":11161,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099216,\"sentBytes\":24784220,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":15,\"256\":4,\"257\":34,\"258\":16,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":64,\"batchedOps\":185,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":523,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":86690,\"pending\":41396,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":50000.039999991655,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":19332,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14100,\"poolMs\":61971.75499817729,\"prefetched\":10127,\"smallReads\":5246,\"manifestHits\":1508,\"cacheHits\":12789,\"poolJoined\":755},\"jit\":{\"attempts\":13334,\"bytes\":138002246,\"sameWorkerEstimate\":72,\"otherWorkerEstimate\":2246,\"hits\":1844,\"lookupUs\":195515,\"compileUs\":0,\"shared\":13067,\"received\":12471,\"remoteHits\":1784,\"cloneFailures\":0,\"asyncQueued\":11490,\"asyncInstalled\":11483,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099216,\"sentBytes\":24784220,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":15,\"256\":4,\"257\":34,\"258\":16,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":64,\"batchedOps\":185,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":523,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":86690,\"pending\":41562,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":52000.53000000119,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":19464,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14201,\"poolMs\":62039.99499818683,\"prefetched\":10172,\"smallReads\":5278,\"manifestHits\":1508,\"cacheHits\":12869,\"poolJoined\":755},\"jit\":{\"attempts\":13602,\"bytes\":140724881,\"sameWorkerEstimate\":74,\"otherWorkerEstimate\":2265,\"hits\":1858,\"lookupUs\":198110,\"compileUs\":0,\"shared\":13144,\"received\":12549,\"remoteHits\":1796,\"cloneFailures\":0,\"asyncQueued\":11744,\"asyncInstalled\":11738,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099216,\"sentBytes\":24784220,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":15,\"256\":4,\"257\":34,\"258\":16,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":64,\"batchedOps\":185,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":523,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":86985,\"pending\":42884,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":54002.84499999881,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":19733,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14400,\"poolMs\":62148.20499813557,\"prefetched\":10310,\"smallReads\":5348,\"manifestHits\":1508,\"cacheHits\":12973,\"poolJoined\":763},\"jit\":{\"attempts\":13863,\"bytes\":143412965,\"sameWorkerEstimate\":75,\"otherWorkerEstimate\":2283,\"hits\":1871,\"lookupUs\":200230,\"compileUs\":0,\"shared\":13192,\"received\":12592,\"remoteHits\":1807,\"cloneFailures\":0,\"asyncQueued\":11992,\"asyncInstalled\":11982,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099216,\"sentBytes\":24784220,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":15,\"256\":4,\"257\":34,\"258\":16,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":64,\"batchedOps\":185,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":523,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":86986,\"pending\":42886,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":56006.52500000596,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":19867,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14499,\"poolMs\":62210.14999845624,\"prefetched\":10360,\"smallReads\":5383,\"manifestHits\":1508,\"cacheHits\":13071,\"poolJoined\":765},\"jit\":{\"attempts\":14033,\"bytes\":145176390,\"sameWorkerEstimate\":77,\"otherWorkerEstimate\":2300,\"hits\":1884,\"lookupUs\":201815,\"compileUs\":0,\"shared\":13240,\"received\":12635,\"remoteHits\":1816,\"cloneFailures\":0,\"asyncQueued\":12149,\"asyncInstalled\":12145,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099392,\"sentBytes\":24784396,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":15,\"256\":4,\"257\":34,\"258\":16,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":64,\"batchedOps\":185,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":525,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":87348,\"pending\":43700,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":58002.59499999881,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":20048,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14607,\"poolMs\":62275.399998515844,\"prefetched\":10423,\"smallReads\":5456,\"manifestHits\":1508,\"cacheHits\":13219,\"poolJoined\":765},\"jit\":{\"attempts\":14107,\"bytes\":146177298,\"sameWorkerEstimate\":78,\"otherWorkerEstimate\":2304,\"hits\":1886,\"lookupUs\":202445,\"compileUs\":0,\"shared\":13285,\"received\":12674,\"remoteHits\":1817,\"cloneFailures\":0,\"asyncQueued\":12221,\"asyncInstalled\":12217,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099840,\"sentBytes\":24784748,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":16,\"256\":4,\"257\":34,\"258\":17,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":65,\"batchedOps\":189,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":527,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":87348,\"pending\":43700,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":60006.185000002384,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":20181,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14690,\"poolMs\":62328.82499849796,\"prefetched\":10488,\"smallReads\":5506,\"manifestHits\":1508,\"cacheHits\":13310,\"poolJoined\":774},\"jit\":{\"attempts\":14208,\"bytes\":147330202,\"sameWorkerEstimate\":78,\"otherWorkerEstimate\":2318,\"hits\":1897,\"lookupUs\":203385,\"compileUs\":0,\"shared\":13302,\"received\":12691,\"remoteHits\":1828,\"cloneFailures\":0,\"asyncQueued\":12311,\"asyncInstalled\":12306,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099840,\"sentBytes\":24784748,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":16,\"256\":4,\"257\":34,\"258\":17,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":65,\"batchedOps\":189,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":527,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":87348,\"pending\":43700,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":62004.56999999285,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":20315,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14801,\"poolMs\":62388.61999845505,\"prefetched\":10564,\"smallReads\":5529,\"manifestHits\":1508,\"cacheHits\":13403,\"poolJoined\":776},\"jit\":{\"attempts\":14331,\"bytes\":148890586,\"sameWorkerEstimate\":81,\"otherWorkerEstimate\":2330,\"hits\":1905,\"lookupUs\":204565,\"compileUs\":0,\"shared\":13364,\"received\":12724,\"remoteHits\":1831,\"cloneFailures\":0,\"asyncQueued\":12426,\"asyncInstalled\":12407,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82099840,\"sentBytes\":24784748,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":16,\"256\":4,\"257\":34,\"258\":17,\"259\":8,\"260\":2,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":65,\"batchedOps\":189,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":527,\"active\":false,\"op\":0,\"clients\":3,\"queues\":5,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":87836,\"pending\":45164,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":64005.889999985695,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":20440,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14882,\"poolMs\":62459.44999843836,\"prefetched\":10612,\"smallReads\":5573,\"manifestHits\":1508,\"cacheHits\":13482,\"poolJoined\":781},\"jit\":{\"attempts\":14585,\"bytes\":153047110,\"sameWorkerEstimate\":85,\"otherWorkerEstimate\":2372,\"hits\":1925,\"lookupUs\":207185,\"compileUs\":0,\"shared\":13559,\"received\":12903,\"remoteHits\":1845,\"cloneFailures\":0,\"asyncQueued\":12660,\"asyncInstalled\":12652,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82101128,\"sentBytes\":24785628,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":17,\"256\":4,\"257\":34,\"258\":19,\"259\":8,\"260\":3,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":66,\"batchedOps\":206,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":533,\"active\":false,\"op\":0,\"clients\":3,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":88149,\"pending\":45482,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":66005.02000001073,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":20549,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14945,\"poolMs\":62504.23499831557,\"prefetched\":10650,\"smallReads\":5619,\"manifestHits\":1508,\"cacheHits\":13550,\"poolJoined\":784},\"jit\":{\"attempts\":14863,\"bytes\":157012786,\"sameWorkerEstimate\":86,\"otherWorkerEstimate\":2401,\"hits\":1947,\"lookupUs\":210035,\"compileUs\":0,\"shared\":13665,\"received\":12989,\"remoteHits\":1865,\"cloneFailures\":0,\"asyncQueued\":12916,\"asyncInstalled\":12904,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82101696,\"sentBytes\":24785980,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":158.51499992609024,\"submissions\":42,\"encodeMs\":10.89999994635582,\"uploadMs\":70.34000000357628,\"waitMs\":39.60499995946884,\"writebackMs\":37.6700000166893,\"astc\":true,\"selectors\":{\"0\":41,\"3\":4,\"5\":18,\"256\":4,\"257\":34,\"258\":20,\"259\":8,\"260\":3,\"261\":164,\"262\":3,\"263\":50,\"265\":3,\"267\":4},\"headerWaits\":251,\"lifecycle\":{\"513\":1,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":67,\"batchedOps\":215,\"piggybackBatches\":49,\"combinedCompletions\":45,\"combinedWakes\":45,\"recycledUniforms\":33,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":0,\"staged\":4,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":2,\"removed\":0,\"release\":0,\"overwritten\":0},\"pipelinedSubmissions\":11,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":3,\"residentWritebacksOmitted\":2},\"frames\":4,\"relay\":{\"serial\":535,\"active\":false,\"op\":0,\"clients\":3,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":84,\"readBytes\":2166049,\"writeHits\":115,\"writeBytes\":391081,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":169,\"zeroCopyBytes\":594637,\"pooledHits\":3,\"pooledBytes\":785888,\"zeroDirectHits\":2,\"pfnQueries\":43,\"pfnPages\":295,\"evictions\":0,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":88204,\"pending\":45541,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":68005.08500000834,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":20592,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":14961,\"poolMs\":62522.83499830961,\"prefetched\":10659,\"smallReads\":5646,\"manifestHits\":1508,\"cacheHits\":13614,\"poolJoined\":784},\"jit\":{\"attempts\":15011,\"bytes\":159169141,\"sameWorkerEstimate\":87,\"otherWorkerEstimate\":2426,\"hits\":1952,\"lookupUs\":211395,\"compileUs\":0,\"shared\":13840,\"received\":13140,\"remoteHits\":1869,\"cloneFailures\":0,\"asyncQueued\":13059,\"asyncInstalled\":13049,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82103692,\"sentBytes\":24787684,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.0699999332428,\"submissions\":43,\"encodeMs\":11.10999995470047,\"uploadMs\":70.65999999642372,\"waitMs\":39.60999995470047,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":42,\"3\":4,\"5\":20,\"256\":4,\"257\":34,\"258\":22,\"259\":8,\"260\":3,\"261\":166,\"262\":3,\"263\":51,\"265\":3,\"267\":4},\"headerWaits\":252,\"lifecycle\":{\"513\":3,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":70,\"batchedOps\":219,\"piggybackBatches\":50,\"combinedCompletions\":46,\"combinedWakes\":46,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":12,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":549,\"active\":false,\"op\":0,\"clients\":3,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":1,\"sent\":1,\"lastWriteMs\":0},\"direct\":{\"readHits\":86,\"readBytes\":2428977,\"writeHits\":116,\"writeBytes\":391089,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":170,\"zeroCopyBytes\":594645,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":47,\"pfnPages\":361,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":88376,\"pending\":46308,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":70425.90500000119,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":21049,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15220,\"poolMs\":63009.44499862194,\"prefetched\":10813,\"smallReads\":5844,\"manifestHits\":1508,\"cacheHits\":13846,\"poolJoined\":814},\"jit\":{\"attempts\":15767,\"bytes\":168002090,\"sameWorkerEstimate\":93,\"otherWorkerEstimate\":2618,\"hits\":2089,\"lookupUs\":220995,\"compileUs\":0,\"shared\":14391,\"received\":13633,\"remoteHits\":2000,\"cloneFailures\":0,\"asyncQueued\":13678,\"asyncInstalled\":13659,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82105268,\"sentBytes\":24802140,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.0699999332428,\"submissions\":43,\"encodeMs\":11.10999995470047,\"uploadMs\":70.65999999642372,\"waitMs\":39.60999995470047,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":42,\"3\":5,\"5\":21,\"256\":5,\"257\":34,\"258\":23,\"259\":8,\"260\":3,\"261\":166,\"262\":3,\"263\":52,\"265\":3,\"267\":5},\"headerWaits\":260,\"lifecycle\":{\"513\":3,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":71,\"batchedOps\":226,\"piggybackBatches\":50,\"combinedCompletions\":46,\"combinedWakes\":46,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":12,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":558,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":2,\"sent\":2,\"lastWriteMs\":0},\"direct\":{\"readHits\":86,\"readBytes\":2428977,\"writeHits\":116,\"writeBytes\":391089,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":170,\"zeroCopyBytes\":594645,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":47,\"pfnPages\":361,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":88441,\"pending\":46390,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":72005.44999998808,\"io\":{\"reads\":50,\"ms\":66.22499996423721,\"poolDispatched\":21227,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15356,\"poolMs\":63290.909998595715,\"prefetched\":10917,\"smallReads\":5886,\"manifestHits\":1508,\"cacheHits\":13939,\"poolJoined\":833},\"jit\":{\"attempts\":16158,\"bytes\":173422579,\"sameWorkerEstimate\":100,\"otherWorkerEstimate\":2746,\"hits\":2189,\"lookupUs\":227895,\"compileUs\":0,\"shared\":14804,\"received\":14005,\"remoteHits\":2091,\"cloneFailures\":0,\"asyncQueued\":13969,\"asyncInstalled\":13953,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82105444,\"sentBytes\":24802316,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.0699999332428,\"submissions\":43,\"encodeMs\":11.10999995470047,\"uploadMs\":70.65999999642372,\"waitMs\":39.60999995470047,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":42,\"3\":5,\"5\":21,\"256\":5,\"257\":34,\"258\":23,\"259\":8,\"260\":3,\"261\":166,\"262\":3,\"263\":52,\"265\":3,\"267\":5},\"headerWaits\":260,\"lifecycle\":{\"513\":3,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":71,\"batchedOps\":226,\"piggybackBatches\":50,\"combinedCompletions\":46,\"combinedWakes\":46,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":12,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":560,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":2,\"sent\":2,\"lastWriteMs\":0},\"direct\":{\"readHits\":86,\"readBytes\":2428977,\"writeHits\":116,\"writeBytes\":391089,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":170,\"zeroCopyBytes\":594645,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":47,\"pfnPages\":361,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":88874,\"pending\":47313,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":74002.66999998689,\"io\":{\"reads\":51,\"ms\":66.82999995350838,\"poolDispatched\":21314,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15415,\"poolMs\":63474.15499866009,\"prefetched\":10955,\"smallReads\":5914,\"manifestHits\":1508,\"cacheHits\":13987,\"poolJoined\":834},\"jit\":{\"attempts\":16897,\"bytes\":182347717,\"sameWorkerEstimate\":106,\"otherWorkerEstimate\":2956,\"hits\":2370,\"lookupUs\":239675,\"compileUs\":0,\"shared\":15231,\"received\":14393,\"remoteHits\":2265,\"cloneFailures\":0,\"asyncQueued\":14527,\"asyncInstalled\":14512,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82105444,\"sentBytes\":24802316,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.0699999332428,\"submissions\":43,\"encodeMs\":11.10999995470047,\"uploadMs\":70.65999999642372,\"waitMs\":39.60999995470047,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":42,\"3\":5,\"5\":21,\"256\":5,\"257\":34,\"258\":23,\"259\":8,\"260\":3,\"261\":166,\"262\":3,\"263\":52,\"265\":3,\"267\":5},\"headerWaits\":260,\"lifecycle\":{\"513\":3,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":71,\"batchedOps\":226,\"piggybackBatches\":50,\"combinedCompletions\":46,\"combinedWakes\":46,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":12,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":560,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":2,\"sent\":2,\"lastWriteMs\":0},\"direct\":{\"readHits\":86,\"readBytes\":2428977,\"writeHits\":116,\"writeBytes\":391089,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":170,\"zeroCopyBytes\":594645,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":47,\"pfnPages\":361,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":96594,\"pending\":59723,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":76006.06499999762,\"io\":{\"reads\":51,\"ms\":66.82999995350838,\"poolDispatched\":21531,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15579,\"poolMs\":63659.374999046326,\"prefetched\":11084,\"smallReads\":5967,\"manifestHits\":1508,\"cacheHits\":14137,\"poolJoined\":849},\"jit\":{\"attempts\":17432,\"bytes\":189719529,\"sameWorkerEstimate\":111,\"otherWorkerEstimate\":3103,\"hits\":2505,\"lookupUs\":248050,\"compileUs\":0,\"shared\":15373,\"received\":14519,\"remoteHits\":2391,\"cloneFailures\":0,\"asyncQueued\":14927,\"asyncInstalled\":14912,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82105444,\"sentBytes\":24802316,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.0699999332428,\"submissions\":43,\"encodeMs\":11.10999995470047,\"uploadMs\":70.65999999642372,\"waitMs\":39.60999995470047,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":42,\"3\":5,\"5\":21,\"256\":5,\"257\":34,\"258\":23,\"259\":8,\"260\":3,\"261\":166,\"262\":3,\"263\":52,\"265\":3,\"267\":5},\"headerWaits\":260,\"lifecycle\":{\"513\":3,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":71,\"batchedOps\":226,\"piggybackBatches\":50,\"combinedCompletions\":46,\"combinedWakes\":46,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":12,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":560,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":2,\"sent\":2,\"lastWriteMs\":0},\"direct\":{\"readHits\":86,\"readBytes\":2428977,\"writeHits\":116,\"writeBytes\":391089,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":170,\"zeroCopyBytes\":594645,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":47,\"pfnPages\":361,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":96857,\"pending\":60000,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":78003.37000000477,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":21592,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15622,\"poolMs\":63718.614998966455,\"prefetched\":11174,\"smallReads\":5985,\"manifestHits\":1508,\"cacheHits\":14284,\"poolJoined\":857},\"jit\":{\"attempts\":17937,\"bytes\":195808559,\"sameWorkerEstimate\":118,\"otherWorkerEstimate\":3234,\"hits\":2621,\"lookupUs\":255300,\"compileUs\":0,\"shared\":15660,\"received\":14785,\"remoteHits\":2500,\"cloneFailures\":0,\"asyncQueued\":15316,\"asyncInstalled\":15301,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82105444,\"sentBytes\":24802316,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.0699999332428,\"submissions\":43,\"encodeMs\":11.10999995470047,\"uploadMs\":70.65999999642372,\"waitMs\":39.60999995470047,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":42,\"3\":5,\"5\":21,\"256\":5,\"257\":34,\"258\":23,\"259\":8,\"260\":3,\"261\":166,\"262\":3,\"263\":52,\"265\":3,\"267\":5},\"headerWaits\":260,\"lifecycle\":{\"513\":3,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":71,\"batchedOps\":226,\"piggybackBatches\":50,\"combinedCompletions\":46,\"combinedWakes\":46,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":12,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":562,\"active\":false,\"op\":0,\"clients\":3,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":2,\"sent\":2,\"lastWriteMs\":0},\"direct\":{\"readHits\":86,\"readBytes\":2428977,\"writeHits\":116,\"writeBytes\":391089,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":170,\"zeroCopyBytes\":594645,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":47,\"pfnPages\":361,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":96962,\"pending\":60113,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":80004.68999999762,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":21769,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15760,\"poolMs\":63821.97999891639,\"prefetched\":11277,\"smallReads\":6024,\"manifestHits\":1508,\"cacheHits\":14425,\"poolJoined\":863},\"jit\":{\"attempts\":18287,\"bytes\":199366904,\"sameWorkerEstimate\":121,\"otherWorkerEstimate\":3266,\"hits\":2641,\"lookupUs\":258690,\"compileUs\":0,\"shared\":15803,\"received\":14906,\"remoteHits\":2519,\"cloneFailures\":0,\"asyncQueued\":15646,\"asyncInstalled\":15629,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82105444,\"sentBytes\":24802316,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.0699999332428,\"submissions\":43,\"encodeMs\":11.10999995470047,\"uploadMs\":70.65999999642372,\"waitMs\":39.60999995470047,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":42,\"3\":5,\"5\":21,\"256\":5,\"257\":34,\"258\":23,\"259\":8,\"260\":3,\"261\":166,\"262\":3,\"263\":52,\"265\":3,\"267\":5},\"headerWaits\":260,\"lifecycle\":{\"513\":3,\"514\":2,\"515\":6,\"517\":3,\"521\":3,\"522\":3,\"523\":3,\"525\":35,\"526\":12,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":2,\"538\":2},\"batches\":71,\"batchedOps\":226,\"piggybackBatches\":50,\"combinedCompletions\":46,\"combinedWakes\":46,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":12,\"pipelinedMicro\":9,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":562,\"active\":false,\"op\":0,\"clients\":3,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":2,\"sent\":2,\"lastWriteMs\":0},\"direct\":{\"readHits\":86,\"readBytes\":2428977,\"writeHits\":116,\"writeBytes\":391089,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":170,\"zeroCopyBytes\":594645,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":47,\"pfnPages\":361,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":66,\"hits\":58,\"misses\":0,\"saved\":0,\"pending\":0,\"bytes\":745957},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":35,\"inflightHits\":0,\"misses\":0,\"saved\":0,\"pending\":0,\"failed\":0,\"bytes\":1795809},\"overlay\":{\"enabled\":true,\"pages\":97006,\"pending\":60167,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":82005.12000000477,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":21838,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15784,\"poolMs\":63863.74999886751,\"prefetched\":11295,\"smallReads\":6069,\"manifestHits\":1508,\"cacheHits\":14531,\"poolJoined\":869},\"jit\":{\"attempts\":18674,\"bytes\":204009443,\"sameWorkerEstimate\":126,\"otherWorkerEstimate\":3304,\"hits\":2670,\"lookupUs\":262770,\"compileUs\":0,\"shared\":15957,\"received\":15046,\"remoteHits\":2544,\"cloneFailures\":0,\"asyncQueued\":16004,\"asyncInstalled\":15987,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82176472,\"sentBytes\":24830308,\"reusedBytes\":13649224,\"runMs\":0,\"commandMs\":159.39999994635582,\"submissions\":44,\"encodeMs\":11.184999942779541,\"uploadMs\":70.90000000596046,\"waitMs\":39.62499997019768,\"writebackMs\":37.69000002741814,\"astc\":true,\"selectors\":{\"0\":43,\"3\":6,\"5\":22,\"256\":6,\"257\":38,\"258\":23,\"259\":8,\"260\":3,\"261\":221,\"262\":3,\"263\":54,\"265\":4,\"267\":6},\"headerWaits\":290,\"lifecycle\":{\"513\":3,\"514\":4,\"515\":9,\"517\":4,\"521\":4,\"522\":4,\"523\":3,\"525\":57,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":21,\"538\":2,\"539\":4},\"batches\":97,\"batchedOps\":279,\"piggybackBatches\":75,\"combinedCompletions\":47,\"combinedWakes\":47,\"recycledUniforms\":35,\"residentHits\":19,\"recycledBytes\":12651336,\"scanout\":{\"presents\":4,\"clears\":1,\"staged\":5,\"hardware\":4,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":13,\"pipelinedMicro\":10,\"isolatedRasters\":2,\"omittedUploadBytes\":23699520,\"fusedPresents\":4,\"recycledFbCopies\":4,\"residentWritebacksOmitted\":3,\"residentUploadsOmitted\":1,\"residentOmittedBytes\":12316672},\"frames\":4,\"relay\":{\"serial\":641,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":4,\"sent\":4,\"lastWriteMs\":0},\"direct\":{\"readHits\":88,\"readBytes\":2433329,\"writeHits\":117,\"writeBytes\":391097,\"gatherHits\":2,\"rowHits\":0,\"zeroCopyHits\":171,\"zeroCopyBytes\":598741,\"pooledHits\":4,\"pooledBytes\":1047760,\"zeroDirectHits\":2,\"pfnQueries\":49,\"pfnPages\":363,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":77,\"hits\":73,\"misses\":11,\"saved\":8,\"pending\":3,\"bytes\":802290},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":12,\"saved\":8,\"pending\":4,\"failed\":0,\"bytes\":1960123},\"overlay\":{\"enabled\":true,\"pages\":97013,\"pending\":60216,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":84004.64500001073,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":21874,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15810,\"poolMs\":63908.16999897361,\"prefetched\":11349,\"smallReads\":6079,\"manifestHits\":1508,\"cacheHits\":14570,\"poolJoined\":883},\"jit\":{\"attempts\":19080,\"bytes\":209784959,\"sameWorkerEstimate\":128,\"otherWorkerEstimate\":3364,\"hits\":2726,\"lookupUs\":269360,\"compileUs\":0,\"shared\":16019,\"received\":15102,\"remoteHits\":2597,\"cloneFailures\":0,\"asyncQueued\":16354,\"asyncInstalled\":16336,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82326228,\"sentBytes\":24866452,\"reusedBytes\":15166028,\"runMs\":0,\"commandMs\":207.4299999475479,\"submissions\":72,\"encodeMs\":34.27999994158745,\"uploadMs\":95.03999999165535,\"waitMs\":40.01499995589256,\"writebackMs\":38.09500005841255,\"astc\":true,\"selectors\":{\"0\":71,\"3\":6,\"5\":25,\"256\":6,\"257\":41,\"258\":23,\"259\":8,\"260\":3,\"261\":276,\"262\":4,\"263\":104,\"265\":6,\"267\":6},\"headerWaits\":396,\"lifecycle\":{\"513\":3,\"514\":4,\"515\":9,\"517\":6,\"521\":6,\"522\":4,\"523\":3,\"525\":90,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":35,\"538\":2,\"539\":8},\"batches\":144,\"batchedOps\":596,\"piggybackBatches\":119,\"combinedCompletions\":94,\"combinedWakes\":94,\"recycledUniforms\":733,\"residentHits\":86,\"recycledBytes\":12651336,\"scanout\":{\"presents\":26,\"clears\":1,\"staged\":27,\"hardware\":26,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":41,\"pipelinedMicro\":16,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":26,\"recycledFbCopies\":47,\"residentWritebacksOmitted\":25,\"residentUploadsOmitted\":21,\"residentOmittedBytes\":258650112},\"frames\":26,\"relay\":{\"serial\":888,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":167,\"readBytes\":18170491,\"writeHits\":151,\"writeBytes\":391465,\"gatherHits\":3,\"rowHits\":0,\"zeroCopyHits\":323,\"zeroCopyBytes\":2011477,\"pooledHits\":54,\"pooledBytes\":13576606,\"zeroDirectHits\":2,\"pfnQueries\":80,\"pfnPages\":909,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":104,\"hits\":74,\"misses\":38,\"saved\":8,\"pending\":30,\"bytes\":802290},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":42,\"saved\":8,\"pending\":34,\"failed\":0,\"bytes\":1960123},\"overlay\":{\"enabled\":true,\"pages\":97020,\"pending\":60226,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":86001.14500001073,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":21988,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15864,\"poolMs\":64078.37999883294,\"prefetched\":11375,\"smallReads\":6139,\"manifestHits\":1508,\"cacheHits\":14616,\"poolJoined\":886},\"jit\":{\"attempts\":19552,\"bytes\":215620537,\"sameWorkerEstimate\":130,\"otherWorkerEstimate\":3422,\"hits\":2773,\"lookupUs\":276425,\"compileUs\":0,\"shared\":16117,\"received\":15183,\"remoteHits\":2640,\"cloneFailures\":0,\"asyncQueued\":16779,\"asyncInstalled\":16762,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82433800,\"sentBytes\":24922532,\"reusedBytes\":15166028,\"runMs\":0,\"commandMs\":257.2150000333786,\"submissions\":129,\"encodeMs\":69.08999994397163,\"uploadMs\":108.62500005960464,\"waitMs\":40.71000000834465,\"writebackMs\":38.79000002145767,\"astc\":true,\"selectors\":{\"0\":128,\"3\":6,\"5\":25,\"256\":6,\"257\":41,\"258\":23,\"259\":8,\"260\":3,\"261\":307,\"262\":4,\"263\":218,\"265\":6,\"267\":6},\"headerWaits\":515,\"lifecycle\":{\"513\":3,\"514\":4,\"515\":9,\"517\":6,\"521\":6,\"522\":4,\"523\":3,\"525\":97,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":59,\"538\":2,\"539\":8},\"batches\":225,\"batchedOps\":1218,\"piggybackBatches\":200,\"combinedCompletions\":197,\"combinedWakes\":197,\"recycledUniforms\":1992,\"residentHits\":227,\"recycledBytes\":12651336,\"scanout\":{\"presents\":83,\"clears\":1,\"staged\":84,\"hardware\":83,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":98,\"pipelinedMicro\":16,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":83,\"recycledFbCopies\":118,\"residentWritebacksOmitted\":82,\"residentUploadsOmitted\":78,\"residentOmittedBytes\":960700416},\"frames\":83,\"relay\":{\"serial\":1252,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":326,\"readBytes\":36799743,\"writeHits\":230,\"writeBytes\":392521,\"gatherHits\":3,\"rowHits\":0,\"zeroCopyHits\":527,\"zeroCopyBytes\":3444033,\"pooledHits\":126,\"pooledBytes\":30281838,\"zeroDirectHits\":2,\"pfnQueries\":82,\"pfnPages\":911,\"evictions\":1,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":109,\"hits\":74,\"misses\":43,\"saved\":8,\"pending\":35,\"bytes\":802290},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":48,\"saved\":8,\"pending\":40,\"failed\":0,\"bytes\":1960123},\"overlay\":{\"enabled\":true,\"pages\":97136,\"pending\":60358,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":88006.1399999857,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":22032,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15889,\"poolMs\":64127.10999882221,\"prefetched\":11388,\"smallReads\":6158,\"manifestHits\":1508,\"cacheHits\":14635,\"poolJoined\":887},\"jit\":{\"attempts\":19946,\"bytes\":220651955,\"sameWorkerEstimate\":133,\"otherWorkerEstimate\":3467,\"hits\":2811,\"lookupUs\":282325,\"compileUs\":0,\"shared\":16169,\"received\":15225,\"remoteHits\":2673,\"cloneFailures\":0,\"asyncQueued\":17135,\"asyncInstalled\":17118,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":82555772,\"sentBytes\":24978268,\"reusedBytes\":15166028,\"runMs\":0,\"commandMs\":302.38999980688095,\"submissions\":193,\"encodeMs\":95.95999985933304,\"uploadMs\":125.41500011086464,\"waitMs\":41.684999883174896,\"writebackMs\":39.32999995350838,\"astc\":true,\"selectors\":{\"0\":192,\"3\":6,\"5\":25,\"256\":6,\"257\":43,\"258\":23,\"259\":8,\"260\":3,\"261\":343,\"262\":4,\"263\":328,\"265\":6,\"267\":6},\"headerWaits\":720,\"lifecycle\":{\"513\":3,\"514\":4,\"515\":11,\"517\":6,\"521\":6,\"522\":4,\"523\":3,\"525\":108,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":66,\"538\":2,\"539\":24},\"batches\":312,\"batchedOps\":1892,\"piggybackBatches\":287,\"combinedCompletions\":304,\"combinedWakes\":304,\"recycledUniforms\":3010,\"residentHits\":368,\"recycledBytes\":12651336,\"scanout\":{\"presents\":129,\"clears\":1,\"staged\":130,\"hardware\":129,\"unstaged\":0,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":162,\"pipelinedMicro\":34,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":129,\"recycledFbCopies\":164,\"residentWritebacksOmitted\":128,\"residentUploadsOmitted\":124,\"residentOmittedBytes\":1527267328},\"frames\":129,\"relay\":{\"serial\":1637,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":469,\"readBytes\":52785541,\"writeHits\":300,\"writeBytes\":393177,\"gatherHits\":3,\"rowHits\":0,\"zeroCopyHits\":720,\"zeroCopyBytes\":6407492,\"pooledHits\":182,\"pooledBytes\":42911825,\"zeroDirectHits\":2,\"pfnQueries\":102,\"pfnPages\":1119,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":121,\"hits\":74,\"misses\":55,\"saved\":8,\"pending\":47,\"bytes\":802290},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":59,\"saved\":8,\"pending\":51,\"failed\":0,\"bytes\":1960123},\"overlay\":{\"enabled\":true,\"pages\":97169,\"pending\":60391,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":90005.42500001192,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":22135,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15948,\"poolMs\":64325.23499891162,\"prefetched\":11414,\"smallReads\":6202,\"manifestHits\":1508,\"cacheHits\":14698,\"poolJoined\":894},\"jit\":{\"attempts\":20269,\"bytes\":224631381,\"sameWorkerEstimate\":135,\"otherWorkerEstimate\":3499,\"hits\":2834,\"lookupUs\":287145,\"compileUs\":0,\"shared\":16250,\"received\":15292,\"remoteHits\":2693,\"cloneFailures\":0,\"asyncQueued\":17435,\"asyncInstalled\":17416,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":122831788,\"sentBytes\":25020140,\"reusedBytes\":61466924,\"runMs\":0,\"commandMs\":432.21499985456467,\"submissions\":230,\"encodeMs\":138.34499990940094,\"uploadMs\":211.48500010371208,\"waitMs\":42.40499982237816,\"writebackMs\":39.980000019073486,\"astc\":true,\"selectors\":{\"0\":229,\"3\":6,\"5\":35,\"256\":6,\"257\":50,\"258\":28,\"259\":8,\"260\":3,\"261\":392,\"262\":4,\"263\":387,\"265\":6,\"267\":6},\"headerWaits\":774,\"lifecycle\":{\"513\":3,\"514\":4,\"515\":18,\"517\":6,\"521\":6,\"522\":4,\"523\":3,\"525\":124,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":73,\"538\":2,\"539\":43},\"batches\":381,\"batchedOps\":2163,\"piggybackBatches\":346,\"combinedCompletions\":358,\"combinedWakes\":358,\"recycledUniforms\":4718,\"residentHits\":409,\"recycledBytes\":12651336,\"scanout\":{\"presents\":151,\"clears\":1,\"staged\":146,\"hardware\":145,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":199,\"pipelinedMicro\":55,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":144,\"recycledFbCopies\":180,\"residentWritebacksOmitted\":144,\"residentUploadsOmitted\":140,\"residentOmittedBytes\":1724334080},\"frames\":145,\"relay\":{\"serial\":1977,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":571,\"readBytes\":145472423,\"writeHits\":347,\"writeBytes\":393713,\"gatherHits\":5,\"rowHits\":0,\"zeroCopyHits\":924,\"zeroCopyBytes\":12476727,\"pooledHits\":518,\"pooledBytes\":123094664,\"zeroDirectHits\":2,\"pfnQueries\":172,\"pfnPages\":2903,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":131,\"hits\":74,\"misses\":65,\"saved\":8,\"pending\":57,\"bytes\":802290},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":75,\"saved\":8,\"pending\":67,\"failed\":0,\"bytes\":1960123},\"overlay\":{\"enabled\":true,\"pages\":97256,\"pending\":60481,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":92002.22499999404,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":22198,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15988,\"poolMs\":64404.67999890447,\"prefetched\":11445,\"smallReads\":6225,\"manifestHits\":1508,\"cacheHits\":14723,\"poolJoined\":901},\"jit\":{\"attempts\":20688,\"bytes\":229377311,\"sameWorkerEstimate\":139,\"otherWorkerEstimate\":3620,\"hits\":2946,\"lookupUs\":293705,\"compileUs\":0,\"shared\":16386,\"received\":15416,\"remoteHits\":2800,\"cloneFailures\":0,\"asyncQueued\":17742,\"asyncInstalled\":17720,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":138461092,\"sentBytes\":40607968,\"reusedBytes\":77285296,\"runMs\":0,\"commandMs\":485.42499989271164,\"submissions\":260,\"encodeMs\":161.00000002980232,\"uploadMs\":231.6200000345707,\"waitMs\":49.914999812841415,\"writebackMs\":42.89000001549721,\"astc\":true,\"selectors\":{\"0\":259,\"3\":6,\"5\":38,\"256\":6,\"257\":51,\"258\":30,\"259\":8,\"260\":3,\"261\":417,\"262\":4,\"263\":444,\"265\":7,\"267\":6},\"headerWaits\":831,\"lifecycle\":{\"513\":4,\"514\":4,\"515\":18,\"517\":7,\"521\":7,\"522\":4,\"523\":3,\"525\":134,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":78,\"538\":2,\"539\":50},\"batches\":409,\"batchedOps\":2407,\"piggybackBatches\":371,\"combinedCompletions\":413,\"combinedWakes\":413,\"recycledUniforms\":5814,\"residentHits\":427,\"recycledBytes\":12651336,\"scanout\":{\"presents\":178,\"clears\":1,\"staged\":173,\"hardware\":172,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":228,\"pipelinedMicro\":57,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":171,\"recycledFbCopies\":207,\"residentWritebacksOmitted\":171,\"residentUploadsOmitted\":167,\"residentOmittedBytes\":2056884224},\"frames\":172,\"relay\":{\"serial\":2200,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":643,\"readBytes\":176809347,\"writeHits\":381,\"writeBytes\":394121,\"gatherHits\":5,\"rowHits\":0,\"zeroCopyHits\":1064,\"zeroCopyBytes\":15086163,\"pooledHits\":686,\"pooledBytes\":151328928,\"zeroDirectHits\":2,\"pfnQueries\":182,\"pfnPages\":2959,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":138,\"hits\":74,\"misses\":72,\"saved\":8,\"pending\":64,\"bytes\":802290},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":83,\"saved\":8,\"pending\":75,\"failed\":0,\"bytes\":1960123},\"overlay\":{\"enabled\":true,\"pages\":97319,\"pending\":60548,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":94000.8599999845,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":22203,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15992,\"poolMs\":64407.529998898506,\"prefetched\":11447,\"smallReads\":6226,\"manifestHits\":1508,\"cacheHits\":14725,\"poolJoined\":902},\"jit\":{\"attempts\":20885,\"bytes\":232207429,\"sameWorkerEstimate\":139,\"otherWorkerEstimate\":3667,\"hits\":2974,\"lookupUs\":296280,\"compileUs\":0,\"shared\":16492,\"received\":15493,\"remoteHits\":2828,\"cloneFailures\":0,\"asyncQueued\":17911,\"asyncInstalled\":17891,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":138470812,\"sentBytes\":40617560,\"reusedBytes\":77285296,\"runMs\":0,\"commandMs\":500.42999988794327,\"submissions\":271,\"encodeMs\":166.00000005960464,\"uploadMs\":241.41500002145767,\"waitMs\":50.01499980688095,\"writebackMs\":43,\"astc\":true,\"selectors\":{\"0\":270,\"3\":6,\"5\":38,\"256\":6,\"257\":51,\"258\":30,\"259\":8,\"260\":3,\"261\":417,\"262\":4,\"263\":465,\"265\":7,\"267\":6},\"headerWaits\":838,\"lifecycle\":{\"513\":4,\"514\":4,\"515\":18,\"517\":7,\"521\":7,\"522\":4,\"523\":3,\"525\":134,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":78,\"538\":2,\"539\":50},\"batches\":411,\"batchedOps\":2453,\"piggybackBatches\":373,\"combinedCompletions\":435,\"combinedWakes\":435,\"recycledUniforms\":6073,\"residentHits\":429,\"recycledBytes\":12651336,\"scanout\":{\"presents\":189,\"clears\":1,\"staged\":184,\"hardware\":183,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":239,\"pipelinedMicro\":57,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":182,\"recycledFbCopies\":218,\"residentWritebacksOmitted\":182,\"residentUploadsOmitted\":178,\"residentOmittedBytes\":2192367616},\"frames\":183,\"relay\":{\"serial\":2265,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":666,\"readBytes\":185000723,\"writeHits\":392,\"writeBytes\":394209,\"gatherHits\":5,\"rowHits\":0,\"zeroCopyHits\":1092,\"zeroCopyBytes\":15246847,\"pooledHits\":737,\"pooledBytes\":159310956,\"zeroDirectHits\":2,\"pfnQueries\":182,\"pfnPages\":2959,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":138,\"hits\":74,\"misses\":72,\"saved\":8,\"pending\":64,\"bytes\":802290},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":83,\"saved\":8,\"pending\":75,\"failed\":0,\"bytes\":1960123},\"overlay\":{\"enabled\":true,\"pages\":107452,\"pending\":72530,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":96006.19499999285,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":22203,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15992,\"poolMs\":64407.529998898506,\"prefetched\":11447,\"smallReads\":6226,\"manifestHits\":1508,\"cacheHits\":14725,\"poolJoined\":902},\"jit\":{\"attempts\":20885,\"bytes\":232207429,\"sameWorkerEstimate\":139,\"otherWorkerEstimate\":3667,\"hits\":2974,\"lookupUs\":296280,\"compileUs\":0,\"shared\":16492,\"received\":15493,\"remoteHits\":2828,\"cloneFailures\":0,\"asyncQueued\":17911,\"asyncInstalled\":17891,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":138470812,\"sentBytes\":40617560,\"reusedBytes\":77285296,\"runMs\":0,\"commandMs\":500.42999988794327,\"submissions\":271,\"encodeMs\":166.00000005960464,\"uploadMs\":241.41500002145767,\"waitMs\":50.01499980688095,\"writebackMs\":43,\"astc\":true,\"selectors\":{\"0\":270,\"3\":6,\"5\":38,\"256\":6,\"257\":51,\"258\":30,\"259\":8,\"260\":3,\"261\":417,\"262\":4,\"263\":465,\"265\":7,\"267\":6},\"headerWaits\":838,\"lifecycle\":{\"513\":4,\"514\":4,\"515\":18,\"517\":7,\"521\":7,\"522\":4,\"523\":3,\"525\":134,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":78,\"538\":2,\"539\":50},\"batches\":411,\"batchedOps\":2453,\"piggybackBatches\":373,\"combinedCompletions\":435,\"combinedWakes\":435,\"recycledUniforms\":6073,\"residentHits\":429,\"recycledBytes\":12651336,\"scanout\":{\"presents\":189,\"clears\":1,\"staged\":184,\"hardware\":183,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":239,\"pipelinedMicro\":57,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":182,\"recycledFbCopies\":218,\"residentWritebacksOmitted\":182,\"residentUploadsOmitted\":178,\"residentOmittedBytes\":2192367616},\"frames\":183,\"relay\":{\"serial\":2265,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":666,\"readBytes\":185000723,\"writeHits\":392,\"writeBytes\":394209,\"gatherHits\":5,\"rowHits\":0,\"zeroCopyHits\":1092,\"zeroCopyBytes\":15246847,\"pooledHits\":737,\"pooledBytes\":159310956,\"zeroDirectHits\":2,\"pfnQueries\":182,\"pfnPages\":2959,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":0},\"shaders\":{\"loaded\":66,\"entries\":138,\"hits\":74,\"misses\":72,\"saved\":16,\"pending\":56,\"bytes\":867697},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":83,\"saved\":16,\"pending\":67,\"failed\":0,\"bytes\":2296609},\"overlay\":{\"enabled\":true,\"pages\":107452,\"pending\":72530,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":98007.47999998927,\"io\":{\"reads\":53,\"ms\":68.86499992012978,\"poolDispatched\":22203,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":15992,\"poolMs\":64407.529998898506,\"prefetched\":11447,\"smallReads\":6226,\"manifestHits\":1508,\"cacheHits\":14725,\"poolJoined\":902},\"jit\":{\"attempts\":20885,\"bytes\":232207429,\"sameWorkerEstimate\":139,\"otherWorkerEstimate\":3667,\"hits\":2974,\"lookupUs\":296280,\"compileUs\":0,\"shared\":16987,\"received\":15540,\"remoteHits\":2828,\"cloneFailures\":0,\"asyncQueued\":17911,\"asyncInstalled\":17891,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":138470988,\"sentBytes\":40617560,\"reusedBytes\":77285296,\"runMs\":0,\"commandMs\":500.42999988794327,\"submissions\":271,\"encodeMs\":166.00000005960464,\"uploadMs\":241.41500002145767,\"waitMs\":50.01499980688095,\"writebackMs\":43,\"astc\":true,\"selectors\":{\"0\":270,\"3\":6,\"5\":38,\"256\":6,\"257\":51,\"258\":30,\"259\":8,\"260\":3,\"261\":417,\"262\":4,\"263\":466,\"265\":7,\"267\":6},\"headerWaits\":838,\"lifecycle\":{\"513\":4,\"514\":4,\"515\":18,\"517\":7,\"521\":7,\"522\":4,\"523\":3,\"525\":134,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":78,\"538\":2,\"539\":50},\"batches\":411,\"batchedOps\":2453,\"piggybackBatches\":373,\"combinedCompletions\":435,\"combinedWakes\":435,\"recycledUniforms\":6073,\"residentHits\":429,\"recycledBytes\":12651336,\"scanout\":{\"presents\":189,\"clears\":1,\"staged\":184,\"hardware\":183,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":3,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":239,\"pipelinedMicro\":57,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":182,\"recycledFbCopies\":218,\"residentWritebacksOmitted\":182,\"residentUploadsOmitted\":178,\"residentOmittedBytes\":2192367616},\"frames\":183,\"relay\":{\"serial\":2266,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":18,\"sent\":18,\"lastWriteMs\":0},\"direct\":{\"readHits\":666,\"readBytes\":185000723,\"writeHits\":392,\"writeBytes\":394209,\"gatherHits\":5,\"rowHits\":0,\"zeroCopyHits\":1092,\"zeroCopyBytes\":15246847,\"pooledHits\":737,\"pooledBytes\":159310956,\"zeroDirectHits\":2,\"pfnQueries\":182,\"pfnPages\":2959,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1508,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":28},\"shaders\":{\"loaded\":66,\"entries\":138,\"hits\":74,\"misses\":72,\"saved\":24,\"pending\":48,\"bytes\":927881},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":83,\"saved\":24,\"pending\":59,\"failed\":0,\"bytes\":2503919},\"overlay\":{\"enabled\":true,\"pages\":107452,\"pending\":72530,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":100000.24000000954,\"io\":{\"reads\":64,\"ms\":76.88499999046326,\"poolDispatched\":22249,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":16015,\"poolMs\":64476.89499890804,\"prefetched\":11466,\"smallReads\":6253,\"manifestHits\":1509,\"cacheHits\":14855,\"poolJoined\":902},\"jit\":{\"attempts\":21459,\"bytes\":240862960,\"sameWorkerEstimate\":153,\"otherWorkerEstimate\":3844,\"hits\":3034,\"lookupUs\":318230,\"compileUs\":0,\"shared\":17319,\"received\":16201,\"remoteHits\":2888,\"cloneFailures\":0,\"asyncQueued\":18425,\"asyncInstalled\":18400,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":138490916,\"sentBytes\":40635000,\"reusedBytes\":82791000,\"runMs\":0,\"commandMs\":544.304999858141,\"submissions\":291,\"encodeMs\":180.11000004410744,\"uploadMs\":270.5200000703335,\"waitMs\":50.27499973773956,\"writebackMs\":43.400000005960464,\"astc\":true,\"selectors\":{\"0\":290,\"3\":6,\"5\":38,\"256\":6,\"257\":51,\"258\":30,\"259\":8,\"260\":3,\"261\":417,\"262\":4,\"263\":505,\"265\":7,\"267\":6},\"headerWaits\":872,\"lifecycle\":{\"513\":4,\"514\":4,\"515\":18,\"517\":7,\"521\":7,\"522\":4,\"523\":3,\"525\":134,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":78,\"538\":2,\"539\":50},\"batches\":413,\"batchedOps\":2461,\"piggybackBatches\":375,\"combinedCompletions\":475,\"combinedWakes\":475,\"recycledUniforms\":6550,\"residentHits\":432,\"recycledBytes\":12651336,\"scanout\":{\"presents\":209,\"clears\":1,\"staged\":204,\"hardware\":203,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":4,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":259,\"pipelinedMicro\":57,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":202,\"recycledFbCopies\":238,\"residentWritebacksOmitted\":202,\"residentUploadsOmitted\":198,\"residentOmittedBytes\":2438701056},\"frames\":203,\"relay\":{\"serial\":2423,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":3,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":709,\"readBytes\":205416667,\"writeHits\":412,\"writeBytes\":394369,\"gatherHits\":8,\"rowHits\":0,\"zeroCopyHits\":1135,\"zeroCopyBytes\":15720587,\"pooledHits\":823,\"pooledBytes\":173654408,\"zeroDirectHits\":2,\"pfnQueries\":219,\"pfnPages\":4239,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1509,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":28},\"shaders\":{\"loaded\":66,\"entries\":138,\"hits\":74,\"misses\":72,\"saved\":24,\"pending\":48,\"bytes\":927881},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":83,\"saved\":24,\"pending\":59,\"failed\":0,\"bytes\":2503919},\"overlay\":{\"enabled\":true,\"pages\":107475,\"pending\":72553,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":102006.07499998808,\"io\":{\"reads\":64,\"ms\":76.88499999046326,\"poolDispatched\":22251,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":16015,\"poolMs\":64477.87999892235,\"prefetched\":11466,\"smallReads\":6255,\"manifestHits\":1509,\"cacheHits\":14857,\"poolJoined\":902},\"jit\":{\"attempts\":21607,\"bytes\":242457517,\"sameWorkerEstimate\":154,\"otherWorkerEstimate\":3873,\"hits\":3044,\"lookupUs\":319780,\"compileUs\":0,\"shared\":17465,\"received\":16311,\"remoteHits\":2898,\"cloneFailures\":0,\"asyncQueued\":18563,\"asyncInstalled\":18539,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":138498924,\"sentBytes\":40644592,\"reusedBytes\":82791000,\"runMs\":0,\"commandMs\":552.5549999177456,\"submissions\":302,\"encodeMs\":185.35500010848045,\"uploadMs\":273.29000005126,\"waitMs\":50.34999969601631,\"writebackMs\":43.56000006198883,\"astc\":true,\"selectors\":{\"0\":301,\"3\":6,\"5\":38,\"256\":6,\"257\":51,\"258\":30,\"259\":8,\"260\":3,\"261\":417,\"262\":4,\"263\":528,\"265\":7,\"267\":6},\"headerWaits\":877,\"lifecycle\":{\"513\":4,\"514\":4,\"515\":18,\"517\":7,\"521\":7,\"522\":4,\"523\":3,\"525\":134,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":78,\"538\":2,\"539\":50},\"batches\":413,\"batchedOps\":2461,\"piggybackBatches\":375,\"combinedCompletions\":497,\"combinedWakes\":497,\"recycledUniforms\":6761,\"residentHits\":432,\"recycledBytes\":12651336,\"scanout\":{\"presents\":220,\"clears\":1,\"staged\":215,\"hardware\":214,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":4,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":270,\"pipelinedMicro\":57,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":213,\"recycledFbCopies\":249,\"residentWritebacksOmitted\":213,\"residentUploadsOmitted\":209,\"residentOmittedBytes\":2574184448},\"frames\":214,\"relay\":{\"serial\":2490,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":732,\"readBytes\":211858627,\"writeHits\":423,\"writeBytes\":394457,\"gatherHits\":8,\"rowHits\":0,\"zeroCopyHits\":1157,\"zeroCopyBytes\":15761419,\"pooledHits\":867,\"pooledBytes\":180015224,\"zeroDirectHits\":2,\"pfnQueries\":219,\"pfnPages\":4239,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1509,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":28},\"shaders\":{\"loaded\":66,\"entries\":138,\"hits\":74,\"misses\":72,\"saved\":24,\"pending\":48,\"bytes\":927881},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":83,\"saved\":24,\"pending\":59,\"failed\":0,\"bytes\":2503919},\"overlay\":{\"enabled\":true,\"pages\":108369,\"pending\":74951,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":104007.36500000954,\"io\":{\"reads\":64,\"ms\":76.88499999046326,\"poolDispatched\":22251,\"poolMaxActive\":18,\"manifestPrefetched\":1536,\"bigReads\":16015,\"poolMs\":64477.87999892235,\"prefetched\":11466,\"smallReads\":6255,\"manifestHits\":1509,\"cacheHits\":14857,\"poolJoined\":902},\"jit\":{\"attempts\":21607,\"bytes\":242457517,\"sameWorkerEstimate\":154,\"otherWorkerEstimate\":3873,\"hits\":3044,\"lookupUs\":319780,\"compileUs\":0,\"shared\":17465,\"received\":16311,\"remoteHits\":2898,\"cloneFailures\":0,\"asyncQueued\":18563,\"asyncInstalled\":18539,\"prewarmed\":1840},\"gpu\":{\"receivedBytes\":138498924,\"sentBytes\":40644592,\"reusedBytes\":82791000,\"runMs\":0,\"commandMs\":552.5549999177456,\"submissions\":302,\"encodeMs\":185.35500010848045,\"uploadMs\":273.29000005126,\"waitMs\":50.34999969601631,\"writebackMs\":43.56000006198883,\"astc\":true,\"selectors\":{\"0\":301,\"3\":6,\"5\":38,\"256\":6,\"257\":51,\"258\":30,\"259\":8,\"260\":3,\"261\":417,\"262\":4,\"263\":528,\"265\":7,\"267\":6},\"headerWaits\":877,\"lifecycle\":{\"513\":4,\"514\":4,\"515\":18,\"517\":7,\"521\":7,\"522\":4,\"523\":3,\"525\":134,\"526\":14,\"528\":3,\"529\":64,\"530\":9,\"531\":16,\"536\":78,\"538\":2,\"539\":50},\"batches\":413,\"batchedOps\":2461,\"piggybackBatches\":375,\"combinedCompletions\":497,\"combinedWakes\":497,\"recycledUniforms\":6761,\"residentHits\":432,\"recycledBytes\":12651336,\"scanout\":{\"presents\":220,\"clears\":1,\"staged\":215,\"hardware\":214,\"unstaged\":6,\"sameSurface\":0,\"panelFrames\":4,\"removed\":0,\"release\":1,\"overwritten\":0},\"pipelinedSubmissions\":270,\"pipelinedMicro\":57,\"isolatedRasters\":4,\"omittedUploadBytes\":47399040,\"fusedPresents\":213,\"recycledFbCopies\":249,\"residentWritebacksOmitted\":213,\"residentUploadsOmitted\":209,\"residentOmittedBytes\":2574184448},\"frames\":214,\"relay\":{\"serial\":2490,\"active\":false,\"op\":0,\"clients\":4,\"queues\":4,\"buffers\":0,\"fences\":0,\"waiters\":4,\"displayWaits\":0,\"staged\":0},\"input\":{\"posted\":0,\"sent\":0,\"lastWriteMs\":0},\"direct\":{\"readHits\":732,\"readBytes\":211858627,\"writeHits\":423,\"writeBytes\":394457,\"gatherHits\":8,\"rowHits\":0,\"zeroCopyHits\":1157,\"zeroCopyBytes\":15761419,\"pooledHits\":867,\"pooledBytes\":180015224,\"zeroDirectHits\":2,\"pfnQueries\":219,\"pfnPages\":4239,\"evictions\":2,\"fallbacks\":0},\"manifest\":{\"loaded\":1536,\"recorded\":1536,\"prefetched\":1536,\"hits\":1509,\"saved\":true,\"blobLoaded\":0,\"blobBytes\":28},\"shaders\":{\"loaded\":66,\"entries\":138,\"hits\":74,\"misses\":72,\"saved\":32,\"pending\":40,\"bytes\":1007761},\"pipelines\":{\"loaded\":48,\"prewarmed\":48,\"hits\":43,\"inflightHits\":0,\"misses\":83,\"saved\":32,\"pending\":51,\"failed\":0,\"bytes\":2784397},\"overlay\":{\"enabled\":true,\"pages\":108369,\"pending\":74951,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":74497}}",
+      "LABMETRICS {\"ms\":2010.125,\"io\":{\"reads\":0,\"ms\":0},\"jit\":{\"attempts\":0,\"bytes\":0,\"sameWorkerEstimate\":0,\"otherWorkerEstimate\":0,\"hits\":0,\"lookupUs\":0,\"compileUs\":0,\"shared\":0,\"received\":0,\"remoteHits\":0,\"cloneFailures\":0,\"asyncQueued\":0,\"asyncInstalled\":0,\"prewarmed\":4000},\"gpu\":{\"receivedBytes\":0,\"sentBytes\":0,\"reusedBytes\":0,\"runMs\":0,\"commandMs\":0,\"submissions\":0,\"encodeMs\":0,\"uploadMs\":0,\"waitMs\":0,\"writebackMs\":0,\"astc\":true},\"relay\":{\"serial\":0,\"op\":0,\"clients\":1,\"queues\":3,\"buffers\":0,\"fences\":0,\"waiters\":1,\"displayWaits\":0,\"staged\":0},\"direct\":{\"readHits\":0,\"readBytes\":0,\"writeHits\":0,\"writeBytes\":0,\"gatherHits\":0,\"rowHits\":0,\"zeroCopyHits\":0,\"zeroCopyBytes\":0,\"pooledHits\":0,\"pooledBytes\":0,\"zeroDirectHits\":0,\"pfnQueries\":0,\"pfnPages\":0,\"evictions\":0,\"fallbacks\":0},\"shaders\":{\"loaded\":98,\"entries\":137,\"hits\":54,\"misses\":39,\"saved\":0,\"pending\":39,\"bytes\":1007761},\"pipelines\":{\"loaded\":80,\"prewarmed\":80,\"hits\":43,\"inflightHits\":0,\"misses\":50,\"saved\":0,\"pending\":49,\"failed\":0,\"bytes\":2784397},\"overlay\":{\"enabled\":true,\"pages\":108369,\"pending\":0,\"logBytes\":0,\"totalFlushedPages\":0,\"totalDedupedPages\":0,\"totalFlushes\":0,\"loadedPages\":0}}"
+    ],
+    "errors": [],
+    "inputsUnchanged": true
+  },
+  "continuousStressAndBridges": {
+    "package": "/Users/youcci/Github/Tabphone/outputs/Tabphone-v13",
+    "timings": {
+      "homeS": 97.7,
+      "clockMs": 5936,
+      "stopwatchMs": 1386,
+      "settingsMs": 7683,
+      "controlCenterMs": 3625,
+      "notesMs": 9005,
+      "shortcutsMs": 18080,
+      "safariMs": 12007,
+      "mapsMs": 24512,
+      "helloIpaMs": 171472
+    },
+    "zramLine": "",
+    "availableRamAfterAllAppsMiB": null,
+    "safariNet": "Relay connected · 116 TCP · 1 UDP · 115563 KiB received · 0 failed",
+    "mapsNet": "Relay connected · 167 TCP · 1 UDP · 126840 KiB received · 0 failed",
+    "ipaMsg": "Hello installed for this session.",
+    "computeStoreErrors": 0,
+    "hudSnapshot": {
+      "fps": "10 fps (2921 frames)",
+      "gpu": "2.7 ms / 1.4 ms",
+      "jit": "56131 (26007 live)",
+      "jitCache": "0 ms · 0 cached",
+      "direct": "59% (3533.8 MiB)",
+      "overlay": "707.3 MiB · 0 dedup",
+      "caches": "111/488 · 0/386",
+      "health": "10 sbuf · 10 feat",
+      "zram": "zram 1.5G · 0 blks"
+    },
+    "liveBridges": {
+      "gpsStatus": "GPS: Tokyo (35.6762,139.6503 (refreshed))",
+      "clipAutoChecked": true,
+      "readBackValue": "Tabphone v13 🚀 Café 東京",
+      "bridgeStatus": "Read 23 chars from guest",
+      "landscapeOk": true
+    },
+    "consoleErrorsCount": 0,
+    "errors": [],
+    "inputsUnchanged": true
+  },
+  "mapsRecaptureNet": "Relay connected · 161 TCP · 1 UDP · 145741 KiB received · 0 failed",
+  "crossVendorWebGpuFallbacks": {
+    "computeAstc": {
+      "ok": true,
+      "homeS": 77.95,
+      "probe": {
+        "mode": "texture-compression-astc",
+        "adapterHas": false,
+        "deviceHas": false,
+        "retried": false
+      },
+      "shot": "v13-16-fallback-astc.png"
+    },
+    "noShaderF16": {
+      "ok": true,
+      "homeS": 83.31,
+      "probe": {
+        "mode": "shader-f16",
+        "adapterHas": false,
+        "deviceHas": false,
+        "retried": false
+      },
+      "shot": "v13-17-fallback-nof16.png"
+    },
+    "noFloat32Blend": {
+      "ok": true,
+      "homeS": 92.52,
+      "probe": {
+        "mode": "float32-blendable",
+        "adapterHas": false,
+        "deviceHas": false,
+        "retried": false
+      },
+      "shot": "v13-18-fallback-nof32blend.png"
+    },
+    "lowLimitsRetry": {
+      "ok": true,
+      "homeS": 100.27,
+      "probe": {
+        "mode": "low-limits",
+        "adapterHas": 8,
+        "deviceHas": 8,
+        "retried": true
+      },
+      "shot": "v13-19-fallback-lowlimits.png"
+    },
+    "inputsUnchanged": true
+  },
+  "screenshots": [
+    "v13-01-lock.png",
+    "v13-02-home.png",
+    "v13-03-clock.png",
+    "v13-04-stopwatch.png",
+    "v13-05-settings.png",
+    "v13-06-control-center.png",
+    "v13-07-notes.png",
+    "v13-08-shortcuts.png",
+    "v13-09-safari.png",
+    "v13-10-maps.png",
+    "v13-11-maps-zoom.png",
+    "v13-12-hello-ipa.png",
+    "v13-13-home-after-stress.png",
+    "v13-14-perf-hud.png",
+    "v13-15-landscape-bridges.png",
+    "v13-16-fallback-astc.png",
+    "v13-17-fallback-nof16.png",
+    "v13-18-fallback-nof32blend.png",
+    "v13-19-fallback-lowlimits.png",
+    "v13-20-resumed-opfs.png",
+    "v13-21-settings-scroll-offscreen.png",
+    "v13-22-cc-glass-offscreen.png",
+    "v13-23-stopwatch-analog-offscreen.png"
+  ],
+  "screenshotsVisuallyInspected": 23,
+  "packageLeakCount": 0
+}
