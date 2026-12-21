@@ -1,0 +1,102 @@
+.dockerignore
+  h_f0c464c471478b 1,13-15
+Dockerfile
+  h_f0c464c471478b 24,31
+docker/server.mjs
+  h_f0c464c471478b 3,85,167
+outputs/Tabphone-v13-report.md
+  h_f0c464c471478b 1-208
+outputs/Tabphone-v13-results.json
+  h_f0c464c471478b 1-1811
+"outputs/Tabphone-v13/Open Tabphone Internet.command"
+  h_f0c464c471478b 1-5
+outputs/Tabphone-v13/README.md
+  h_f0c464c471478b 1-31
+outputs/Tabphone-v13/RELAY-LICENSES.txt
+  h_f0c464c471478b 1-45
+outputs/Tabphone-v13/browser/NOTICES.txt
+  h_f0c464c471478b 1-3563
+outputs/Tabphone-v13/browser/audio-worklet.js
+  h_f0c464c471478b 1-79
+outputs/Tabphone-v13/browser/ckpt-worker.js
+  h_f0c464c471478b 1-492
+outputs/Tabphone-v13/browser/index.html
+  h_f0c464c471478b 1-137
+outputs/Tabphone-v13/browser/io-worker.js
+  h_f0c464c471478b 1-423
+outputs/Tabphone-v13/browser/jit-worker.js
+  h_f0c464c471478b 1-559
+outputs/Tabphone-v13/browser/ui.js
+  h_f0c464c471478b 1-4389
+outputs/Tabphone-v13/browser/web-cpu-entry.js
+  h_f0c464c471478b 1-1165
+outputs/Tabphone-v13/browser/worker.js
+  h_f0c464c471478b 1-56223
+outputs/Tabphone-v13/start.cjs
+  h_f0c464c471478b 1-4948
+work/app/guest-metal.mjs
+  h_f0c464c471478b 106,539-568
+work/app/metal-commands.mjs
+  h_f0c464c471478b 57-81,151-153,574-576,799-804,812,821,836-839,854,897-900
+work/app/metal-display.mjs
+  h_f0c464c471478b 277
+work/app/metal-tests.mjs
+  h_f0c464c471478b 1465-1468,1472,1474-1482,1485-1486,1863-2035
+work/app/virtual-metal.mjs
+  h_f0c464c471478b 73-74,84-86,360-377,381-383,387-393,395,506,508-539,541,635-639,719-742,745,750,757-775
+work/unkernel-lab/adapter.mjs
+  h_f0c464c471478b 86,88,94,98
+work/unkernel-lab/bench-fps-v13.mjs
+  h_f0c464c471478b 1-463
+work/unkernel-lab/build-ikernel-v13.sh
+  h_f0c464c471478b 1-121
+work/unkernel-lab/completion.mjs
+  h_f0c464c471478b 13-15,18
+work/unkernel-lab/index.html
+  h_f0c464c471478b 83
+work/unkernel-lab/input.mjs
+  h_f0c464c471478b 23
+work/unkernel-lab/jit-worker.mjs
+  h_f0c464c471478b 14-15,275,277
+work/unkernel-lab/kw-rebuild.sh
+  h_f0c464c471478b 99-102,173,208,214,317-326,378
+work/unkernel-lab/kw-v13-linux.py
+  h_f0c464c471478b 1-80
+work/unkernel-lab/kw-v13-opt-test.zig
+  h_f0c464c471478b 1-124
+work/unkernel-lab/kw-v13-opt.py
+  h_f0c464c471478b 1-487
+work/unkernel-lab/modules.mjs
+  h_f0c464c471478b 8-9,31-41,44-70,76-82,84-86,97-98,109,118,123,130,220,268-271,278-280
+work/unkernel-lab/move-sampling.mjs
+  h_f0c464c471478b 36,44
+work/unkernel-lab/relay/README.md
+  h_f0c464c471478b 1,10,31
+work/unkernel-lab/relay/build.mjs
+  h_f0c464c471478b 16,20,27-31
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 50-51,71,74,111,136,146,177,181,208-210
+work/unkernel-lab/session.mjs
+  h_f0c464c471478b 5,7,16,23-24,42,82,86-87
+work/unkernel-lab/test.mjs
+  h_f0c464c471478b 575-577,2530-2633
+work/unkernel-lab/ui.mjs
+  h_f0c464c471478b 18-19,369-371,375-376,390-392,397-399,716-720,761
+work/unkernel-lab/v13-ikernel.py
+  h_f0c464c471478b 1-463
+work/unkernel-lab/visitor.mjs
+  h_f0c464c471478b 4
+work/unkernel-lab/worker.mjs
+  h_f0c464c471478b 130-137,200-202,205,214,219,221-224,240-245,657,796,812-816,848
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fcf2e0ef5117cc628191ed01c8e47df4e44ebb03",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
