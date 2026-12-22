@@ -1,0 +1,84 @@
+.dockerignore
+  h_f0c464c471478b 1,13-15
+Dockerfile
+  h_f0c464c471478b 24,31
+docker/server.mjs
+  h_f0c464c471478b 3,85,167
+outputs/Tabphone-v16-report.md
+  h_f0c464c471478b 1-220
+outputs/Tabphone-v16-results.json
+  h_f0c464c471478b 1-3845
+"outputs/Tabphone-v16/Open Tabphone Internet.command"
+  h_f0c464c471478b 1-5
+outputs/Tabphone-v16/README.md
+  h_f0c464c471478b 1-31
+outputs/Tabphone-v16/RELAY-LICENSES.txt
+  h_f0c464c471478b 1-45
+outputs/Tabphone-v16/browser/NOTICES.txt
+  h_f0c464c471478b 1-3563
+outputs/Tabphone-v16/browser/audio-worklet.js
+  h_f0c464c471478b 1-79
+outputs/Tabphone-v16/browser/ckpt-worker.js
+  h_f0c464c471478b 1-492
+outputs/Tabphone-v16/browser/index.html
+  h_f0c464c471478b 1-137
+outputs/Tabphone-v16/browser/io-worker.js
+  h_f0c464c471478b 1-423
+outputs/Tabphone-v16/browser/jit-worker.js
+  h_f0c464c471478b 1-746
+outputs/Tabphone-v16/browser/ui.js
+  h_f0c464c471478b 1-4389
+outputs/Tabphone-v16/browser/web-cpu-entry.js
+  h_f0c464c471478b 1-1173
+outputs/Tabphone-v16/browser/worker.js
+  h_f0c464c471478b 1-56781
+outputs/Tabphone-v16/start.cjs
+  h_f0c464c471478b 1-4948
+work/app/guest-metal.mjs
+  h_f0c464c471478b 102,124,131,265-310
+work/app/metal-commands.mjs
+  h_f0c464c471478b 11-12,60,63-94,229,276,285,547,549-560,590-604,608,621,637-647,650-652,717,719-722,809,812-821,823-902,909,949-954,974,1030
+work/app/metal-pipeline.mjs
+  h_f0c464c471478b 8,452,455-457,482,497,503,505
+work/app/metal-render.mjs
+  h_f0c464c471478b 7,207,453-454,576-579,591,652-653
+work/app/metal-tests.mjs
+  h_f0c464c471478b 2259-2487
+work/app/metal-view.mjs
+  h_f0c464c471478b 49-127
+work/unkernel-lab/bench-fps-v16.mjs
+  h_f0c464c471478b 1-487
+work/unkernel-lab/index.html
+  h_f0c464c471478b 83
+work/unkernel-lab/kw-rebuild.sh
+  h_f0c464c471478b 111-114,188,223,229,362-371,423
+work/unkernel-lab/kw-v16-linux.py
+  h_f0c464c471478b 1-14
+work/unkernel-lab/kw-v16-opt-test.zig
+  h_f0c464c471478b 1-227
+work/unkernel-lab/kw-v16-opt.py
+  h_f0c464c471478b 1-1284
+work/unkernel-lab/opfs-pipeline-cache.mjs
+  h_f0c464c471478b 9,14,47,49,223
+work/unkernel-lab/relay/build.mjs
+  h_f0c464c471478b 20
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 75,78,140,150
+work/unkernel-lab/test.mjs
+  h_f0c464c471478b 575-577,2789-2853
+work/unkernel-lab/visitor.mjs
+  h_f0c464c471478b 4
+work/unkernel-lab/worker.mjs
+  h_f0c464c471478b 230-233,239,280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ff9b83ac37f7e0540c66019dbd87c6471c8ca21",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
