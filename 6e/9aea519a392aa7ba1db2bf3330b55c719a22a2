@@ -1,0 +1,106 @@
+.dockerignore
+  h_f0c464c471478b 1,13-15
+Dockerfile
+  h_f0c464c471478b 24,31
+docker/server.mjs
+  h_f0c464c471478b 3,85,167
+outputs/Tabphone-v15-report.md
+  h_f0c464c471478b 1-226
+outputs/Tabphone-v15-results.json
+  h_f0c464c471478b 1-1980
+"outputs/Tabphone-v15/Open Tabphone Internet.command"
+  h_f0c464c471478b 1-5
+outputs/Tabphone-v15/README.md
+  h_f0c464c471478b 1-31
+outputs/Tabphone-v15/RELAY-LICENSES.txt
+  h_f0c464c471478b 1-45
+outputs/Tabphone-v15/browser/NOTICES.txt
+  h_f0c464c471478b 1-3563
+outputs/Tabphone-v15/browser/audio-worklet.js
+  h_f0c464c471478b 1-79
+outputs/Tabphone-v15/browser/ckpt-worker.js
+  h_f0c464c471478b 1-492
+outputs/Tabphone-v15/browser/index.html
+  h_f0c464c471478b 1-137
+outputs/Tabphone-v15/browser/io-worker.js
+  h_f0c464c471478b 1-423
+outputs/Tabphone-v15/browser/jit-worker.js
+  h_f0c464c471478b 1-746
+outputs/Tabphone-v15/browser/ui.js
+  h_f0c464c471478b 1-4389
+outputs/Tabphone-v15/browser/web-cpu-entry.js
+  h_f0c464c471478b 1-1173
+outputs/Tabphone-v15/browser/worker.js
+  h_f0c464c471478b 1-56434
+outputs/Tabphone-v15/start.cjs
+  h_f0c464c471478b 1-4948
+work/app/guest-metal.mjs
+  h_f0c464c471478b 110-111,290-292,565,568,570,600-616,624-626,628-636
+work/app/metal-commands.mjs
+  h_f0c464c471478b 8,63,125,148,196,516
+work/app/metal-compute.mjs
+  h_f0c464c471478b 5,191,345,421
+work/app/metal-generic-render.mjs
+  h_f0c464c471478b 4,335,338
+work/app/metal-render.mjs
+  h_f0c464c471478b 7,417-439,449,452,475,574,642-643,646-647,649-655,675,695,697,704,721-722,731
+work/app/metal-tests.mjs
+  h_f0c464c471478b 2070-2258
+work/app/metal-view.mjs
+  h_f0c464c471478b 45-81,83-96,98,100-102,105-130,132-135,137-138,191
+work/app/virtual-metal.mjs
+  h_f0c464c471478b 30,40,75-77
+work/unkernel-lab/adapter.mjs
+  h_f0c464c471478b 86,95
+work/unkernel-lab/bench-fps-v15.mjs
+  h_f0c464c471478b 1-473
+work/unkernel-lab/build-ikernel-v15.sh
+  h_f0c464c471478b 1-127
+work/unkernel-lab/grid-check.mjs
+  h_f0c464c471478b 36
+work/unkernel-lab/index.html
+  h_f0c464c471478b 83
+work/unkernel-lab/jit-worker.mjs
+  h_f0c464c471478b 15,120,124,155,238,244,346,349-359,436,446
+work/unkernel-lab/kw-rebuild.sh
+  h_f0c464c471478b 107-110,183,218,224,347-356,408
+work/unkernel-lab/kw-v15-linux.py
+  h_f0c464c471478b 1-155
+work/unkernel-lab/kw-v15-opt-test.zig
+  h_f0c464c471478b 1-74
+work/unkernel-lab/kw-v15-opt.py
+  h_f0c464c471478b 1-405
+work/unkernel-lab/modules.mjs
+  h_f0c464c471478b 8-9,41-44,54-57,305,407
+work/unkernel-lab/opfs-boot-manifest.mjs
+  h_f0c464c471478b 128,241-242,246-247,249-277,290,307-316,326-330,337-347,351
+work/unkernel-lab/relay/README.md
+  h_f0c464c471478b 1,10,31
+work/unkernel-lab/relay/build.mjs
+  h_f0c464c471478b 20,30
+work/unkernel-lab/renderbox/adapter.mjs
+  h_f0c464c471478b 86,99,112,114,124-125
+work/unkernel-lab/renderbox/bindings.mjs
+  h_f0c464c471478b 101,110,115,124,128,148-149,152,155,172,176,191,205,207,226,266
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 54-55,75,78,115,140,150,216
+work/unkernel-lab/test.mjs
+  h_f0c464c471478b 575-577,2698,2702-2788
+work/unkernel-lab/v15-ikernel.py
+  h_f0c464c471478b 1-178
+work/unkernel-lab/visitor.mjs
+  h_f0c464c471478b 4
+work/unkernel-lab/worker.mjs
+  h_f0c464c471478b 204,207,232-233,239-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e9aea519a392aa7ba1db2bf3330b55c719a22a2",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
