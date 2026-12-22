@@ -2256,3 +2256,232 @@ test('Tabphone v15 Render packs multiple draw uniforms into one aligned 64 KiB s
     globalThis.GPUBufferUsage=savedUsage;
   }
 });
+
+test('Tabphone v16 dynamic uniform offset GPUBindGroup cache reuses bind groups across offsets and pipelines',async()=>{
+  const {dynamicPipelineLayout,cachedDynamicBindGroup}=await import('./metal-view.mjs');
+  const {Render}=await import('./metal-render.mjs');
+  const savedUsage=globalThis.GPUBufferUsage;
+  globalThis.GPUBufferUsage={UNIFORM:64,COPY_DST:8};
+  try{
+    let bglCreates=0,plCreates=0,bgCreates=0;
+    const setBgCalls=[];
+    const gpu={
+      limits:{minUniformBufferOffsetAlignment:256},
+      createBindGroupLayout:desc=>{bglCreates++;return {id:'bgl'+bglCreates,desc};},
+      createPipelineLayout:desc=>{plCreates++;return {id:'pl'+plCreates,desc};},
+      createBuffer:({size})=>({id:'slab',size}),
+      createBindGroup:desc=>{bgCreates++;return {id:'bg'+bgCreates,desc};},
+    };
+    const dyn0=dynamicPipelineLayout(gpu,'fixed:0');
+    assert.equal(dyn0,dynamicPipelineLayout(gpu,'fixed:0'),'layout cache reuses identical spec');
+    assert.equal(bglCreates,1);assert.equal(plCreates,1);
+    assert.equal(dyn0.bgl.desc.entries[0].buffer.hasDynamicOffset,true);
+
+    const dynTex=dynamicPipelineLayout(gpu,'fixed:1');
+    assert.notEqual(dynTex,dyn0);
+    assert.equal(dynTex.bgl.desc.entries.length,3);
+
+    const encoder={
+      copyBufferToBuffer(){},
+      beginRenderPass:()=>({
+        setPipeline(){},
+        setBindGroup:(idx,bg,dyn)=>setBgCalls.push({idx,bg:bg.id,dyn}),
+        setVertexBuffer(){},
+        draw(){},
+        end(){},
+      }),
+    };
+    const profile={};
+    const tex={kind:'texture',width:16,height:16,depth:1,mips:1,slices:1,samples:1,format:'bgra8unorm',
+      handle:{createView:()=>({id:'dstView'})}};
+    const srcA={kind:'texture',width:16,height:16,depth:1,mips:1,slices:1,samples:1,format:'bgra8unorm',
+      handle:{createView:()=>({id:'srcA'})}};
+    const srcB={kind:'texture',width:16,height:16,depth:1,mips:1,slices:1,samples:1,format:'bgra8unorm',
+      handle:{createView:()=>({id:'srcB'})}};
+    const samp={kind:'sampler',normalized:true,state:{id:'samp0'}};
+    const objects=new Map([[1,tex],[2,{kind:'buffer',size:4096}],[3,{kind:'buffer',size:4096}],[4,srcA],[5,srcB]]);
+    const sharedSlab={id:'slab',size:65536};
+    const cmd={gpu,objects,memory:{device:{profile}},takeUniform:()=>sharedSlab};
+    const desc=new Uint8Array(152+88),dv=new DataView(desc.buffer);
+    dv.setUint32(0,1,true);dv.setUint32(20,1,true);
+    dv.setBigUint64(152,1n,true);dv.setUint32(152+48,2,true);dv.setUint32(152+52,1,true);
+    const scratch=[];
+    const r=new Render(dv,cmd,id=>'buf'+id,encoder,scratch,()=>{},()=>{});
+    // Two distinct solid-color pipelines sharing dyn0 should reuse 1 single GPUBindGroup!
+    const pipeA={kind:'pipeline',format:'bgra8unorm',depthFormat:null,samples:1,fixed:true,bindings:[0],
+      buffers:[{arrayStride:16}],pipeline:{id:'pA'},descriptor:{},variants:new Map(),dynLayout:dyn0};
+    const pipeB={...pipeA,pipeline:{id:'pB'}};
+    const pipeTex={kind:'pipeline',format:'bgra8unorm',depthFormat:null,samples:1,fixed:true,sampled:true,bindings:[0],
+      buffers:[{arrayStride:16}],pipeline:{id:'pT'},descriptor:{},variants:new Map(),dynLayout:dynTex};
+    r.vertex.set(0,[2,0]);r.vertex.set(2,[3,0]);
+    r.pipeline=pipeA;r.draw(0,4,1,0);
+    r.pipeline=pipeB;r.draw(0,4,1,0);
+    r.pipeline=pipeTex;r.samplers.set(0,samp);r.textures.set(3,srcA);r.draw(0,4,1,0);
+    r.draw(0,4,1,0);
+    r.textures.set(3,srcB);r.draw(0,4,1,0);
+    r.end();
+    assert.equal(bgCreates,3,'5 draws across 3 pipelines produce only 3 GPUBindGroups (2 cache hits)');
+    assert.equal(profile.bindGroupCacheHits,2);
+    assert.equal(profile.bindGroupCacheMisses,3);
+    assert.deepEqual(setBgCalls,[
+      {idx:0,bg:'bg1',dyn:[0]},
+      {idx:0,bg:'bg1',dyn:[512]},
+      {idx:0,bg:'bg2',dyn:[1024]},
+      {idx:0,bg:'bg2',dyn:[1536]},
+      {idx:0,bg:'bg3',dyn:[2048]},
+    ]);
+    // Direct helper check for gamma storage buffer wrapper unwrapping
+    const gBuf={id:'gamma0'};
+    const g1=cachedDynamicBindGroup(gpu,dyn0.bgl,sharedSlab,464,[{binding:0},{binding:9,resource:{buffer:gBuf}}]);
+    const g2=cachedDynamicBindGroup(gpu,dyn0.bgl,sharedSlab,464,[{binding:0},{binding:9,resource:{buffer:gBuf}}]);
+    assert.equal(g1,g2,'storage buffer wrapper unwraps cleanly to same cached bind group');
+  }finally{
+    globalThis.GPUBufferUsage=savedUsage;
+  }
+});
+
+test('Tabphone v16 4 KiB shadow dirty-chunk writeBuffer and unchanged linear-texture sync skip',async()=>{
+  const savedBuf=globalThis.GPUBufferUsage,savedTex=globalThis.GPUTextureUsage,savedMap=globalThis.GPUMapMode;
+  globalThis.GPUBufferUsage={COPY_SRC:4,COPY_DST:8,VERTEX:32,INDEX:16,UNIFORM:64,STORAGE:128,INDIRECT:256,MAP_READ:1};
+  globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,RENDER_ATTACHMENT:16,STORAGE_BINDING:8};
+  globalThis.GPUMapMode={READ:1,WRITE:2};
+  try{
+    const writes=[],copies=[];
+    const profile={};
+    const gpu={
+      features:new Set(),
+      limits:{maxStorageBufferBindingSize:64<<20,maxTextureDimension3D:2048,maxTextureArrayLayers:256},
+      createBuffer:({size,usage})=>({
+        size,usage,
+        mapAsync:()=>Promise.resolve(),
+        getMappedRange:()=>new ArrayBuffer(size),
+        unmap(){},
+        destroy(){},
+      }),
+      createTexture:({size})=>({size,createView:()=>({}),destroy(){}}),
+      createCommandEncoder:()=>({
+        copyBufferToBuffer:(s,so,d,doff,n)=>copies.push({op:'b2b',so,doff,n}),
+        copyBufferToTexture:(s,d,e)=>copies.push({op:'b2t',offset:s.offset,e}),
+        copyTextureToBuffer:(s,d,e)=>copies.push({op:'t2b',offset:d.offset,e}),
+        copyTextureToTexture:(s,d,e)=>copies.push({op:'t2t',e}),
+        clearBuffer(){},
+        finish:()=>({}),
+      }),
+      pushErrorScope(){},popErrorScope:()=>Promise.resolve(null),
+      queue:{
+        writeBuffer:(buf,off,data)=>writes.push({buf,off,len:data.byteLength,first:data[0]}),
+        submit(){},
+        onSubmittedWorkDone:()=>Promise.resolve(),
+      },
+    };
+    const ram=new Uint8Array(65536);
+    for(let i=0;i<ram.length;i++)ram[i]=(i*7+13)&255;
+    const guestAt=4<<20;
+    const sab=new SharedArrayBuffer(128*1024);
+    const sabBytes=new Uint8Array(sab);
+    sabBytes.set(ram,4096); // map guest pages 0..15 -> PFNs 1..16
+    const evict=new Int32Array(new SharedArrayBuffer(4));
+    const link=new MetalLink({profile},()=>{});
+    link.enableDirectRam(true);
+    link.attachDirectRam(sabBytes,evict);
+    link.directVerified=true;
+    const pfnTbl=link._pfnTable(1);
+    for(let p=0;p<16;p++)pfnTbl[(guestAt>>>12)+p]=1+p;
+
+    const memory={
+      id:1,device:{profile},link,
+      validate(){},
+      read:(at,n)=>Promise.resolve(sabBytes.slice(4096+(at-guestAt),4096+(at-guestAt)+n)),
+      write:(at,data)=>{sabBytes.set(data,4096+(at-guestAt));return Promise.resolve();},
+    };
+    const cmd=new MetalCommands(gpu,memory,()=>{});
+    const bufA=2**40+1,bufB=2**40+2,texId=2**40+3;
+    // Create two 64 KiB shared buffers (op 517)
+    const mkBuf=(id,at,size)=>{
+      const b=new Uint8Array(48),dv=view(b);
+      set(dv,0,517);set(dv,4,48);word(dv,16,id);word(dv,32,at);word(dv,40,size);
+      return b;
+    };
+    await cmd.control(mkBuf(bufA,guestAt,65536));
+    await cmd.control(mkBuf(bufB,guestAt,65536));
+    // 1. First read of bufA (64 KiB): uploads all 64 KiB
+    const copyOp=(src,dst,so,doff,n)=>Uint8Array.from([...op(3),...op(12288,src,dst,so,doff,n),...op(4)]);
+    // Use copyBufferToBuffer into a private buffer so bufA stays read-only
+    const privId=2**40+4;
+    const mkPriv=(id,size)=>{
+      const b=new Uint8Array(40),dv=view(b);
+      set(dv,0,516);set(dv,4,40);word(dv,16,id);word(dv,32,size);
+      return b;
+    };
+    await cmd.control(mkPriv(privId,65536));
+    await cmd.execute(copyOp(bufA,privId,0,0,65536));
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].off,0);assert.equal(writes[0].len,65536);
+    assert.equal(profile.shadowDirtyBytes,65536);
+    assert.equal(profile.shadowSkippedBytes,0);
+
+    // 2. Second read with identical RAM: 0 writeBuffer calls!
+    writes.length=0;
+    await cmd.execute(copyOp(bufA,privId,0,0,65536));
+    assert.equal(writes.length,0,'unchanged 64 KiB buffer emits 0 writeBuffer calls');
+    assert.equal(profile.shadowSkippedBytes,65536);
+
+    // 3. Mutate 1 byte in page 5 (offset 5*4096 + 17): only 4 KiB uploaded!
+    sabBytes[4096+5*4096+17]^=0xff;
+    writes.length=0;
+    await cmd.execute(copyOp(bufA,privId,0,0,65536));
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].off,5*4096);assert.equal(writes[0].len,4096);
+    assert.equal(profile.shadowDirtyBytes,65536+4096);
+
+    // 4. GPU write into bufA invalidates shadow range, forcing next read to re-upload that range
+    writes.length=0;
+    await cmd.execute(copyOp(privId,bufA,0,0,8192));
+    // Now read bufA[0..65536]: pages 0..1 were GPU-written so they must re-upload (8 KiB) while pages 2..15 skip (56 KiB)!
+    writes.length=0;
+    await cmd.execute(copyOp(bufA,privId,0,0,65536));
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].off,0);assert.equal(writes[0].len,8192);
+
+    // 5. Linear texture sync skip when backing RAM matches shadow via tryCompareBufferShadow
+    const mkLinTex=(id,bufId)=>{
+      const b=new Uint8Array(112),dv=view(b);
+      set(dv,0,539);set(dv,4,112);word(dv,16,id);word(dv,32,bufId);word(dv,40,0);word(dv,48,256);word(dv,56,65536);
+      set(dv,64,80);set(dv,68,2);set(dv,72,64);set(dv,76,256);set(dv,80,1);set(dv,84,1);set(dv,88,1);set(dv,92,1);
+      return b;
+    };
+    const dstTexId=2**40+5;
+    const mkPrivTex=id=>{
+      const b=new Uint8Array(104),dv=view(b);
+      set(dv,0,519);set(dv,4,104);word(dv,16,id);
+      set(dv,56,80);set(dv,60,2);set(dv,64,64);set(dv,68,256);set(dv,72,1);set(dv,76,1);set(dv,80,1);set(dv,84,1);
+      return b;
+    };
+    await cmd.control(mkLinTex(texId,bufA));
+    await cmd.control(mkPrivTex(dstTexId));
+    const blitTex=Uint8Array.from([...op(3),...op(12293,texId,dstTexId,0,0,0,0,0,64,256,1,0,0,0,0,0),...op(4)]);
+    // First blit: syncs linear texture via copyBufferToTexture
+    copies.length=0;writes.length=0;
+    await cmd.execute(blitTex);
+    assert.ok(copies.some(c=>c.op==='b2t'),'first read syncs linear texture');
+    assert.equal(profile.linearSyncSkipped||0,0);
+    // Second blit with unchanged guest RAM: skips copyBufferToTexture AND upload!
+    copies.length=0;writes.length=0;
+    await cmd.execute(blitTex);
+    assert.equal(copies.filter(c=>c.op==='b2t').length,0,'second unchanged blit skips linear sync');
+    assert.equal(writes.length,0);
+    assert.equal(profile.linearSyncSkipped,1);
+    // Mutate 1 byte in guest RAM: immediately detects dirty and re-syncs!
+    sabBytes[4096+12*4096+3]^=0x55;
+    copies.length=0;writes.length=0;
+    await cmd.execute(blitTex);
+    assert.ok(copies.some(c=>c.op==='b2t'),'dirty guest RAM triggers fresh linear sync');
+    assert.equal(writes.length,1);assert.equal(writes[0].off,12*4096);assert.equal(writes[0].len,4096);
+    assert.equal(profile.linearSyncSkipped,1);
+    cmd.close();
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;
+    globalThis.GPUTextureUsage=savedTex;
+    globalThis.GPUMapMode=savedMap;
+  }
+});

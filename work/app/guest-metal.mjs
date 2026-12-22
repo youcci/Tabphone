@@ -99,6 +99,7 @@ export class MetalLink{
     this.directVerified=false;
     this.directFailed=false;
     this.ramBytes=null;
+    this.ramU32=null;
     this.ramI64=null;
     this.evictGen=null;
     this.lastEvictGen=0;
@@ -120,12 +121,14 @@ export class MetalLink{
     this.directFailed=false;
     if(buffer&&evictGenView){
       this.ramBytes=ArrayBuffer.isView(buffer)?new Uint8Array(buffer.buffer,buffer.byteOffset,buffer.byteLength):new Uint8Array(buffer);
+      this.ramU32=(this.ramBytes.byteOffset&3)===0?new Uint32Array(this.ramBytes.buffer,this.ramBytes.byteOffset,this.ramBytes.byteLength>>>2):null;
       this.ramI64=(this.ramBytes.byteOffset&7)===0?new BigInt64Array(this.ramBytes.buffer,this.ramBytes.byteOffset,this.ramBytes.byteLength>>>3):null;
       this.evictGen=evictGenView;
       this.lastEvictGen=Atomics.load(evictGenView,0);
       this.directActive=this.directEnabled;
     }else{
       this.ramBytes=null;
+      this.ramU32=null;
       this.ramI64=null;
       this.evictGen=null;
       this.directActive=false;
@@ -256,6 +259,52 @@ export class MetalLink{
         consume(i,await this.post(2,n,id,at));
         gen=Atomics.load(this.evictGen,0);
       }
+    }
+    return true;
+  }
+  tryCompareBufferShadow(id,at,shadow,shadowU32,off,len){
+    if(!this.directActive||!this.directVerified||!this.ramBytes||this._inOwnZero>0||
+       len<=0||at<0||at+len>(256<<20)||off<0||off+len>shadow.byteLength)return null;
+    const gen=Atomics.load(this.evictGen,0);
+    if(gen!==this.lastEvictGen){
+      this._checkEvict();
+      return null;
+    }
+    const table=this.pfnTables.get(id);
+    if(!table)return null;
+    const startPage=at>>>12,endPage=(at+len-1)>>>12;
+    for(let p=startPage;p<=endPage;p++)if(!table[p])return null;
+    const ram=this.ramBytes,ramU32=this.ramU32;
+    const useWords=!!(ramU32&&shadowU32&&((at|off|len)&3)===0);
+    let rem=len,pos=at,sOff=off;
+    while(rem>0){
+      const pfn=table[pos>>>12];
+      const pOff=pos&(page-1);
+      const take=Math.min(rem,page-pOff);
+      const rBase=pfn*page+pOff;
+      if(useWords&&((rBase|sOff|take)&3)===0){
+        let ri=rBase>>>2,si=sOff>>>2;
+        const end=si+(take>>>2);
+        const end4=end-3;
+        while(si<end4){
+          if((ramU32[ri]^shadowU32[si])|(ramU32[ri+1]^shadowU32[si+1])|
+             (ramU32[ri+2]^shadowU32[si+2])|(ramU32[ri+3]^shadowU32[si+3]))return false;
+          ri+=4;si+=4;
+        }
+        while(si<end){
+          if(ramU32[ri]!==shadowU32[si])return false;
+          ri++;si++;
+        }
+      }else{
+        for(let j=0;j<take;j++){
+          if(ram[rBase+j]!==shadow[sOff+j])return false;
+        }
+      }
+      pos+=take;sOff+=take;rem-=take;
+    }
+    if(Atomics.load(this.evictGen,0)!==gen){
+      this._checkEvict();
+      return null;
     }
     return true;
   }

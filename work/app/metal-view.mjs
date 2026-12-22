@@ -46,6 +46,85 @@ const textureViews=new WeakMap();
 const def2dViews=new WeakMap();
 const defaultViews=new WeakMap();
 const pipelineLayouts=new WeakMap();
+const dynLayoutCache=new WeakMap();
+const dynBgCache=new WeakMap();
+
+const STAGE_VERT=typeof GPUShaderStage!=='undefined'?GPUShaderStage.VERTEX:1;
+const STAGE_FRAG=typeof GPUShaderStage!=='undefined'?GPUShaderStage.FRAGMENT:2;
+
+export function dynamicPipelineLayout(gpu,spec){
+  if(!spec||!gpu||typeof gpu.createBindGroupLayout!=='function'||typeof gpu.createPipelineLayout!=='function')return null;
+  let bySpec=dynLayoutCache.get(gpu);
+  if(!bySpec){bySpec=new Map();dynLayoutCache.set(gpu,bySpec);}
+  let cached=bySpec.get(spec);
+  if(cached)return cached;
+  const entries=[{binding:0,visibility:STAGE_VERT|STAGE_FRAG,buffer:{type:'uniform',hasDynamicOffset:true}}];
+  if(spec==='luma'){
+    entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:2,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+      {binding:3,visibility:STAGE_FRAG,texture:{sampleType:'unfilterable-float'}},
+    );
+  }else if(spec==='glass:0'||spec==='glass:1'){
+    entries.push({binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}});
+    if(spec==='glass:0')entries.push({binding:2,visibility:STAGE_FRAG,texture:{sampleType:'float'}});
+    entries.push({binding:3,visibility:STAGE_FRAG,sampler:{type:'filtering'}});
+  }else if(spec.startsWith('fixed:')){
+    const mask=Number(spec.slice(6));
+    if(mask&1)entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:2,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+    );
+    if(mask&2)entries.push({binding:3,visibility:STAGE_FRAG,texture:{sampleType:'unfilterable-float'}});
+    if(mask&4)entries.push(
+      {binding:4,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:5,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+    );
+    if(mask&8)entries.push(
+      {binding:6,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:7,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+    );
+    if(mask&16)entries.push({binding:8,visibility:STAGE_FRAG,texture:{sampleType:'unfilterable-float'}});
+    if(mask&32)entries.push({binding:9,visibility:STAGE_FRAG,buffer:{type:'read-only-storage'}});
+  }else{
+    return null;
+  }
+  const bgl=gpu.createBindGroupLayout({entries});
+  const pipelineLayout=gpu.createPipelineLayout({bindGroupLayouts:[bgl]});
+  cached={bgl,pipelineLayout,spec};
+  bySpec.set(spec,cached);
+  return cached;
+}
+
+export function cachedDynamicBindGroup(gpu,bgl,uniforms,size,entries,profile){
+  let byLayout=dynBgCache.get(uniforms);
+  if(!byLayout){byLayout=new WeakMap();dynBgCache.set(uniforms,byLayout);}
+  let bySize=byLayout.get(bgl);
+  if(!bySize){bySize=new Map();byLayout.set(bgl,bySize);}
+  let node=bySize.get(size);
+  if(!node){node={bg:null,next:null};bySize.set(size,node);}
+  for(let i=1;i<entries.length;i++){
+    const raw=entries[i].resource;
+    const key=(raw&&typeof raw==='object'&&raw.buffer)?raw.buffer:raw;
+    if(!key||typeof key!=='object'){
+      if(profile)profile.bindGroupCacheMisses=(profile.bindGroupCacheMisses||0)+1;
+      return gpu.createBindGroup({layout:bgl,entries});
+    }
+    let nextMap=node.next;
+    if(!nextMap){nextMap=new WeakMap();node.next=nextMap;}
+    let child=nextMap.get(key);
+    if(!child){child={bg:null,next:null};nextMap.set(key,child);}
+    node=child;
+  }
+  if(node.bg){
+    if(profile)profile.bindGroupCacheHits=(profile.bindGroupCacheHits||0)+1;
+    return node.bg;
+  }
+  const bg=gpu.createBindGroup({layout:bgl,entries});
+  node.bg=bg;
+  if(profile)profile.bindGroupCacheMisses=(profile.bindGroupCacheMisses||0)+1;
+  return bg;
+}
 
 export function clearTextureViews(handle){
   if(handle&&typeof handle==='object'){

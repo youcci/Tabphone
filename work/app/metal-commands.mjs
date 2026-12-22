@@ -8,6 +8,8 @@ import {uploadLibrary,texture,pipeline,sampler,heapTextureSize} from './metal-pi
 import {clearTextureViews,pipelineLayout0} from './metal-view.mjs';
 import {check,operations,view,u32,u64} from './metal-wire.mjs';
 
+const SHADOW_MIN=16384,SHADOW_MAX=32<<20,SHADOW_CAP=96<<20;
+
 const linearRepackWGSL=`
 struct Params { rowWords: u32, height: u32, srcBase: u32, srcStride: u32, dstBase: u32, dstStride: u32 };
 @group(0) @binding(0) var<storage,read> src: array<u32>;
@@ -55,7 +57,40 @@ export class MetalCommands{
     this._uPool=new Map();this._uCount=0;this._uBytes=0;
     this._fbPool=new Map();this._fbCount=0;this._fbBytes=0;
     this._sPool=new Map();this._sCount=0;this._sBytes=0;
+    this._shadows=new Map();this._shadowBytes=0;
     this._deferredTransients=[];this._deferredFlushTimer=null;
+  }
+  _dropShadow(b){
+    if(!b?._shadow)return;
+    this._shadowBytes-=b._shadow.byteLength;
+    this._shadows.delete(b);
+    b._shadow=null;b._shadowU32=null;b._shadowPages=null;
+  }
+  _ensureShadow(b){
+    if(b._shadow){
+      this._shadows.delete(b);
+      this._shadows.set(b,b._shadow);
+      return b._shadow;
+    }
+    const alloc=Math.ceil(b.size/4)*4;
+    while(this._shadowBytes+alloc>SHADOW_CAP&&this._shadows.size){
+      const oldest=this._shadows.keys().next().value;
+      this._dropShadow(oldest);
+    }
+    const sh=new Uint8Array(alloc);
+    b._shadow=sh;
+    b._shadowU32=new Uint32Array(sh.buffer);
+    b._shadowPages=new Uint8Array(Math.ceil(b.size/4096));
+    this._shadows.set(b,sh);
+    this._shadowBytes+=alloc;
+    return sh;
+  }
+  _invalidateShadowRange(b,start,end){
+    b._uploadGen=(b._uploadGen||0)+1;
+    const pages=b._shadowPages;
+    if(!pages||end<=start)return;
+    const p0=start>>>12,p1=Math.min(pages.length-1,(end-1)>>>12);
+    if(p0<=p1)pages.fill(0,p0,p1+1);
   }
   queueDeferredTransients(items){
     if(!items.length)return;
@@ -191,6 +226,7 @@ export class MetalCommands{
     this.memory.listeners?.delete(id);
     this.objects.delete(id);
     if(object.allocation&&--object.allocation.refs)return;
+    this._dropShadow(object);
     object.gpuResident=false;
     this.memory.device?.display?.release(object);
     clearTextureViews(object.handle);
@@ -237,6 +273,7 @@ export class MetalCommands{
         }
         b.gpuResident=false;
         b.gpuResidentPaddingUntouched=false;
+        this._dropShadow(b);
       }finally{
         to.unmap();
         if(pool)pool.release(to);else to.destroy();
@@ -245,6 +282,7 @@ export class MetalCommands{
   }
   close(){
     for(const id of this.objects.keys())this.remove(id);
+    this._shadows.clear();this._shadowBytes=0;
     this.disposeTransients();
     this._prevMicroDone=null;
     this.linearStaging?.destroy();
@@ -505,13 +543,21 @@ export class MetalCommands{
         }
         const stagingBuf=this.linearStaging;
         reserve(32);
-        const params=gpu.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM,mappedAtCreation:true});
-        scratch.push(params);
         const rowWords=row>>>2,pitchWords=pitch>>>2,alignedWords=alignedPitch>>>2,offWords=offset>>>2;
-        new Uint32Array(params.getMappedRange()).set(write?
+        const pVals=write?
           [rowWords,t.height,0,alignedWords,offWords,pitchWords]:
-          [rowWords,t.height,offWords,pitchWords,0,alignedWords]);
-        params.unmap();
+          [rowWords,t.height,offWords,pitchWords,0,alignedWords];
+        let params;
+        if(typeof gpu.queue?.writeBuffer==='function'){
+          params=this.takeUniform(32);
+          scratch.push(params);
+          gpu.queue.writeBuffer(params,0,new Uint32Array(pVals));
+        }else{
+          params=gpu.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM,mappedAtCreation:true});
+          scratch.push(params);
+          new Uint32Array(params.getMappedRange()).set(pVals);
+          params.unmap();
+        }
         const dispatch=()=>{
           const group=gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries:[
             {binding:0,resource:{buffer:write?stagingBuf:buffer}},
@@ -541,9 +587,25 @@ export class MetalCommands{
         else encoder.copyBufferToTexture(src,dst,[t.width,rows]);
       }
     };
+    const linearSyncs=[];
+    const hasDirtyOverlap=(b,lo,hi)=>{
+      for(const [db,writes] of dirty){
+        for(const [dlo,dhi] of writes)if(overlaps(b,lo,hi,db,dlo,dhi))return true;
+      }
+      return false;
+    };
+    const allShadowPagesValid=(b,lo,hi)=>{
+      const pages=b._shadowPages;
+      if(!pages||hi<=lo)return false;
+      const p0=lo>>>12,p1=(hi-1)>>>12;
+      if(p1>=pages.length)return false;
+      for(let p=p0;p<=p1;p++)if(!pages[p])return false;
+      return true;
+    };
     const sync=(t,write)=>{
       if(!t.linear)return;
       if(write===null){
+        if(t.allocation)t.allocation._linearSynced=null;
         const entry=resident.get(t.handle);
         if(entry){
           if(entry.dirty){
@@ -556,6 +618,7 @@ export class MetalCommands{
       }
       const {b,lo,hi}=linearBounds(t);
       if(write){
+        if(t.allocation)t.allocation._linearSynced=null;
         if(display&&t.linear.surface){
           writesForDisplay.set(t.linear.surface,{surface:t.linear.surface,buffer:b,linear:t.linear,
             allocation:t.allocation,width:t.width,height:t.height,texture:t});
@@ -571,8 +634,22 @@ export class MetalCommands{
         return;
       }
       flushOverlapping(b,lo,hi,t.handle);
+      const prev=t.allocation?._linearSynced;
+      if(prev&&!t.xr&&!t.ycbcr&&b.at&&!b.gpuResident&&b._shadow&&
+         prev.buf===b&&prev.lo===lo&&prev.hi===hi&&prev.pitch===t.linear.pitch&&
+         prev.width===t.width&&prev.height===t.height&&prev.gen===(b._uploadGen||0)&&
+         !hasDirtyOverlap(b,lo,hi)&&allShadowPagesValid(b,lo,hi)&&
+         this.memory.link?.tryCompareBufferShadow?.(this.memory.id,b.at+lo,b._shadow,b._shadowU32,lo,hi-lo)===true){
+        resident.set(t.handle,{t,b,lo,hi,dirty:false});
+        if(profile)profile.linearSyncSkipped=(profile.linearSyncSkipped||0)+1;
+        return;
+      }
+      if(t.allocation)t.allocation._linearSynced=null;
       emitSync(t,false);
       resident.set(t.handle,{t,b,lo,hi,dirty:false});
+      if(!t.xr&&!t.ycbcr&&t.allocation&&b.at&&b.size>=SHADOW_MIN&&b.size<=SHADOW_MAX){
+        linearSyncs.push([t,b,lo,hi]);
+      }
     };
     const useScope=!this.memory.device?.fastGpuSubmit;
     let render,compute,video,wait,active=0,scope=useScope;
@@ -637,9 +714,12 @@ export class MetalCommands{
           }
           case 12293:case 12294:case 12295:
             copyTexture(op,v,this.objects,encoder,sync,snapshotBuffer);break;
-          case 12301:
+          case 12301:{
             check(v.byteLength===8,'mipmap descriptor');
-            generateMips(this,encoder,this.objects.get(q(0)),budget,scratch,reserve);break;
+            const mt=this.objects.get(q(0));
+            if(mt?.allocation)mt.allocation._linearSynced=null;
+            generateMips(this,encoder,mt,budget,scratch,reserve);break;
+          }
           // Shared resources are synchronized on submission. WebGPU manages
           // CPU/GPU layout transitions and has no separate managed copy.
           case 12304:case 12305:case 12306:case 12307:case 12311:{
@@ -726,21 +806,107 @@ export class MetalCommands{
         }
         for(const [start,end] of ranges(reads)){
           spans.push([b.at+start,end-start]);
-          uploads.push([b.handle,start]);
+          uploads.push([b,start]);
         }
       }
+      const writeRange=(handle,dstOff,src,srcOff,len)=>{
+        const sub=(srcOff===0&&len===src.length)?src:src.subarray(srcOff,srcOff+len);
+        if(len&3){
+          const padded=new Uint8Array(Math.ceil(len/4)*4);
+          padded.set(sub);
+          gpu.queue.writeBuffer(handle,dstOff,padded);
+        }else{
+          gpu.queue.writeBuffer(handle,dstOff,sub);
+        }
+      };
       const upload=(i,data)=>{
-        const [handle,start]=uploads[i];
-        if(data.length%4){
-          const padded=new Uint8Array(Math.ceil(data.length/4)*4);
-          padded.set(data);gpu.queue.writeBuffer(handle,start,padded);
-        }else gpu.queue.writeBuffer(handle,start,data);
+        const [b,start]=uploads[i];
+        const len=data.length;
+        if(len>=SHADOW_MIN&&b.at&&b.size>=SHADOW_MIN&&b.size<=SHADOW_MAX&&(start&3)===0&&start+len<=b.size){
+          if(b._shadowBypass>0){
+            b._shadowBypass--;
+            writeRange(b.handle,start,data,0,len);
+            b._uploadGen=(b._uploadGen||0)+1;
+            if(profile)profile.shadowDirtyBytes=(profile.shadowDirtyBytes||0)+len;
+            return;
+          }
+          const sh=this._ensureShadow(b),shU32=b._shadowU32,pages=b._shadowPages;
+          const dataU32=(data.byteOffset&3)===0?new Uint32Array(data.buffer,data.byteOffset,len>>>2):null;
+          const p0=start>>>12,p1=(start+len-1)>>>12;
+          let runStart=-1,runEnd=-1,dirtyBytes=0,skippedBytes=0;
+          const commitRun=(r0,r1)=>{
+            writeRange(b.handle,r0,data,r0-start,r1-r0);
+            sh.set(data.subarray(r0-start,r1-start),r0);
+            const rp0=r0>>>12,rp1=(r1-1)>>>12;
+            for(let rp=rp0;rp<=rp1;rp++){
+              const ps=rp<<12,pe=Math.min(b.size,(rp+1)<<12);
+              if(r0<=ps&&r1>=pe)pages[rp]=1;
+            }
+          };
+          for(let p=p0;p<=p1;p++){
+            const c0=Math.max(start,p<<12),c1=Math.min(start+len,(p+1)<<12);
+            const clen=c1-c0,d0=c0-start;
+            let same=false;
+            if(pages[p]){
+              same=true;
+              if(dataU32&&((d0|clen)&3)===0){
+                let si=c0>>>2,di=d0>>>2;
+                const end=di+(clen>>>2);
+                const end4=end-3;
+                while(di<end4){
+                  if((shU32[si]^dataU32[di])|(shU32[si+1]^dataU32[di+1])|
+                     (shU32[si+2]^dataU32[di+2])|(shU32[si+3]^dataU32[di+3])){same=false;break;}
+                  si+=4;di+=4;
+                }
+                if(same){
+                  while(di<end){
+                    if(shU32[si]!==dataU32[di]){same=false;break;}
+                    si++;di++;
+                  }
+                }
+              }else{
+                for(let j=0;j<clen;j++){
+                  if(sh[c0+j]!==data[d0+j]){same=false;break;}
+                }
+              }
+            }
+            if(same){
+              skippedBytes+=clen;
+              if(runStart>=0){commitRun(runStart,runEnd);runStart=-1;}
+            }else{
+              dirtyBytes+=clen;
+              if(runStart<0){runStart=c0;runEnd=c1;}
+              else if(c0===runEnd)runEnd=c1;
+              else{commitRun(runStart,runEnd);runStart=c0;runEnd=c1;}
+            }
+          }
+          if(runStart>=0)commitRun(runStart,runEnd);
+          if(dirtyBytes>0)b._uploadGen=(b._uploadGen||0)+1;
+          if(dirtyBytes*10>len*6){
+            b._shadowHotDirty=(b._shadowHotDirty||0)+1;
+            if(b._shadowHotDirty>=3){
+              b._shadowHotDirty=0;
+              b._shadowBypass=16;
+              this._dropShadow(b);
+            }
+          }else{
+            b._shadowHotDirty=0;
+          }
+          if(profile){
+            profile.shadowSkippedBytes=(profile.shadowSkippedBytes||0)+skippedBytes;
+            profile.shadowDirtyBytes=(profile.shadowDirtyBytes||0)+dirtyBytes;
+          }
+          return;
+        }
+        writeRange(b.handle,start,data,0,len);
+        this._invalidateShadowRange(b,start,start+len);
       };
       if(spans.length&&this.memory.readBatch)await this.memory.readBatch(spans,upload);
       else for(let i=0;i<spans.length;i++)upload(i,await this.memory.read(...spans[i]));
 
       for(const [b,writes] of dirty){
         const merged=ranges(writes);
+        for(const [ds,de] of merged)this._invalidateShadowRange(b,ds,de);
         const dispInfo=displayByBuf.get(b);
         const canResident=!!(dispInfo&&merged.length===1&&!restoreRows.has(b));
         if(canResident){
@@ -780,6 +946,12 @@ export class MetalCommands{
           encoder.copyBufferToBuffer(b.handle,start,to,0,size);
         }
       }
+      const markLinearSyncs=()=>{
+        for(const [t,b,lo,hi] of linearSyncs){
+          if(!t.allocation||b.gpuResident||!b._shadow||hasDirtyOverlap(b,lo,hi)||!allShadowPagesValid(b,lo,hi))continue;
+          t.allocation._linearSynced={buf:b,lo,hi,pitch:t.linear.pitch,width:t.width,height:t.height,gen:b._uploadGen||0};
+        }
+      };
       const prepared=profile?performance.now():0;
       const commands=[encoder.finish()];
       const canPipelineMicro=!!(!readbacks.length&&!dirty.size&&!wait&&this.memory.device?.gpuResident);
@@ -799,6 +971,7 @@ export class MetalCommands{
           this._microInFlight=0;
         }
         gpu.queue.submit(commands);
+        markLinearSyncs();
         if(scope){
           scope=false;
           gpu.popErrorScope().then(err=>{
@@ -854,6 +1027,7 @@ export class MetalCommands{
       // error scope is checked before any guest write, display commit, or
       // event acknowledgement.
       gpu.queue.submit(commands);
+      markLinearSyncs();
       const validation=scope?(scope=false,gpu.popErrorScope()):Promise.resolve(null);
       const completion=readbacks.length?Promise.all(readbacks.map(([,to])=>Promise.resolve(to.mapAsync(GPUMapMode.READ)).catch(e=>e))):
         Promise.resolve(gpu.queue.onSubmittedWorkDone()).catch(e=>e);

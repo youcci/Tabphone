@@ -4,7 +4,7 @@ import {brimBindings} from './metal-brim.mjs';
 import {blurBindings} from './metal-blur.mjs';
 import {visibilityBuffer,visibilityMode,visibilityQueries} from './metal-visibility.mjs';
 import {mapBindings} from './metal-maps.mjs';
-import {defaultTextureView,gpuView,pipelineLayout0,sampledView} from './metal-view.mjs';
+import {cachedDynamicBindGroup,defaultTextureView,gpuView,pipelineLayout0,sampledView} from './metal-view.mjs';
 import {siriBindings,snapshotSamples} from './metal-siri.mjs';
 import {bindSamplers,depthAttachment,drawPipeline,resolveDepthAttachment} from './metal-state.mjs';
 import {check,residency,u32,u64} from './metal-wire.mjs';
@@ -204,6 +204,7 @@ export class Render {
       check(clearValue.every(Number.isFinite),'clear color');
       const color={view:gpuView(t,0,1,slice),loadOp:load===1?'load':'clear',clearValue};
       if(load===1)sync(t,false);
+      else if(t?.allocation)t.allocation._linearSynced=null;
       this.colors[i]={color,t,store,resolve,slice};
       if(!i)this.color=color;
     }
@@ -449,7 +450,8 @@ export class Render {
       this.encoder.copyBufferToBuffer(this.get(id,at,n,false,n!==bytes),at,uniforms,uOff+to,bytes);
     };
     if(!pipe.siri&&!pipe.maps)copy(this.vertex,2,368,64);
-    const entries=size?[{binding:0,resource:{buffer:uniforms,offset:uOff,size}}]:[];
+    const useDyn=!!(pipe.dynLayout&&size&&uniforms);
+    const entries=size?[{binding:0,resource:{buffer:uniforms,offset:useDyn?0:uOff,size}}]:[];
     // A read from the inactive attachment can sample its stored contents
     // directly. Reading the current draw target needs a pre-draw snapshot.
     let snapshot;
@@ -571,7 +573,10 @@ export class Render {
       entries.push({binding:1,resource:sampledView(this,source)},{binding:3,resource:this.cmd.glassSampler});
       if(!pipe.analytic)entries.push({binding:2,resource:sampledView(this,distance)});
     }
-    const bind=gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
+    const bind=useDyn
+      ?cachedDynamicBindGroup(gpu,pipe.dynLayout.bgl,uniforms,size,entries,this.cmd.memory?.device?.profile)
+      :gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
+    const dynOffsets=useDyn?[uOff]:null;
     const vertices=pipe.bindings.map((slot,i)=>{
       const pair=this.vertex.get(slot);check(pair,'missing vertex stream');
       const [id,offset]=pair;
@@ -583,7 +588,7 @@ export class Render {
     if(indirect)check(!snapshot,'indirect framebuffer fetch');
     const coverage=pipe.fixed&&!index&&!indirect&&!pipe.sampled&&pipe.buffers[0]?.arrayStride===16;
     const plan=snapshot&&fetchPlan(primitive,count,instances,this.cullMode,coverage);
-    this.draws.push({pipe,pipeline,snapshot,plan,barrier:this.barrier,offset:this.visibilityOffset,stencilRef:this.stencilRef,blendColor:this.blendColor,bind,vertices,scissor:this.scissor,viewport:this.viewport,count,start,instances,firstInstance,index,indirect});
+    this.draws.push({pipe,pipeline,snapshot,plan,barrier:this.barrier,offset:this.visibilityOffset,stencilRef:this.stencilRef,blendColor:this.blendColor,bind,dynOffsets,vertices,scissor:this.scissor,viewport:this.viewport,count,start,instances,firstInstance,index,indirect});
     this.barrier=false;
   }
   end(){
@@ -644,7 +649,8 @@ export class Render {
     const bind=d=>{
       if(d.offset!==undefined)queries.begin(pass);
       if(d.pipeline!==activePipeline){pass.setPipeline(d.pipeline);activePipeline=d.pipeline;}
-      pass.setBindGroup(0,d.bind);
+      if(d.dynOffsets)pass.setBindGroup(0,d.bind,d.dynOffsets);
+      else pass.setBindGroup(0,d.bind);
       if(this.depth?.item.stencilLoadOp)pass.setStencilReference(d.stencilRef);
       for(let i=0;i<d.vertices.length;i++){
         const v=d.vertices[i];

@@ -5,7 +5,7 @@ import {materialProfile,materialPrelude} from './metal-material.mjs';
 import {brimProfile,brimPrelude} from './metal-brim.mjs';
 import {blurProfile,blurPrelude} from './metal-blur.mjs';
 import {mapProfile,mapPrelude,vectorLayout} from './metal-maps.mjs';
-import {astcEdge,compatibleViews,newTextureView} from './metal-view.mjs';
+import {astcEdge,compatibleViews,dynamicPipelineLayout,newTextureView} from './metal-view.mjs';
 import {siriProfile,siriPrelude} from './metal-siri.mjs';
 // The virtual device binds the application's own resources. It has no
 // dependency on the display or the software renderer's shape scanner.
@@ -449,9 +449,12 @@ export async function pipeline(cmd,id,bytes,seq){
     const fixedBytes=(frag.resources>>>8)&511,colorBytes=((frag.resources>>>17)&127)*8;
     const gamma=!!(frag.resources&0x20000000);
     const readMask=!!(frag.resources&0x1000000),uvMatrix=vert.textured,sampled=!!(frag.resources&2),lodBias=!!(frag.resources&4);
-    const fetchColor=luma||!!(frag.resources&8),noiseScale=!!(frag.resources&16),noise=!!(frag.resources&32);
+    const fetchColor=luma||!!(frag.resources&8),noiseScale=!!(frag.resources&16),noise=!!(frag.resources&32),auxFlag=!!(frag.resources&64);
     check(!fetchColor||samples===1,'multisample framebuffer input');
     const gpu=cmd.gpu;
+    const dynSpec=fixed?('fixed:'+((sampled?1:0)|(fetchColor?2:0)|(noise?4:0)|(auxFlag?8:0)|(readMask?16:0)|(gamma?32:0))):
+      luma?'luma':glass?('glass:'+(glass.analytic?1:0)):null;
+    const dynLayout=dynSpec?dynamicPipelineLayout(gpu,dynSpec):null;
     const vector=maps>=160?vectorLayout(vert.mapSlots,frag.mapSlots):null;
     check(!vector?.prior||samples===4,'map sample count');
     const prelude=vector?vector.prelude:path?'':material?materialPrelude(standard,material):
@@ -476,7 +479,7 @@ export async function pipeline(cmd,id,bytes,seq){
       try{
         const module=gpu.createShaderModule({
           label:maps?'Guest VectorKit':siri?'Guest SiriUICore':'Guest QuartzCore',code});
-        descriptor={layout:'auto',vertex:{module,entryPoint:'vs',buffers},
+        descriptor={layout:dynLayout?dynLayout.pipelineLayout:'auto',vertex:{module,entryPoint:'vs',buffers},
           fragment:{module,entryPoint:'fs',targets:[color]},primitive:{frontFace:'cw'},
           multisample:{count:samples,alphaToCoverageEnabled:!!(flags&1)}};
         if(depthFormat)descriptor.depthStencil={format:depthFormat,depthWriteEnabled:false,depthCompare:'always'};
@@ -491,15 +494,15 @@ export async function pipeline(cmd,id,bytes,seq){
       check(!failure,'pipeline validation');
       baked={handle,descriptor};
       cache.put(key,baked);
-      pipeCache?.put(key,{label:descriptor.vertex.module.label,buffers,targets:descriptor.fragment.targets,samples,flags,depthFormat,code});
+      pipeCache?.put(key,{label:descriptor.vertex.module.label,buffers,targets:descriptor.fragment.targets,samples,flags,depthFormat,code,dynSpec});
     }
     const {handle,descriptor}=baked;
     cmd.objects.set(id,{kind:'pipeline',size:0,pipeline:handle,bindings,buffers,format,path,slot,
       glassProgram:glass?fs:null,analytic:glass?.analytic,halfGlass:glass?.half,foreground:glass?.foreground,
       fixed,fixedBytes,colorBytes,gamma,readMask,uvMatrix,dualUV:!!(vert.resources&0x2000000),
-      sampled,lodBias,fetchColor,noiseScale,noise,aux:!!(frag.resources&64),
+      sampled,lodBias,fetchColor,noiseScale,noise,aux:auxFlag,
       secondSampler:!!(frag.resources&0x4000000),secondBias:!!(frag.resources&0x8000000),
-      luma,siri,maps,vector,spline,blur,brim,material,descriptor,depthFormat,samples,variants:new Map()});
+      luma,siri,maps,vector,spline,blur,brim,material,descriptor,depthFormat,samples,variants:new Map(),dynLayout});
     cmd.log('Translated guest vertex and fragment pair '+vs+' + '+fs+(sampled?' (textured)':''));
   }catch(e){set(result,68,1);cmd.log('Pipeline rejected: '+label+' ('+e.message.slice(0,110)+')');}
   return reply;

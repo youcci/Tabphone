@@ -227,15 +227,16 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
         shaderCache?.flush(16);
         pipelineCache?.flush(16);
       }
-      // Start cooperative time-sliced LZ4 boot-block OPFS snapshot only once SpringBoard
-      // settles to idle frame rate (<= 2.5 fps, allowing the 1 fps Home clock hand) and no touch/anim.
-      if(!bootBlocksSaved&&!bootBlocksInFlight&&seq>=30&&bootManifest&&recentFps<=2.5){
+      // Start cooperative time-sliced LZ4 boot-block OPFS snapshot once SpringBoard
+      // settles to low frame rate (<= 5 fps, allowing the 1 fps Home clock hand and
+      // status bar ticks) with no active touch or animation.
+      if(!bootBlocksSaved&&!bootBlocksInFlight&&seq>=20&&bootManifest&&recentFps<=5){
         bootBlocksInFlight=true;
         void bootManifest.saveBlocks(disks,()=>{
           if(phase!=='running')return 'abort';
           if(push&&!push.idle())return true;
           if(isTouchActive()||isAnimActive())return true;
-          return recentFps>3;
+          return recentFps>6;
         }).then(ok=>{
           bootBlocksInFlight=false;
           if(ok)bootBlocksSaved=true;
@@ -276,7 +277,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
         ...(overlayTracker?{overlay:{...overlayTracker.stats(),loadedPages:overlayLoadedPages}}:{})}));
     },2000);
   }else if(shaderCache||pipelineCache||opfsJit||bootManifest||overlayTracker){
-    setInterval(maybeSettleCaches,10000);
+    setInterval(maybeSettleCaches,4000);
   }
   if(system&&LAB_POOL)gpu.readbacks=new Readbacks(gpu.profile);
   gpu.gpu.lost.then(info=>fail('WebGPU lost: '+info.message));

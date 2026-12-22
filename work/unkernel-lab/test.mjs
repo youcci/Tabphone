@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v15">/);
-  assert.match(html,/<span id="appVersion" class="ver">v15<\/span>/);
-  assert.match(visitorPage(template,true,'v15'),/<title>Tabphone v15 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v16">/);
+  assert.match(html,/<span id="appVersion" class="ver">v16<\/span>/);
+  assert.match(visitorPage(template,true,'v16'),/<title>Tabphone v16 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -2785,4 +2785,69 @@ test('Tabphone v15 engine-v15.wasm maintains exact 80-import ABI parity and expo
   assert.ok(ex15.has('tp_jit_ready:global'),'preserves tp_jit_ready global');
   assert.ok(ex15.has('tp_yield_us:global'),'preserves tp_yield_us global');
   assert.ok(ex15.has('tp_shmem_evict_gen:global'),'preserves tp_shmem_evict_gen global');
+});
+
+test('Tabphone v16 engine-v16.wasm maintains exact 80-import ABI parity and exports all v16 globals',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v16.wasm'))return;
+  const m15=await WebAssembly.compile(readFileSync('engine-v15.wasm'));
+  const m16=await WebAssembly.compile(readFileSync('engine-v16.wasm'));
+  const i15=WebAssembly.Module.imports(m15).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i16=WebAssembly.Module.imports(m16).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.deepEqual(i16,i15,'exact 80-import ABI parity with engine-v15.wasm');
+  const ex16=new Set(WebAssembly.Module.exports(m16).map(x=>`${x.name}:${x.kind}`));
+  for(const name of ['tp_yield_bg_us','tp_page_heat_thresh','tp_yield_cpu0_us','tp_jit_thresh_ui',
+    'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
+    assert.ok(ex16.has(`${name}:global`),`exports ${name} global`);
+  }
+});
+
+test('Tabphone v16 opfs-pipeline-cache v2 persists dynSpec and rebuilds explicit dynamic GPUPipelineLayout on prewarm',async()=>{
+  const {openOpfsPipelineCache}=await import('./opfs-pipeline-cache.mjs');
+  const makeDir=()=>{
+    const entries=new Map();
+    const makeFileHandle=()=>{
+      let buf=new Uint8Array(0);
+      return {
+        async getFile(){return {async text(){return new TextDecoder().decode(buf);}};},
+        async createSyncAccessHandle(){
+          return {
+            getSize(){return buf.byteLength;},
+            truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+            read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+            write(src,{at=0}={}){const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+            flush(){},close(){},
+          };
+        },
+      };
+    };
+    return {
+      async getDirectoryHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeDir());}return entries.get(name);},
+      async getFileHandle(name,{create=false}={}){if(!entries.has(name)){if(!create)throw Error('ENOENT');entries.set(name,makeFileHandle());}return entries.get(name);},
+      async removeEntry(name){entries.delete(name);},
+    };
+  };
+  const opfsRoot=makeDir();
+  const comp=new Uint8Array([9,8,7,6,5,4,3,2]);
+  const builtDescs=[];
+  const gpu={
+    features:new Set(['shader-f16']),
+    createShaderModule:d=>d,
+    createBindGroupLayout:d=>({kind:'bgl',d}),
+    createPipelineLayout:d=>({kind:'pl',d}),
+    createRenderPipelineAsync:async d=>{builtDescs.push(d);return {kind:'pipe',layout:d.layout};},
+  };
+  const c1=await openOpfsPipelineCache({gpu,compilerBytes:comp,opfsRoot,prewarm:false});
+  c1.put('k-fixed',{label:'Guest QuartzCore',buffers:[],targets:[{format:'bgra8unorm'}],samples:1,flags:4,depthFormat:null,dynSpec:'fixed:1',code:'@vertex fn vs(){} @fragment fn fs(){}'});
+  c1.put('k-auto',{label:'Guest Other',buffers:[],targets:[{format:'bgra8unorm'}],samples:1,flags:4,depthFormat:null,dynSpec:null,code:'@vertex fn vs(){} @fragment fn fs(){}'});
+  c1.close();
+
+  const c2=await openOpfsPipelineCache({gpu,compilerBytes:comp,opfsRoot,prewarm:true});
+  await c2.prewarmPromise;
+  const hitFixed=await c2.get('k-fixed');
+  const hitAuto=await c2.get('k-auto');
+  assert.equal(hitFixed.descriptor.layout.kind,'pl','dynSpec pipeline prewarms with explicit GPUPipelineLayout');
+  assert.equal(hitFixed.descriptor.layout.d.bindGroupLayouts[0].d.entries[0].buffer.hasDynamicOffset,true);
+  assert.equal(hitAuto.descriptor.layout,'auto','null dynSpec keeps auto layout');
+  c2.close();
 });

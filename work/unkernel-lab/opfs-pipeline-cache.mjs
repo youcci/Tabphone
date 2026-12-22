@@ -6,11 +6,12 @@
 // SpringBoard draws its first frame. Never exported or shared off-device.
 
 import { hashBytes } from './opfs-shader-cache.mjs';
+import { dynamicPipelineLayout } from '../app/metal-view.mjs';
 
 const DIR_NAME = 'tabphone-v6-pipeline-cache';
 const META_NAME = 'meta.json';
 const LOG_NAME = 'cache.bin';
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 const RECORD_MAGIC = 0x54505031; // 'TPP1'
 const MAX_CACHE_BYTES = 12 * 1024 * 1024;
 const MAX_ENTRIES = 256;
@@ -43,8 +44,9 @@ export function gpuFeatureDigest(gpu) {
 
 function buildDescriptor(gpu, rec) {
   const module = gpu.createShaderModule({ label: rec.label || 'Guest Pipeline', code: rec.code });
+  const dyn = rec.dynSpec ? dynamicPipelineLayout(gpu, rec.dynSpec) : null;
   const descriptor = {
-    layout: 'auto',
+    layout: dyn ? dyn.pipelineLayout : 'auto',
     vertex: { module, entryPoint: 'vs', buffers: rec.buffers },
     primitive: { frontFace: 'cw' },
     multisample: { count: rec.samples, alphaToCoverageEnabled: !!(rec.flags & 1) },
@@ -218,6 +220,7 @@ export async function openOpfsPipelineCache({
           samples: rec.samples,
           flags: rec.flags,
           depthFormat: rec.depthFormat ?? null,
+          dynSpec: rec.dynSpec ?? null,
           code: rec.code,
         }));
         const recLen = 8 + payload.byteLength;
