@@ -12,6 +12,7 @@ const DIR_NAME = 'tabphone-v10-jit-cache';
 const FORMAT_VERSION = 2;
 const RECORD_MAGIC = 0x54504a32; // 'TPJ2'
 const FLAG_LZ4 = 1;
+const FLAG_UI = 2;
 const RECORD_HDR = 24; // [magic, keyHi, keyLo, rawLen, flags, compLen]
 const MAX_OPFS_BYTES = 32 * 1024 * 1024;
 const MAX_OPFS_ENTRIES = 16384;
@@ -116,11 +117,11 @@ function bytesEqual(a, b) {
   return true;
 }
 
-function enqueuePersist(key, bytes) {
+function enqueuePersist(key, bytes, isUi = false) {
   if (!opfsEnabled || !opfsHandle || persistedKeys.has(key) || persistedKeys.size >= opfsMaxEntries) return;
   if (bytes.byteLength < 64 || bytes.byteLength > 65536) return;
   persistedKeys.add(key);
-  writeQueue.push({ key, bytes });
+  writeQueue.push({ key, bytes, isUi: !!isUi });
   if (bootSettled && !writeTimer) {
     writeTimer = setTimeout(drainPersist, 800);
   }
@@ -151,7 +152,7 @@ function drainPersist() {
       dv.setUint32(4, Number((item.key >> 32n) & 0xffffffffn), true);
       dv.setUint32(8, Number(item.key & 0xffffffffn), true);
       dv.setUint32(12, rawLen, true);
-      dv.setUint32(16, comp ? FLAG_LZ4 : 0, true);
+      dv.setUint32(16, (comp ? FLAG_LZ4 : 0) | (item.isUi ? FLAG_UI : 0), true);
       dv.setUint32(20, payload.byteLength, true);
       rec.set(payload, RECORD_HDR);
       const w = opfsHandle.write(rec, { at: opfsWritePos });
@@ -234,13 +235,13 @@ function startCompileJob(job) {
     promise = entry.promise;
     cached = true;
     entry.bmask = (entry.bmask || 0) | (1 << cpuId);
-    enqueuePersist(key, entry.bytes);
+    enqueuePersist(key, entry.bytes, isHi);
   } else {
     const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     promise = WebAssembly.compile(copy);
     entry = { bytes: copy, promise, bmask: 1 << cpuId };
     rememberCompiled(key, entry);
-    if (hot) enqueuePersist(key, copy);
+    if (hot || isHi) enqueuePersist(key, copy, isHi);
   }
   if (isHi) activeHi++;
   else activeLo++;
@@ -342,8 +343,19 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
             bytes = payload.slice();
           }
           persistedKeys.add(key);
-          prewarmRecords.push({ key, bytes });
+          prewarmRecords.push({ key, bytes, isUi: !!(flags & FLAG_UI) });
           pos += recLen;
+        }
+        // Prioritize UI-cluster (SpringBoard/backboardd/app) regions first so they
+        // always fit inside prewarmedItems and warm up before early-boot daemons.
+        if (prewarmRecords.length > 1) {
+          const uiRecs = [];
+          const bootRecs = [];
+          for (const rec of prewarmRecords) {
+            if (rec.isUi) uiRecs.push(rec);
+            else bootRecs.push(rec);
+          }
+          prewarmRecords = uiRecs.concat(bootRecs);
         }
         opfsWritePos = pos;
         if (pos < got) opfsHandle.truncate(pos);
@@ -421,7 +433,7 @@ function dripPrewarmToCpu(cpuId, port) {
 function handlePortMessage(cpuId, port, data) {
   if (!data) return;
   if (data.t === 'record') {
-    enqueuePersist(data.key, data.bytes);
+    enqueuePersist(data.key, data.bytes, !!data.ui || (cpuId >= 2 && cpuId <= 11));
     return;
   }
   if (data.t !== 'compile') return;
@@ -431,7 +443,7 @@ function handlePortMessage(cpuId, port, data) {
   const existing = compiled.get(key);
   if (existing && bytesEqual(existing.bytes, bytes)) {
     existing.bmask = (existing.bmask || 0) | (1 << cpuId);
-    enqueuePersist(key, existing.bytes);
+    enqueuePersist(key, existing.bytes, isHi);
     existing.promise.then(
       (module) => {
         try {

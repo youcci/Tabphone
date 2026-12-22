@@ -42,25 +42,100 @@ export function newTextureView(cmd,id,v,formats){
     width:extent(parent.width),height:extent(parent.height),depth:extent(parent.depth)});
 }
 
+const textureViews=new WeakMap();
+const def2dViews=new WeakMap();
+const defaultViews=new WeakMap();
+const pipelineLayouts=new WeakMap();
+
+export function clearTextureViews(handle){
+  if(handle&&typeof handle==='object'){
+    textureViews.delete(handle);
+    def2dViews.delete(handle);
+    defaultViews.delete(handle);
+  }
+}
+
+export function defaultTextureView(handle){
+  if(handle&&typeof handle==='object'){
+    let v=defaultViews.get(handle);
+    if(!v){
+      v=handle.createView();
+      defaultViews.set(handle,v);
+    }
+    return v;
+  }
+  return handle.createView();
+}
+
+export function pipelineLayout0(pipeline){
+  if(pipeline&&typeof pipeline==='object'){
+    let l=pipelineLayouts.get(pipeline);
+    if(!l){
+      l=pipeline.getBindGroupLayout(0);
+      pipelineLayouts.set(pipeline,l);
+    }
+    return l;
+  }
+  return pipeline.getBindGroupLayout(0);
+}
+
 export function gpuView(t,mip=0,count=t.mips,slice=0,fullDimension=false){
-  const options={format:t.format,baseMipLevel:(t.baseMip??0)+mip,mipLevelCount:count};
+  const handle=t.handle;
+  const baseMip=(t.baseMip??0)+mip;
+  const baseSlice=(t.baseSlice??0)+slice;
+  // Fast zero-allocation path for the 98% default 2D view case.
+  if(handle&&typeof handle==='object'&&!t.volume&&!fullDimension&&
+     !(t.allocation&&t.format!==t.allocation.format)&&baseMip===0&&baseSlice===0&&count===t.mips&&slice===0){
+    const hit=def2dViews.get(handle);
+    if(hit&&hit.format===t.format&&hit.count===count)return hit.view;
+    check(slice<(t.slices??1),'texture slice range');
+    const view=handle.createView({format:t.format,baseMipLevel:0,mipLevelCount:count,dimension:'2d',baseArrayLayer:0,arrayLayerCount:1});
+    def2dViews.set(handle,{format:t.format,count,view});
+    return view;
+  }
+  let dim,baseLayer=0,layerCount=1;
   if(t.volume){
-    options.dimension='3d';
+    dim='3d';
   }else if(fullDimension&&(t.type===3||t.type===5||t.type===6)){
-    options.dimension=t.type===5?'cube':t.type===6?'cube-array':'2d-array';
-    options.baseArrayLayer=t.baseSlice??0;
-    options.arrayLayerCount=t.slices??1;
+    dim=t.type===5?'cube':t.type===6?'cube-array':'2d-array';
+    baseLayer=t.baseSlice??0;
+    layerCount=t.slices??1;
   }else{
     check(slice<(t.slices??1),'texture slice range');
-    options.dimension='2d';
-    options.baseArrayLayer=(t.baseSlice??0)+slice;
-    options.arrayLayerCount=1;
+    dim='2d';
+    baseLayer=baseSlice;
   }
-  if(t.allocation&&t.format!==t.allocation.format){
-    // Storage binding support differs between sRGB and linear formats.
-    options.usage=GPUTextureUsage.TEXTURE_BINDING|(t.volume||t.astc?0:GPUTextureUsage.RENDER_ATTACHMENT);
+  const usage=(t.allocation&&t.format!==t.allocation.format)
+    ?(GPUTextureUsage.TEXTURE_BINDING|(t.volume||t.astc?0:GPUTextureUsage.RENDER_ATTACHMENT))
+    :0;
+  if(handle&&typeof handle==='object'){
+    let byKey=textureViews.get(handle);
+    const key=`${t.format}|${baseMip}|${count}|${dim}|${baseLayer}|${layerCount}|${usage}`;
+    if(byKey){
+      const hit=byKey.get(key);
+      if(hit)return hit;
+    }else{
+      byKey=new Map();
+      textureViews.set(handle,byKey);
+    }
+    const options={format:t.format,baseMipLevel:baseMip,mipLevelCount:count,dimension:dim};
+    if(dim!=='3d'){
+      options.baseArrayLayer=baseLayer;
+      options.arrayLayerCount=layerCount;
+    }
+    if(usage)options.usage=usage;
+    const v=handle.createView(options);
+    if(byKey.size>=64)byKey.delete(byKey.keys().next().value);
+    byKey.set(key,v);
+    return v;
   }
-  return t.handle.createView(options);
+  const options={format:t.format,baseMipLevel:baseMip,mipLevelCount:count,dimension:dim};
+  if(dim!=='3d'){
+    options.baseArrayLayer=baseLayer;
+    options.arrayLayerCount=layerCount;
+  }
+  if(usage)options.usage=usage;
+  return handle.createView(options);
 }
 
 // Blits and writes keep Metal's native bytes. A8 samples put red into
@@ -113,7 +188,7 @@ export function sampledView(render,t){
   const pipe=pipelines.get(format);
   for(let slice=0;slice<slices;slice++){
     for(let mip=0;mip<t.mips;mip++){
-      const bind=gpu.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[{binding:0,resource:gpuView(t,mip,1,slice)}]});
+      const bind=gpu.createBindGroup({layout:pipelineLayout0(pipe),entries:[{binding:0,resource:gpuView(t,mip,1,slice)}]});
       const view=(t.mips===1&&slices===1)?result:dst.createView({dimension:'2d',baseMipLevel:mip,mipLevelCount:1,baseArrayLayer:slice,arrayLayerCount:1});
       const pass=encoder.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
       pass.setPipeline(pipe);pass.setBindGroup(0,bind);pass.draw(3);pass.end();

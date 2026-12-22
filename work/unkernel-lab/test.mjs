@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v14">/);
-  assert.match(html,/<span id="appVersion" class="ver">v14<\/span>/);
-  assert.match(visitorPage(template,true,'v14'),/<title>Tabphone v14 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v15">/);
+  assert.match(html,/<span id="appVersion" class="ver">v15<\/span>/);
+  assert.match(visitorPage(template,true,'v15'),/<title>Tabphone v15 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -2695,7 +2695,94 @@ test('Tabphone v14 off-CPU-0 selective cluster sharing, OPFS prewarm drip, and 4
   assert.ok(modSrc.includes('if(cached){'),'counts jit-worker cache hits in moduleStats');
   assert.ok(jitSrc.includes('const ENABLE_CLUSTER_BROADCAST = true;'),'selective UI-cluster broadcast enabled');
   assert.ok(jitSrc.includes('dripPrewarmToCpu(cpuId, data.port)'),'late-attaching CPUs get direct OPFS prewarm off CPU 0');
-  assert.ok(bootSrc.includes('const SLICE = shouldPause ? 1 : work.length;'),'saveBlocks yields every 1 MiB chunk');
+  assert.ok(bootSrc.includes('const SLICE = shouldPause ? 4 : work.length;'),'saveBlocks yields every 4 chunks cooperatively');
   assert.ok(workerSrc.includes('if(isTouchActive()||isAnimActive())return true;'),'saveBlocks pauses on active touch or animation');
   assert.ok(metalSrc.includes('if(n>4194304&&!this._allPfnsCached(id,sp,ep))return false;'),'Direct-RAM batch limit raised to 4 MiB');
+});
+
+test('Tabphone v15 OPFS boot-manifest saveBlocks never creates a 28-byte empty blob on early abort and allows retry',async()=>{
+  const {openOpfsBootManifest}=await import('./opfs-boot-manifest.mjs');
+  const entries=new Map();
+  const opfsRoot={
+    async getFileHandle(name,{create=false}={}){
+      if(!entries.has(name)){
+        if(!create)throw Error('ENOENT');
+        let buf=new Uint8Array(0);
+        entries.set(name,{
+          size:()=>buf.byteLength,
+          async getFile(){return {size:buf.byteLength,async text(){return new TextDecoder().decode(buf);},async arrayBuffer(){return buf.slice().buffer;}};},
+          async createSyncAccessHandle(){
+            return {
+              getSize(){return buf.byteLength;},
+              truncate(n){const next=new Uint8Array(n);next.set(buf.subarray(0,Math.min(buf.byteLength,n)));buf=next;},
+              read(dst,{at=0}={}){const n=Math.max(0,Math.min(dst.byteLength,buf.byteLength-at));dst.set(buf.subarray(at,at+n));return n;},
+              write(src,{at=0}={}){const end=at+src.byteLength;if(end>buf.byteLength){const next=new Uint8Array(end);next.set(buf);buf=next;}buf.set(src,at);return src.byteLength;},
+              flush(){},close(){},
+            };
+          },
+        });
+      }
+      return entries.get(name);
+    },
+    async removeEntry(name){entries.delete(name);},
+  };
+  const stamp={rootSize:512*1024,rootMtime:1700000000000,dataSize:256*1024,dataMtime:1700000000001};
+  const m1=await openOpfsBootManifest({stamp,opfsRoot});
+  const c0=new Uint8Array(131072).fill(0x33);
+  m1.record(1,0);
+  await m1.save();
+  const fakeDisks={cacheBlocks:16,cache:new Map([[0*4+1,c0]])};
+  // Early abort before chunk 0 MUST NOT create a 28-byte empty blob and MUST allow retry!
+  const aborted=await m1.saveBlocks(fakeDisks,()=>'abort');
+  assert.equal(aborted,false);
+  assert.equal(entries.has('tabphone-v11-rootfs-boot.bin'),false,'no empty 28-byte blob created on early abort');
+  // Retry once idle succeeds and populates preloadBlocks on next boot!
+  const ok=await m1.saveBlocks(fakeDisks,()=>false);
+  assert.equal(ok,true);
+  assert.ok(entries.get('tabphone-v11-rootfs-boot.bin').size()>28);
+  const m2=await openOpfsBootManifest({stamp,opfsRoot});
+  const d2={cacheBlocks:16,cache:new Map()};
+  const pre=await m2.preloadBlocks(d2);
+  assert.equal(pre.loaded,1);
+});
+
+test('Tabphone v15 tp_yield_bg_us tracks active touch only, leaving hands-off animations untouched',async()=>{
+  const {beginModules,attachYieldWord,attachCpu0YieldWord,attachBgYieldWord,notifyBootSettled,notifyDisplayFrame,setTouchActive}=await import('./modules.mjs');
+  beginModules(8192*1024,false,true,false,{touchYieldUs:6000,cpu0TouchYieldUs:1000,cpu0IdleYieldUs:4000,bgTouchYieldUs:4000});
+  const yAll=new Int32Array(new SharedArrayBuffer(4));
+  const y0=new Int32Array(new SharedArrayBuffer(4));
+  const yBg=new Int32Array(new SharedArrayBuffer(4));
+  attachYieldWord(yAll);attachCpu0YieldWord(y0);attachBgYieldWord(yBg);
+  assert.equal(Atomics.load(yBg,0),20000,'boot bg yield stays 20 ms');
+  notifyBootSettled();
+  assert.equal(Atomics.load(yBg,0),20000,'idle bg yield stays 20 ms');
+  notifyDisplayFrame(1000);notifyDisplayFrame(1016.7);
+  assert.equal(Atomics.load(yBg,0),20000,'hands-off animation keeps bg yield at 20 ms');
+  assert.equal(Atomics.load(y0,0),1000,'hands-off animation drops CPU 0 to 1 ms');
+  setTouchActive(true,1500,true);
+  assert.equal(Atomics.load(yBg,0),4000,'active touch drops bg yield to configured bgTouchYieldUs');
+  assert.equal(Atomics.load(yAll,0),6000,'UI yield stays 6 ms');
+  assert.equal(Atomics.load(y0,0),1000,'CPU 0 yield stays 1 ms');
+  setTouchActive(false,0);
+  assert.equal(Atomics.load(yBg,0),20000,'bg yield returns to 20 ms after touch');
+  beginModules(0);
+});
+
+test('Tabphone v15 engine-v15.wasm maintains exact 80-import ABI parity and exports tp_yield_bg_us',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v15.wasm'))return;
+  const m14=await WebAssembly.compile(readFileSync('engine-v14.wasm'));
+  const m15=await WebAssembly.compile(readFileSync('engine-v15.wasm'));
+  const i14=WebAssembly.Module.imports(m14).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i15=WebAssembly.Module.imports(m15).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.deepEqual(i15,i14,'exact 80-import ABI parity with engine-v14.wasm');
+  const ex15=new Set(WebAssembly.Module.exports(m15).map(x=>`${x.name}:${x.kind}`));
+  assert.ok(ex15.has('tp_yield_bg_us:global'),'exports tp_yield_bg_us global');
+  assert.ok(ex15.has('tp_page_heat_thresh:global'),'preserves tp_page_heat_thresh global');
+  assert.ok(ex15.has('tp_yield_cpu0_us:global'),'preserves tp_yield_cpu0_us global');
+  assert.ok(ex15.has('tp_jit_thresh_ui:global'),'preserves tp_jit_thresh_ui global');
+  assert.ok(ex15.has('tp_jit_threshold:global'),'preserves tp_jit_threshold global');
+  assert.ok(ex15.has('tp_jit_ready:global'),'preserves tp_jit_ready global');
+  assert.ok(ex15.has('tp_yield_us:global'),'preserves tp_yield_us global');
+  assert.ok(ex15.has('tp_shmem_evict_gen:global'),'preserves tp_shmem_evict_gen global');
 });

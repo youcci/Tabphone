@@ -5,8 +5,8 @@ const stride=16, base=16*stride*4, slots=1<<18;
 export let shared;
 let counts, table, cpu, limit, total=0;
 let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
-let yieldView=null, cpu0YieldView=null, touchTimer=null, animTimer=null, animActive=false, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null, pageHeatView=null;
-let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, pageHeatThresh=0, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000;
+let yieldView=null, cpu0YieldView=null, bgYieldView=null, touchTimer=null, animTimer=null, animActive=false, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null, pageHeatView=null;
+let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, pageHeatThresh=0, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000, bgTouchYieldUs=20000;
 let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null;
 const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
 
@@ -38,6 +38,10 @@ function syncYieldWord(){
     const target=(activeTouch||(bootSettled&&animActive))?cpu0TouchYieldUs:bootSettled?cpu0IdleYieldUs:20000;
     Atomics.store(cpu0YieldView,0,target);
   }
+  if(bgYieldView){
+    const target=activeTouch?bgTouchYieldUs:20000;
+    Atomics.store(bgYieldView,0,target);
+  }
 }
 export function attachYieldWord(view){
   yieldView=view;
@@ -45,6 +49,10 @@ export function attachYieldWord(view){
 }
 export function attachCpu0YieldWord(view){
   cpu0YieldView=view;
+  syncYieldWord();
+}
+export function attachBgYieldWord(view){
+  bgYieldView=view;
   syncYieldWord();
 }
 export function isAnimActive(){
@@ -294,6 +302,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   animYieldUs=opts.animYieldUs>0?Math.min(20000,Math.max(1000,Number(opts.animYieldUs))):touchYieldUs;
   cpu0TouchYieldUs=Math.min(20000,Math.max(500,Number(opts.cpu0TouchYieldUs||1000)));
   cpu0IdleYieldUs=Math.min(20000,Math.max(500,Number(opts.cpu0IdleYieldUs||4000)));
+  bgTouchYieldUs=Math.min(20000,Math.max(500,Number(opts.bgTouchYieldUs||20000)));
   const phase=phased?new Int32Array(new SharedArrayBuffer(4)):null;
   const touchActive=new Int32Array(new SharedArrayBuffer(4));
   const asyncJit=!!opts.asyncJit;
@@ -395,7 +404,7 @@ function maybeRecord(key,bytes){
   if(!port)return;
   recordedKeys.add(key);
   recordedCount++;
-  try{port.postMessage({t:'record',key,bytes});}catch{}
+  try{port.postMessage({t:'record',key,bytes,ui:cpu>=2&&cpu<=11});}catch{}
 }
 export function compile(bytes,owned=false){
   if(!counts)return new WebAssembly.Module(bytes);

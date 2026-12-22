@@ -125,6 +125,7 @@ export async function openOpfsBootManifest({
   let recording = true;
   let saved = false;
   let blobSaved = false;
+  let blobSaving = false;
   let blobLoaded = 0;
   let blobBytes = 0;
   let prefetched = 0;
@@ -237,45 +238,43 @@ export async function openOpfsBootManifest({
     // into one sequential LZ4 OPFS blob cooperatively while idle (yielding between tiny
     // slices so the GPU/input worker thread never stalls during interactive frames/drag).
     async saveBlocks(disks, shouldPause = null) {
-      if (blobSaved || blobLoaded > 0 || !disks?.cache) return false;
-      blobSaved = true;
+      if (blobSaved || blobSaving || blobLoaded > 0 || !disks?.cache) return false;
+      blobSaving = true;
       const hashTable = new Int32Array(1 << 14);
       const scratch = new Uint8Array(CHUNK_BYTES + 2048);
-      await ensureLz4(lz4Module);
-      const readChunk = typeof disks.read === 'function'
-        ? (id, idx) => {
-            const file = disks.files?.[id];
-            if (!file) return null;
-            const off = idx * CHUNK_BYTES;
-            if (off >= file.size) return null;
-            return disks.read(file.slice(off, Math.min(file.size, off + CHUNK_BYTES)));
-          }
-        : null;
-      // Build lightweight (id, idx) worklist without reading file bytes upfront.
-      const work = [];
-      const picked = new Set();
-      for (const [id, idx] of recorded) {
-        if (id !== 1 && id !== 2) continue;
-        const k = idx * 4 + id;
-        if (picked.has(k)) continue;
-        picked.add(k);
-        work.push([id, idx, k]);
-      }
-      for (const [k, bytes] of disks.cache) {
-        if (work.length >= maxChunks) break;
-        const id = k & 3;
-        if ((id !== 1 && id !== 2) || picked.has(k) || !bytes?.byteLength) continue;
-        picked.add(k);
-        work.push([id, Math.floor(k / 4), k]);
-      }
-      if (!work.length) return false;
-
       let sh = null;
+      let writtenCount = 0;
+      let writePos = 0;
       try {
-        const fh = await root.getFileHandle(BLOB_NAME, { create: true });
-        if (typeof fh.createSyncAccessHandle !== 'function') return false;
-        sh = await fh.createSyncAccessHandle();
-        sh.truncate(0);
+        await ensureLz4(lz4Module);
+        const readChunk = typeof disks.read === 'function'
+          ? (id, idx) => {
+              const file = disks.files?.[id];
+              if (!file) return null;
+              const off = idx * CHUNK_BYTES;
+              if (off >= file.size) return null;
+              return disks.read(file.slice(off, Math.min(file.size, off + CHUNK_BYTES)));
+            }
+          : null;
+        // Build lightweight (id, idx) worklist without reading file bytes upfront.
+        const work = [];
+        const picked = new Set();
+        for (const [id, idx] of recorded) {
+          if (id !== 1 && id !== 2) continue;
+          const k = idx * 4 + id;
+          if (picked.has(k)) continue;
+          picked.add(k);
+          work.push([id, idx, k]);
+        }
+        for (const [k, bytes] of disks.cache) {
+          if (work.length >= maxChunks) break;
+          const id = k & 3;
+          if ((id !== 1 && id !== 2) || picked.has(k) || !bytes?.byteLength) continue;
+          picked.add(k);
+          work.push([id, Math.floor(k / 4), k]);
+        }
+        if (!work.length) return false;
+
         const hdr = new Uint8Array(BLOB_HDR);
         const hdv = new DataView(hdr.buffer);
         hdv.setUint32(0, BLOB_MAGIC, true);
@@ -285,13 +284,10 @@ export async function openOpfsBootManifest({
         hdv.setUint32(16, 0, true);
         hdv.setUint32(20, stamp.dataSize >>> 0, true);
         hdv.setUint32(24, Math.floor(stamp.dataSize / 4294967296) >>> 0, true);
-        sh.write(hdr, { at: 0 });
 
-        let writePos = BLOB_HDR;
-        let writtenCount = 0;
         const recHdr = new Uint8Array(REC_HDR);
         const rdv = new DataView(recHdr.buffer);
-        const SLICE = shouldPause ? 1 : work.length;
+        const SLICE = shouldPause ? 4 : work.length;
         let inSlice = 0;
         for (const [id, idx, k] of work) {
           if (shouldPause) {
@@ -308,6 +304,16 @@ export async function openOpfsBootManifest({
           const comp = rawLen >= 256 ? lz4Compress(bytes, hashTable, scratch, rawLen - 64) : null;
           const payload = comp || bytes;
           const recLen = REC_HDR + payload.byteLength;
+          // Open and truncate the OPFS blob only once the first real chunk is ready,
+          // so an early abort never leaves a 28-byte empty header file behind.
+          if (!sh) {
+            const fh = await root.getFileHandle(BLOB_NAME, { create: true });
+            if (typeof fh.createSyncAccessHandle !== 'function') return false;
+            sh = await fh.createSyncAccessHandle();
+            sh.truncate(0);
+            sh.write(hdr, { at: 0 });
+            writePos = BLOB_HDR;
+          }
           if (writePos + recLen > maxBlobBytes) break;
           rdv.setUint32(0, idx >>> 0, true);
           rdv.setUint32(4, rawLen >>> 0, true);
@@ -317,20 +323,32 @@ export async function openOpfsBootManifest({
           sh.write(payload, { at: writePos + REC_HDR });
           writePos += recLen;
           writtenCount++;
+          if ((writtenCount & 63) === 0) {
+            hdv.setUint32(16, writtenCount >>> 0, true);
+            sh.write(hdr, { at: 0 });
+            blobBytes = writePos;
+          }
           inSlice++;
           if (shouldPause && inSlice >= SLICE) {
             inSlice = 0;
             await new Promise(r => setTimeout(r, 20));
           }
         }
-        hdv.setUint32(16, writtenCount >>> 0, true);
-        sh.write(hdr, { at: 0 });
-        sh.flush();
-        blobBytes = writePos;
-        return writtenCount > 0;
+        if (sh && writtenCount > 0) {
+          hdv.setUint32(16, writtenCount >>> 0, true);
+          sh.write(hdr, { at: 0 });
+          sh.flush();
+          blobBytes = writePos;
+          if (writtenCount >= Math.min(work.length, 64) || writtenCount === work.length) {
+            blobSaved = true;
+          }
+          return true;
+        }
+        return false;
       } catch {
         return false;
       } finally {
+        blobSaving = false;
         try { sh?.close(); } catch {}
       }
     },

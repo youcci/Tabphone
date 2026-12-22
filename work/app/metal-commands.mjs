@@ -5,6 +5,7 @@ import {Compute,computePipeline,prewarmChannelPipelines} from './metal-compute.m
 import {Render,transferTexture,copyTexture} from './metal-render.mjs';
 import {VideoPass,createVideoSession} from './metal-video.mjs';
 import {uploadLibrary,texture,pipeline,sampler,heapTextureSize} from './metal-pipeline.mjs';
+import {clearTextureViews,pipelineLayout0} from './metal-view.mjs';
 import {check,operations,view,u32,u64} from './metal-wire.mjs';
 
 const linearRepackWGSL=`
@@ -59,7 +60,7 @@ export class MetalCommands{
   queueDeferredTransients(items){
     if(!items.length)return;
     for(let i=0;i<items.length;i++)this._deferredTransients.push(items[i]);
-    if(this._deferredTransients.length>=64){
+    if(this._deferredTransients.length>=256){
       this.flushDeferredTransients();
     }else if(!this._deferredFlushTimer){
       this._deferredFlushTimer=setTimeout(()=>this.flushDeferredTransients(),4);
@@ -121,7 +122,7 @@ export class MetalCommands{
     if(this._closed){item.destroy();return;}
     if(item._poolU){
       const size=item._poolU;
-      if(this._uCount<256&&this._uBytes+size<=2*1024*1024){
+      if(this._uCount<512&&this._uBytes+size<=4*1024*1024){
         let list=this._uPool.get(size);
         if(!list)this._uPool.set(size,list=[]);
         list.push(item);this._uCount++;this._uBytes+=size;
@@ -144,6 +145,7 @@ export class MetalCommands{
         return;
       }
     }
+    clearTextureViews(item);
     item.destroy();
   }
   disposeTransients(){
@@ -191,6 +193,7 @@ export class MetalCommands{
     if(object.allocation&&--object.allocation.refs)return;
     object.gpuResident=false;
     this.memory.device?.display?.release(object);
+    clearTextureViews(object.handle);
     object.handle?.destroy();
     object.placement?.heap.placements.delete(object.placement);
     this.allocated-=object.size;
@@ -510,7 +513,7 @@ export class MetalCommands{
           [rowWords,t.height,offWords,pitchWords,0,alignedWords]);
         params.unmap();
         const dispatch=()=>{
-          const group=gpu.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+          const group=gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries:[
             {binding:0,resource:{buffer:write?stagingBuf:buffer}},
             {binding:1,resource:{buffer:write?buffer:stagingBuf}},
             {binding:2,resource:{buffer:params}}]});

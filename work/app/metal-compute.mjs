@@ -2,7 +2,7 @@ import {dispatchLuma} from './metal-luma.mjs';
 import {addressWGSL,samplingMode} from './metal-sampling.mjs';
 import {tileKernels,dispatchTile} from './metal-tile.mjs';
 import {bindSamplers} from './metal-state.mjs';
-import {gpuView,filteredMip} from './metal-view.mjs';
+import {gpuView,filteredMip,pipelineLayout0} from './metal-view.mjs';
 import {check,residency,view,u32,u64} from './metal-wire.mjs';
 import {compile,compileGeneric,storageFormats} from './metal-pipeline.mjs';
 
@@ -188,7 +188,7 @@ function convert(cmd,encoder,src,dst){
       fragment:{module,entryPoint:'fs',targets:[{format:dst.format}]}}));
   }
   const pipe=pipelines.get(dst.format);
-  const group=gpu.createBindGroup({layout:pipe.getBindGroupLayout(0),
+  const group=gpu.createBindGroup({layout:pipelineLayout0(pipe),
     entries:[{binding:0,resource:gpuView(src)}]});
   const pass=encoder.beginRenderPass({colorAttachments:[{view:gpuView(dst),
     loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
@@ -342,7 +342,7 @@ export class Compute{
         entries.push({binding:10+i*2,resource:filteredMip(this,srcs[i],0)},{binding:11+i*2,resource:smps[i].state});
       }
     }
-    const group=gpu.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+    const group=gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
     const pass=this.encoder.beginComputePass();
     pass.setPipeline(pipeline);pass.setBindGroup(0,group);
     if(indirect)pass.dispatchWorkgroupsIndirect(indirect.buffer,indirect.offset);
@@ -418,7 +418,7 @@ export class Compute{
       pipeline=gpu.createComputePipeline({layout:'auto',compute:{module,entryPoint:'main'}});
       this.kernel.formats.set(key,pipeline);
     }
-    const group=gpu.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+    const group=gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
     const pass=this.encoder.beginComputePass();
     pass.setPipeline(pipeline);pass.setBindGroup(0,group);
     if(indirect)pass.dispatchWorkgroupsIndirect(indirect.buffer,indirect.offset);

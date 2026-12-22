@@ -4,7 +4,7 @@ import {brimBindings} from './metal-brim.mjs';
 import {blurBindings} from './metal-blur.mjs';
 import {visibilityBuffer,visibilityMode,visibilityQueries} from './metal-visibility.mjs';
 import {mapBindings} from './metal-maps.mjs';
-import {gpuView,sampledView} from './metal-view.mjs';
+import {defaultTextureView,gpuView,pipelineLayout0,sampledView} from './metal-view.mjs';
 import {siriBindings,snapshotSamples} from './metal-siri.mjs';
 import {bindSamplers,depthAttachment,drawPipeline,resolveDepthAttachment} from './metal-state.mjs';
 import {check,residency,u32,u64} from './metal-wire.mjs';
@@ -414,8 +414,29 @@ export class Render {
     const gpu=this.cmd.gpu;
     const size=pipe.vector?pipe.vector.size:pipe.colorBytes?464+16*Math.ceil(pipe.colorBytes/16):pipe.maps===78?0:pipe.maps===76?736:pipe.maps===74?64:pipe.siri||pipe.analytic?512:464;
     this.reserve(size);
-    const uniforms=size&&(this.cmd.takeUniform?this.cmd.takeUniform(size):gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}));
-    if(size)this.scratch.push(uniforms);
+    // Pack per-draw uniforms into a shared pooled 64 KiB slab per command buffer
+    // aligned to minUniformBufferOffsetAlignment (256 B), cutting 100+ GPUBuffer
+    // handles & resource barriers per frame down to 1-2 slabs.
+    let uniforms=null,uOff=0;
+    if(size){
+      const align=Math.max(256,gpu.limits?.minUniformBufferOffsetAlignment||256);
+      const step=Math.ceil(size/align)*align;
+      const SLAB=65536;
+      if(step<=SLAB){
+        let slab=this.scratch.uniformSlab;
+        if(!slab||slab.offset+step>slab.capacity){
+          const buf=this.cmd.takeUniform?this.cmd.takeUniform(SLAB):gpu.createBuffer({size:SLAB,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+          this.scratch.push(buf);
+          slab=this.scratch.uniformSlab={buffer:buf,offset:0,capacity:SLAB};
+        }
+        uniforms=slab.buffer;
+        uOff=slab.offset;
+        slab.offset+=step;
+      }else{
+        uniforms=this.cmd.takeUniform?this.cmd.takeUniform(size):gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+        this.scratch.push(uniforms);
+      }
+    }
     // Snapshot the Metal slots in the same command encoder, after any
     // preceding blits. The guest owns the matrices and material parameters.
     const copy=(table,slot,to,n)=>{
@@ -425,10 +446,10 @@ export class Render {
       // padded on the GPU, so the copy can cover a whole word.
       const bytes=Math.ceil(n/4)*4;
       check(!(at%4),'unaligned uniform');
-      this.encoder.copyBufferToBuffer(this.get(id,at,n,false,n!==bytes),at,uniforms,to,bytes);
+      this.encoder.copyBufferToBuffer(this.get(id,at,n,false,n!==bytes),at,uniforms,uOff+to,bytes);
     };
     if(!pipe.siri&&!pipe.maps)copy(this.vertex,2,368,64);
-    const entries=size?[{binding:0,resource:{buffer:uniforms}}]:[];
+    const entries=size?[{binding:0,resource:{buffer:uniforms,offset:uOff,size}}]:[];
     // A read from the inactive attachment can sample its stored contents
     // directly. Reading the current draw target needs a pre-draw snapshot.
     let snapshot;
@@ -451,7 +472,7 @@ export class Render {
         pool.set(key,copy);
       }
       snapshot=pool.get(key);
-      entries.push({binding,resource:snapshot.createView()});
+      entries.push({binding,resource:defaultTextureView(snapshot)});
     };
     if(pipe.fetchColor||pipe.luma)fetch(0,3);
     if(pipe.readMask)fetch(1,8);
@@ -550,7 +571,7 @@ export class Render {
       entries.push({binding:1,resource:sampledView(this,source)},{binding:3,resource:this.cmd.glassSampler});
       if(!pipe.analytic)entries.push({binding:2,resource:sampledView(this,distance)});
     }
-    const bind=gpu.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+    const bind=gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
     const vertices=pipe.bindings.map((slot,i)=>{
       const pair=this.vertex.get(slot);check(pair,'missing vertex stream');
       const [id,offset]=pair;
@@ -618,14 +639,20 @@ export class Render {
     };
     check(!this.depth||!this.draws.some(d=>d.snapshot),'framebuffer fetch with depth');
     let pass=begin(false);
+    let activePipeline=null,activeViewport=null,activeScissor=null,activeBlend=null;
+    const setPass=p=>{pass=p;activePipeline=activeViewport=activeScissor=activeBlend=null;return p;};
     const bind=d=>{
       if(d.offset!==undefined)queries.begin(pass);
-      pass.setPipeline(d.pipeline);pass.setBindGroup(0,d.bind);
+      if(d.pipeline!==activePipeline){pass.setPipeline(d.pipeline);activePipeline=d.pipeline;}
+      pass.setBindGroup(0,d.bind);
       if(this.depth?.item.stencilLoadOp)pass.setStencilReference(d.stencilRef);
-      d.vertices.forEach(([buffer,offset],i)=>pass.setVertexBuffer(i,buffer,offset));
-      if(d.blendColor)pass.setBlendConstant(d.blendColor);
-      if(d.viewport)pass.setViewport(...d.viewport);
-      if(d.scissor)pass.setScissorRect(...d.scissor);
+      for(let i=0;i<d.vertices.length;i++){
+        const v=d.vertices[i];
+        pass.setVertexBuffer(i,v[0],v[1]);
+      }
+      if(d.blendColor&&d.blendColor!==activeBlend){pass.setBlendConstant(d.blendColor);activeBlend=d.blendColor;}
+      if(d.viewport&&d.viewport!==activeViewport){pass.setViewport(...d.viewport);activeViewport=d.viewport;}
+      if(d.scissor&&d.scissor!==activeScissor){pass.setScissorRect(...d.scissor);activeScissor=d.scissor;}
       if(d.index)pass.setIndexBuffer(d.index.buffer,d.index.format,d.index.offset,d.index.size);
     };
     for(const d of this.draws){
@@ -645,7 +672,7 @@ export class Render {
         pass.end();
         if(readSamples)snapshotSamples(this,d.scissor);
         splits--;
-        pass=begin(true);
+        setPass(begin(true));
       }
       if(d.pipe.generic&&(d.pipe.genericPass||d.genericFetches?.length)){
         pass.end();
@@ -665,16 +692,16 @@ export class Render {
           if(!ds[aspect+'LoadOp'])continue;
           ds[aspect+'LoadOp']='load';ds[aspect+'StoreOp']='store';
         }
-        pass=this.encoder.beginRenderPass({
+        setPass(this.encoder.beginRenderPass({
           colorAttachments,depthStencilAttachment:ds||undefined,occlusionQuerySet:queries?.set,
-        });
+        }));
         draw(0,d.count);
         pass.end();
         for(const s of d.pipe.targetSlots){
           if(s!==null&&s>0&&this.colors[s]&&(this.colors[s].store&1))this.sync(this.colors[s].t,true);
         }
         splits--;
-        pass=begin(true);
+        setPass(begin(true));
         continue;
       }
       if(!auxiliary&&!d.snapshot){draw(0,d.count);continue;}
@@ -691,8 +718,8 @@ export class Render {
             {texture:d.snapshot,origin:[x,y,0]},[w,h]);
         }
         if(auxiliary){
-          pass=this.encoder.beginRenderPass({colorAttachments:[{...auxiliary.color,loadOp:'load',storeOp:'store'}]});
-        }else{splits--;pass=begin(true);}
+          setPass(this.encoder.beginRenderPass({colorAttachments:[{...auxiliary.color,loadOp:'load',storeOp:'store'}]}));
+        }else{splits--;setPass(begin(true));}
         if(d.plan){
           const {step,width,perInstance}=d.plan;
           draw((i%perInstance)*step,width,1,d.firstInstance+Math.floor(i/perInstance));
@@ -701,7 +728,7 @@ export class Render {
       if(auxiliary){
         pass.end();
         if(auxiliary.store&1)this.sync(auxiliary.t,true);
-        splits--;pass=begin(true);
+        splits--;setPass(begin(true));
       }
     }
     pass.end();

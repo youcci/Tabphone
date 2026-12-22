@@ -107,6 +107,8 @@ export class MetalLink{
     this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,wakesDirectHits:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
     this._directScratch=null;
     this._sabWriteOk=true;
+    this._inOwnZero=0;
+    this._zeroClient=0;
   }
   enableDirectRam(on=true){
     this.directEnabled=!!on;
@@ -285,6 +287,9 @@ export class MetalLink{
   }
   writeDirectU64Atomic(id,at,value){
     if(!this.directActive||!this.directVerified||!this.ramI64||(at&7)!==0||at<0||at+8>(256<<20))return false;
+    // Never let an interleaved wake during our own multi-chunk op=8 zero() falsely
+    // treat the in-flight +1 evictGen bump as a global eviction and wipe all clients!
+    if(this._inOwnZero>0)return false;
     const gen=this._checkEvict();
     const table=this.pfnTables.get(id);
     if(!table)return false;
@@ -557,12 +562,12 @@ export class MetalLink{
   async zero(id,at,size){
     if(this.evictGen)this._checkEvict();
     const s=at>>>12,e=Math.min(65535,(at+size-1)>>>12);
-    // In-place Direct-RAM zero scrub for small/medium reused allocations (<= 512 KiB)
+    // In-place Direct-RAM zero scrub for small/medium reused allocations (<= 4 MiB)
     // whose pages are already PFN-cached: scrubs directly in SharedArrayBuffer with
     // 0 op=8 mailbox round-trips, 0 fallocate(PUNCH_HOLE) syscalls, 0 evictGen bumps,
-    // and 0 guest page re-faults. Large allocations (> 512 KiB) still punch holes to
+    // and 0 guest page re-faults. Large allocations (> 4 MiB) still punch holes to
     // return physical RAM to Linux.
-    if(size>0&&size<=524288&&this.directActive&&this.directVerified&&this.ramBytes&&
+    if(size>0&&size<=4194304&&this.directActive&&this.directVerified&&this.ramBytes&&
        this._allPfnsCached(id,s,e)){
       const gen=Atomics.load(this.evictGen,0);
       const table=this.pfnTables.get(id);
@@ -586,38 +591,49 @@ export class MetalLink{
         this._checkEvict();
       }
     }
-    const genBefore=this.evictGen?Atomics.load(this.evictGen,0):0;
     const table=this.pfnTables.get(id);
     if(table&&size>0){
       table.fill(0,s,e+1);
     }
     // Use the ordinary bounded mailbox. The relay discards the pages
     // locally so no texture-sized region has to cross the bus.
-    let chunks=0;
-    for(let i=0;i<size;i+=limit){
-      chunks++;
-      await this.post(8,Math.min(size-i,limit),id,at+i);
+    // Absorb each chunk's exact +1 tp_shmem_evict_gen increment immediately
+    // after each op=8 so multi-chunk (> 4 MiB) scrubs never cause interleaved
+    // live clients to observe a stale lastEvictGen and wipe all PFN caches!
+    this._inOwnZero++;
+    this._zeroClient=id;
+    try{
+      for(let i=0;i<size;i+=limit){
+        const chunkGen=this.evictGen?Atomics.load(this.evictGen,0):0;
+        await this.post(8,Math.min(size-i,limit),id,at+i);
+        if(this.evictGen){
+          const genAfter=Atomics.load(this.evictGen,0);
+          if(genAfter===chunkGen+1&&this.lastEvictGen===chunkGen)this.lastEvictGen=genAfter;
+        }
+      }
+    }finally{
+      this._inOwnZero--;
+      if(this._inOwnZero===0)this._zeroClient=0;
     }
     const after=this.pfnTables.get(id);
     if(after&&size>0){
-      const s=at>>>12,e=Math.min(65535,(at+size-1)>>>12);
       after.fill(0,s,e+1);
-    }
-    // Each op=8 fallocate(PUNCH_HOLE) unconditionally invokes shmem_undo_range()
-    // once on the 256 MiB memfd (+1 to tp_shmem_evict_gen). Since we already
-    // cleared client `id`'s exact punched page range above, advance lastEvictGen
-    // when the observed delta matches our exact chunk count (preserving all other
-    // cached PFNs); any larger delta indicates an external eviction and triggers
-    // a full PFN cache clear on the next access.
-    if(this.evictGen&&chunks>0){
-      const genAfter=Atomics.load(this.evictGen,0);
-      if(genAfter===genBefore+chunks)this.lastEvictGen=genAfter;
     }
   }
   wake(slot,bytes){return this.post(5,bytes,slot);}
-  close(id){
+  async close(id){
+    if(this.evictGen)this._checkEvict();
+    const genBefore=this.evictGen?Atomics.load(this.evictGen,0):0;
     this.pfnTables.delete(id);
-    return this.post(6,0,id);
+    const res=await this.post(6,0,id);
+    // Closing client `id`'s memfd triggers shmem_undo_range() (+1 to tp_shmem_evict_gen).
+    // Since client `id`'s PFN table was already deleted above, absorb an exact +1 delta
+    // so other live clients (backboardd, SpringBoard) retain their PFN caches.
+    if(this.evictGen){
+      const genAfter=Atomics.load(this.evictGen,0);
+      if(genAfter===genBefore+1)this.lastEvictGen=genAfter;
+    }
+    return res;
   }
 }
 

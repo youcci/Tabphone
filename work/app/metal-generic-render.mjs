@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Generic AIR->WGSL render pipeline translation, caching, and WebGPU resource
 // binding for arbitrary Metal 2D/3D vertex+fragment shader pairs.
-import {gpuView,sampledView} from './metal-view.mjs';
+import {defaultTextureView,gpuView,pipelineLayout0,sampledView} from './metal-view.mjs';
 import {check,u32,u64} from './metal-wire.mjs';
 
 // Expanded Apple MTLVertexFormat -> WebGPU GPUVertexFormat mapping.
@@ -332,10 +332,10 @@ export function bindGenericRender(render,pipe,pipeline,start,count,instances,fir
       pool.set(key,copy);
     }
     genericFetches.push({entry,copy});
-    entries.push({binding,resource:copy.createView()});
+    entries.push({binding,resource:defaultTextureView(copy)});
   }
 
-  const bind=gpu.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+  const bind=gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
   const vertices=pipe.bindings.map((slot,i)=>{
     const pair=render.vertex.get(slot);
     check(pair,'missing generic vertex stream '+slot);

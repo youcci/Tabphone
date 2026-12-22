@@ -2067,3 +2067,192 @@ test('Tabphone v14 Direct-RAM atomic wakes slot (reserved bit 2) updates q.compl
   assert.equal(link.writeDirectU64Atomic(1,4096+128,43n),false);
   assert.equal(link.directStats.evictions,1);
 });
+
+test('Tabphone v15 reserved bit 3 enables op=517/539 sel=5 piggyback batching with ownership validation',async()=>{
+  const {VirtualMetal}=await import('./virtual-metal.mjs');
+  const rec=new Uint8Array(48+1480);
+  const rv=new DataView(rec.buffer);
+  rv.setUint32(0,0x56444749,true);rv.setUint32(4,3,true);rv.setUint32(36,1480,true);
+  const vm=new VirtualMetal({features:new Set()},rec,()=>{},null);
+  vm.submitBatch=true;
+  vm.profile={};
+  assert.equal(new DataView(vm.record.buffer).getUint32(44,true)&15,15,'advertises bits 0,1,2,3');
+
+  const openReq=new Uint8Array(176),odv=new DataView(openReq.buffer);
+  odv.setUint32(0,0x4b4c4749,true);odv.setUint32(4,2,true);
+  const openRep=await vm.packet({},1,openReq);
+  const cid=Number(new DataView(openRep.bytes.buffer).getBigUint64(16,true));
+  const client=vm.clients.get(cid);
+  client.open=true;
+  const order=[];
+  client.commands.control=async(msg,seq)=>{order.push([new DataView(msg.buffer,msg.byteOffset,msg.byteLength).getUint32(0,true),seq]);};
+
+  // Valid batch: op=517 (48 B) + op=539 (112 B) owned by cid
+  const batch=new Uint8Array(48+112),bdv=new DataView(batch.buffer);
+  bdv.setUint32(0,517,true);bdv.setUint32(4,48,true);bdv.setBigUint64(16,(BigInt(cid)<<40n)+1n,true);
+  bdv.setUint32(48,539,true);bdv.setUint32(52,112,true);
+  bdv.setBigUint64(48+16,(BigInt(cid)<<40n)+2n,true);
+  bdv.setBigUint64(48+32,(BigInt(cid)<<40n)+1n,true);
+
+  const req=new Uint8Array(176+batch.length),qdv=new DataView(req.buffer);
+  qdv.setUint32(0,0x4b4c4749,true);qdv.setUint32(4,4,true);qdv.setUint32(24,5,true);
+  qdv.setUint32(32,1,true);qdv.setUint32(36,batch.length,true);
+  req.set(batch,176);
+  const rep=await vm.packet({},1,req);
+  assert.equal(new DataView(rep.bytes.buffer).getUint32(0,true),0);
+  assert.equal(Number(new DataView(rep.bytes.buffer).getBigUint64(48,true)),2);
+  assert.deepEqual(order,[[517,1],[539,2]]);
+
+  // Spoofed buffer owner on op=539 MUST be rejected before executing anything!
+  const bad=batch.slice(),badv=new DataView(bad.buffer);
+  badv.setBigUint64(48+32,(BigInt(cid+1)<<40n)+1n,true);
+  const badReq=new Uint8Array(176+bad.length),badQ=new DataView(badReq.buffer);
+  badQ.setUint32(0,0x4b4c4749,true);badQ.setUint32(4,4,true);badQ.setUint32(24,5,true);
+  badQ.setUint32(32,1,true);badQ.setUint32(36,bad.length,true);
+  badReq.set(bad,176);
+  const badRep=await vm.packet({},1,badReq);
+  assert.equal(new DataView(badRep.bytes.buffer).getUint32(0,true),0xe00002c2);
+  assert.equal(order.length,2,'rejected batch executed zero ops');
+});
+
+test('Tabphone v15 Direct-RAM close() preserves live client PFNs across +1 evictGen and zero() handles up to 4 MiB in-place',async()=>{
+  const {MetalLink}=await import('./guest-metal.mjs');
+  // 256 pages = 1 MiB SAB (enough to verify >512 KiB in-place zero + close absorption)
+  const ram=new SharedArrayBuffer(256*4096);
+  const ramBytes=new Uint8Array(ram);
+  const evict=new Int32Array(new SharedArrayBuffer(4));
+  Atomics.store(evict,0,10);
+  const link=new MetalLink({profile:null},()=>{});
+  link.enableDirectRam(true);
+  link.attachDirectRam(ram,evict);
+  link.directVerified=true;
+  const t1=link._pfnTable(1),t2=link._pfnTable(2);
+  // Populate 200 pages (800 KiB > old 512 KiB limit) for client 1 and 1 page for client 2
+  for(let i=0;i<200;i++){
+    t1[i]=10+i;
+    ramBytes[(10+i)*4096]=0xab;
+  }
+  t2[0]=220;
+  let posts=[];
+  link.post=async(code,data,id)=>{
+    posts.push({code,data,id});
+    if(code===6)Atomics.add(evict,0,1); // closing client memfd calls shmem_undo_range once
+    return new Uint8Array(0);
+  };
+  // 1. 800 KiB zero() scrubs in-place with 0 op=8 mailbox calls and 0 evictions!
+  await link.zero(1,0,200*4096);
+  assert.equal(posts.length,0,'800 KiB cached zero() scrubbed in-place without op=8');
+  assert.equal(link.directStats.zeroDirectHits,1);
+  assert.equal(ramBytes[10*4096],0);
+  assert.equal(ramBytes[(10+199)*4096],0);
+  // 1b. Multi-chunk uncached zero() (8 MiB = 2 chunks) absorbs each chunk's +1 evictGen
+  //     and keeps live client 2 PFN table intact even if writeDirectU64Atomic interleaves!
+  let midChunkWakeResult=null;
+  link.post=async(code,data,id)=>{
+    posts.push({code,data,id});
+    if(code===8){
+      Atomics.add(evict,0,1);
+      midChunkWakeResult=link.writeDirectU64Atomic(2,128,99n);
+    }
+    if(code===6)Atomics.add(evict,0,1);
+    return new Uint8Array(0);
+  };
+  await link.zero(1,4096*200,8*1024*1024);
+  assert.equal(midChunkWakeResult,false,'interleaved wake skips during own multi-chunk zero without wiping PFN cache');
+  assert.equal(link.directStats.evictions,0,'2-chunk op=8 zero() produces 0 global evictions');
+  assert.equal(link.pfnTables.get(2)[0],220,'live client 2 PFN still intact after 8 MiB zero()');
+  // 2. close(1) triggers +1 evictGen -> absorbed cleanly, preserving client 2 PFN table!
+  await link.close(1);
+  assert.equal(link.pfnTables.has(1),false);
+  assert.equal(link.pfnTables.get(2)[0],220,'live client 2 PFN preserved');
+  assert.equal(link._checkEvict(),13);
+  assert.equal(link.directStats.evictions,0,'close(1) +1 evictGen absorbed with 0 global evictions');
+  assert.equal(link.pfnTables.get(2)[0],220,'live client 2 PFN still intact after _checkEvict');
+  // 3. Concurrent external eviction during close() (+2 delta) MUST invalidate remaining tables!
+  const t3=link._pfnTable(3);
+  t3[0]=225;
+  link.post=async(code)=>{
+    if(code===6)Atomics.add(evict,0,2); // own close (+1) + concurrent external eviction (+1)
+    return new Uint8Array(0);
+  };
+  await link.close(3);
+  assert.equal(link._checkEvict(),15);
+  assert.equal(link.directStats.evictions,1,'+2 evictGen triggers full cache clear');
+  assert.equal(link.pfnTables.size,0);
+});
+
+test('Tabphone v15 gpuView, defaultTextureView, and pipelineLayout0 cache WeakMap views safely across shallow copies',async()=>{
+  const {gpuView,defaultTextureView,pipelineLayout0,clearTextureViews}=await import('./metal-view.mjs');
+  let viewCreates=0,defCreates=0,layoutCalls=0;
+  const handle={
+    createView(opts){
+      if(opts){viewCreates++;return {kind:'sub',opts};}
+      defCreates++;return {kind:'def'};
+    },
+  };
+  const tex={format:'bgra8unorm',mips:2,slices:1,baseMip:0,baseSlice:0,volume:false,type:2,handle};
+  const v1=gpuView(tex);
+  const v2=gpuView(tex);
+  assert.equal(v1,v2,'identical gpuView returns cached GPUTextureView');
+  assert.equal(viewCreates,1);
+  // Shallow copy with different mip level (like attachmentLevel) gets its own distinct cached view!
+  const mip1={...tex,baseMip:1,mips:1};
+  const v3=gpuView(mip1);
+  const v4=gpuView(mip1);
+  assert.notEqual(v3,v1);
+  assert.equal(v3,v4);
+  assert.equal(viewCreates,2);
+  // defaultTextureView caches snapshot.createView() and clears cleanly on destroy
+  const d1=defaultTextureView(handle);
+  const d2=defaultTextureView(handle);
+  assert.equal(d1,d2);
+  assert.equal(defCreates,1);
+  clearTextureViews(handle);
+  const v5=gpuView(tex);
+  assert.notEqual(v5,v1,'clearTextureViews evicts cached views');
+  assert.equal(viewCreates,3);
+  // pipelineLayout0 caches getBindGroupLayout(0)
+  const pipe={getBindGroupLayout(i){layoutCalls++;return {i};}};
+  assert.equal(pipelineLayout0(pipe),pipelineLayout0(pipe));
+  assert.equal(layoutCalls,1);
+});
+
+test('Tabphone v15 Render packs multiple draw uniforms into one aligned 64 KiB slab buffer',async()=>{
+  const {Render}=await import('./metal-render.mjs');
+  const savedUsage=globalThis.GPUBufferUsage;
+  globalThis.GPUBufferUsage={UNIFORM:64,COPY_DST:8};
+  try{
+    let slabCreates=0;
+    const copies=[],bindGroups=[];
+    const gpu={
+      limits:{minUniformBufferOffsetAlignment:256},
+      createBuffer:({size})=>{slabCreates++;return {id:'slab'+slabCreates,size};},
+      createBindGroup:d=>{bindGroups.push(d);return d;},
+    };
+    const encoder={copyBufferToBuffer:(s,so,d,doff,n)=>copies.push({d:d.id,doff,n})};
+    const tex={kind:'texture',width:16,height:16,depth:1,mips:1,slices:1,samples:1,format:'bgra8unorm',
+      handle:{createView:()=>'v'}};
+    const objects=new Map([[1,tex],[2,{kind:'buffer',size:4096}],[3,{kind:'buffer',size:4096}]]);
+    const cmd={gpu,objects,takeUniform:size=>{slabCreates++;return {id:'slab'+slabCreates,size};}};
+    const desc=new Uint8Array(152+88),dv=new DataView(desc.buffer);
+    dv.setUint32(0,1,true);dv.setUint32(20,1,true);
+    dv.setBigUint64(152,1n,true);dv.setUint32(152+48,2,true);dv.setUint32(152+52,1,true);
+    const scratch=[];
+    const r=new Render(dv,cmd,id=>'buf'+id,encoder,scratch,()=>{},()=>{});
+    r.pipeline={kind:'pipeline',format:'bgra8unorm',depthFormat:null,samples:1,fixed:true,bindings:[0],buffers:[{arrayStride:16}],
+      pipeline:{getBindGroupLayout:()=>'L0'},descriptor:{},variants:new Map()};
+    r.vertex.set(0,[2,0]);r.vertex.set(2,[3,0]);
+    r.draw(0,4,1,0);
+    r.draw(0,4,1,0);
+    r.draw(0,4,1,0);
+    assert.equal(slabCreates,1,'3 draws share 1 pooled 64 KiB uniform slab');
+    assert.equal(scratch.length,1);
+    assert.deepEqual(bindGroups.map(b=>b.entries[0].resource),
+      [{buffer:scratch[0],offset:0,size:464},
+       {buffer:scratch[0],offset:512,size:464},
+       {buffer:scratch[0],offset:1024,size:464}]);
+    assert.deepEqual(copies.map(c=>c.doff),[368,512+368,1024+368]);
+  }finally{
+    globalThis.GPUBufferUsage=savedUsage;
+  }
+});

@@ -83,7 +83,7 @@ export function extendRenderBox(contents,render){
     once('const size=pipe.vector?pipe.vector.size:', 'const size=pipe.rb>=171&&pipe.rb<187&&pipe.rb!==185?512:pipe.rb?192:pipe.vector?pipe.vector.size:');
     once('if(!pipe.siri&&!pipe.maps)copy(', 'if(!pipe.rb&&!pipe.siri&&!pipe.maps)copy(');
     once('if(pipe.path){\n      check(!this.depth',`if(pipe.rb){
-      rbBind(this,pipe,entries,copy,uniforms,instances,firstInstance,sampledView);
+      rbBind(this,pipe,entries,copy,uniforms,instances,firstInstance,sampledView,uOff);
     }else if(pipe.path){
       check(!this.depth`);
     // The path writes only the G channel of slot 1. Keep depth/stencil
@@ -96,7 +96,7 @@ export function extendRenderBox(contents,render){
     once('if(slot!==(pipe.slot||0)){','if(slot!==(pipe.slot||0)&&pipe.rb!==167&&!(pipe.rb===185&&slot===2)){');
     once('const key=[t.format,t.width,t.height]', 'const key=[snapshot?.length||0,t.format,t.width,t.height]');
     once('snapshot=pool.get(key);','const frame=pool.get(key);(snapshot??=[]).push({entry,frame});');
-    once('resource:snapshot.createView()', 'resource:frame.createView()');
+    once('resource:defaultTextureView(snapshot)', 'resource:defaultTextureView(frame)');
     once('if(pipe.fetchColor||pipe.luma)fetch(0,3);','if(pipe.fetchColor||pipe.luma)fetch(pipe.rb===180||pipe.rb===170?pipe.slot:0,3);');
     once('if(pipe.readMask)fetch(1,8);','if(pipe.readMask)fetch(1,8);if(pipe.rb===185)fetch(2,9);');
     once('const n=multisampled?1:d.plan.total;', 'const n=multisampled?1:d.plan.total*d.snapshot.length;');
@@ -109,9 +109,9 @@ export function extendRenderBox(contents,render){
     once('if(d.snapshot){\n          const {t,slice}=auxiliary||this.colors[0];',
       'if(d.snapshot)for(const {entry:{t,slice},frame} of d.snapshot){');
     once('{texture:d.snapshot,origin:', '{texture:frame,origin:');
-    once('}else{splits--;pass=begin(true);}', '}else{splits--;pass=begin(true,this.colors[d.pipe.slot||0].color,d.pipe.rb===167?1:d.pipe.rb===185?2:0);}');
+    once('}else{splits--;setPass(begin(true));}', '}else{splits--;setPass(begin(true,this.colors[d.pipe.slot||0].color,d.pipe.rb===167?1:d.pipe.rb===185?2:0));}');
     once('if(auxiliary.store&1)this.sync(auxiliary.t,true);',`if(auxiliary.store&1)this.sync(auxiliary.t,true);
-        splits--;pass=begin(true);
+        splits--;setPass(begin(true));
       }else if(d.pipe.rb===167||d.pipe.rb===185){
         pass.end();
         if((d.pipe.slot===2||d.pipe.rb===185)&&(this.colors[2].store&1))this.sync(this.colors[2].t,true);
@@ -121,8 +121,8 @@ export function extendRenderBox(contents,render){
     once('some(d=>d.snapshot)','some(d=>d.snapshot&&!d.pipe.rbEmulateF32&&![165,167,170,180,185].includes(d.pipe.rb)&&![31,69,65567,393247,655391,58720326,76546119,68157511].includes(d.pipe.rbMode))');
     once("if(auxiliary)check(!this.depth&&!queries,'auxiliary state');",`if(auxiliary)check(!queries&&(!this.depth||[162,165,168,170,171,173,176,180,182,184,186,188,190].includes(d.pipe.rb)&&
         auxiliary.t.width===this.target.width&&auxiliary.t.height===this.target.height),'auxiliary state');`);
-    once("pass=this.encoder.beginRenderPass({colorAttachments:[{...auxiliary.color,loadOp:'load',storeOp:'store'}]});",
-      'pass=begin(true,auxiliary.color);');
+    once("setPass(this.encoder.beginRenderPass({colorAttachments:[{...auxiliary.color,loadOp:'load',storeOp:'store'}]}));",
+      'setPass(begin(true,auxiliary.color));');
   }
   return contents;
 }

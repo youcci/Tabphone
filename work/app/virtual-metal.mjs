@@ -27,7 +27,7 @@ const sharedNames=1<<26;
 // RgfxUserClientABI selector 5, without queue publication. Only the
 // unacknowledged lifecycle messages of the negotiated feature set. Managed
 // buffers, managed texture writes and escaped buffers are not advertised.
-const batchSizes=new Map([[513,24],[518,56],[519,104],[535,72]]);
+const batchSizes=new Map([[513,24],[517,48],[518,56],[519,104],[535,72],[539,112]]);
 function batchMessages(bytes,client){
   if(!bytes.length||bytes.length>4096||bytes.length%8)return;
   const v=view(bytes),messages=[];
@@ -37,6 +37,7 @@ function batchMessages(bytes,client){
     if(batchSizes.get(type)!==size||offset+size>bytes.length)return;
     const own=pos=>v.getBigUint64(offset+pos,true)>>40n===BigInt(client);
     if(!own(16)||((type===518||type===535)&&!own(24))||
+       (type===539&&!own(32))||
        (type===519&&v.getBigUint64(offset+40,true)!==0n&&!own(40)))return;
     messages.push(bytes.subarray(offset,offset+size));
     offset+=size;
@@ -71,8 +72,9 @@ export class VirtualMetal{
     // Only the baseline wire protocol. Do not opt into native pages,
     // deferred pipelines, video queues or display ownership.
     // Record reserved bits: bit 0 = piggyback sel=5 on sel=0, bit 1 = piggyback sel=5 on sel=0x105,
-    // bit 2 = Direct-RAM monotonic client wakes counter at q.complete + 128 for zero-syscall sel=0x107.
-    word(v,16,sharedNames);word(v,24,sharedNames);put(v,32,0);put(v,44,7);
+    // bit 2 = Direct-RAM monotonic client wakes counter at q.complete + 128 for zero-syscall sel=0x107,
+    // bit 3 = zero-IPC in-guest op=536 heapTextureSize + sel=5/piggyback batching of op=517/539.
+    word(v,16,sharedNames);word(v,24,sharedNames);put(v,32,0);put(v,44,15);
     prewarmCommandPipelines(gpu,this);
     prewarmDisplayPipeline(gpu,this);
   }

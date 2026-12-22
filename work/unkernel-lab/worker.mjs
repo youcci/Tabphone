@@ -201,9 +201,10 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       animYieldUs:typeof LAB_ANIM_YIELD_US!=='undefined'?LAB_ANIM_YIELD_US:0,
       cpu0TouchYieldUs:typeof LAB_CPU0_YIELD_US!=='undefined'?LAB_CPU0_YIELD_US:1000,
       cpu0IdleYieldUs:typeof LAB_CPU0_IDLE_YIELD_US!=='undefined'?LAB_CPU0_IDLE_YIELD_US:4000,
+      bgTouchYieldUs:typeof LAB_BG_YIELD_US!=='undefined'?LAB_BG_YIELD_US:20000,
     });
   }
-  let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
+  let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,bootBlocksInFlight=false,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
   const maybeSettleCaches=()=>{
     const seq=gpu.display?.sequence??0;
     const now=performance.now();
@@ -228,14 +229,17 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       }
       // Start cooperative time-sliced LZ4 boot-block OPFS snapshot only once SpringBoard
       // settles to idle frame rate (<= 2.5 fps, allowing the 1 fps Home clock hand) and no touch/anim.
-      if(!bootBlocksSaved&&seq>=30&&bootManifest&&recentFps<=2.5){
-        bootBlocksSaved=true;
+      if(!bootBlocksSaved&&!bootBlocksInFlight&&seq>=30&&bootManifest&&recentFps<=2.5){
+        bootBlocksInFlight=true;
         void bootManifest.saveBlocks(disks,()=>{
           if(phase!=='running')return 'abort';
           if(push&&!push.idle())return true;
           if(isTouchActive()||isAnimActive())return true;
           return recentFps>3;
-        });
+        }).then(ok=>{
+          bootBlocksInFlight=false;
+          if(ok)bootBlocksSaved=true;
+        },()=>{bootBlocksInFlight=false;});
       }
     }
   };

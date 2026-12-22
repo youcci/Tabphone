@@ -33,7 +33,7 @@ export async function gridState(page){
     // spinner can receive glass draws while the Lock Screen is still loading.
     // The white Calendar widget and the two ends of the dock can match
     // all three patches while SpringBoard is still loading other icons.
-    const locked=!dock&&[[140,74,white,24,16],[55,549,white,32,14],[226,549,white,45,14]].every(patch);
+    const locked=!dock&&[[140,74,white,12,16],[55,549,white,32,14],[226,549,white,45,14]].every(patch);
     return {icons,wallpaper,locked};
   },png.toString('base64'));
 }

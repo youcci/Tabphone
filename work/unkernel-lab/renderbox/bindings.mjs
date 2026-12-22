@@ -98,7 +98,7 @@ export function primitiveMode(profile,target,desc,vs,fs){
   return mode;
 }
 
-function bindSampler(render,t,entries,uniforms,offset){
+function bindSampler(render,t,entries,uniforms,offset,uOff=0){
   const sampler=render.samplers.get(0);
   if(sampler?.kind!=='sampler'||sampler.addressFlags)throw Error('RenderBox image sampler');
   let mode=Number(sampler.normalized);
@@ -107,12 +107,12 @@ function bindSampler(render,t,entries,uniforms,offset){
     else if(/^(r8|rg8|rgba8|bgra8|rgb10a2)unorm(-srgb)?$/.test(t?.format))mode=3;
     else if(!/^(r|rg|rgba)32float$/.test(t?.format))throw Error('RenderBox cubic format');
   }
-  render.cmd.gpu.queue.writeBuffer(uniforms,offset,new Uint32Array([mode]));
+  render.cmd.gpu.queue.writeBuffer(uniforms,uOff+offset,new Uint32Array([mode]));
   entries.push({binding:2,resource:sampler.cubicState??sampler.state});
 }
 
 // Byte 120 is past the live vertex and filter words in both layouts.
-function bindTransfer(render,entries,uniforms){
+function bindTransfer(render,entries,uniforms,uOff=0){
   const {cmd}=render,{gpu}=cmd;
   const [id,offset]=render.fragment.get(5)??[];
   const table=cmd.objects.get(id);
@@ -121,11 +121,11 @@ function bindTransfer(render,entries,uniforms){
   const aligned=offset-offset%gpu.limits.minStorageBufferOffsetAlignment;
   const skip=offset-aligned;
   const buffer=render.get(id,offset,16384);
-  gpu.queue.writeBuffer(uniforms,120,new Uint32Array([skip/4]));
+  gpu.queue.writeBuffer(uniforms,uOff+120,new Uint32Array([skip/4]));
   entries.push({binding:5,resource:{buffer,offset:aligned,size:skip+16384}});
 }
 
-function bindPrimitive(render,pipe,entries,copy,uniforms,sampledView){
+function bindPrimitive(render,pipe,entries,copy,uniforms,sampledView,uOff=0){
   const {cmd}=render,{gpu}=cmd,profile=pipe.rb;
   const image=profile===171||profile===173;
   const solid=profile===174||profile===186;
@@ -145,14 +145,14 @@ function bindPrimitive(render,pipe,entries,copy,uniforms,sampledView){
   render.inputs.add(t);
   entries.push({binding:image?1:6,resource:sampledView(render,t)});
   if(image){
-    bindSampler(render,t,entries,uniforms,244);
-    if(transfer)bindTransfer(render,entries,uniforms);
+    bindSampler(render,t,entries,uniforms,244,uOff);
+    if(transfer)bindTransfer(render,entries,uniforms,uOff);
     return;
   }
-  bindGradient(render,pipe,entries,uniforms);
+  bindGradient(render,pipe,entries,uniforms,uOff);
 }
 
-function bindGradient(render,pipe,entries,uniforms){
+function bindGradient(render,pipe,entries,uniforms,uOff=0){
   const {cmd}=render,{gpu}=cmd;
   const linear=pipe.rb===180;
   entries.push({binding:4,resource:cmd.rbNoise??=gpu.createSampler({
@@ -169,11 +169,11 @@ function bindGradient(render,pipe,entries,uniforms){
   const size=Math.min(32768*stride,Math.floor((stops.size-offset)/stride)*stride);
   if(size<(linear?16:32))throw Error('RenderBox gradient range');
   const buffer=render.get(id,offset,size);
-  gpu.queue.writeBuffer(uniforms,linear?168:248,new Uint32Array([skip/4]));
+  gpu.queue.writeBuffer(uniforms,uOff+(linear?168:248),new Uint32Array([skip/4]));
   entries.push({binding:5,resource:{buffer,offset:aligned,size:skip+size}});
 }
 
-export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,sampledView){
+export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,sampledView,uOff=0){
   const profile=pipe.rb;
   if(profile>=178&&profile<=182){
     const primitive=profile===182;
@@ -188,7 +188,7 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
     if(!render.inputs.has(t))render.sync(t,false);
     render.inputs.add(t);
     entries.push({binding:ramp?6:1,resource:sampledView(render,t)});
-    if(ramp)return bindGradient(render,pipe,entries,uniforms);
+    if(ramp)return bindGradient(render,pipe,entries,uniforms,uOff);
     if(!primitive)entries.push({binding:2,resource:render.cmd.edgeSampler??=
       render.cmd.gpu.createSampler({minFilter:'linear',magFilter:'linear'})});
     return;
@@ -202,9 +202,9 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
     copy(render.fragment,0,32,32);
     return;
   }
-  if(profile>=171&&profile<187)return bindPrimitive(render,pipe,entries,copy,uniforms,sampledView);
+  if(profile>=171&&profile<187)return bindPrimitive(render,pipe,entries,copy,uniforms,sampledView,uOff);
   if(profile===170){
-    if(pipe.rbMode===14876700)bindTransfer(render,entries,uniforms);
+    if(pipe.rbMode===14876700)bindTransfer(render,entries,uniforms,uOff);
     if(pipe.readMask&&render.colors[1]?.t.format!=='rg32float')throw Error('RenderBox matrix mask');
     copy(render.vertex,0,0,28);
     copy(render.fragment,0,32,72);
@@ -223,7 +223,7 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
   if(profile===164||profile===166||profile===168){
     if(profile===168){
       copy(render.vertex,0,0,60);
-      bindSampler(render,render.textures.get(0),entries,uniforms,60);
+      bindSampler(render,render.textures.get(0),entries,uniforms,60,uOff);
     }else{
       copy(render.vertex,0,0,28);
       copy(render.fragment,0,32,profile===166?160:64);
@@ -263,7 +263,7 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
   const n=Math.floor((source.size-offset)/8)*8;
   if(n<24||n>32*1024*1024)throw Error('RenderBox segment range');
   const buffer=render.get(id,offset,n);
-  gpu.queue.writeBuffer(uniforms,60,new Uint32Array([skip/8]));
+  gpu.queue.writeBuffer(uniforms,uOff+60,new Uint32Array([skip/8]));
   entries.push({binding:1,resource:{buffer,offset:aligned,size:skip+n}});
 }
 
