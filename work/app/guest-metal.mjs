@@ -195,11 +195,12 @@ export class MetalLink{
   async readBatchDirect(id,spans,consume){
     if(!this.directActive||!this.directVerified||!spans.length)return false;
     // Only take the direct batch path when every span is within the 256 MiB
-    // shared region and either <= 4 MiB (1 single 1024-page PFN query) or already PFN-cached.
+    // shared region and either <= 16 MiB (covers full-screen 1170x2532 SpringBoard
+    // surfaces & icon atlases) or already PFN-cached.
     for(const [at,n] of spans){
       if(n<=0||at<0||at+n>(256<<20))return false;
       const sp=at>>>12,ep=(at+n-1)>>>12;
-      if(n>4194304&&!this._allPfnsCached(id,sp,ep))return false;
+      if(n>16777216&&!this._allPfnsCached(id,sp,ep))return false;
     }
     let gen=this._checkEvict();
     for(const [at,n] of spans){
@@ -611,12 +612,12 @@ export class MetalLink{
   async zero(id,at,size){
     if(this.evictGen)this._checkEvict();
     const s=at>>>12,e=Math.min(65535,(at+size-1)>>>12);
-    // In-place Direct-RAM zero scrub for small/medium reused allocations (<= 4 MiB)
-    // whose pages are already PFN-cached: scrubs directly in SharedArrayBuffer with
-    // 0 op=8 mailbox round-trips, 0 fallocate(PUNCH_HOLE) syscalls, 0 evictGen bumps,
-    // and 0 guest page re-faults. Large allocations (> 4 MiB) still punch holes to
-    // return physical RAM to Linux.
-    if(size>0&&size<=4194304&&this.directActive&&this.directVerified&&this.ramBytes&&
+    // In-place Direct-RAM zero scrub for reused allocations (<= 12 MiB, covering
+    // full-screen 1170x2532 IOSurfaces) whose pages are already PFN-cached: scrubs
+    // directly in SharedArrayBuffer with 0 op=8 mailbox round-trips, 0 fallocate(PUNCH_HOLE)
+    // syscalls, 0 evictGen bumps, and 0 guest page re-faults. Larger allocations (> 12 MiB)
+    // still punch holes to return physical RAM to Linux.
+    if(size>0&&size<=12582912&&this.directActive&&this.directVerified&&this.ramBytes&&
        this._allPfnsCached(id,s,e)){
       const gen=Atomics.load(this.evictGen,0);
       const table=this.pfnTables.get(id);

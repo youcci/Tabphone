@@ -453,7 +453,11 @@ export async function pipeline(cmd,id,bytes,seq){
     check(!fetchColor||samples===1,'multisample framebuffer input');
     const gpu=cmd.gpu;
     const dynSpec=fixed?('fixed:'+((sampled?1:0)|(fetchColor?2:0)|(noise?4:0)|(auxFlag?8:0)|(readMask?16:0)|(gamma?32:0))):
-      luma?'luma':glass?('glass:'+(glass.analytic?1:0)):null;
+      luma?'luma':
+      blur?'blur':
+      brim?(brim===111?'brim:111':'brim:2'):
+      material?(material===115||material===116?'mat:115':material===117?'mat:117':'mat:114'):
+      glass?('glass:'+(glass.analytic?1:0)):null;
     const dynLayout=dynSpec?dynamicPipelineLayout(gpu,dynSpec):null;
     const vector=maps>=160?vectorLayout(vert.mapSlots,frag.mapSlots):null;
     check(!vector?.prior||samples===4,'map sample count');

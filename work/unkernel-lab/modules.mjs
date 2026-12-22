@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // One statistics row per CPU, plus a bounded fingerprint table shared by
 // the workers. Fingerprints measure opportunities, never identify code.
-const stride=16, base=16*stride*4, slots=1<<18;
+const stride=20, base=16*stride*4, slots=1<<18;
 export let shared;
 let counts, table, cpu, limit, total=0;
 let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
@@ -196,10 +196,10 @@ function listenAsync(port,shard=0){
     if(!data)return;
     if(data.t==='prewarm-batch'&&Array.isArray(data.items)){
       for(const item of data.items){
-        const {key,bytes,module}=item;
+        const {key,bytes,module,exportName='f'}=item;
         if(!(module instanceof WebAssembly.Module)||!(bytes instanceof Uint8Array)||bytes.length>limit)continue;
         if(cache.has(key))continue;
-        const entry={key,bytes,module,remote:true};
+        const entry={key,bytes,module,exportName,remote:true};
         remember(key,entry);
         if(cpu===0&&!shared?.asyncJit)prewarmOrder.push(key);
         counts[15]++;
@@ -211,23 +211,46 @@ function listenAsync(port,shard=0){
       asyncInFlight=Math.max(0,asyncInFlight-1);
       return;
     }
+    if(data.t==='compiled-super'){
+      const {module,items}=data;
+      if(!(module instanceof WebAssembly.Module)||!Array.isArray(items))return;
+      asyncInFlight=Math.max(0,asyncInFlight-items.length);
+      counts[16]++;
+      counts[17]+=items.length;
+      for(const item of items){
+        const {slot,gen,key,bytes,exportName='f',other,cached}=item;
+        if(cached){
+          counts[4]++;
+          counts[9]++;
+        }
+        if(limit&&bytes instanceof Uint8Array&&bytes.length<=limit){
+          const entry={key,bytes,module,exportName,remote:!!cached};
+          remember(key,entry);
+          if(other&&!shared?.asyncJit)for(const p of peers.values())offer(p,entry);
+        }
+        if(asyncInstaller&&asyncInstaller(slot,gen,module,exportName)){
+          counts[14]++;
+        }
+      }
+      return;
+    }
     if(data.t==='compiled'){
       asyncInFlight=Math.max(0,asyncInFlight-1);
-      const {slot,gen,key,bytes,module,other,hot,cached}=data;
+      const {slot,gen,key,bytes,module,exportName='f',other,hot,cached}=data;
       if(!(module instanceof WebAssembly.Module))return;
       if(cached){
         counts[4]++;
         counts[9]++;
       }
       if(limit&&bytes instanceof Uint8Array&&bytes.length<=limit){
-        const entry={key,bytes,module,remote:!!cached};
+        const entry={key,bytes,module,exportName,remote:!!cached};
         remember(key,entry);
         // When asyncJit is active, jit-worker handles deduplication + off-CPU-0
         // selective UI-cluster broadcast so CPU 0 (WebGPU/display) is never
         // flooded by 15-way WebAssembly.Module structured-clones.
         if(other&&!shared?.asyncJit)for(const p of peers.values())offer(p,entry);
       }
-      if(asyncInstaller&&asyncInstaller(slot,gen,module)){
+      if(asyncInstaller&&asyncInstaller(slot,gen,module,exportName)){
         counts[14]++;
       }
     }
@@ -338,6 +361,8 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           numShards,
           port:port1,
           opfsJit,
+          superMerge:opts.superMerge!==false,
+          proactiveCluster:opts.proactiveCluster!==false,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
           maxBytes:opts.opfsJitMaxBytes||Math.min(Math.max(limit||0,24*1024*1024),32*1024*1024),
         },[port1]);
@@ -459,7 +484,7 @@ export function compileOrDefer(bytes,owned,slot,gen){
       cache.delete(key);cache.set(key,old);
       maybeRecord(key,old.bytes);
       counts[5]+=Math.round((performance.now()-t)*1000);
-      return old.module;
+      return old.exportName&&old.exportName!=='f'?{module:old.module,exportName:old.exportName}:old.module;
     }
   }
   const keep=shared.words&&owned&&bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
@@ -497,7 +522,7 @@ export function moduleStats(cpus){
     return [name,n];
   }));
   if(shared.asyncJit||shared.opfsJit){
-    for(const [name,idx] of [['asyncQueued',13],['asyncInstalled',14],['prewarmed',15]]){
+    for(const [name,idx] of [['asyncQueued',13],['asyncInstalled',14],['prewarmed',15],['superBatches',16],['superMerged',17]]){
       let n=0;
       for(let id=0;id<cpus;id++)n+=Atomics.load(rows,id*stride+idx);
       out[name]=n;

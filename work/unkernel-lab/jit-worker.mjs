@@ -7,6 +7,7 @@
 // and stores hot UI + boot Wasm modules in OPFS via lz4.wasm.
 
 import { initLz4Wasm, lz4Compress, lz4Decompress } from './lz4.mjs';
+import { mergeWasmModules } from './wasm-supermerge.mjs';
 
 const DIR_NAME = 'tabphone-v10-jit-cache';
 const FORMAT_VERSION = 2;
@@ -17,13 +18,17 @@ const RECORD_HDR = 24; // [magic, keyHi, keyLo, rawLen, flags, compLen]
 const MAX_OPFS_BYTES = 32 * 1024 * 1024;
 const MAX_OPFS_ENTRIES = 16384;
 const MAX_MEM_CACHE = 8192;
-const PREWARM_BATCH = 16;
+const PREWARM_BATCH = 32;
 const FALLBACK_SETTLE_MS = 180000;
 const MAX_CONCURRENT_HI = 8;
 const MAX_CONCURRENT_LO_BOOT = 8;
 const MAX_CONCURRENT_LO_POST = 4;
 const ENABLE_CLUSTER_BROADCAST = true;
 const MAX_CLUSTER_QUEUE = 128;
+const SUPER_BATCH_MAX = 24;
+const SUPER_BATCH_BYTES = 256 * 1024;
+const SUPER_BATCH_FLUSH_NOW = 8;
+const SUPER_BATCH_WAIT_MS = 2;
 
 const UI_CLUSTERS = [
   [2, 3, 4],      // backboardd / compositor
@@ -79,6 +84,9 @@ let activeLo = 0;
 
 let shardId = 0;
 let shardCount = 1;
+let superMergeEnabled = true;
+let proactiveCluster = false;
+let superBatchTimer = null;
 let opfsHandle = null;
 let opfsWritePos = 0;
 let opfsMaxBytes = MAX_OPFS_BYTES;
@@ -199,7 +207,7 @@ function flushClusterBroadcasts() {
   }
 }
 
-function broadcastToCluster(cpuId, key, entry, module) {
+function broadcastToCluster(cpuId, key, entry, module, exportName = 'f') {
   if (!ENABLE_CLUSTER_BROADCAST || !bootSettled) return;
   const sibs = clusterSiblings(cpuId);
   if (!sibs) return;
@@ -217,7 +225,7 @@ function broadcastToCluster(cpuId, key, entry, module) {
       clusterPending.set(sib, q);
     }
     if (q.length < MAX_CLUSTER_QUEUE) {
-      q.push({ key, bytes: entry.bytes, module });
+      q.push({ key, bytes: entry.bytes, module, exportName });
       queued = true;
     }
   }
@@ -226,20 +234,32 @@ function broadcastToCluster(cpuId, key, entry, module) {
   }
 }
 
+function wakeUiCpu(cpuId, isHi) {
+  if (jitReady && bootSettled && isHi) {
+    const now = performance.now();
+    if (now - lastWake[cpuId] >= 2.0) {
+      lastWake[cpuId] = now;
+      Atomics.store(jitReady, cpuId, 1);
+    }
+  }
+}
+
 function startCompileJob(job) {
   const { cpuId, port, slot, gen, key, bytes, hot, other, isHi } = job;
   let entry = compiled.get(key);
   let promise;
   let cached = false;
+  let exportName = 'f';
   if (entry && bytesEqual(entry.bytes, bytes)) {
     promise = entry.promise;
+    exportName = entry.exportName || 'f';
     cached = true;
     entry.bmask = (entry.bmask || 0) | (1 << cpuId);
     enqueuePersist(key, entry.bytes, isHi);
   } else {
     const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     promise = WebAssembly.compile(copy);
-    entry = { bytes: copy, promise, bmask: 1 << cpuId };
+    entry = { bytes: copy, promise, exportName: 'f', bmask: 1 << cpuId };
     rememberCompiled(key, entry);
     if (hot || isHi) enqueuePersist(key, copy, isHi);
   }
@@ -250,16 +270,10 @@ function startCompileJob(job) {
       if (isHi) activeHi = Math.max(0, activeHi - 1);
       else activeLo = Math.max(0, activeLo - 1);
       try {
-        port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, other: !!other, hot: !!hot, cached });
+        port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached });
       } catch {}
-      if (jitReady && bootSettled && isHi) {
-        const now = performance.now();
-        if (now - lastWake[cpuId] >= 2.0) {
-          lastWake[cpuId] = now;
-          Atomics.store(jitReady, cpuId, 1);
-        }
-      }
-      if (isHi && (other || cached)) broadcastToCluster(cpuId, key, entry, module);
+      wakeUiCpu(cpuId, isHi);
+      if (isHi && (proactiveCluster || other || cached)) broadcastToCluster(cpuId, key, entry, module, exportName);
       pumpQueues();
     },
     () => {
@@ -273,13 +287,177 @@ function startCompileJob(job) {
   );
 }
 
-function pumpQueues() {
+function startSuperBatch(jobs, isHi) {
+  // Resolve already-cached jobs and deduplicate identical keys within the batch.
+  const unique = []; // { key, copy, jobs: [job,...], hot, isHi }
+  const byKey = new Map();
+  let batchBytes = 0;
+
+  for (const job of jobs) {
+    const existing = compiled.get(job.key);
+    if (existing && bytesEqual(existing.bytes, job.bytes)) {
+      startCompileJob(job);
+      continue;
+    }
+    const copy = job.bytes instanceof Uint8Array ? job.bytes : new Uint8Array(job.bytes);
+    const prev = byKey.get(job.key);
+    if (prev && bytesEqual(prev.copy, copy)) {
+      prev.jobs.push(job);
+      prev.hot = prev.hot || !!job.hot;
+      prev.isHi = prev.isHi || !!job.isHi;
+      continue;
+    }
+    const u = { key: job.key, copy, jobs: [job], hot: !!job.hot, isHi: !!job.isHi };
+    unique.push(u);
+    byKey.set(job.key, u);
+    batchBytes += copy.byteLength;
+  }
+
+  if (unique.length === 0) return;
+  if (unique.length === 1) {
+    for (const job of unique[0].jobs) startCompileJob(job);
+    return;
+  }
+
+  const res = mergeWasmModules(unique.map((u) => u.copy));
+  if (!res) {
+    for (const u of unique) for (const job of u.jobs) startCompileJob(job);
+    return;
+  }
+
+  // Fallback standalone compile for any non-mergeable item.
+  for (const idx of res.skipped) {
+    for (const job of unique[idx].jobs) startCompileJob(job);
+  }
+
+  const promise = WebAssembly.compile(res.bytes);
+  const mergedMeta = [];
+  for (const m of res.merged) {
+    const u = unique[m.index];
+    let bmask = 0;
+    for (const j of u.jobs) bmask |= (1 << j.cpuId);
+    const entry = { bytes: u.copy, promise, exportName: m.exportName, bmask };
+    rememberCompiled(u.key, entry);
+    if (u.hot || u.isHi) enqueuePersist(u.key, u.copy, u.isHi);
+    mergedMeta.push({ u, entry, exportName: m.exportName });
+  }
+
+  if (isHi) activeHi++;
+  else activeLo++;
+
+  promise.then(
+    (module) => {
+      if (isHi) activeHi = Math.max(0, activeHi - 1);
+      else activeLo = Math.max(0, activeLo - 1);
+
+      // Deliver one batched 'compiled-super' message per requesting CPU so each
+      // vCPU instantiates the super-module ONCE instead of N times.
+      const byCpu = new Map();
+      for (const { u, entry, exportName } of mergedMeta) {
+        for (let ji = 0; ji < u.jobs.length; ji++) {
+          const job = u.jobs[ji];
+          let bucket = byCpu.get(job.cpuId);
+          if (!bucket) {
+            bucket = { port: job.port, isHi: !!job.isHi, items: [] };
+            byCpu.set(job.cpuId, bucket);
+          }
+          bucket.isHi = bucket.isHi || !!job.isHi;
+          bucket.items.push({
+            slot: job.slot,
+            gen: job.gen,
+            key: job.key,
+            bytes: u.copy,
+            exportName,
+            other: !!job.other,
+            hot: !!job.hot,
+            cached: ji > 0,
+          });
+        }
+      }
+      for (const [cid, bucket] of byCpu) {
+        try {
+          bucket.port.postMessage({ t: 'compiled-super', module, items: bucket.items });
+        } catch {}
+        wakeUiCpu(cid, bucket.isHi);
+      }
+      // Proactive cluster push for UI entries so sibling UI CPUs reuse the
+      // already-compiled super-module without re-interpreting 262k instructions.
+      for (const { u, entry, exportName } of mergedMeta) {
+        if (u.isHi && (proactiveCluster || u.jobs.some((j) => j.other))) {
+          broadcastToCluster(u.jobs[0].cpuId, u.key, entry, module, exportName);
+        }
+      }
+      pumpQueues();
+    },
+    () => {
+      if (isHi) activeHi = Math.max(0, activeHi - 1);
+      else activeLo = Math.max(0, activeLo - 1);
+      // Fallback: retry each item individually if a super-module ever fails compile.
+      for (const { u } of mergedMeta) {
+        compiled.delete(u.key);
+        for (const job of u.jobs) startCompileJob(job);
+      }
+      pumpQueues();
+    },
+  );
+}
+
+function takeBatch(queue) {
+  const out = [];
+  let bytes = 0;
+  while (queue.length && out.length < SUPER_BATCH_MAX) {
+    const nextBytes = queue[0].bytes?.byteLength || 0;
+    if (out.length > 0 && bytes + nextBytes > SUPER_BATCH_BYTES) break;
+    out.push(queue.shift());
+    bytes += nextBytes;
+  }
+  return out;
+}
+
+function scheduleBatchFlush() {
+  if (superBatchTimer) return;
+  superBatchTimer = setTimeout(() => {
+    superBatchTimer = null;
+    pumpQueues(true);
+  }, SUPER_BATCH_WAIT_MS);
+}
+
+function pumpQueues(flushSmall = false) {
+  if (!superMergeEnabled) {
+    while (hiQueue.length && activeHi < MAX_CONCURRENT_HI) {
+      startCompileJob(hiQueue.shift());
+    }
+    const loCap = bootSettled ? MAX_CONCURRENT_LO_POST : MAX_CONCURRENT_LO_BOOT;
+    while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < 4)) {
+      startCompileJob(loQueue.shift());
+    }
+    return;
+  }
   while (hiQueue.length && activeHi < MAX_CONCURRENT_HI) {
-    startCompileJob(hiQueue.shift());
+    // Post-boot UI compiles must never wait 2 ms when only 1 job is queued:
+    // fuse immediately whenever >= 2 UI jobs are already queued, otherwise
+    // compile immediately with 0 ms added latency. During boot, batch up to
+    // SUPER_BATCH_FLUSH_NOW for 2 ms to maximize V8 super-module fusion.
+    if (!bootSettled && !flushSmall && hiQueue.length < SUPER_BATCH_FLUSH_NOW) {
+      scheduleBatchFlush();
+      break;
+    }
+    const batch = takeBatch(hiQueue);
+    if (batch.length === 1) startCompileJob(batch[0]);
+    else startSuperBatch(batch, true);
   }
   const loCap = bootSettled ? MAX_CONCURRENT_LO_POST : MAX_CONCURRENT_LO_BOOT;
   while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < 4)) {
-    startCompileJob(loQueue.shift());
+    if (!flushSmall && loQueue.length < SUPER_BATCH_FLUSH_NOW) {
+      scheduleBatchFlush();
+      break;
+    }
+    const batch = takeBatch(loQueue);
+    if (batch.length === 1) startCompileJob(batch[0]);
+    else startSuperBatch(batch, false);
+  }
+  if ((hiQueue.length || loQueue.length) && !superBatchTimer) {
+    scheduleBatchFlush();
   }
 }
 
@@ -373,29 +551,63 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
     return;
   }
 
-  // Compile saved hot modules asynchronously in parallel batches and deliver directly
-  // to CPU 0 and every attached secondary CPU off CPU 0 (late-attaching CPUs receive
-  // prewarmedItems via dripPrewarmToCpu on attach).
+  // Compile saved hot modules asynchronously in fused super-module batches (32x fewer
+  // WebAssembly.compile() calls & V8 WasmCodeManager locks on warm repeat boot!) and
+  // deliver directly to CPU 0 and every attached secondary CPU off CPU 0.
   const cpu0 = ports.get(0);
   if (!cpu0 || !prewarmRecords.length) return;
   for (let i = 0; i < prewarmRecords.length; i += PREWARM_BATCH) {
     const slice = prewarmRecords.slice(i, i + PREWARM_BATCH);
-    const results = await Promise.all(slice.map(async (item) => {
+    const ok = [];
+    const mergedRes = superMergeEnabled && slice.length >= 2
+      ? mergeWasmModules(slice.map((item) => item.bytes))
+      : null;
+    if (mergedRes) {
       try {
-        const module = await WebAssembly.compile(item.bytes);
-        const entry = { bytes: item.bytes, promise: Promise.resolve(module), bmask: 0 };
-        rememberCompiled(item.key, entry);
-        return { key: item.key, bytes: item.bytes, module, entry };
+        const superMod = await WebAssembly.compile(mergedRes.bytes);
+        const promise = Promise.resolve(superMod);
+        for (const m of mergedRes.merged) {
+          const item = slice[m.index];
+          const entry = { bytes: item.bytes, promise, exportName: m.exportName, bmask: 0 };
+          rememberCompiled(item.key, entry);
+          ok.push({ key: item.key, bytes: item.bytes, module: superMod, exportName: m.exportName, entry });
+        }
+        if (mergedRes.skipped.length) {
+          const fallback = await Promise.all(mergedRes.skipped.map(async (idx) => {
+            const item = slice[idx];
+            try {
+              const module = await WebAssembly.compile(item.bytes);
+              const entry = { bytes: item.bytes, promise: Promise.resolve(module), exportName: 'f', bmask: 0 };
+              rememberCompiled(item.key, entry);
+              return { key: item.key, bytes: item.bytes, module, exportName: 'f', entry };
+            } catch {
+              return null;
+            }
+          }));
+          for (const f of fallback) if (f) ok.push(f);
+        }
       } catch {
-        return null;
+        // Fallback to individual compiles if a super-module ever fails validation.
       }
-    }));
-    const ok = results.filter(Boolean);
+    }
+    if (!ok.length) {
+      const results = await Promise.all(slice.map(async (item) => {
+        try {
+          const module = await WebAssembly.compile(item.bytes);
+          const entry = { bytes: item.bytes, promise: Promise.resolve(module), exportName: 'f', bmask: 0 };
+          rememberCompiled(item.key, entry);
+          return { key: item.key, bytes: item.bytes, module, exportName: 'f', entry };
+        } catch {
+          return null;
+        }
+      }));
+      for (const r of results) if (r) ok.push(r);
+    }
     if (ok.length) {
       for (const r of ok) {
         if (prewarmedItems.length < MAX_MEM_CACHE) prewarmedItems.push(r);
       }
-      const msgItems = ok.map(({ key, bytes, module }) => ({ key, bytes, module }));
+      const msgItems = ok.map(({ key, bytes, module, exportName }) => ({ key, bytes, module, exportName }));
       for (const [cid, p] of ports) {
         try {
           p.postMessage({ t: 'prewarm-batch', items: msgItems });
@@ -420,7 +632,7 @@ function dripPrewarmToCpu(cpuId, port) {
       const r = prewarmedItems[idx++];
       if (r.entry.bmask & bit) continue;
       r.entry.bmask |= bit;
-      batch.push({ key: r.key, bytes: r.bytes, module: r.module });
+      batch.push({ key: r.key, bytes: r.bytes, module: r.module, exportName: r.exportName || 'f' });
     }
     if (batch.length) {
       try { port.postMessage({ t: 'prewarm-batch', items: batch }); } catch { return; }
@@ -442,21 +654,16 @@ function handlePortMessage(cpuId, port, data) {
   // Fast cache hit: resolve immediately without queueing behind slow compiles!
   const existing = compiled.get(key);
   if (existing && bytesEqual(existing.bytes, bytes)) {
+    const exportName = existing.exportName || 'f';
     existing.bmask = (existing.bmask || 0) | (1 << cpuId);
     enqueuePersist(key, existing.bytes, isHi);
     existing.promise.then(
       (module) => {
         try {
-          port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, other: !!other, hot: !!hot, cached: true });
+          port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached: true });
         } catch {}
-        if (jitReady && bootSettled && isHi) {
-          const now = performance.now();
-          if (now - lastWake[cpuId] >= 2.0) {
-            lastWake[cpuId] = now;
-            Atomics.store(jitReady, cpuId, 1);
-          }
-        }
-        if (isHi) broadcastToCluster(cpuId, key, existing, module);
+        wakeUiCpu(cpuId, isHi);
+        if (isHi) broadcastToCluster(cpuId, key, existing, module, exportName);
       },
       () => {
         try { port.postMessage({ t: 'compile-error', slot, gen, key }); } catch {}
@@ -475,6 +682,8 @@ self.onmessage = ({ data }) => {
   if (data.t === 'init') {
     shardId = Number.isInteger(data.shard) ? data.shard : 0;
     shardCount = Math.max(1, Number(data.numShards || 1));
+    if (typeof data.superMerge === 'boolean') superMergeEnabled = data.superMerge;
+    if (typeof data.proactiveCluster === 'boolean') proactiveCluster = data.proactiveCluster;
     if (data.port) {
       ports.set(0, data.port);
       data.port.onmessage = (ev) => handlePortMessage(0, data.port, ev.data);
@@ -510,6 +719,7 @@ self.onmessage = ({ data }) => {
     return;
   }
   if (data.t === 'close') {
+    if (superBatchTimer) { clearTimeout(superBatchTimer); superBatchTimer = null; }
     if (writeTimer) { clearTimeout(writeTimer); writeTimer = null; }
     if (clusterFlushTimer) { clearTimeout(clusterFlushTimer); clusterFlushTimer = null; }
     clusterPending.clear();

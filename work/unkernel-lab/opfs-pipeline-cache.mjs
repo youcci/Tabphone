@@ -11,7 +11,7 @@ import { dynamicPipelineLayout } from '../app/metal-view.mjs';
 const DIR_NAME = 'tabphone-v6-pipeline-cache';
 const META_NAME = 'meta.json';
 const LOG_NAME = 'cache.bin';
-const FORMAT_VERSION = 2;
+const FORMAT_VERSION = 3;
 const RECORD_MAGIC = 0x54505031; // 'TPP1'
 const MAX_CACHE_BYTES = 12 * 1024 * 1024;
 const MAX_ENTRIES = 256;

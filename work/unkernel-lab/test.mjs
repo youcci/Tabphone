@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v16">/);
-  assert.match(html,/<span id="appVersion" class="ver">v16<\/span>/);
-  assert.match(visitorPage(template,true,'v16'),/<title>Tabphone v16 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v17">/);
+  assert.match(html,/<span id="appVersion" class="ver">v17<\/span>/);
+  assert.match(visitorPage(template,true,'v17'),/<title>Tabphone v17 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -2695,9 +2695,9 @@ test('Tabphone v14 off-CPU-0 selective cluster sharing, OPFS prewarm drip, and 4
   assert.ok(modSrc.includes('if(cached){'),'counts jit-worker cache hits in moduleStats');
   assert.ok(jitSrc.includes('const ENABLE_CLUSTER_BROADCAST = true;'),'selective UI-cluster broadcast enabled');
   assert.ok(jitSrc.includes('dripPrewarmToCpu(cpuId, data.port)'),'late-attaching CPUs get direct OPFS prewarm off CPU 0');
-  assert.ok(bootSrc.includes('const SLICE = shouldPause ? 4 : work.length;'),'saveBlocks yields every 4 chunks cooperatively');
+  assert.ok(bootSrc.includes('const SLICE = shouldPause ? 16 : work.length;'),'saveBlocks yields every 16 chunks cooperatively');
   assert.ok(workerSrc.includes('if(isTouchActive()||isAnimActive())return true;'),'saveBlocks pauses on active touch or animation');
-  assert.ok(metalSrc.includes('if(n>4194304&&!this._allPfnsCached(id,sp,ep))return false;'),'Direct-RAM batch limit raised to 4 MiB');
+  assert.ok(metalSrc.includes('if(n>16777216&&!this._allPfnsCached(id,sp,ep))return false;'),'Direct-RAM batch limit raised to 16 MiB');
 });
 
 test('Tabphone v15 OPFS boot-manifest saveBlocks never creates a 28-byte empty blob on early abort and allows retry',async()=>{
@@ -2850,4 +2850,148 @@ test('Tabphone v16 opfs-pipeline-cache v2 persists dynSpec and rebuilds explicit
   assert.equal(hitFixed.descriptor.layout.d.bindGroupLayouts[0].d.entries[0].buffer.hasDynamicOffset,true);
   assert.equal(hitAuto.descriptor.layout,'auto','null dynSpec keeps auto layout');
   c2.close();
+});
+
+test('Tabphone v17 wasm-supermerge fuses 1-func, multi-func call/return_call, per-module global, and SIMD128 modules cleanly',async()=>{
+  const {parseJitModule,mergeWasmModules}=await import('./wasm-supermerge.mjs');
+  const uleb=v=>{const o=[];let x=v>>>0;do{let b=x&0x7f;x>>>=7;if(x)b|=0x80;o.push(b);}while(x);return o;};
+  const sec=(id,payload)=>[id,...uleb(payload.length),...payload];
+  const str=s=>[s.length,...Array.from(s,c=>c.charCodeAt(0))];
+  const magic=[0,0x61,0x73,0x6d,1,0,0,0];
+  // Import section: env.memory (min=1, max=16) + env.table (funcref min=4)
+  const impPayload=[2,
+    ...str('env'),...str('memory'),0x02,0x01,1,16,
+    ...str('env'),...str('table'),0x01,0x70,0x00,4];
+  const t0=[0x60,4,0x7e,0x7e,0x7e,0x7e,1,0x7e]; // (i64,i64,i64,i64)->i64
+  const t1=[0x60,3,0x7e,0x7e,0x7e,1,0x7e];      // (i64,i64,i64)->i64
+  const expF=[1,1,0x66,0,0]; // export "f" -> func 0
+  const mkMod=({twoTypes=false,funcTypes=[0],hasGlobal=false,bodies,importPayload=impPayload})=>{
+    const typeP=twoTypes?[2,...t0,...t1]:[1,...t0];
+    const fnP=[funcTypes.length,...funcTypes];
+    const codeP=[bodies.length,...bodies.flatMap(b=>[...uleb(b.length),...b])];
+    return new Uint8Array([
+      ...magic,
+      ...sec(1,typeP),
+      ...sec(2,importPayload),
+      ...sec(3,fnP),
+      ...(hasGlobal?sec(6,[1,0x7f,0x01,0x41,0x00,0x0b]):[]),
+      ...sec(7,expF),
+      ...sec(10,codeP),
+    ]);
+  };
+  // Mod A: simple 1-func returning arg0 + 10
+  const modA=mkMod({bodies:[[0, 0x20,0, 0x42,10, 0x7c, 0x0b]]});
+  // Mod B: 2-func (type 0 calls helper type 1 via `call 1`) + global counter!
+  //   f(a,b,c,d): global.set 0 (global.get 0 + 1); return call 1(a, b, i64.extend_i32_u(global.get 0))
+  //   helper(x,y,z): return x + y + z
+  const modB=mkMod({
+    twoTypes:true,
+    funcTypes:[0,1],
+    hasGlobal:true,
+    bodies:[
+      [0, 0x23,0, 0x41,1, 0x6a, 0x24,0, 0x20,0, 0x20,1, 0x23,0, 0xad, 0x10,1, 0x0b],
+      [0, 0x20,0, 0x20,1, 0x7c, 0x20,2, 0x7c, 0x0b],
+    ],
+  });
+  // Mod C: 2-func using tail-call (`return_call 1`) + its OWN independent global 0!
+  //   f(a,b,c,d): global.set 0 (global.get 0 + 5); return_call 1(a, b, c, i64.extend_i32_u(global.get 0))
+  //   tail(a,b,c,g): return a + g
+  const modC=mkMod({
+    funcTypes:[0,0],
+    hasGlobal:true,
+    bodies:[
+      [0, 0x23,0, 0x41,5, 0x6a, 0x24,0, 0x20,0, 0x20,1, 0x20,2, 0x23,0, 0xad, 0x12,1, 0x0b],
+      [0, 0x20,0, 0x20,3, 0x7c, 0x0b],
+    ],
+  });
+  // Mod D: 1-func using SIMD128 (v128.const + i8x16.shuffle + i32x4.extract_lane 0 -> i64.extend_i32_u + arg0)
+  const modD=mkMod({
+    bodies:[[0,
+      0xfd,12, 7,0,0,0, 2,0,0,0, 3,0,0,0, 4,0,0,0,
+      0xfd,12, 9,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0,
+      0xfd,13, 16,17,18,19, 0,1,2,3, 4,5,6,7, 8,9,10,11,
+      0xfd,27, 0, 0xad, 0x20,0, 0x7c, 0x0b]],
+  });
+  // Mod E: incompatible import section (different memory max) -> must be skipped cleanly!
+  const modE=mkMod({
+    importPayload:[1,...str('env'),...str('memory'),0x02,0x01,1,32],
+    bodies:[[0, 0x20,0, 0x0b]],
+  });
+
+  for(const m of [modA,modB,modC,modD,modE]){
+    assert.ok(WebAssembly.validate(m),'input module is valid Wasm');
+    assert.ok(parseJitModule(m),'parseJitModule accepts input');
+  }
+  const merged=mergeWasmModules([modA,modB,modC,modD,modE]);
+  assert.ok(merged,'mergeWasmModules succeeds');
+  assert.deepEqual(merged.skipped,[4],'incompatible import module skipped cleanly');
+  assert.deepEqual(merged.merged.map(x=>[x.index,x.exportName]),[[0,'f0'],[1,'f1'],[2,'f2'],[3,'f3']]);
+  assert.ok(WebAssembly.validate(merged.bytes),'merged super-module passes WebAssembly.validate');
+
+  const mem=new WebAssembly.Memory({initial:1,maximum:16});
+  const table=new WebAssembly.Table({initial:4,element:'anyfunc'});
+  const inst=new WebAssembly.Instance(new WebAssembly.Module(merged.bytes),{env:{memory:mem,table}});
+  const {f0,f1,f2,f3}=inst.exports;
+  assert.equal(f0(100n,0n,0n,0n),110n,'f0 returns arg0 + 10');
+  assert.equal(f1(10n,20n,0n,0n),31n,'f1 calls relocated helper + increments global 0 to 1');
+  assert.equal(f2(100n,0n,0n,0n),105n,'f2 tail-calls relocated func + increments independent global 1 to 5');
+  assert.equal(f1(10n,20n,0n,0n),32n,'f1 global 0 is isolated from f2 global 1 (now 2)');
+  assert.equal(f2(100n,0n,0n,0n),110n,'f2 global 1 is isolated from f1 global 0 (now 10)');
+  assert.equal(f3(40n,0n,0n,0n),49n,'f3 SIMD128 v128.const + shuffle + extract_lane works intact');
+});
+
+test('Tabphone v17 modules.mjs handles compiled-super batches and preserves exportName on cache hits',async()=>{
+  const api=await import('./modules.mjs?v17super');
+  api.beginModules(4096,false,true,false,{asyncJit:false});
+  const fakePort={onmessage:null,postMessage(){}};
+  const installed=[];
+  api.monitor({...api.shared,asyncJit:true,asyncMinBytes:8,asyncTouchMinBytes:8},2,null,fakePort);
+  api.attachAsyncInstaller((slot,gen,mod,exportName)=>{installed.push({slot,gen,mod,exportName});return true;});
+  const b0=Uint8Array.of(0,97,115,109,1,0,0,0,0,2,0,1);
+  const b1=Uint8Array.of(0,97,115,109,1,0,0,0,0,2,0,2);
+  const superMod=new WebAssembly.Module(Uint8Array.of(0,97,115,109,1,0,0,0));
+  // Trigger compiled-super delivery directly into CPU 2 port
+  fakePort.onmessage({data:{
+    t:'compiled-super',
+    module:superMod,
+    items:[
+      {slot:10,gen:1,key:101n,bytes:b0,exportName:'f0',other:false,cached:false},
+      {slot:11,gen:2,key:102n,bytes:b1,exportName:'f1',other:true,cached:true},
+    ],
+  }});
+  assert.equal(installed.length,2);
+  assert.deepEqual(installed.map(x=>[x.slot,x.exportName]),[[10,'f0'],[11,'f1']]);
+  const st=api.moduleStats(3);
+  assert.equal(st.superBatches,1);
+  assert.equal(st.superMerged,2);
+  assert.equal(st.asyncInstalled,2);
+  // Prewarm-batch entry with exportName='f3' returns {module, exportName:'f3'} on compileOrDefer hit
+  const b2=Uint8Array.of(0,97,115,109,1,0,0,0,0,2,0,9);
+  const realHit=api.compile(b2);
+  assert.ok(realHit instanceof WebAssembly.Module);
+  // Inject a prewarm entry for a fresh module bytes key via fakePort and verify compileOrDefer returns exportName
+  const b3=Uint8Array.of(0,97,115,109,1,0,0,0,0,2,0,77);
+  let sentMsg=null;
+  fakePort.postMessage=msg=>{sentMsg=msg;};
+  assert.equal(api.compileOrDefer(b3,true,25,1),null,'defers uncached bytes to async jit-worker');
+  assert.ok(sentMsg&&sentMsg.t==='compile','posted compile request with exact fingerprint key');
+  fakePort.onmessage({data:{t:'prewarm-batch',items:[{key:sentMsg.key,bytes:b3.slice(),module:superMod,exportName:'f3'}]}});
+  const hit=api.compileOrDefer(b3,true,26,1);
+  assert.deepEqual(hit,{module:superMod,exportName:'f3'},'cache hit returns super-module + exportName');
+});
+
+test('Tabphone v17 engine-v17.wasm maintains exact 80-import ABI parity and exports all v17 globals',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v17.wasm'))return;
+  const m16=await WebAssembly.compile(readFileSync('engine-v16.wasm'));
+  const m17=await WebAssembly.compile(readFileSync('engine-v17.wasm'));
+  const i16=WebAssembly.Module.imports(m16).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i17=WebAssembly.Module.imports(m17).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.equal(i17.length,80,'exact 80-import ABI count');
+  assert.deepEqual(i17,i16,'exact 80-import ABI parity with engine-v16.wasm');
+  const ex17=new Set(WebAssembly.Module.exports(m17).map(x=>`${x.name}:${x.kind}`));
+  for(const name of ['tp_yield_bg_us','tp_page_heat_thresh','tp_yield_cpu0_us','tp_jit_thresh_ui',
+    'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
+    assert.ok(ex17.has(`${name}:global`),`exports ${name} global`);
+  }
 });

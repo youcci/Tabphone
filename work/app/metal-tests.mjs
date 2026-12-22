@@ -2485,3 +2485,53 @@ test('Tabphone v16 4 KiB shadow dirty-chunk writeBuffer and unchanged linear-tex
     globalThis.GPUMapMode=savedMap;
   }
 });
+
+test('Tabphone v17 blur, brim, and material dynamicPipelineLayout & cachedDynamicBindGroup reuse',async()=>{
+  const {dynamicPipelineLayout,cachedDynamicBindGroup}=await import('./metal-view.mjs');
+  let bglCount=0,plCount=0,bgCount=0;
+  const gpu={
+    createBindGroupLayout:desc=>{bglCount++;return {kind:'bgl',entries:desc.entries};},
+    createPipelineLayout:desc=>{plCount++;return {kind:'pl',bgls:desc.bindGroupLayouts};},
+    createBindGroup:desc=>{bgCount++;return {kind:'bg',layout:desc.layout,entries:desc.entries};},
+  };
+  const expectedCounts=[
+    ['blur',3],
+    ['brim:111',2],
+    ['brim:2',3],
+    ['mat:115',2],
+    ['mat:114',4],
+    ['mat:117',7],
+  ];
+  for(const [spec,n] of expectedCounts){
+    const l1=dynamicPipelineLayout(gpu,spec);
+    const l2=dynamicPipelineLayout(gpu,spec);
+    assert.equal(l1,l2,'layout cached per (gpu, spec) for '+spec);
+    assert.equal(l1.bgl.entries.length,n,'binding count for '+spec);
+    assert.equal(l1.bgl.entries[0].buffer.hasDynamicOffset,true,'binding 0 hasDynamicOffset for '+spec);
+  }
+  assert.equal(bglCount,expectedCounts.length);
+  assert.equal(plCount,expectedCounts.length);
+  // Verify bind-group reuse across dynamic uniform offsets on blur and mat:117
+  const profile={};
+  const slab={id:'slab0'};
+  const tex1={id:'tex1'},tex2={id:'tex2'},tex5={id:'tex5'};
+  const s3={id:'s3'},s4={id:'s4'},s6={id:'s6'};
+  const blurLayout=dynamicPipelineLayout(gpu,'blur');
+  const blurEntries=[{binding:0,resource:{buffer:slab,offset:0,size:464}},{binding:1,resource:tex1},{binding:2,resource:s3}];
+  const b1=cachedDynamicBindGroup(gpu,blurLayout.bgl,slab,464,blurEntries,profile);
+  const b2=cachedDynamicBindGroup(gpu,blurLayout.bgl,slab,464,blurEntries,profile);
+  assert.equal(b1,b2,'identical blur resources reuse cached GPUBindGroup');
+  const mat117=dynamicPipelineLayout(gpu,'mat:117');
+  const mEntries=[
+    {binding:0,resource:{buffer:slab,offset:0,size:464}},
+    {binding:1,resource:tex1},{binding:2,resource:tex2},
+    {binding:3,resource:s3},{binding:4,resource:s4},
+    {binding:5,resource:tex5},{binding:6,resource:s6},
+  ];
+  const m1=cachedDynamicBindGroup(gpu,mat117.bgl,slab,464,mEntries,profile);
+  const m2=cachedDynamicBindGroup(gpu,mat117.bgl,slab,464,mEntries,profile);
+  assert.equal(m1,m2,'identical mat:117 7-binding resources reuse cached GPUBindGroup');
+  assert.equal(profile.bindGroupCacheHits,2);
+  assert.equal(profile.bindGroupCacheMisses,2);
+  assert.equal(bgCount,2);
+});

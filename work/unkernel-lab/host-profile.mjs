@@ -10,6 +10,7 @@ function classify(frame){
     if(n==='kw_secondary_entry')return 'WASM secondary entry';
     if(n.startsWith('js-to-wasm:'))return 'WASM boundary';
     if(/^(?:\.L)?(?:emu|a64)\./.test(n))return n.replace(/^\.L/,'').split('(')[0].slice(0,82);
+    if(process.env.LAB_CDP_KERNEL_NAMES==='1'&&n)return 'kernel:'+n.slice(0,64);
     return 'WASM kernel';
   }
   if(n==='(idle)'||n==='(program)'||n==='(garbage collector)')return n;

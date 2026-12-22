@@ -412,25 +412,51 @@ export const adapter={name:'lab-worker',setup(build){
         once('if (st.retained >= this.#nudgeAt) this.#nudge();',
           'if (st.retained >= this.#nudgeAt && (!isTouchActive() || st.retained >= (this.#limit >> 1))) this.#nudge();');
         once('\t#saved = new Map<number, unknown>();',
-          '\t#saved = new Map<number, unknown>();\n\t#asyncGen = new Map<number, number>();\n\t#asyncPending = new Map<number, { gen: number; flags: number }>();');
+          '\t#saved = new Map<number, unknown>();\n\t#asyncGen = new Map<number, number>();\n\t#asyncPending = new Map<number, { gen: number; flags: number }>();\n\t#liveInst = new WeakMap<WebAssembly.Module, { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module }>();\n\t#slotRec = new Map<number, { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module }>();');
         once('\t\tthis.#buf = undefined;\n\t}',
           `\t\tthis.#buf = undefined;
-\t\tattachAsyncInstaller((slot: number, gen: number, module: WebAssembly.Module) => this.#installAsync(slot, gen, module));
+\t\tattachAsyncInstaller((slot: number, gen: number, module: WebAssembly.Module, exportName = "f") => this.#installAsync(slot, gen, module, exportName));
 \t}
-\t#installAsync(slot: number, gen: number, module: WebAssembly.Module): boolean {
+\t#releaseSlotRec(slot: number): void {
+\t\tconst old = this.#slotRec.get(slot);
+\t\tif (!old) return;
+\t\tthis.#slotRec.delete(slot);
+\t\tif (--old.refs === 0) {
+\t\t\tthis.#liveInst.delete(old.mod);
+\t\t\tthis.#freed();
+\t\t}
+\t}
+\t#acquireInst(module: WebAssembly.Module, mem: WebAssembly.Memory, table: WebAssembly.Table): { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module } {
+\t\tlet rec = this.#liveInst.get(module);
+\t\tif (!rec) {
+\t\t\tconst inst = new WebAssembly.Instance(module, { env: { memory: mem, table } });
+\t\t\trec = { inst, refs: 0, mod: module };
+\t\t\tthis.#liveInst.set(module, rec);
+\t\t\tthis.#fin?.register(inst, 0);
+\t\t}
+\t\treturn rec;
+\t}
+\t#installAsync(slot: number, gen: number, module: WebAssembly.Module, exportName = "f"): boolean {
 \t\tconst pend = this.#asyncPending.get(slot);
 \t\tif (!pend || pend.gen !== gen || !this.#table || !this.stats.enabled) return false;
 \t\tthis.#asyncPending.delete(slot);
+\t\tlet rec: { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module } | undefined;
 \t\ttry {
 \t\t\tconst mem = this.#opts.memory();
-\t\t\tconst inst = new WebAssembly.Instance(module, { env: { memory: mem, table: this.#table as unknown as WebAssembly.Table } });
-\t\t\tconst f = inst.exports.f;
-\t\t\tif (typeof f !== "function") return false;
+\t\t\trec = this.#acquireInst(module, mem, this.#table as unknown as WebAssembly.Table);
+\t\t\tconst f = rec.inst.exports[exportName];
+\t\t\tif (typeof f !== "function") {
+\t\t\t\tif (rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
+\t\t\t\treturn false;
+\t\t\t}
 \t\t\tif (pend.flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\trec.refs++;
+\t\t\tthis.#releaseSlotRec(slot);
+\t\t\tthis.#slotRec.set(slot, rec);
 \t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, f);
-\t\t\tthis.#fin?.register(inst, 0);
 \t\t\treturn true;
 \t\t} catch {
+\t\t\tif (rec && rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
 \t\t\treturn false;
 \t\t}
 \t}`);
@@ -452,11 +478,11 @@ export const adapter={name:'lab-worker',setup(build){
 \t\t\tconst gen = (this.#asyncGen.get(slot) ?? 0) + 1;
 \t\t\tthis.#asyncGen.set(slot, gen);
 \t\t\tconst idx = this.#big ? BigInt(slot) : slot;
-\t\t\tconst module = compileOrDefer(mem.buffer instanceof ArrayBuffer ? view : view.slice(), !(mem.buffer instanceof ArrayBuffer), slot, gen);
-\t\t\tif (module === null) {
+\t\t\tconst compiledRes = compileOrDefer(mem.buffer instanceof ArrayBuffer ? view : view.slice(), !(mem.buffer instanceof ArrayBuffer), slot, gen);
+\t\t\tif (compiledRes === null) {
 \t\t\t\tif (this.#saved.has(slot)) {
 \t\t\t\t\ttable.set(idx, this.#saved.get(slot));
-\t\t\t\t\tif (!this.#asyncPending.has(slot)) this.#freed();
+\t\t\t\t\tthis.#releaseSlotRec(slot);
 \t\t\t\t} else {
 \t\t\t\t\tthis.#saved.set(slot, table.get(idx));
 \t\t\t\t}
@@ -465,27 +491,36 @@ export const adapter={name:'lab-worker',setup(build){
 \t\t\t\tst.bytes += n;
 \t\t\t\treturn 0;
 \t\t\t}
-\t\t\tconst wasPending = this.#asyncPending.delete(slot);
-\t\t\tconst inst = new WebAssembly.Instance(module, { env: { memory: mem, table: table as unknown as WebAssembly.Table } });
-\t\t\tconst f = inst.exports.f;
-\t\t\tif (typeof f !== "function") throw new Error("the module exports no function f");
+\t\t\tthis.#asyncPending.delete(slot);
+\t\t\tconst module = compiledRes instanceof WebAssembly.Module ? compiledRes : compiledRes.module;
+\t\t\tconst exportName = compiledRes instanceof WebAssembly.Module ? "f" : compiledRes.exportName;
+\t\t\tconst rec = this.#acquireInst(module, mem, table as unknown as WebAssembly.Table);
+\t\t\tconst f = rec.inst.exports[exportName];
+\t\t\tif (typeof f !== "function") {
+\t\t\t\tif (rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
+\t\t\t\tthrow new Error("the module exports no function " + exportName);
+\t\t\t}
 \t\t\t// cpu = 0: f returns at once, after V8 has compiled it (flags bit 0).
-\t\t\tif (flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\ttry {
+\t\t\t\tif (flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\t} catch (e) {
+\t\t\t\tif (rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
+\t\t\t\tthrow e;
+\t\t\t}
 \t\t\tconst prev = table.get(idx);
+\t\t\trec.refs++;
+\t\t\tthis.#releaseSlotRec(slot);
+\t\t\tthis.#slotRec.set(slot, rec);
 \t\t\ttable.set(idx, f);
-\t\t\tthis.#fin?.register(inst, 0);
-\t\t\t// A compile into an installed slot (after a second kw_cpu_init,
-\t\t\t// which forgets slots) replaces it and keeps the original stub.
-\t\t\tif (this.#saved.has(slot)) { if (!wasPending) this.#freed(); }
-\t\t\telse this.#saved.set(slot, prev);`);
+\t\t\tif (!this.#saved.has(slot)) this.#saved.set(slot, prev);`);
         once(`\t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, orig);
 \t\t\tthis.#saved.delete(slot);
 \t\t\tthis.#freed();`,
           `\t\t\tthis.#asyncGen.set(slot, (this.#asyncGen.get(slot) ?? 0) + 1);
-\t\t\tconst wasPending = this.#asyncPending.delete(slot);
+\t\t\tthis.#asyncPending.delete(slot);
 \t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, orig);
 \t\t\tthis.#saved.delete(slot);
-\t\t\tif (!wasPending) this.#freed();`);
+\t\t\tthis.#releaseSlotRec(slot);`);
       }else{
         once('new WebAssembly.Module(mem.buffer instanceof ArrayBuffer ? view : view.slice())',
           'mem.buffer instanceof ArrayBuffer ? compile(view) : compile(view.slice(),true)');

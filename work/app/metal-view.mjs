@@ -65,6 +65,39 @@ export function dynamicPipelineLayout(gpu,spec){
       {binding:2,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
       {binding:3,visibility:STAGE_FRAG,texture:{sampleType:'unfilterable-float'}},
     );
+  }else if(spec==='blur'){
+    entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:2,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+    );
+  }else if(spec==='brim:111'){
+    entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'unfilterable-float'}},
+    );
+  }else if(spec==='brim:2'){
+    entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'unfilterable-float'}},
+      {binding:2,visibility:STAGE_FRAG,texture:{sampleType:'uint'}},
+    );
+  }else if(spec==='mat:115'){
+    entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'unfilterable-float'}},
+    );
+  }else if(spec==='mat:114'){
+    entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:2,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:3,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+    );
+  }else if(spec==='mat:117'){
+    entries.push(
+      {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:2,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:3,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+      {binding:4,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+      {binding:5,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
+      {binding:6,visibility:STAGE_FRAG,sampler:{type:'filtering'}},
+    );
   }else if(spec==='glass:0'||spec==='glass:1'){
     entries.push({binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}});
     if(spec==='glass:0')entries.push({binding:2,visibility:STAGE_FRAG,texture:{sampleType:'float'}});

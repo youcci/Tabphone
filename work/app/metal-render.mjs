@@ -422,7 +422,7 @@ export class Render {
     if(size){
       const align=Math.max(256,gpu.limits?.minUniformBufferOffsetAlignment||256);
       const step=Math.ceil(size/align)*align;
-      const SLAB=65536;
+      const SLAB=262144;
       if(step<=SLAB){
         let slab=this.scratch.uniformSlab;
         if(!slab||slab.offset+step>slab.capacity){

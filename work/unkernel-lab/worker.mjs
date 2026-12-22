@@ -186,6 +186,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   if((LAB_TELEMETRY||LAB_MODULE_KIB||asyncJit||opfsJit)&&system){
     beginModules(LAB_MODULE_KIB*1024,LAB_SHARE,LAB_WORDS,LAB_PHASE,{
       asyncJit,
+      superMerge:typeof LAB_SUPER_MERGE!=='undefined'?LAB_SUPER_MERGE:true,
+      proactiveCluster:typeof LAB_PROACTIVE_CLUSTER!=='undefined'?LAB_PROACTIVE_CLUSTER:true,
       asyncMinBytes:typeof LAB_ASYNC_JIT_MIN!=='undefined'?LAB_ASYNC_JIT_MIN:2048,
       asyncTouchMinBytes:typeof LAB_ASYNC_JIT_TOUCH_MIN!=='undefined'?LAB_ASYNC_JIT_TOUCH_MIN:0,
       jitWorkers:hostProfile.jitWorkers,
@@ -230,7 +232,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       // Start cooperative time-sliced LZ4 boot-block OPFS snapshot once SpringBoard
       // settles to low frame rate (<= 5 fps, allowing the 1 fps Home clock hand and
       // status bar ticks) with no active touch or animation.
-      if(!bootBlocksSaved&&!bootBlocksInFlight&&seq>=20&&bootManifest&&recentFps<=5){
+      if(!bootBlocksSaved&&!bootBlocksInFlight&&seq>=15&&bootManifest&&recentFps<=5){
         bootBlocksInFlight=true;
         void bootManifest.saveBlocks(disks,()=>{
           if(phase!=='running')return 'abort';
@@ -277,7 +279,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
         ...(overlayTracker?{overlay:{...overlayTracker.stats(),loadedPages:overlayLoadedPages}}:{})}));
     },2000);
   }else if(shaderCache||pipelineCache||opfsJit||bootManifest||overlayTracker){
-    setInterval(maybeSettleCaches,4000);
+    setInterval(maybeSettleCaches,2000);
   }
   if(system&&LAB_POOL)gpu.readbacks=new Readbacks(gpu.profile);
   gpu.gpu.lost.then(info=>fail('WebGPU lost: '+info.message));
@@ -773,6 +775,7 @@ ${uk?'ln -s /dev/wdc /dev/vdc':''}
 if [ -b /dev/zram0 ]; then
   echo 0 >/proc/sys/vm/page-cluster 2>/dev/null || true
   echo 20 >/proc/sys/vm/swappiness 2>/dev/null || true
+  echo 0 >/proc/sys/vm/compaction_proactiveness 2>/dev/null || true
   for z in zram0 zram1 zram2; do
     [ -b "/dev/$z" ] || continue
     echo lz4 >"/sys/block/$z/comp_algorithm" 2>/dev/null || true

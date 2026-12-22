@@ -287,7 +287,7 @@ export async function openOpfsBootManifest({
 
         const recHdr = new Uint8Array(REC_HDR);
         const rdv = new DataView(recHdr.buffer);
-        const SLICE = shouldPause ? 4 : work.length;
+        const SLICE = shouldPause ? 16 : work.length;
         let inSlice = 0;
         for (const [id, idx, k] of work) {
           if (shouldPause) {
@@ -331,7 +331,7 @@ export async function openOpfsBootManifest({
           inSlice++;
           if (shouldPause && inSlice >= SLICE) {
             inSlice = 0;
-            await new Promise(r => setTimeout(r, 20));
+            await new Promise(r => setTimeout(r, 4));
           }
         }
         if (sh && writtenCount > 0) {
