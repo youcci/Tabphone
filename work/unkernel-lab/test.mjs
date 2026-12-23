@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v20">/);
-  assert.match(html,/<span id="appVersion" class="ver">v20<\/span>/);
-  assert.match(visitorPage(template,true,'v20'),/<title>Tabphone v20 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v21">/);
+  assert.match(html,/<span id="appVersion" class="ver">v21<\/span>/);
+  assert.match(visitorPage(template,true,'v21'),/<title>Tabphone v21 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -2746,7 +2746,7 @@ test('Tabphone v15 OPFS boot-manifest saveBlocks never creates a 28-byte empty b
   assert.equal(pre.loaded,1);
 });
 
-test('Tabphone v15 tp_yield_bg_us tracks active touch only, leaving hands-off animations untouched',async()=>{
+test('Tabphone v21 tp_yield_bg_us stays 20 ms during boot/idle and drops during post-boot touch & animations',async()=>{
   const {beginModules,attachYieldWord,attachCpu0YieldWord,attachBgYieldWord,notifyBootSettled,notifyDisplayFrame,setTouchActive}=await import('./modules.mjs');
   beginModules(8192*1024,false,true,false,{touchYieldUs:6000,cpu0TouchYieldUs:1000,cpu0IdleYieldUs:4000,bgTouchYieldUs:4000});
   const yAll=new Int32Array(new SharedArrayBuffer(4));
@@ -2757,14 +2757,15 @@ test('Tabphone v15 tp_yield_bg_us tracks active touch only, leaving hands-off an
   notifyBootSettled();
   assert.equal(Atomics.load(yBg,0),20000,'idle bg yield stays 20 ms');
   notifyDisplayFrame(1000);notifyDisplayFrame(1016.7);
-  assert.equal(Atomics.load(yBg,0),20000,'hands-off animation keeps bg yield at 20 ms');
+  assert.equal(Atomics.load(yBg,0),4000,'post-boot animation drops bg yield to enable wakeup preemption');
   assert.equal(Atomics.load(y0,0),1000,'hands-off animation drops CPU 0 to 1 ms');
   setTouchActive(true,1500,true);
   assert.equal(Atomics.load(yBg,0),4000,'active touch drops bg yield to configured bgTouchYieldUs');
   assert.equal(Atomics.load(yAll,0),6000,'UI yield stays 6 ms');
   assert.equal(Atomics.load(y0,0),1000,'CPU 0 yield stays 1 ms');
   setTouchActive(false,0);
-  assert.equal(Atomics.load(yBg,0),20000,'bg yield returns to 20 ms after touch');
+  await new Promise(r=>setTimeout(r,650));
+  assert.equal(Atomics.load(yBg,0),20000,'bg yield returns to 20 ms once touch and animation settle');
   beginModules(0);
 });
 
@@ -3016,10 +3017,10 @@ test('Tabphone v18 badge, keep_live adapter, UI OPFS JIT shard, and off-thread b
   const {readFileSync}=await import('node:fs');
   const {visitorPage}=await import('./visitor.mjs');
   const html=readFileSync('index.html','utf8');
-  assert.ok(html.includes('<span id="appVersion" class="ver">v20</span>'),'lab index.html shows v20 badge');
-  const standalone=visitorPage(html,true,'v20');
-  assert.ok(standalone.includes('<span id="appVersion" class="ver">v20</span>'),'visitor relay page shows v20 badge');
-  assert.ok(standalone.includes('<title>Tabphone v20 · Internet</title>'),'visitor relay title shows v20');
+  assert.ok(html.includes('<span id="appVersion" class="ver">v21</span>'),'lab index.html shows v21 badge');
+  const standalone=visitorPage(html,true,'v21');
+  assert.ok(standalone.includes('<span id="appVersion" class="ver">v21</span>'),'visitor relay page shows v21 badge');
+  assert.ok(standalone.includes('<title>Tabphone v21 · Internet</title>'),'visitor relay title shows v21');
   const adapterSrc=readFileSync('adapter.mjs','utf8');
   assert.ok(adapterSrc.includes('!(flags & 2)'),'adapter.mjs honors compile_keep_live flags bit 1');
   const jitWorkerSrc=readFileSync('jit-worker.mjs','utf8');
@@ -3061,6 +3062,33 @@ test('Tabphone v20 engine-v20.wasm maintains exact 80-import ABI parity, exports
   const jwSrc=readFileSync('jit-worker.mjs','utf8');
   assert.ok(jwSrc.includes('function prewarmModuleOffThread('),'jit-worker.mjs includes off-thread Liftoff prewarming');
   assert.ok(jwSrc.includes('const UI_OPFS_FLUSH_MIN = 16;'),'jit-worker.mjs uses 16-entry UI OPFS flush threshold');
+});
+
+test('Tabphone v21 engine-v21.wasm maintains exact 80-import ABI parity, exports all v21 globals, and locks v21 release defaults',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v21.wasm'))return;
+  const m20=await WebAssembly.compile(readFileSync('engine-v20.wasm'));
+  const m21=await WebAssembly.compile(readFileSync('engine-v21.wasm'));
+  const i20=WebAssembly.Module.imports(m20).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i21=WebAssembly.Module.imports(m21).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.equal(i21.length,80,'exact 80-import ABI count');
+  assert.deepEqual(i21,i20,'exact 80-import ABI parity with engine-v20.wasm');
+  const ex21=new Set(WebAssembly.Module.exports(m21).map(x=>`${x.name}:${x.kind}`));
+  for(const name of ['tp_yield_bg_us','tp_page_heat_thresh','tp_yield_cpu0_us','tp_jit_thresh_ui',
+    'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
+    assert.ok(ex21.has(`${name}:global`),`exports ${name} global`);
+  }
+  const jwSrc=readFileSync('jit-worker.mjs','utf8');
+  assert.ok(jwSrc.includes('const MAX_MEM_CACHE = 16384;'),'jit-worker.mjs uses 16384-entry cache');
+  assert.ok(jwSrc.includes('pendingWakeTimers'),'jit-worker.mjs coalesces UI vCPU wakes without drops');
+  assert.ok(jwSrc.includes('touchActiveView'),'jit-worker.mjs defers OPFS writes while touchActive');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
-  assert.ok(buildSrc.includes("LAB_ENGINE:'v20'")&&buildSrc.includes("LAB_VERSION:'v20'")&&buildSrc.includes("LAB_OFFTHREAD_WARM:'1'"),'relay/build.mjs locks Tabphone v20 release defaults');
+  assert.ok(
+    buildSrc.includes("LAB_ENGINE:'v21'")&&
+    buildSrc.includes("LAB_VERSION:'v21'")&&
+    buildSrc.includes("LAB_MODULE_KIB:'16384'")&&
+    buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'")&&
+    buildSrc.includes("LAB_RENDERBOX:'0'"),
+    'relay/build.mjs locks Tabphone v21 release defaults',
+  );
 });

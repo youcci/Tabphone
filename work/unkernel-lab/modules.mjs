@@ -7,20 +7,21 @@ let counts, table, cpu, limit, total=0;
 let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
 let yieldView=null, cpu0YieldView=null, bgYieldView=null, touchTimer=null, animTimer=null, animActive=false, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null, pageHeatView=null;
 let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, pageHeatThresh=0, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000, bgTouchYieldUs=20000;
-let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null;
+let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null, directRamMemory=null;
 const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
 
 export function setDirectRamTarget(link){
   directRamTarget=link||null;
   if(directRamTarget&&directRamBuffer&&directRamEvictGen){
-    directRamTarget.attachDirectRam?.(directRamBuffer,directRamEvictGen);
+    directRamTarget.attachDirectRam?.(directRamBuffer,directRamEvictGen,directRamMemory);
   }
 }
-export function attachDirectRamSource(buffer,evictGenView){
+export function attachDirectRamSource(buffer,evictGenView,wasmMemory=null){
   directRamBuffer=buffer||null;
   directRamEvictGen=evictGenView||null;
+  directRamMemory=wasmMemory||null;
   if(directRamTarget){
-    directRamTarget.attachDirectRam?.(directRamBuffer,directRamEvictGen);
+    directRamTarget.attachDirectRam?.(directRamBuffer,directRamEvictGen,directRamMemory);
   }
 }
 
@@ -39,7 +40,7 @@ function syncYieldWord(){
     Atomics.store(cpu0YieldView,0,target);
   }
   if(bgYieldView){
-    const target=activeTouch?bgTouchYieldUs:20000;
+    const target=(activeTouch||(bootSettled&&animActive))?bgTouchYieldUs:20000;
     Atomics.store(bgYieldView,0,target);
   }
 }
@@ -90,10 +91,10 @@ export function attachJitUiThresholdWord(view){
 }
 export function attachPageHeatWord(view){
   pageHeatView=view;
-  if(pageHeatView)Atomics.store(pageHeatView,0,bootSettled&&pageHeatThresh>=4096?(pageHeatThresh|0):0);
+  if(pageHeatView)Atomics.store(pageHeatView,0,(pageHeatThresh===1||(bootSettled&&pageHeatThresh>=4096))?(pageHeatThresh|0):0);
 }
 export function setPageHeatThreshold(thresh){
-  if(pageHeatView)Atomics.store(pageHeatView,0,thresh>=4096?(thresh|0):0);
+  if(pageHeatView)Atomics.store(pageHeatView,0,(thresh===1||thresh>=4096)?(thresh|0):0);
 }
 export function setJitThreshold(thresh){
   if(thresh<64)return;
@@ -142,7 +143,7 @@ export function setTouchActive(active,holdMs=1500,sustainedDrag=false){
 
 function remember(key,entry){
   if(!limit||entry.bytes.length>limit)return;
-  const maxEntries=limit>=(8<<20)?8192:limit>=(1<<20)?4096:256;
+  const maxEntries=limit>=(16<<20)?16384:limit>=(8<<20)?8192:limit>=(1<<20)?4096:256;
   if(cache.has(key)){total-=cache.get(key).bytes.length;cache.delete(key);}
   while(total+entry.bytes.length>limit||cache.size>=maxEntries){
     const first=cache.keys().next().value;
@@ -366,6 +367,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           offThreadWarm:opts.offThreadWarm!==false,
           postSuperWaitMs:Number.isFinite(opts.postSuperWaitMs)?opts.postSuperWaitMs:0,
           maxConcurrentHiPost:Number.isFinite(opts.maxConcurrentHiPost)?opts.maxConcurrentHiPost:8,
+          touchActive:touchActive.buffer,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
           maxBytes:opts.opfsJitMaxBytes||Math.min(Math.max(limit||0,24*1024*1024),32*1024*1024),
         },[port1]);

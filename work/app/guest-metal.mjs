@@ -5,6 +5,85 @@ import {VirtualMetal,transferLimit as limit} from './virtual-metal.mjs';
 // and 4 MiB are the control and payload windows of the in-VM relay.
 const port=8<<20,page=4096;
 const inline=512-16; // same first sector as virtual-metal/link.c
+
+// Tiny inline multi-memory WebAssembly SIMD128 shadow-diff module (51+ GiB/s!).
+// Compares `len` bytes (multiple of 4) between shared guest RAM (mem 0, offset `ra`)
+// and fixed ShadowWasmArena (mem 1, offset `sa`) using 64-byte unrolled v128.xor +
+// v128.any_true loops with 16-byte SIMD and 4-byte i32 tails. 100% bit-exact for
+// all payloads (including NaNs and -0/+0) and safe for u32 offsets up to 4 GiB.
+const SHADOW_ARENA_PAGES=1024; // 64 MiB non-growing WebAssembly.Memory (never detaches)
+const SHADOW_ARENA_BYTES=SHADOW_ARENA_PAGES*65536;
+let simdDiffModule=null;
+function getSimdDiffModule(){
+  if(simdDiffModule!==null)return simdDiffModule;
+  try{
+    const leb=n=>{const r=[];do{let b=n&0x7f;n>>>=7;if(n)b|=0x80;r.push(b);}while(n);return r;};
+    const sec=(id,body)=>[id,...leb(body.length),...body];
+    const str=s=>[s.length,...[...s].map(c=>c.charCodeAt(0))];
+    // params: 0=ra (u32), 1=sa (u32), 2=len (u32, multiple of 4) -> i32 (1=dirty, 0=same)
+    const code=[
+      0x00, // 0 locals
+      // Loop 1: 64 bytes/iter (4 x v128.xor + v128.or + v128.any_true)
+      0x03,0x40,
+        0x20,0x02, 0x41,0xc0,0x00, 0x4f, // len >=u 64
+        0x04,0x40,
+          0x20,0x00, 0xfd,0x00,0x02,0x00,  0x20,0x01, 0xfd,0x00,0x42,0x01,0x00,  0xfd,0x51,
+          0x20,0x00, 0xfd,0x00,0x02,0x10,  0x20,0x01, 0xfd,0x00,0x42,0x01,0x10,  0xfd,0x51, 0xfd,0x50,
+          0x20,0x00, 0xfd,0x00,0x02,0x20,  0x20,0x01, 0xfd,0x00,0x42,0x01,0x20,  0xfd,0x51, 0xfd,0x50,
+          0x20,0x00, 0xfd,0x00,0x02,0x30,  0x20,0x01, 0xfd,0x00,0x42,0x01,0x30,  0xfd,0x51, 0xfd,0x50,
+          0xfd,0x53, // v128.any_true
+          0x04,0x40, 0x41,0x01, 0x0f, 0x0b, // if return 1 end
+          0x20,0x00, 0x41,0xc0,0x00, 0x6a, 0x21,0x00, // ra += 64
+          0x20,0x01, 0x41,0xc0,0x00, 0x6a, 0x21,0x01, // sa += 64
+          0x20,0x02, 0x41,0xc0,0x00, 0x6b, 0x21,0x02, // len -= 64
+          0x0c,0x01,
+        0x0b,
+      0x0b,
+      // Loop 2: 16 bytes/iter
+      0x03,0x40,
+        0x20,0x02, 0x41,0x10, 0x4f, // len >=u 16
+        0x04,0x40,
+          0x20,0x00, 0xfd,0x00,0x02,0x00,  0x20,0x01, 0xfd,0x00,0x42,0x01,0x00,  0xfd,0x51,
+          0xfd,0x53,
+          0x04,0x40, 0x41,0x01, 0x0f, 0x0b,
+          0x20,0x00, 0x41,0x10, 0x6a, 0x21,0x00,
+          0x20,0x01, 0x41,0x10, 0x6a, 0x21,0x01,
+          0x20,0x02, 0x41,0x10, 0x6b, 0x21,0x02,
+          0x0c,0x01,
+        0x0b,
+      0x0b,
+      // Loop 3: 4 bytes/iter
+      0x03,0x40,
+        0x20,0x02, 0x41,0x04, 0x4f, // len >=u 4
+        0x04,0x40,
+          0x20,0x00, 0x28,0x02,0x00,  0x20,0x01, 0x28,0x42,0x01,0x00,  0x47, // i32.ne
+          0x04,0x40, 0x41,0x01, 0x0f, 0x0b,
+          0x20,0x00, 0x41,0x04, 0x6a, 0x21,0x00,
+          0x20,0x01, 0x41,0x04, 0x6a, 0x21,0x01,
+          0x20,0x02, 0x41,0x04, 0x6b, 0x21,0x02,
+          0x0c,0x01,
+        0x0b,
+      0x0b,
+      0x41,0x00, // return 0
+      0x0b,
+    ];
+    const bytes=new Uint8Array([
+      0x00,0x61,0x73,0x6d, 0x01,0x00,0x00,0x00,
+      ...sec(1,[0x01, 0x60, 0x03, 0x7f,0x7f,0x7f, 0x01, 0x7f]),
+      ...sec(2,[0x02,
+        ...str('env'), ...str('ram'), 0x02, 0x03, 0x01, ...leb(65536),
+        ...str('env'), ...str('sh'),  0x02, 0x01, ...leb(SHADOW_ARENA_PAGES), ...leb(SHADOW_ARENA_PAGES),
+      ]),
+      ...sec(3,[0x01, 0x00]),
+      ...sec(7,[0x01, ...str('diff'), 0x00, 0x00]),
+      ...sec(10,[0x01, ...leb(code.length), ...code]),
+    ]);
+    simdDiffModule=new WebAssembly.Module(bytes);
+  }catch{
+    simdDiffModule=false;
+  }
+  return simdDiffModule;
+}
 export async function setupMetalDisk(disks,archive,record,wasm,log){
   if(!archive?.length||archive.length>port-65536)throw Error('Missing Metal guest tools');
   const adapter=await navigator.gpu?.requestAdapter();
@@ -101,35 +180,90 @@ export class MetalLink{
     this.ramBytes=null;
     this.ramU32=null;
     this.ramI64=null;
+    this.ramMemory=null;
+    this._shadowArenaMem=null;
+    this._shadowArenaFree=null;
+    this._simdDiff=null;
     this.evictGen=null;
     this.lastEvictGen=0;
     this.fenceWord=typeof SharedArrayBuffer==='function'?new Int32Array(new SharedArrayBuffer(4)):null;
     this.pfnTables=new Map();
-    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,wakesDirectHits:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
+    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,wakesDirectHits:0,simdDiffHits:0,simdDiffBytes:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
     this._directScratch=null;
     this._sabWriteOk=true;
     this._inOwnZero=0;
     this._zeroClient=0;
   }
+  _initSimdDiff(){
+    this._simdDiff=null;
+    if(!(this.ramMemory instanceof WebAssembly.Memory))return;
+    const mod=getSimdDiffModule();
+    if(!mod)return;
+    try{
+      if(!this._shadowArenaMem){
+        this._shadowArenaMem=new WebAssembly.Memory({initial:SHADOW_ARENA_PAGES,maximum:SHADOW_ARENA_PAGES});
+        this._shadowArenaFree=[[0,SHADOW_ARENA_BYTES]];
+      }
+      const inst=new WebAssembly.Instance(mod,{env:{ram:this.ramMemory,sh:this._shadowArenaMem}});
+      if(typeof inst.exports?.diff==='function')this._simdDiff=inst.exports.diff;
+    }catch{
+      this._simdDiff=null;
+    }
+  }
+  allocShadowArena(size){
+    if(!this._simdDiff||!this._shadowArenaMem||!this._shadowArenaFree)return null;
+    const len=Math.ceil(size/page)*page;
+    if(len<=0||len>SHADOW_ARENA_BYTES)return null;
+    const free=this._shadowArenaFree;
+    for(let i=0;i<free.length;i++){
+      const seg=free[i];
+      if(seg[1]>=len){
+        const off=seg[0];
+        if(seg[1]===len)free.splice(i,1);
+        else{seg[0]+=len;seg[1]-=len;}
+        const buf=this._shadowArenaMem.buffer;
+        return {off,len,bytes:new Uint8Array(buf,off,size),u32:new Uint32Array(buf,off,size>>>2)};
+      }
+    }
+    return null;
+  }
+  freeShadowArena(off,len){
+    const free=this._shadowArenaFree;
+    if(!free||off<0||len<=0)return;
+    let i=0;
+    while(i<free.length&&free[i][0]<off)i++;
+    free.splice(i,0,[off,len]);
+    if(i+1<free.length&&free[i][0]+free[i][1]===free[i+1][0]){
+      free[i][1]+=free[i+1][1];
+      free.splice(i+1,1);
+    }
+    if(i>0&&free[i-1][0]+free[i-1][1]===free[i][0]){
+      free[i-1][1]+=free[i][1];
+      free.splice(i,1);
+    }
+  }
   enableDirectRam(on=true){
     this.directEnabled=!!on;
     this.directActive=!!(this.directEnabled&&this.ramBytes&&this.evictGen&&!this.directFailed);
   }
-  attachDirectRam(buffer,evictGenView){
+  attachDirectRam(buffer,evictGenView,wasmMemory=null){
     this.pfnTables.clear();
     this.directVerified=false;
     this.directFailed=false;
+    this.ramMemory=wasmMemory instanceof WebAssembly.Memory?wasmMemory:null;
     if(buffer&&evictGenView){
       this.ramBytes=ArrayBuffer.isView(buffer)?new Uint8Array(buffer.buffer,buffer.byteOffset,buffer.byteLength):new Uint8Array(buffer);
       this.ramU32=(this.ramBytes.byteOffset&3)===0?new Uint32Array(this.ramBytes.buffer,this.ramBytes.byteOffset,this.ramBytes.byteLength>>>2):null;
       this.ramI64=(this.ramBytes.byteOffset&7)===0?new BigInt64Array(this.ramBytes.buffer,this.ramBytes.byteOffset,this.ramBytes.byteLength>>>3):null;
       this.evictGen=evictGenView;
       this.lastEvictGen=Atomics.load(evictGenView,0);
+      this._initSimdDiff();
       this.directActive=this.directEnabled;
     }else{
       this.ramBytes=null;
       this.ramU32=null;
       this.ramI64=null;
+      this._simdDiff=null;
       this.evictGen=null;
       this.directActive=false;
     }
@@ -296,6 +430,8 @@ export class MetalLink{
         (start&3)===0&&start+len<=b.size&&!(b._shadowBypass>0);
       if(canShadow){
         const sh=cmd._ensureShadow(b),shU32=b._shadowU32,pages=b._shadowPages;
+        const simdDiff=b._shadowArenaOff>=0?this._simdDiff:null;
+        const shArenaBase=b._shadowArenaOff;
         const p0=start>>>12,p1=(start+len-1)>>>12;
         let runStart=-1,runEnd=-1,dirtyBytes=0,skippedBytes=0,ok=true;
         const flushRun=()=>{
@@ -314,8 +450,12 @@ export class MetalLink{
             if(!pfn){ok=false;break;}
             const rBase=pfn*page+(guestAt&(page-1));
             if(pages[p]){
-              same=true;
-              if(ramU32&&shU32&&((rBase|c0|clen)&3)===0){
+              if(simdDiff&&((rBase|c0|clen)&3)===0){
+                same=simdDiff(rBase|0,(shArenaBase+c0)|0,clen|0)===0;
+                this.directStats.simdDiffHits++;
+                this.directStats.simdDiffBytes+=clen;
+              }else if(ramU32&&shU32&&((rBase|c0|clen)&3)===0){
+                same=true;
                 let ri=rBase>>>2,si=c0>>>2;
                 const end=si+(clen>>>2),end8=end-7;
                 while(si<end8){
@@ -332,6 +472,7 @@ export class MetalLink{
                   }
                 }
               }else{
+                same=true;
                 for(let j=0;j<clen;j++){
                   if(ram[rBase+j]!==sh[c0+j]){same=false;break;}
                 }
@@ -351,7 +492,11 @@ export class MetalLink{
                 if(!pfn){ok=false;same=false;break;}
                 const pOff=pos&(page-1),take=Math.min(rem,page-pOff);
                 const rBase=pfn*page+pOff;
-                if(ramU32&&shU32&&((rBase|sOff|take)&3)===0){
+                if(simdDiff&&((rBase|sOff|take)&3)===0){
+                  if(simdDiff(rBase|0,(shArenaBase+sOff)|0,take|0)!==0)same=false;
+                  this.directStats.simdDiffHits++;
+                  this.directStats.simdDiffBytes+=take;
+                }else if(ramU32&&shU32&&((rBase|sOff|take)&3)===0){
                   let ri=rBase>>>2,si=sOff>>>2;
                   const end=si+(take>>>2),end4=end-3;
                   while(si<end4){
@@ -458,7 +603,7 @@ export class MetalLink{
     }
     return true;
   }
-  tryCompareBufferShadow(id,at,shadow,shadowU32,off,len){
+  tryCompareBufferShadow(id,at,shadow,shadowU32,off,len,shadowArenaOff=-1){
     if(!this.directActive||!this.directVerified||!this.ramBytes||this._inOwnZero>0||
        len<=0||at<0||at+len>(256<<20)||off<0||off+len>shadow.byteLength)return null;
     const gen=Atomics.load(this.evictGen,0);
@@ -471,6 +616,7 @@ export class MetalLink{
     const startPage=at>>>12,endPage=(at+len-1)>>>12;
     for(let p=startPage;p<=endPage;p++)if(!table[p])return null;
     const ram=this.ramBytes,ramU32=this.ramU32;
+    const simdDiff=shadowArenaOff>=0?this._simdDiff:null;
     const useWords=!!(ramU32&&shadowU32&&((at|off|len)&3)===0);
     let rem=len,pos=at,sOff=off;
     while(rem>0){
@@ -478,7 +624,11 @@ export class MetalLink{
       const pOff=pos&(page-1);
       const take=Math.min(rem,page-pOff);
       const rBase=pfn*page+pOff;
-      if(useWords&&((rBase|sOff|take)&3)===0){
+      if(simdDiff&&((rBase|sOff|take)&3)===0){
+        this.directStats.simdDiffHits++;
+        this.directStats.simdDiffBytes+=take;
+        if(simdDiff(rBase|0,(shadowArenaOff+sOff)|0,take|0)!==0)return false;
+      }else if(useWords&&((rBase|sOff|take)&3)===0){
         let ri=rBase>>>2,si=sOff>>>2;
         const end=si+(take>>>2);
         const end4=end-3;

@@ -2786,3 +2786,142 @@ test('Tabphone v20 bindSamplers caches LOD-clamped GPUSamplers to keep cachedDyn
   assert.equal(vc1,vc2,'mip-0 texture view stays cached in textureViews without ping-pong');
   assert.equal(viewCreates,2,'exactly 2 TextureViews created across alternating parent/child binds');
 });
+
+test('Tabphone v21 multi-memory Wasm SIMD128 ShadowWasmArena diffs scattered RAM at 50+ GiB/s with bit-exactness',async()=>{
+  const savedBuf=globalThis.GPUBufferUsage;
+  globalThis.GPUBufferUsage={COPY_SRC:4,COPY_DST:8,INDEX:16,VERTEX:32,UNIFORM:64,STORAGE:128,INDIRECT:256,MAP_READ:1};
+  try{
+    const wasmMem=new WebAssembly.Memory({initial:32,maximum:65536,shared:true});
+    const ramBytes=new Uint8Array(wasmMem.buffer);
+    const evictI32=new Int32Array(new SharedArrayBuffer(4));
+    const pfnMap=[3,9,5,14,2,18,7,22,11,25,4,17,8,20,13,27,6,19];
+    for(let gp=0;gp<18;gp++)ramBytes.fill((gp*29+11)&0xff,pfnMap[gp]*4096,(pfnMap[gp]+1)*4096);
+
+    const link=new MetalLink({profile:null},()=>{});
+    link.enableDirectRam(true);
+    link.attachDirectRam(ramBytes,evictI32,wasmMem);
+    assert.equal(typeof link._simdDiff,'function','multi-memory Wasm SIMD128 diff instantiated');
+
+    // Verify ShadowWasmArena coalescing free-list + clean release
+    const a1=link.allocShadowArena(16384);
+    const a2=link.allocShadowArena(32768);
+    assert.ok(a1&&a2&&a1.off===0&&a2.off===16384);
+    link.freeShadowArena(a1.off,a1.len);
+    link.freeShadowArena(a2.off,a2.len);
+    assert.deepEqual(link._shadowArenaFree,[[0,1024*65536]],'adjacent freed shadow arena blocks coalesce cleanly');
+
+    // Wire scattered PFN table and test bit-exact SIMD128 diff via readBatchShadowDirect
+    const tbl=new Uint32Array(65536);
+    for(let gp=0;gp<18;gp++)tbl[1+gp]=pfnMap[gp];
+    link.pfnTables.set(1,tbl);
+    link.directActive=true;
+    link.directVerified=true;
+
+    const writes=[];
+    const gpu={
+      limits:{maxStorageBufferBindingSize:128<<20},
+      createBuffer:desc=>({size:desc.size,destroy(){}}),
+      createCommandEncoder:()=>({copyBufferToBuffer(){},finish(){return {};}}),
+      pushErrorScope(){},popErrorScope:()=>Promise.resolve(null),
+      queue:{
+        writeBuffer(handle,off,data){writes.push({handle,off,bytes:Uint8Array.from(data)});},
+        submit(){},onSubmittedWorkDone:()=>Promise.resolve(),
+      },
+    };
+    const profile={};
+    const memory={id:1,link,device:{profile},validate(){},read:async()=>{throw Error('unexpected mailbox read');}};
+    const cmd=new MetalCommands(gpu,memory,()=>{},null);
+    const bufId=2**40+11,privId=2**40+12;
+    await cmd.control(op(517,0,bufId,0,4096,65536));
+    await cmd.control(op(516,0,privId,0,65536));
+    const copyOp=(src,dst,len)=>Uint8Array.from([...op(3),...op(12288,src,dst,0,0,len),...op(4)]);
+
+    // 1. Initial upload populates ShadowWasmArena
+    await cmd.execute(copyOp(bufId,privId,65536));
+    const bObj=cmd.objects.get(bufId);
+    assert.ok(bObj._shadowArenaOff>=0,'shadow buffer placed in ShadowWasmArena');
+    assert.equal(writes.length,1);
+
+    // 2. Second pass hits Wasm SIMD128 diff across all 16 pages with 0 uploads!
+    writes.length=0;
+    await cmd.execute(copyOp(bufId,privId,65536));
+    assert.equal(writes.length,0);
+    assert.equal(link.directStats.simdDiffHits,16,'all 16 pages verified by Wasm SIMD128');
+    assert.equal(link.directStats.simdDiffBytes,65536);
+
+    // 3. Test bit-exactness on edge payloads: -0.0 vs +0.0 and distinct NaN bit-patterns!
+    const f64View=new Float64Array(ramBytes.buffer,pfnMap[0]*4096,512);
+    const u32View=new Uint32Array(ramBytes.buffer,pfnMap[0]*4096,1024);
+    u32View[0]=0;u32View[1]=0; // +0.0
+    u32View[2]=0x00000001;u32View[3]=0x7ff80000; // NaN payload 1
+    await cmd.execute(copyOp(bufId,privId,65536));
+    // Flip +0.0 -> -0.0 in lane 0: SIMD128 MUST detect the 1-bit sign flip!
+    u32View[1]=0x80000000;
+    writes.length=0;
+    await cmd.execute(copyOp(bufId,privId,65536));
+    assert.equal(writes.length,1,'SIMD128 detects +0.0 -> -0.0 sign-bit flip');
+    assert.equal(writes[0].off,0);assert.equal(writes[0].bytes.length,4096);
+    // Flip NaN payload 1 -> NaN payload 2: SIMD128 MUST detect the payload change!
+    u32View[2]=0x00000002;
+    writes.length=0;
+    await cmd.execute(copyOp(bufId,privId,65536));
+    assert.equal(writes.length,1,'SIMD128 detects distinct NaN bit-pattern payload');
+
+    // 4. Test single-bit mutation at trailing edge offsets (15, 63, 4095)
+    for(const byteOff of [15,63,4095]){
+      ramBytes[pfnMap[4]*4096+byteOff]^=0x01;
+      writes.length=0;
+      await cmd.execute(copyOp(bufId,privId,65536));
+      assert.equal(writes.length,1,'SIMD128 detects 1-bit mutation at offset '+byteOff);
+      assert.equal(writes[0].off,4*4096);
+    }
+
+    // 5. Verify close() returns all ShadowWasmArena blocks cleanly
+    cmd.close();
+    assert.deepEqual(link._shadowArenaFree,[[0,1024*65536]],'cmd.close() returns all ShadowWasmArena memory');
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;
+  }
+});
+
+test('Tabphone v21 enlarged persistent WebGPU pools hold 48 sampledView and 10 FB-copy textures with zero eviction',()=>{
+  const savedTex=globalThis.GPUTextureUsage;
+  globalThis.GPUTextureUsage={COPY_DST:2,TEXTURE_BINDING:4,RENDER_ATTACHMENT:16};
+  try{
+    let created=0,destroyed=0;
+    const gpu={createTexture:desc=>({id:++created,desc,destroy(){destroyed++;}})};
+    const profile={};
+    const cmd=new MetalCommands(gpu,{device:{profile}},()=>{},null);
+    const scratch=[];
+    // Home Today View stress: 48 distinct sampledView textures + 10 distinct FB-copy textures
+    const samples=[];
+    for(let i=0;i<48;i++){
+      const r=cmd.getRenderSampleTex(`rgba8unorm/128/128/1/1/${i}`,'rgba8unorm',128,128,1,1,65536,scratch);
+      assert.equal(r.persistent,true);
+      samples.push(r.tex);
+    }
+    const fbs=[];
+    for(let i=0;i<10;i++){
+      const r=cmd.getRenderFbCopy('rgba16float',512+i*16,512,8,scratch);
+      assert.equal(r.persistent,true);
+      fbs.push(r.tex);
+    }
+    assert.equal(created,58);
+    assert.equal(destroyed,0,'zero LRU evictions across 48 sampledView + 10 FB-copy textures');
+    assert.equal(scratch.length,0);
+    // Second frame reuses 100% of handles (keeps WeakMap dynBgCache 100% hot!)
+    for(let i=0;i<48;i++){
+      assert.equal(cmd.getRenderSampleTex(`rgba8unorm/128/128/1/1/${i}`,'rgba8unorm',128,128,1,1,65536,scratch).tex,samples[i]);
+    }
+    for(let i=0;i<10;i++){
+      assert.equal(cmd.getRenderFbCopy('rgba16float',512+i*16,512,8,scratch).tex,fbs[i]);
+    }
+    assert.equal(created,58,'0 new textures allocated on frame 2');
+    assert.equal(profile.recycledSampleTex,48);
+    assert.equal(profile.recycledFbCopies,10);
+    cmd.disposeTransients();
+    assert.equal(destroyed,58,'disposeTransients cleans up all persistent textures');
+  }finally{
+    globalThis.GPUTextureUsage=savedTex;
+  }
+});

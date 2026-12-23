@@ -101,7 +101,7 @@ export const adapter={name:'lab-worker',setup(build){
         hook+='\n\t\tif(ex.tp_page_heat_thresh instanceof WebAssembly.Global)attachPageHeatWord(new Int32Array(this.memory.buffer,addr("tp_page_heat_thresh"),1));';
       }
       if(directRam){
-        hook+='\n\t\tattachDirectRamSource(this.memory.buffer,ex.tp_shmem_evict_gen instanceof WebAssembly.Global?new Int32Array(this.memory.buffer,addr("tp_shmem_evict_gen"),1):null);';
+        hook+='\n\t\tattachDirectRamSource(this.memory.buffer,ex.tp_shmem_evict_gen instanceof WebAssembly.Global?new Int32Array(this.memory.buffer,addr("tp_shmem_evict_gen"),1):null,this.memory);';
       }
       return {contents:imports+source.replace(marker,marker+hook),loader:'ts'};
     });

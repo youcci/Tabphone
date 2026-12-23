@@ -669,22 +669,60 @@ export class Render {
     };
     check(!this.depth||!this.draws.some(d=>d.snapshot),'framebuffer fetch with depth');
     let pass=begin(false);
-    let activePipeline=null,activeViewport=null,activeScissor=null,activeBlend=null;
-    const setPass=p=>{pass=p;activePipeline=activeViewport=activeScissor=activeBlend=null;return p;};
+    let activePipeline=null,activeBind=null,activeDynOff=-1,activeViewport=null,activeScissor=null,activeBlend=null,activeStencil=-1,activeIdx=null;
+    const activeVbBuf=[],activeVbOff=[];
+    const setPass=p=>{
+      pass=p;
+      activePipeline=activeBind=activeViewport=activeScissor=activeBlend=activeIdx=null;
+      activeDynOff=-1;activeStencil=-1;
+      activeVbBuf.length=0;activeVbOff.length=0;
+      return p;
+    };
     const bind=d=>{
       if(d.offset!==undefined)queries.begin(pass);
       if(d.pipeline!==activePipeline){pass.setPipeline(d.pipeline);activePipeline=d.pipeline;}
-      if(d.dynOffsets)pass.setBindGroup(0,d.bind,d.dynOffsets);
-      else pass.setBindGroup(0,d.bind);
-      if(this.depth?.item.stencilLoadOp)pass.setStencilReference(d.stencilRef);
+      if(d.dynOffsets){
+        const dyn0=d.dynOffsets[0];
+        if(d.bind!==activeBind||dyn0!==activeDynOff){
+          pass.setBindGroup(0,d.bind,d.dynOffsets);
+          activeBind=d.bind;activeDynOff=dyn0;
+        }
+      }else if(d.bind!==activeBind||activeDynOff!==-1){
+        pass.setBindGroup(0,d.bind);
+        activeBind=d.bind;activeDynOff=-1;
+      }
+      if(this.depth?.item.stencilLoadOp&&d.stencilRef!==activeStencil){
+        pass.setStencilReference(d.stencilRef);activeStencil=d.stencilRef;
+      }
       for(let i=0;i<d.vertices.length;i++){
         const v=d.vertices[i];
-        pass.setVertexBuffer(i,v[0],v[1]);
+        if(activeVbBuf[i]!==v[0]||activeVbOff[i]!==v[1]){
+          pass.setVertexBuffer(i,v[0],v[1]);
+          activeVbBuf[i]=v[0];activeVbOff[i]=v[1];
+        }
       }
-      if(d.blendColor&&d.blendColor!==activeBlend){pass.setBlendConstant(d.blendColor);activeBlend=d.blendColor;}
-      if(d.viewport&&d.viewport!==activeViewport){pass.setViewport(...d.viewport);activeViewport=d.viewport;}
-      if(d.scissor&&d.scissor!==activeScissor){pass.setScissorRect(...d.scissor);activeScissor=d.scissor;}
-      if(d.index)pass.setIndexBuffer(d.index.buffer,d.index.format,d.index.offset,d.index.size);
+      if(d.blendColor&&(activeBlend===null||
+         d.blendColor[0]!==activeBlend[0]||d.blendColor[1]!==activeBlend[1]||
+         d.blendColor[2]!==activeBlend[2]||d.blendColor[3]!==activeBlend[3])){
+        pass.setBlendConstant(d.blendColor);activeBlend=d.blendColor;
+      }
+      if(d.viewport&&(activeViewport===null||
+         d.viewport[0]!==activeViewport[0]||d.viewport[1]!==activeViewport[1]||
+         d.viewport[2]!==activeViewport[2]||d.viewport[3]!==activeViewport[3]||
+         d.viewport[4]!==activeViewport[4]||d.viewport[5]!==activeViewport[5])){
+        pass.setViewport(...d.viewport);activeViewport=d.viewport;
+      }
+      if(d.scissor&&(activeScissor===null||
+         d.scissor[0]!==activeScissor[0]||d.scissor[1]!==activeScissor[1]||
+         d.scissor[2]!==activeScissor[2]||d.scissor[3]!==activeScissor[3])){
+        pass.setScissorRect(...d.scissor);activeScissor=d.scissor;
+      }
+      if(d.index&&(activeIdx===null||
+         d.index.buffer!==activeIdx.buffer||d.index.format!==activeIdx.format||
+         d.index.offset!==activeIdx.offset||d.index.size!==activeIdx.size)){
+        pass.setIndexBuffer(d.index.buffer,d.index.format,d.index.offset,d.index.size);
+        activeIdx=d.index;
+      }
     };
     for(const d of this.draws){
       const auxiliary=d.pipe.slot?this.colors[d.pipe.slot]:null;

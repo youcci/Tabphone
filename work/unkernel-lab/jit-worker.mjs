@@ -21,7 +21,7 @@ const MAX_OPFS_ENTRIES = 16384;
 // Settings/Maps/Safari super-modules are NEVER crowded out by early-boot daemons!
 const MAX_UI_OPFS_BYTES = 16 * 1024 * 1024;
 const MAX_UI_OPFS_ENTRIES = 8192;
-const MAX_MEM_CACHE = 8192;
+const MAX_MEM_CACHE = 16384;
 const PREWARM_BATCH = 32;
 const FALLBACK_SETTLE_MS = 180000;
 const MAX_CONCURRENT_HI = 8;
@@ -159,7 +159,9 @@ let uiOpfsMaxEntries = MAX_UI_OPFS_ENTRIES;
 let uiOpfsEnabled = false;
 let bootSettled = false;
 let jitReady = null;
+let touchActiveView = null;
 const lastWake = new Float64Array(32);
+const pendingWakeTimers = new Array(32).fill(null);
 const writeQueue = [];
 const uiWriteQueue = [];
 let writeTimer = null;
@@ -239,8 +241,9 @@ function writeRecordToHandle(handle, writePos, maxBytes, item) {
 function drainPersist() {
   writeTimer = null;
   if (!uiWriteQueue.length && !writeQueue.length) return;
-  if (activeHi + activeLo > 0 || hiQueue.length > 0) {
-    writeTimer = setTimeout(drainPersist, 1000);
+  if (activeHi + activeLo > 0 || hiQueue.length > 0 ||
+      (touchActiveView && Atomics.load(touchActiveView, 0) !== 0)) {
+    writeTimer = setTimeout(drainPersist, 1500);
     return;
   }
   if (uiOpfsEnabled && uiOpfsHandle && uiWriteQueue.length) {
@@ -334,12 +337,25 @@ function broadcastToCluster(cpuId, key, entry, module, exportName = 'f') {
 }
 
 function wakeUiCpu(cpuId, isHi) {
-  if (jitReady && bootSettled && isHi) {
-    const now = performance.now();
-    if (now - lastWake[cpuId] >= 2.0) {
-      lastWake[cpuId] = now;
-      Atomics.store(jitReady, cpuId, 1);
+  if (!jitReady || !bootSettled || !isHi || cpuId < 0 || cpuId >= 32) return;
+  const now = performance.now();
+  const elapsed = now - lastWake[cpuId];
+  if (elapsed >= 2.0) {
+    if (pendingWakeTimers[cpuId]) {
+      clearTimeout(pendingWakeTimers[cpuId]);
+      pendingWakeTimers[cpuId] = null;
     }
+    lastWake[cpuId] = now;
+    Atomics.store(jitReady, cpuId, 1);
+  } else if (!pendingWakeTimers[cpuId]) {
+    const delay = Math.max(1, Math.ceil(2.0 - elapsed));
+    pendingWakeTimers[cpuId] = setTimeout(() => {
+      pendingWakeTimers[cpuId] = null;
+      if (jitReady && bootSettled) {
+        lastWake[cpuId] = performance.now();
+        Atomics.store(jitReady, cpuId, 1);
+      }
+    }, delay);
   }
 }
 
@@ -794,7 +810,9 @@ function handlePortMessage(cpuId, port, data) {
     existing.promise.then(
       (module) => {
         try {
-          port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached: true });
+          const xfer = (bytes instanceof Uint8Array && bytes.buffer instanceof ArrayBuffer && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength)
+            ? [bytes.buffer] : undefined;
+          port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached: true }, xfer);
         } catch {}
         wakeUiCpu(cpuId, isHi);
         if (isHi) broadcastToCluster(cpuId, key, existing, module, exportName);
@@ -824,6 +842,9 @@ self.onmessage = ({ data }) => {
     }
     if (Number.isFinite(data.maxConcurrentHiPost) && data.maxConcurrentHiPost >= 1) {
       maxConcurrentHiPost = Math.min(MAX_CONCURRENT_HI, Math.floor(data.maxConcurrentHiPost));
+    }
+    if (data.touchActive instanceof SharedArrayBuffer) {
+      touchActiveView = new Int32Array(data.touchActive, 0, 1);
     }
     if (data.port) {
       ports.set(0, data.port);
@@ -864,6 +885,9 @@ self.onmessage = ({ data }) => {
     if (superBatchTimer) { clearTimeout(superBatchTimer); superBatchTimer = null; }
     if (writeTimer) { clearTimeout(writeTimer); writeTimer = null; }
     if (clusterFlushTimer) { clearTimeout(clusterFlushTimer); clusterFlushTimer = null; }
+    for (let i = 0; i < pendingWakeTimers.length; i++) {
+      if (pendingWakeTimers[i]) { clearTimeout(pendingWakeTimers[i]); pendingWakeTimers[i] = null; }
+    }
     clusterPending.clear();
     drainPersist();
     try { opfsHandle?.flush(); } catch {}

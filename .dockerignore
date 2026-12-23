@@ -1,4 +1,4 @@
-# Send only the exact files needed for the Tabphone v20 Docker build (~24 MB context)
+# Send only the exact files needed for the Tabphone v21 Docker build (~24 MB context)
 *
 !Dockerfile
 !docker/
@@ -10,6 +10,6 @@
 !work/unkernel-lab/relay/host.mjs
 !work/unkernel-lab/relay/outbound.mjs
 !outputs/
-!outputs/Tabphone-v20/
-!outputs/Tabphone-v20/browser/
-!outputs/Tabphone-v20/browser/**
+!outputs/Tabphone-v21/
+!outputs/Tabphone-v21/browser/
+!outputs/Tabphone-v21/browser/**

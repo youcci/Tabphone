@@ -69,7 +69,11 @@ export class MetalCommands{
     if(!b?._shadow)return;
     this._shadowBytes-=b._shadow.byteLength;
     this._shadows.delete(b);
+    if(b._shadowArenaOff>=0&&b._shadowArenaLen>0){
+      this.memory?.link?.freeShadowArena?.(b._shadowArenaOff,b._shadowArenaLen);
+    }
     b._shadow=null;b._shadowU32=null;b._shadowPages=null;
+    b._shadowArenaOff=-1;b._shadowArenaLen=0;
   }
   _ensureShadow(b){
     if(b._shadow){
@@ -82,9 +86,22 @@ export class MetalCommands{
       const oldest=this._shadows.keys().next().value;
       this._dropShadow(oldest);
     }
+    const arenaAlloc=this.memory?.link?.allocShadowArena?.(alloc);
+    if(arenaAlloc){
+      b._shadow=arenaAlloc.bytes;
+      b._shadowU32=arenaAlloc.u32;
+      b._shadowArenaOff=arenaAlloc.off;
+      b._shadowArenaLen=arenaAlloc.len;
+      b._shadowPages=new Uint8Array(Math.ceil(b.size/4096));
+      this._shadows.set(b,arenaAlloc.bytes);
+      this._shadowBytes+=alloc;
+      return arenaAlloc.bytes;
+    }
     const sh=new Uint8Array(alloc);
     b._shadow=sh;
     b._shadowU32=new Uint32Array(sh.buffer);
+    b._shadowArenaOff=-1;
+    b._shadowArenaLen=0;
     b._shadowPages=new Uint8Array(Math.ceil(b.size/4096));
     this._shadows.set(b,sh);
     this._shadowBytes+=alloc;
@@ -184,7 +201,7 @@ export class MetalCommands{
       }
     }else if(item._poolFb){
       const {key,bytes}=item._poolFb;
-      if(this._fbCount<8&&this._fbBytes+bytes<=64*1024*1024){
+      if(this._fbCount<12&&this._fbBytes+bytes<=96*1024*1024){
         let list=this._fbPool.get(key);
         if(!list)this._fbPool.set(key,list=[]);
         list.push(item);this._fbCount++;this._fbBytes+=bytes;
@@ -192,7 +209,7 @@ export class MetalCommands{
       }
     }else if(item._poolSample){
       const {key,bytes}=item._poolSample;
-      if(this._sampleCount<24&&this._sampleBytes+bytes<=32*1024*1024){
+      if(this._sampleCount<48&&this._sampleBytes+bytes<=64*1024*1024){
         let list=this._samplePool.get(key);
         if(!list)this._samplePool.set(key,list=[]);
         list.push(item);this._sampleCount++;this._sampleBytes+=bytes;
@@ -200,7 +217,7 @@ export class MetalCommands{
       }
     }else if(item._poolS){
       const size=item._poolS;
-      if(this._sCount<4&&this._sBytes+size<=1024*1024){
+      if(this._sCount<8&&this._sBytes+size<=2*1024*1024){
         let list=this._sPool.get(size);
         if(!list)this._sPool.set(size,list=[]);
         list.push(item);this._sCount++;this._sBytes+=size;
@@ -211,7 +228,7 @@ export class MetalCommands{
     item.destroy();
   }
   getRenderUniformSlab(index,size){
-    if(index<12){
+    if(index<24){
       let buf=this._persistSlabs[index];
       if(buf&&buf._persistSize===size){
         const p=this.memory.device?.profile;
@@ -238,7 +255,7 @@ export class MetalCommands{
     }
     const bytes=width*height*bpp;
     if(bytes<=32*1024*1024){
-      while((this._persistFb.size>=6||this._persistFbBytes+bytes>48*1024*1024)&&this._persistFb.size){
+      while((this._persistFb.size>=12||this._persistFbBytes+bytes>96*1024*1024)&&this._persistFb.size){
         const [oldKey,old]=this._persistFb.entries().next().value;
         this._persistFb.delete(oldKey);
         this._persistFbBytes-=old.bytes;
@@ -255,7 +272,7 @@ export class MetalCommands{
     return {tex:this.takeFbCopy(format,width,height,bpp),persistent:false};
   }
   getRenderGammaStorage(index,size){
-    if(index<4&&size===131072){
+    if(index<8&&size===131072){
       let buf=this._persistGamma[index];
       if(buf)return {buffer:buf,persistent:true};
       buf=this.gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.STORAGE});
@@ -274,7 +291,7 @@ export class MetalCommands{
       return {tex:hit.tex,persistent:true};
     }
     if(bytes<=16*1024*1024){
-      while((this._persistSample.size>=24||this._persistSampleBytes+bytes>32*1024*1024)&&this._persistSample.size){
+      while((this._persistSample.size>=64||this._persistSampleBytes+bytes>96*1024*1024)&&this._persistSample.size){
         const [oldKey,old]=this._persistSample.entries().next().value;
         this._persistSample.delete(oldKey);
         this._persistSampleBytes-=old.bytes;
@@ -303,6 +320,7 @@ export class MetalCommands{
     this._persistFb.clear();this._persistFbBytes=0;
     this._persistGamma=[];
     this._persistSample.clear();this._persistSampleBytes=0;
+    for(const b of Array.from(this._shadows.keys()))this._dropShadow(b);
     for(const list of this._uPool.values())for(const b of list)b.destroy();
     for(const list of this._fbPool.values())for(const t of list){clearTextureViews(t);t.destroy();}
     for(const list of this._samplePool.values())for(const t of list){clearTextureViews(t);t.destroy();}
@@ -756,7 +774,7 @@ export class MetalCommands{
          prev.buf===b&&prev.lo===lo&&prev.hi===hi&&prev.pitch===t.linear.pitch&&
          prev.width===t.width&&prev.height===t.height&&prev.gen===(b._uploadGen||0)&&
          !hasDirtyOverlap(b,lo,hi)&&allShadowPagesValid(b,lo,hi)&&
-         this.memory.link?.tryCompareBufferShadow?.(this.memory.id,b.at+lo,b._shadow,b._shadowU32,lo,hi-lo)===true){
+         this.memory.link?.tryCompareBufferShadow?.(this.memory.id,b.at+lo,b._shadow,b._shadowU32,lo,hi-lo,b._shadowArenaOff??-1)===true){
         resident.set(t.handle,{t,b,lo,hi,dirty:false});
         if(profile)profile.linearSyncSkipped=(profile.linearSyncSkipped||0)+1;
         return;
