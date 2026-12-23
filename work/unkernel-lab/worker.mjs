@@ -204,6 +204,9 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       cpu0TouchYieldUs:typeof LAB_CPU0_YIELD_US!=='undefined'?LAB_CPU0_YIELD_US:1000,
       cpu0IdleYieldUs:typeof LAB_CPU0_IDLE_YIELD_US!=='undefined'?LAB_CPU0_IDLE_YIELD_US:4000,
       bgTouchYieldUs:typeof LAB_BG_YIELD_US!=='undefined'?LAB_BG_YIELD_US:20000,
+      offThreadWarm:typeof LAB_OFFTHREAD_WARM!=='undefined'?LAB_OFFTHREAD_WARM:true,
+      postSuperWaitMs:typeof LAB_POST_SUPER_MS!=='undefined'?LAB_POST_SUPER_MS:0,
+      maxConcurrentHiPost:typeof LAB_POST_HI_CONC!=='undefined'?LAB_POST_HI_CONC:8,
     });
   }
   let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,bootBlocksInFlight=false,idleQuietTicks=0,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;

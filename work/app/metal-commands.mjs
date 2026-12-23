@@ -56,7 +56,12 @@ export class MetalCommands{
     this.allocated=0;
     this._uPool=new Map();this._uCount=0;this._uBytes=0;
     this._fbPool=new Map();this._fbCount=0;this._fbBytes=0;
+    this._samplePool=new Map();this._sampleCount=0;this._sampleBytes=0;
     this._sPool=new Map();this._sCount=0;this._sBytes=0;
+    this._persistSlabs=[];
+    this._persistFb=new Map();this._persistFbBytes=0;
+    this._persistGamma=[];
+    this._persistSample=new Map();this._persistSampleBytes=0;
     this._shadows=new Map();this._shadowBytes=0;
     this._deferredTransients=[];this._deferredFlushTimer=null;
   }
@@ -98,7 +103,7 @@ export class MetalCommands{
     if(this._deferredTransients.length>=256){
       this.flushDeferredTransients();
     }else if(!this._deferredFlushTimer){
-      this._deferredFlushTimer=setTimeout(()=>this.flushDeferredTransients(),4);
+      this._deferredFlushTimer=setTimeout(()=>this.flushDeferredTransients(),1);
     }
   }
   flushDeferredTransients(){
@@ -143,6 +148,20 @@ export class MetalCommands{
     tex._poolFb={key,bytes};
     return tex;
   }
+  takeSampleTex(format,width,height,mips,slices,bytes){
+    const key=[format,width,height,mips,slices].join('/');
+    const list=this._samplePool.get(key);
+    if(list?.length){
+      this._sampleCount--;this._sampleBytes-=bytes;
+      const p=this.memory.device?.profile;
+      if(p)p.recycledSampleTex=(p.recycledSampleTex||0)+1;
+      return list.pop();
+    }
+    const tex=this.gpu.createTexture({size:[width,height,slices],format,mipLevelCount:mips,
+      usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+    tex._poolSample={key,bytes};
+    return tex;
+  }
   takeStorage(size){
     const list=this._sPool.get(size);
     if(list?.length){
@@ -171,6 +190,14 @@ export class MetalCommands{
         list.push(item);this._fbCount++;this._fbBytes+=bytes;
         return;
       }
+    }else if(item._poolSample){
+      const {key,bytes}=item._poolSample;
+      if(this._sampleCount<24&&this._sampleBytes+bytes<=32*1024*1024){
+        let list=this._samplePool.get(key);
+        if(!list)this._samplePool.set(key,list=[]);
+        list.push(item);this._sampleCount++;this._sampleBytes+=bytes;
+        return;
+      }
     }else if(item._poolS){
       const size=item._poolS;
       if(this._sCount<4&&this._sBytes+size<=1024*1024){
@@ -183,16 +210,106 @@ export class MetalCommands{
     clearTextureViews(item);
     item.destroy();
   }
+  getRenderUniformSlab(index,size){
+    if(index<12){
+      let buf=this._persistSlabs[index];
+      if(buf&&buf._persistSize===size){
+        const p=this.memory.device?.profile;
+        if(p)p.recycledUniforms=(p.recycledUniforms||0)+1;
+        return {buffer:buf,persistent:true};
+      }
+      if(buf)buf.destroy();
+      buf=this.gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+      buf._persistSize=size;
+      this._persistSlabs[index]=buf;
+      return {buffer:buf,persistent:true};
+    }
+    return {buffer:this.takeUniform(size),persistent:false};
+  }
+  getRenderFbCopy(format,width,height,bpp,scratch){
+    const key=format+'/'+width+'/'+height;
+    const hit=this._persistFb.get(key);
+    if(hit){
+      this._persistFb.delete(key);
+      this._persistFb.set(key,hit);
+      const p=this.memory.device?.profile;
+      if(p)p.recycledFbCopies=(p.recycledFbCopies||0)+1;
+      return {tex:hit.tex,persistent:true};
+    }
+    const bytes=width*height*bpp;
+    if(bytes<=32*1024*1024){
+      while((this._persistFb.size>=6||this._persistFbBytes+bytes>48*1024*1024)&&this._persistFb.size){
+        const [oldKey,old]=this._persistFb.entries().next().value;
+        this._persistFb.delete(oldKey);
+        this._persistFbBytes-=old.bytes;
+        clearTextureViews(old.tex);
+        if(scratch)scratch.push(old.tex);
+        else old.tex.destroy();
+      }
+      const tex=this.gpu.createTexture({size:[width,height],format,
+        usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
+      this._persistFb.set(key,{tex,bytes});
+      this._persistFbBytes+=bytes;
+      return {tex,persistent:true};
+    }
+    return {tex:this.takeFbCopy(format,width,height,bpp),persistent:false};
+  }
+  getRenderGammaStorage(index,size){
+    if(index<4&&size===131072){
+      let buf=this._persistGamma[index];
+      if(buf)return {buffer:buf,persistent:true};
+      buf=this.gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.STORAGE});
+      this._persistGamma[index]=buf;
+      return {buffer:buf,persistent:true};
+    }
+    return {buffer:this.takeStorage(size),persistent:false};
+  }
+  getRenderSampleTex(key,format,width,height,mips,slices,bytes,scratch){
+    const hit=this._persistSample.get(key);
+    if(hit){
+      this._persistSample.delete(key);
+      this._persistSample.set(key,hit);
+      const p=this.memory.device?.profile;
+      if(p)p.recycledSampleTex=(p.recycledSampleTex||0)+1;
+      return {tex:hit.tex,persistent:true};
+    }
+    if(bytes<=16*1024*1024){
+      while((this._persistSample.size>=24||this._persistSampleBytes+bytes>32*1024*1024)&&this._persistSample.size){
+        const [oldKey,old]=this._persistSample.entries().next().value;
+        this._persistSample.delete(oldKey);
+        this._persistSampleBytes-=old.bytes;
+        clearTextureViews(old.tex);
+        if(scratch)scratch.push(old.tex);
+        else old.tex.destroy();
+      }
+      const tex=this.gpu.createTexture({size:[width,height,slices],format,mipLevelCount:mips,
+        usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+      this._persistSample.set(key,{tex,bytes});
+      this._persistSampleBytes+=bytes;
+      return {tex,persistent:true};
+    }
+    return {tex:this.takeSampleTex(format,width,height,mips,slices,bytes),persistent:false};
+  }
   disposeTransients(){
     this._closed=true;
     if(this._deferredFlushTimer){clearTimeout(this._deferredFlushTimer);this._deferredFlushTimer=null;}
     for(const b of this._deferredTransients)b.destroy();
     this._deferredTransients=[];
+    for(const b of this._persistSlabs)if(b)b.destroy();
+    for(const {tex} of this._persistFb.values()){clearTextureViews(tex);tex.destroy();}
+    for(const b of this._persistGamma)if(b)b.destroy();
+    for(const {tex} of this._persistSample.values()){clearTextureViews(tex);tex.destroy();}
+    this._persistSlabs=[];
+    this._persistFb.clear();this._persistFbBytes=0;
+    this._persistGamma=[];
+    this._persistSample.clear();this._persistSampleBytes=0;
     for(const list of this._uPool.values())for(const b of list)b.destroy();
-    for(const list of this._fbPool.values())for(const t of list)t.destroy();
+    for(const list of this._fbPool.values())for(const t of list){clearTextureViews(t);t.destroy();}
+    for(const list of this._samplePool.values())for(const t of list){clearTextureViews(t);t.destroy();}
     for(const list of this._sPool.values())for(const b of list)b.destroy();
     this._uPool.clear();this._uCount=0;this._uBytes=0;
     this._fbPool.clear();this._fbCount=0;this._fbBytes=0;
+    this._samplePool.clear();this._sampleCount=0;this._sampleBytes=0;
     this._sPool.clear();this._sCount=0;this._sBytes=0;
   }
   // An app transition can retain multiple 23 MiB half-float surfaces in
@@ -901,8 +1018,14 @@ export class MetalCommands{
         writeRange(b.handle,start,data,0,len);
         this._invalidateShadowRange(b,start,start+len);
       };
-      if(spans.length&&this.memory.readBatch)await this.memory.readBatch(spans,upload);
-      else for(let i=0;i<spans.length;i++)upload(i,await this.memory.read(...spans[i]));
+      if(spans.length){
+        const directShadowDone=this.memory.link?.readBatchShadowDirect&&
+          await this.memory.link.readBatchShadowDirect(this.memory.id,spans,uploads,this,writeRange,upload,profile);
+        if(!directShadowDone){
+          if(this.memory.readBatch)await this.memory.readBatch(spans,upload);
+          else for(let i=0;i<spans.length;i++)upload(i,await this.memory.read(...spans[i]));
+        }
+      }
 
       for(const [b,writes] of dirty){
         const merged=ranges(writes);
@@ -990,7 +1113,7 @@ export class MetalCommands{
         let keep=0;
         for(let i=0;i<scratch.length;i++){
           const b=scratch[i];
-          if(b._poolU||b._poolFb||b._poolS)deferred.push(b);
+          if(b._poolU||b._poolFb||b._poolSample||b._poolS)deferred.push(b);
           else scratch[keep++]=b;
         }
         scratch.length=keep;
@@ -1101,7 +1224,7 @@ export class MetalCommands{
         else to.destroy();
       }
       for(const buffer of scratch){
-        if(reusable&&(buffer._poolU||buffer._poolFb||buffer._poolS))this.releaseTransient(buffer);
+        if(reusable&&(buffer._poolU||buffer._poolFb||buffer._poolSample||buffer._poolS))this.releaseTransient(buffer);
         else buffer.destroy();
       }
     }

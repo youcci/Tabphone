@@ -187,8 +187,20 @@ export function bindSamplers(cmd,v,table,clamped){
       const min=v.getFloat32(p+8,true),max=v.getFloat32(p+12,true);
       check(min>=0&&Number.isFinite(max)&&min<=max,'sampler LOD clamps');
       if(original.mips){
-        const descriptor={...original.descriptor,lodMinClamp:min,lodMaxClamp:max};
-        sampler={...original,descriptor,state:cmd.gpu.createSampler(descriptor)};
+        if(min===original.descriptor.lodMinClamp&&max===original.descriptor.lodMaxClamp){
+          sampler=original;
+        }else{
+          const cache=original._lodCache??=new Map();
+          const key=min+'|'+max;
+          let cached=cache.get(key);
+          if(!cached){
+            const descriptor={...original.descriptor,lodMinClamp:min,lodMaxClamp:max};
+            cached={...original,descriptor,state:cmd.gpu.createSampler(descriptor)};
+            if(cache.size>=64)cache.delete(cache.keys().next().value);
+            cache.set(key,cached);
+          }
+          sampler=cached;
+        }
       }
     }
     if(table instanceof Map)table.set(first+i,sampler);

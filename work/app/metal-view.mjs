@@ -45,6 +45,8 @@ export function newTextureView(cmd,id,v,formats){
 const textureViews=new WeakMap();
 const def2dViews=new WeakMap();
 const defaultViews=new WeakMap();
+const sampleViewsCache=new WeakMap();
+const sampleBindCache=new WeakMap();
 const pipelineLayouts=new WeakMap();
 const dynLayoutCache=new WeakMap();
 const dynBgCache=new WeakMap();
@@ -166,6 +168,7 @@ export function clearTextureViews(handle){
     textureViews.delete(handle);
     def2dViews.delete(handle);
     defaultViews.delete(handle);
+    sampleViewsCache.delete(handle);
   }
 }
 
@@ -198,8 +201,10 @@ export function gpuView(t,mip=0,count=t.mips,slice=0,fullDimension=false){
   const baseMip=(t.baseMip??0)+mip;
   const baseSlice=(t.baseSlice??0)+slice;
   // Fast zero-allocation path for the 98% default 2D view case.
+  // Require count === allocation.mips so a mip-0 MTLTextureView (mips=1) never
+  // ping-pongs def2dViews against its mipmapped parent texture (e.g. mips=6).
   if(handle&&typeof handle==='object'&&!t.volume&&!fullDimension&&
-     !(t.allocation&&t.format!==t.allocation.format)&&baseMip===0&&baseSlice===0&&count===t.mips&&slice===0){
+     !(t.allocation&&t.format!==t.allocation.format)&&baseMip===0&&baseSlice===0&&count===(t.allocation?.mips??t.mips)&&slice===0){
     const hit=def2dViews.get(handle);
     if(hit&&hit.format===t.format&&hit.count===count)return hit.view;
     check(slice<(t.slices??1),'texture slice range');
@@ -275,15 +280,39 @@ export function sampledView(render,t){
   const key=extent+'/'+index;
   let dst=pool.get(key);
   if(!dst){
-    for(let i=0;i<t.mips;i++)
-      render.reserve(Math.max(1,t.width>>i)*Math.max(1,t.height>>i)*slices*(color?8:4));
-    dst=gpu.createTexture({size:[t.width,t.height,slices],format,mipLevelCount:t.mips,
-      usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
-    render.scratch.push(dst);
+    let totalBytes=0;
+    for(let i=0;i<t.mips;i++){
+      const mipBytes=Math.max(1,t.width>>i)*Math.max(1,t.height>>i)*slices*(color?8:4);
+      totalBytes+=mipBytes;
+      render.reserve(mipBytes);
+    }
+    if(cmd.getRenderSampleTex){
+      const res=cmd.getRenderSampleTex(key,format,t.width,t.height,t.mips,slices,totalBytes,render.scratch);
+      dst=res.tex;
+      if(!res.persistent)render.scratch.push(dst);
+    }else{
+      dst=cmd.takeSampleTex
+        ?cmd.takeSampleTex(format,t.width,t.height,t.mips,slices,totalBytes)
+        :gpu.createTexture({size:[t.width,t.height,slices],format,mipLevelCount:t.mips,
+          usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+      render.scratch.push(dst);
+    }
     pool.set(key,dst);
   }
-  const result=slices>1?dst.createView({dimension:t.type===5?'cube':t.type===6?'cube-array':'2d-array',
-    baseArrayLayer:0,arrayLayerCount:slices}):dst.createView();
+  let result;
+  if(slices>1){
+    const dim=t.type===5?'cube':t.type===6?'cube-array':'2d-array';
+    let byKey=sampleViewsCache.get(dst);
+    if(!byKey){byKey=new Map();sampleViewsCache.set(dst,byKey);}
+    const vkey=dim+'/'+slices;
+    result=byKey.get(vkey);
+    if(!result){
+      result=dst.createView({dimension:dim,baseArrayLayer:0,arrayLayerCount:slices});
+      byKey.set(vkey,result);
+    }
+  }else{
+    result=defaultTextureView(dst);
+  }
   const pipelines=cmd.samplePipelines??=new Map();
   if(!pipelines.has(format)){
     const module=gpu.createShaderModule({code:`
@@ -300,10 +329,29 @@ export function sampledView(render,t){
       fragment:{module,entryPoint:'fs',targets:[{format}]}}));
   }
   const pipe=pipelines.get(format);
+  let binds=sampleBindCache.get(pipe);
+  if(!binds){binds=new WeakMap();sampleBindCache.set(pipe,binds);}
   for(let slice=0;slice<slices;slice++){
     for(let mip=0;mip<t.mips;mip++){
-      const bind=gpu.createBindGroup({layout:pipelineLayout0(pipe),entries:[{binding:0,resource:gpuView(t,mip,1,slice)}]});
-      const view=(t.mips===1&&slices===1)?result:dst.createView({dimension:'2d',baseMipLevel:mip,mipLevelCount:1,baseArrayLayer:slice,arrayLayerCount:1});
+      const srcView=gpuView(t,mip,1,slice);
+      let bind=binds.get(srcView);
+      if(!bind){
+        bind=gpu.createBindGroup({layout:pipelineLayout0(pipe),entries:[{binding:0,resource:srcView}]});
+        binds.set(srcView,bind);
+      }
+      let view;
+      if(t.mips===1&&slices===1){
+        view=result;
+      }else{
+        let byKey=sampleViewsCache.get(dst);
+        if(!byKey){byKey=new Map();sampleViewsCache.set(dst,byKey);}
+        const mkey='2d/'+mip+'/'+slice;
+        view=byKey.get(mkey);
+        if(!view){
+          view=dst.createView({dimension:'2d',baseMipLevel:mip,mipLevelCount:1,baseArrayLayer:slice,arrayLayerCount:1});
+          byKey.set(mkey,view);
+        }
+      }
       const pass=encoder.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
       pass.setPipeline(pipe);pass.setBindGroup(0,bind);pass.draw(3);pass.end();
     }

@@ -21,14 +21,14 @@ RUN ./node_modules/.bin/esbuild \
   --define:process.env.WS_NO_UTF_8_VALIDATE=true \
   --outfile=/build/server.cjs
 
-# Stage 2: Minimal non-root runtime image (~24 MB static Tabphone v19 browser assets + server.cjs)
+# Stage 2: Minimal non-root runtime image (~24 MB static Tabphone v20 browser assets + server.cjs)
 FROM node:22-alpine AS runtime
 WORKDIR /app
 
 RUN apk add --no-cache curl && addgroup -S tabphone && adduser -S -G tabphone tabphone
 
 COPY --from=builder /build/server.cjs /app/server.cjs
-COPY outputs/Tabphone-v19/browser /app/browser
+COPY outputs/Tabphone-v20/browser /app/browser
 
 RUN chown -R tabphone:tabphone /app
 USER tabphone

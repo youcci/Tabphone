@@ -2556,3 +2556,233 @@ test('Tabphone v18 path dynamicPipelineLayout and cachedDynamicBindGroup reuse',
   assert.equal(bgCount,1);
   assert.equal(profile.bindGroupCacheHits,1);
 });
+
+test('Tabphone v20 16 MiB uniform slab pool and pooled sampledView texture/view/bindgroup reuse',async()=>{
+  const {sampledView,cachedDynamicBindGroup,dynamicPipelineLayout}=await import('./metal-view.mjs');
+  const savedBuf=globalThis.GPUBufferUsage,savedTex=globalThis.GPUTextureUsage;
+  globalThis.GPUBufferUsage={UNIFORM:64,COPY_DST:8,STORAGE:128};
+  globalThis.GPUTextureUsage={RENDER_ATTACHMENT:16,TEXTURE_BINDING:4,COPY_DST:2};
+  try{
+    let bufs=0,texs=0,views=0,bgs=0,destroyed=0;
+    const gpu={
+      createBuffer:desc=>({id:++bufs,size:desc.size,destroy(){destroyed++;}}),
+      createTexture:desc=>({id:++texs,size:desc.size,format:desc.format,
+        createView:opts=>({id:++views,opts}),destroy(){destroyed++;}}),
+      createShaderModule:()=>({}),
+      createRenderPipeline:()=>({getBindGroupLayout:()=>({kind:'sample-bgl'})}),
+      createBindGroupLayout:desc=>({kind:'bgl',entries:desc.entries}),
+      createPipelineLayout:desc=>({kind:'pl',bgls:desc.bindGroupLayouts}),
+      createBindGroup:desc=>({id:++bgs,layout:desc.layout,entries:desc.entries}),
+      queue:{onSubmittedWorkDone:()=>Promise.resolve()},
+    };
+    const profile={};
+    const cmd=new MetalCommands(gpu,{device:{profile}},()=>{},null);
+    // 1. Verify 4 MiB uniform slab pool holds 16 x 256 KiB slabs without destroying any!
+    const slabs=[];
+    for(let i=0;i<16;i++)slabs.push(cmd.takeUniform(262144));
+    for(const s of slabs)cmd.releaseTransient(s);
+    assert.equal(destroyed,0,'16 x 256 KiB (4 MiB) slabs stay pooled under 4 MiB cap');
+    assert.equal(cmd._uCount,16);
+    const re=cmd.takeUniform(262144);
+    assert.ok(slabs.includes(re),'recycled exact slab identity');
+    assert.equal(profile.recycledUniforms,1);
+    cmd.releaseTransient(re);
+
+    // 2. Verify sampledView reuses pooled GPUTexture, cached TextureView, internal sample BindGroup,
+    //    AND downstream cachedDynamicBindGroup across consecutive command buffers!
+    const srcTex={
+      handle:{id:'src',createView:()=>({id:'srcView'})},
+      alphaOnly:true,format:'r8unorm',width:64,height:64,mips:1,slices:1,samples:1,volume:false,type:2,
+    };
+    const fixedLayout=dynamicPipelineLayout(gpu,'fixed:1');
+    const slab=cmd.takeUniform(262144);
+    const samp={id:'sampler'};
+    const runFrame=()=>{
+      const scratch=[];
+      const render={
+        cmd,scratch,reserve(){},
+        encoder:{beginRenderPass:()=>({setPipeline(){},setBindGroup(){},draw(){},end(){}})},
+      };
+      const sv=sampledView(render,srcTex);
+      const bg=cachedDynamicBindGroup(gpu,fixedLayout.bgl,slab,464,[
+        {binding:0,resource:{buffer:slab,offset:0,size:464}},
+        {binding:1,resource:sv},
+        {binding:2,resource:samp},
+      ],profile);
+      for(const item of scratch)cmd.releaseTransient(item);
+      return {sv,bg};
+    };
+    const f1=runFrame();
+    const f2=runFrame();
+    assert.equal(f1.sv,f2.sv,'persistent sampledView preserves stable TextureView identity across frames');
+    assert.equal(f1.bg,f2.bg,'persistent sampledView keeps downstream cachedDynamicBindGroup 100% hot');
+    assert.equal(texs,1,'only 1 expansion GPUTexture allocated across 2 frames');
+    assert.equal(views,1,'only 1 expansion TextureView allocated across 2 frames');
+    assert.equal(profile.recycledSampleTex,1,'expansion texture reused from persistent sample cache');
+
+    // 3. Verify persistent 512 KiB uniform slabs & FB-copy textures keep cachedDynamicBindGroup 100% hot!
+    const s1=cmd.getRenderUniformSlab(0,524288);
+    const s2=cmd.getRenderUniformSlab(0,524288);
+    assert.equal(s1.buffer,s2.buffer,'persistent slab 0 stays identical across frames');
+    assert.equal(s1.persistent,true);
+    const fb1=cmd.getRenderFbCopy('bgra8unorm',320,640,4,[]);
+    const fb2=cmd.getRenderFbCopy('bgra8unorm',320,640,4,[]);
+    assert.equal(fb1.tex,fb2.tex,'persistent fb copy stays identical across frames');
+    assert.equal(profile.recycledFbCopies,1);
+    const g1=cmd.getRenderGammaStorage(0,131072);
+    const g2=cmd.getRenderGammaStorage(0,131072);
+    assert.equal(g1.buffer,g2.buffer,'persistent gamma storage stays identical across frames');
+
+    cmd.releaseTransient(slab);
+    cmd.disposeTransients();
+    assert.ok(destroyed>=20,'disposeTransients destroys all pooled + persistent slabs, fb copies, gamma and sample textures');
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;
+    globalThis.GPUTextureUsage=savedTex;
+  }
+});
+
+test('Tabphone v20 DirectMetalRam.readBatchShadowDirect diffs non-contiguous RAM directly against shadow with zero scratch copy',async()=>{
+  const savedBuf=globalThis.GPUBufferUsage;
+  globalThis.GPUBufferUsage={COPY_SRC:4,COPY_DST:8,VERTEX:32,INDEX:16,UNIFORM:64,STORAGE:128,INDIRECT:256};
+  try{
+    const ramSab=new SharedArrayBuffer(32*4096);
+    const ramBytes=new Uint8Array(ramSab);
+    const evictSab=new SharedArrayBuffer(8);
+    const evictI32=new Int32Array(evictSab);
+    // Scatter 16 guest pages across non-contiguous physical PFNs!
+    const pfnMap=[7,2,14,4,19,1,11,8,25,3,16,6,21,9,13,5,27,10];
+    for(let gp=0;gp<18;gp++){
+      ramBytes.fill((gp*17+3)&0xff,pfnMap[gp]*4096,(pfnMap[gp]+1)*4096);
+    }
+    const link=new MetalLink({profile:{},wake(){}},()=>{});
+    link.enableDirectRam(true);
+    link.attachDirectRam(ramBytes,evictI32);
+    // Pre-populate scattered PFN table for client 1 (guest pages 1..18 -> pfnMap[0..17]).
+    const tbl=new Uint32Array(65536);
+    for(let gp=0;gp<18;gp++)tbl[1+gp]=pfnMap[gp];
+    link.pfnTables.set(1,tbl);
+    link.directActive=true;
+    link.directVerified=true;
+
+    const writes=[];
+    const gpu={
+      limits:{maxStorageBufferBindingSize:128<<20},
+      createBuffer:desc=>({size:desc.size,destroy(){}}),
+      createCommandEncoder:()=>({copyBufferToBuffer(){},finish(){return {};}}),
+      pushErrorScope(){},popErrorScope:()=>Promise.resolve(null),
+      queue:{
+        writeBuffer(handle,off,data){writes.push({handle,off,bytes:Uint8Array.from(data)});},
+        submit(){},onSubmittedWorkDone:()=>Promise.resolve(),
+      },
+    };
+    const profile={};
+    const memory={id:1,link,device:{profile},validate(){},read:async()=>{throw Error('unexpected mailbox read');}};
+    const cmd=new MetalCommands(gpu,memory,()=>{},null);
+    const bufId=2**40+1,privId=2**40+2;
+    await cmd.control(op(517,0,bufId,0,4096,65536));
+    await cmd.control(op(516,0,privId,0,65536));
+    const copyOp=(src,dst,len)=>Uint8Array.from([...op(3),...op(12288,src,dst,0,0,len),...op(4)]);
+
+    // 1. First read of non-contiguous 64 KiB buffer: zero pooled scratch copy, uploads 64 KiB via sh!
+    await cmd.execute(copyOp(bufId,privId,65536));
+    assert.equal(link.directStats.pooledHits,0,'must not copy non-contiguous shadow buffer into scratch');
+    assert.equal(link.directStats.zeroCopyHits,1);
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].off,0);
+    assert.equal(writes[0].bytes.length,65536);
+    assert.equal(writes[0].bytes[0],(0*17+3)&0xff);
+    assert.equal(writes[0].bytes[5*4096],(5*17+3)&0xff);
+
+    // 2. Second read with identical scattered RAM: 0 writeBuffer calls, 0 scratch copies!
+    writes.length=0;
+    await cmd.execute(copyOp(bufId,privId,65536));
+    assert.equal(writes.length,0,'unchanged non-contiguous 64 KiB buffer emits 0 writeBuffer calls');
+    assert.equal(link.directStats.pooledHits,0);
+    assert.equal(profile.shadowSkippedBytes,65536);
+
+    // 3. Mutate 1 byte in scattered guest page 6 (pfnMap[6]=11): uploads ONLY that 4 KiB page!
+    ramBytes[pfnMap[6]*4096+123]^=0xa5;
+    writes.length=0;
+    await cmd.execute(copyOp(bufId,privId,65536));
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].off,6*4096);
+    assert.equal(writes[0].bytes.length,4096);
+    assert.equal(writes[0].bytes[123],((6*17+3)&0xff)^0xa5);
+    assert.equal(link.directStats.pooledHits,0);
+
+    // 4. Unaligned cross-page guest buffer (b.at = 4096 + 512, 64 KiB): bit-exact diff & upload!
+    const unalignedId=2**40+3;
+    await cmd.control(op(517,0,unalignedId,0,4096+512,65536));
+    writes.length=0;
+    await cmd.execute(copyOp(unalignedId,privId,65536));
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].bytes[0],(0*17+3)&0xff);
+    assert.equal(writes[0].bytes[4096-512],(1*17+3)&0xff);
+    writes.length=0;
+    await cmd.execute(copyOp(unalignedId,privId,65536));
+    assert.equal(writes.length,0,'unchanged unaligned cross-page buffer skips 100%');
+    ramBytes[pfnMap[2]*4096+17]^=0x3c;
+    writes.length=0;
+    await cmd.execute(copyOp(unalignedId,privId,65536));
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].off,1*4096);
+    assert.equal(writes[0].bytes.length,4096);
+    cmd.close();
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;
+  }
+});
+
+test('Tabphone v20 bindSamplers caches LOD-clamped GPUSamplers to keep cachedDynamicBindGroup hot',async()=>{
+  const {bindSamplers}=await import('./metal-state.mjs');
+  let created=0;
+  const origState={id:'orig'};
+  const original={
+    kind:'sampler',mips:2,normalized:true,state:origState,
+    descriptor:{minFilter:'linear',magFilter:'linear',mipmapFilter:'linear',lodMinClamp:0,lodMaxClamp:32},
+  };
+  const cmd={
+    objects:new Map([[7,original]]),
+    gpu:{createSampler:desc=>({id:'s'+(++created),desc})},
+  };
+  const makeClamp=(min,max)=>{
+    const b=new Uint8Array(32),dv=new DataView(b.buffer);
+    dv.setBigUint64(0,0n,true);dv.setBigUint64(8,1n,true);
+    dv.setBigUint64(16,7n,true);dv.setFloat32(24,min,true);dv.setFloat32(28,max,true);
+    return dv;
+  };
+  const tbl=new Map();
+  // 1. Matching original LOD clamp reuses original GPUSampler with 0 allocations!
+  bindSamplers(cmd,makeClamp(0,32),tbl,true);
+  assert.equal(tbl.get(0).state,origState);
+  assert.equal(created,0);
+  // 2. New LOD clamp allocates once and caches across repeated calls!
+  bindSamplers(cmd,makeClamp(0,4),tbl,true);
+  const sA=tbl.get(0).state;
+  assert.equal(created,1);
+  bindSamplers(cmd,makeClamp(0,4),tbl,true);
+  assert.equal(tbl.get(0).state,sA,'identical LOD clamp reuses cached GPUSampler');
+  assert.equal(created,1);
+  // 3. Distinct LOD clamp allocates separately without clobbering first entry!
+  bindSamplers(cmd,makeClamp(1,8),tbl,true);
+  const sB=tbl.get(0).state;
+  assert.notEqual(sB,sA);
+  assert.equal(created,2);
+  bindSamplers(cmd,makeClamp(0,4),tbl,true);
+  assert.equal(tbl.get(0).state,sA);
+  assert.equal(created,2);
+
+  // 4. Verify gpuView does not ping-pong def2dViews between a mipmapped parent and its mip-0 view!
+  const {gpuView}=await import('./metal-view.mjs');
+  let viewCreates=0;
+  const handle={createView:opts=>({id:'v'+(++viewCreates),opts})};
+  const alloc={mips:6,format:'rgba16float'};
+  const parentTex={handle,allocation:alloc,format:'rgba16float',mips:6,baseMip:0,baseSlice:0,slices:1,volume:false};
+  const childView={handle,allocation:alloc,format:'rgba16float',mips:1,baseMip:0,baseSlice:0,slices:1,volume:false};
+  const vp1=gpuView(parentTex),vc1=gpuView(childView);
+  const vp2=gpuView(parentTex),vc2=gpuView(childView);
+  assert.equal(vp1,vp2,'mipmapped parent stays pinned in def2dViews');
+  assert.equal(vc1,vc2,'mip-0 texture view stays cached in textureViews without ping-pong');
+  assert.equal(viewCreates,2,'exactly 2 TextureViews created across alternating parent/child binds');
+});

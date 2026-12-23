@@ -33,6 +33,7 @@ const SUPER_BATCH_MAX = 24;
 const SUPER_BATCH_BYTES = 256 * 1024;
 const SUPER_BATCH_FLUSH_NOW = 8;
 const SUPER_BATCH_WAIT_MS = 2;
+const UI_OPFS_FLUSH_MIN = 16;
 
 const UI_CLUSTERS = [
   [2, 3, 4],      // backboardd / compositor
@@ -91,7 +92,61 @@ let shardId = 0;
 let shardCount = 1;
 let superMergeEnabled = true;
 let proactiveCluster = false;
+let offThreadWarm = true;
+let postSuperWaitMs = 0;
+let maxConcurrentHiPost = MAX_CONCURRENT_HI;
 let superBatchTimer = null;
+
+// Tiny 1-page (64 KiB) shared dummy memory + 1-slot dummy table matching the
+// exact import signature emitted by jitcore.zig (mem32 shared max 65536).
+// Calling fn(0n, 0n, 0n, 0n) inside jit-worker.mjs triggers V8's lazy Liftoff
+// machine-code compilation OFF the guest vCPU thread into the shared
+// WebAssembly.Module NativeModule (~150x faster installation on vCPU workers!).
+let warmMem32 = null;
+let warmTable32 = null;
+let warmMem64 = null;
+let warmTable64 = null;
+let warmOk = 0;
+let warmFail = 0;
+
+function ensureWarmEnv(use64 = false) {
+  if (!use64) {
+    if (!warmMem32) {
+      warmMem32 = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
+      warmTable32 = new WebAssembly.Table({ initial: 1, element: 'anyfunc' });
+    }
+    return { env: { memory: warmMem32, table: warmTable32 } };
+  }
+  if (!warmMem64) {
+    warmMem64 = new WebAssembly.Memory({ initial: 1n, maximum: 262144n, shared: true, address: 'i64' });
+    warmTable64 = new WebAssembly.Table({ initial: 1n, element: 'anyfunc', address: 'i64' });
+  }
+  return { env: { memory: warmMem64, table: warmTable64 } };
+}
+
+function prewarmModuleOffThread(module, exportNames) {
+  if (!offThreadWarm || !exportNames || !exportNames.length) return;
+  let inst = null;
+  try {
+    inst = new WebAssembly.Instance(module, ensureWarmEnv(false));
+  } catch {
+    try {
+      inst = new WebAssembly.Instance(module, ensureWarmEnv(true));
+    } catch {
+      warmFail++;
+      return;
+    }
+  }
+  try {
+    for (let i = 0; i < exportNames.length; i++) {
+      const fn = inst.exports[exportNames[i]];
+      if (typeof fn === 'function') fn(0n, 0n, 0n, 0n);
+    }
+    warmOk += exportNames.length;
+  } catch {
+    warmFail++;
+  }
+}
 let opfsHandle = null;
 let opfsWritePos = 0;
 let opfsMaxBytes = MAX_OPFS_BYTES;
@@ -145,16 +200,16 @@ function enqueuePersist(key, bytes, isUi = false) {
     uiPersistedKeys.add(key);
     persistedKeys.add(key);
     uiWriteQueue.push({ key, bytes, isUi: true });
-    // Debounce post-boot UI persistence by 4s so interactive drags never contend with OPFS writes/fsync!
+    // Debounce post-boot UI persistence by 2.5s so interactive drags never contend with OPFS writes/fsync!
     if (writeTimer) clearTimeout(writeTimer);
-    writeTimer = setTimeout(drainPersist, 4000);
+    writeTimer = setTimeout(drainPersist, 2500);
     return;
   }
   if (!opfsEnabled || !opfsHandle || persistedKeys.has(key) || persistedKeys.size >= opfsMaxEntries) return;
   persistedKeys.add(key);
   writeQueue.push({ key, bytes, isUi: !!isUi });
   if (bootSettled && !writeTimer) {
-    writeTimer = setTimeout(drainPersist, 4000);
+    writeTimer = setTimeout(drainPersist, 2500);
   }
 }
 
@@ -200,7 +255,7 @@ function drainPersist() {
       uiOpfsWritePos = next;
       uiUnflushed++;
     }
-    if (!uiWriteQueue.length && uiUnflushed >= 128) {
+    if (!uiWriteQueue.length && uiUnflushed >= UI_OPFS_FLUSH_MIN) {
       uiUnflushed = 0;
       try { uiOpfsHandle.flush(); } catch {}
     }
@@ -313,6 +368,7 @@ function startCompileJob(job) {
     (module) => {
       if (isHi) activeHi = Math.max(0, activeHi - 1);
       else activeLo = Math.max(0, activeLo - 1);
+      if (!cached) prewarmModuleOffThread(module, [exportName]);
       try {
         port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached });
       } catch {}
@@ -393,6 +449,7 @@ function startSuperBatch(jobs, isHi) {
     (module) => {
       if (isHi) activeHi = Math.max(0, activeHi - 1);
       else activeLo = Math.max(0, activeLo - 1);
+      prewarmModuleOffThread(module, mergedMeta.map((m) => m.exportName));
 
       // Deliver one batched 'compiled-super' message per requesting CPU so each
       // vCPU instantiates the super-module ONCE instead of N times.
@@ -458,42 +515,42 @@ function takeBatch(queue) {
   return out;
 }
 
-function scheduleBatchFlush() {
+function scheduleBatchFlush(waitMs = SUPER_BATCH_WAIT_MS) {
   if (superBatchTimer) return;
   superBatchTimer = setTimeout(() => {
     superBatchTimer = null;
     pumpQueues(true);
-  }, SUPER_BATCH_WAIT_MS);
+  }, waitMs);
 }
 
 function pumpQueues(flushSmall = false) {
+  const hiCap = bootSettled ? maxConcurrentHiPost : MAX_CONCURRENT_HI;
+  const loCap = bootSettled ? MAX_CONCURRENT_LO_POST : MAX_CONCURRENT_LO_BOOT;
   if (!superMergeEnabled) {
-    while (hiQueue.length && activeHi < MAX_CONCURRENT_HI) {
+    while (hiQueue.length && activeHi < hiCap) {
       startCompileJob(hiQueue.shift());
     }
-    const loCap = bootSettled ? MAX_CONCURRENT_LO_POST : MAX_CONCURRENT_LO_BOOT;
-    while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < 4)) {
+    while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
       startCompileJob(loQueue.shift());
     }
     return;
   }
-  while (hiQueue.length && activeHi < MAX_CONCURRENT_HI) {
-    // Post-boot UI compiles must never wait 2 ms when only 1 job is queued:
-    // fuse immediately whenever >= 2 UI jobs are already queued, otherwise
-    // compile immediately with 0 ms added latency. During boot, batch up to
-    // SUPER_BATCH_FLUSH_NOW for 2 ms to maximize V8 super-module fusion.
-    if (!bootSettled && !flushSmall && hiQueue.length < SUPER_BATCH_FLUSH_NOW) {
-      scheduleBatchFlush();
+  const hiWaitMs = bootSettled ? postSuperWaitMs : SUPER_BATCH_WAIT_MS;
+  while (hiQueue.length && activeHi < hiCap) {
+    // During boot (2 ms) and post-boot when postSuperWaitMs > 0 (e.g. 4 ms),
+    // coalesce bursts arriving from multiple UI vCPUs into a single fused
+    // super-module instead of issuing individual WebAssembly.compile() calls.
+    if (hiWaitMs > 0 && !flushSmall && hiQueue.length < SUPER_BATCH_FLUSH_NOW) {
+      scheduleBatchFlush(hiWaitMs);
       break;
     }
     const batch = takeBatch(hiQueue);
     if (batch.length === 1) startCompileJob(batch[0]);
     else startSuperBatch(batch, true);
   }
-  const loCap = bootSettled ? MAX_CONCURRENT_LO_POST : MAX_CONCURRENT_LO_BOOT;
-  while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < 4)) {
+  while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
     if (!flushSmall && loQueue.length < SUPER_BATCH_FLUSH_NOW) {
-      scheduleBatchFlush();
+      scheduleBatchFlush(SUPER_BATCH_WAIT_MS);
       break;
     }
     const batch = takeBatch(loQueue);
@@ -501,7 +558,7 @@ function pumpQueues(flushSmall = false) {
     else startSuperBatch(batch, false);
   }
   if ((hiQueue.length || loQueue.length) && !superBatchTimer) {
-    scheduleBatchFlush();
+    scheduleBatchFlush(hiQueue.length ? Math.max(1, hiWaitMs) : SUPER_BATCH_WAIT_MS);
   }
 }
 
@@ -639,6 +696,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
     if (mergedRes) {
       try {
         const superMod = await WebAssembly.compile(mergedRes.bytes);
+        prewarmModuleOffThread(superMod, mergedRes.merged.map((m) => m.exportName));
         const promise = Promise.resolve(superMod);
         for (const m of mergedRes.merged) {
           const item = slice[m.index];
@@ -651,6 +709,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
             const item = slice[idx];
             try {
               const module = await WebAssembly.compile(item.bytes);
+              prewarmModuleOffThread(module, ['f']);
               const entry = { bytes: item.bytes, promise: Promise.resolve(module), exportName: 'f', bmask: 0 };
               rememberCompiled(item.key, entry);
               return { key: item.key, bytes: item.bytes, module, exportName: 'f', entry };
@@ -668,6 +727,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
       const results = await Promise.all(slice.map(async (item) => {
         try {
           const module = await WebAssembly.compile(item.bytes);
+          prewarmModuleOffThread(module, ['f']);
           const entry = { bytes: item.bytes, promise: Promise.resolve(module), exportName: 'f', bmask: 0 };
           rememberCompiled(item.key, entry);
           return { key: item.key, bytes: item.bytes, module, exportName: 'f', entry };
@@ -758,6 +818,13 @@ self.onmessage = ({ data }) => {
     shardCount = Math.max(1, Number(data.numShards || 1));
     if (typeof data.superMerge === 'boolean') superMergeEnabled = data.superMerge;
     if (typeof data.proactiveCluster === 'boolean') proactiveCluster = data.proactiveCluster;
+    if (typeof data.offThreadWarm === 'boolean') offThreadWarm = data.offThreadWarm;
+    if (Number.isFinite(data.postSuperWaitMs) && data.postSuperWaitMs >= 0) {
+      postSuperWaitMs = Math.min(20, Math.floor(data.postSuperWaitMs));
+    }
+    if (Number.isFinite(data.maxConcurrentHiPost) && data.maxConcurrentHiPost >= 1) {
+      maxConcurrentHiPost = Math.min(MAX_CONCURRENT_HI, Math.floor(data.maxConcurrentHiPost));
+    }
     if (data.port) {
       ports.set(0, data.port);
       data.port.onmessage = (ev) => handlePortMessage(0, data.port, ev.data);
@@ -776,6 +843,7 @@ self.onmessage = ({ data }) => {
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
     if (!bootSettled) {
       bootSettled = true;
+      if (offThreadWarm) console.log(`[jit-worker s${shardId}] off-thread Liftoff prewarm: ok=${warmOk} fail=${warmFail}`);
       if (writeQueue.length && !writeTimer) writeTimer = setTimeout(drainPersist, 250);
     }
     return;

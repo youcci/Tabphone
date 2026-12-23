@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v19">/);
-  assert.match(html,/<span id="appVersion" class="ver">v19<\/span>/);
-  assert.match(visitorPage(template,true,'v19'),/<title>Tabphone v19 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v20">/);
+  assert.match(html,/<span id="appVersion" class="ver">v20<\/span>/);
+  assert.match(visitorPage(template,true,'v20'),/<title>Tabphone v20 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -3016,10 +3016,10 @@ test('Tabphone v18 badge, keep_live adapter, UI OPFS JIT shard, and off-thread b
   const {readFileSync}=await import('node:fs');
   const {visitorPage}=await import('./visitor.mjs');
   const html=readFileSync('index.html','utf8');
-  assert.ok(html.includes('<span id="appVersion" class="ver">v19</span>'),'lab index.html shows v19 badge');
-  const standalone=visitorPage(html,true,'v19');
-  assert.ok(standalone.includes('<span id="appVersion" class="ver">v19</span>'),'visitor relay page shows v19 badge');
-  assert.ok(standalone.includes('<title>Tabphone v19 · Internet</title>'),'visitor relay title shows v19');
+  assert.ok(html.includes('<span id="appVersion" class="ver">v20</span>'),'lab index.html shows v20 badge');
+  const standalone=visitorPage(html,true,'v20');
+  assert.ok(standalone.includes('<span id="appVersion" class="ver">v20</span>'),'visitor relay page shows v20 badge');
+  assert.ok(standalone.includes('<title>Tabphone v20 · Internet</title>'),'visitor relay title shows v20');
   const adapterSrc=readFileSync('adapter.mjs','utf8');
   assert.ok(adapterSrc.includes('!(flags & 2)'),'adapter.mjs honors compile_keep_live flags bit 1');
   const jitWorkerSrc=readFileSync('jit-worker.mjs','utf8');
@@ -3042,4 +3042,25 @@ test('Tabphone v19 engine-v19.wasm maintains exact 80-import ABI parity and expo
     'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
     assert.ok(ex19.has(`${name}:global`),`exports ${name} global`);
   }
+});
+
+test('Tabphone v20 engine-v20.wasm maintains exact 80-import ABI parity, exports all v20 globals, and wires off-thread Liftoff prewarming',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v20.wasm'))return;
+  const m19=await WebAssembly.compile(readFileSync('engine-v19.wasm'));
+  const m20=await WebAssembly.compile(readFileSync('engine-v20.wasm'));
+  const i19=WebAssembly.Module.imports(m19).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i20=WebAssembly.Module.imports(m20).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.equal(i20.length,80,'exact 80-import ABI count');
+  assert.deepEqual(i20,i19,'exact 80-import ABI parity with engine-v19.wasm');
+  const ex20=new Set(WebAssembly.Module.exports(m20).map(x=>`${x.name}:${x.kind}`));
+  for(const name of ['tp_yield_bg_us','tp_page_heat_thresh','tp_yield_cpu0_us','tp_jit_thresh_ui',
+    'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
+    assert.ok(ex20.has(`${name}:global`),`exports ${name} global`);
+  }
+  const jwSrc=readFileSync('jit-worker.mjs','utf8');
+  assert.ok(jwSrc.includes('function prewarmModuleOffThread('),'jit-worker.mjs includes off-thread Liftoff prewarming');
+  assert.ok(jwSrc.includes('const UI_OPFS_FLUSH_MIN = 16;'),'jit-worker.mjs uses 16-entry UI OPFS flush threshold');
+  const buildSrc=readFileSync('relay/build.mjs','utf8');
+  assert.ok(buildSrc.includes("LAB_ENGINE:'v20'")&&buildSrc.includes("LAB_VERSION:'v20'")&&buildSrc.includes("LAB_OFFTHREAD_WARM:'1'"),'relay/build.mjs locks Tabphone v20 release defaults');
 });

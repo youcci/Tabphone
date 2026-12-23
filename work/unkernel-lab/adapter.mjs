@@ -449,7 +449,7 @@ export const adapter={name:'lab-worker',setup(build){
 \t\t\t\tif (rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
 \t\t\t\treturn false;
 \t\t\t}
-\t\t\tif (pend.flags & WARM) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\tif ((pend.flags & WARM) && !(typeof LAB_SKIP_ASYNC_WARM !== "undefined" && LAB_SKIP_ASYNC_WARM)) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
 \t\t\trec.refs++;
 \t\t\tthis.#releaseSlotRec(slot);
 \t\t\tthis.#slotRec.set(slot, rec);

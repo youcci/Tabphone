@@ -363,6 +363,9 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           opfsJit,
           superMerge:opts.superMerge!==false,
           proactiveCluster:opts.proactiveCluster!==false,
+          offThreadWarm:opts.offThreadWarm!==false,
+          postSuperWaitMs:Number.isFinite(opts.postSuperWaitMs)?opts.postSuperWaitMs:0,
+          maxConcurrentHiPost:Number.isFinite(opts.maxConcurrentHiPost)?opts.maxConcurrentHiPost:8,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
           maxBytes:opts.opfsJitMaxBytes||Math.min(Math.max(limit||0,24*1024*1024),32*1024*1024),
         },[port1]);

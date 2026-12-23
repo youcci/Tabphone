@@ -415,19 +415,28 @@ export class Render {
     const gpu=this.cmd.gpu;
     const size=pipe.vector?pipe.vector.size:pipe.colorBytes?464+16*Math.ceil(pipe.colorBytes/16):pipe.maps===78?0:pipe.maps===76?736:pipe.maps===74?64:pipe.siri||pipe.analytic?512:464;
     this.reserve(size);
-    // Pack per-draw uniforms into a shared pooled 64 KiB slab per command buffer
-    // aligned to minUniformBufferOffsetAlignment (256 B), cutting 100+ GPUBuffer
-    // handles & resource barriers per frame down to 1-2 slabs.
+    // Pack per-draw uniforms into persistent per-client 512 KiB slabs aligned to
+    // minUniformBufferOffsetAlignment (256 B), keeping one stable GPUBuffer handle
+    // across submissions so cachedDynamicBindGroup stays ~99% hot.
     let uniforms=null,uOff=0;
     if(size){
       const align=Math.max(256,gpu.limits?.minUniformBufferOffsetAlignment||256);
       const step=Math.ceil(size/align)*align;
-      const SLAB=262144;
+      const SLAB=524288;
       if(step<=SLAB){
         let slab=this.scratch.uniformSlab;
         if(!slab||slab.offset+step>slab.capacity){
-          const buf=this.cmd.takeUniform?this.cmd.takeUniform(SLAB):gpu.createBuffer({size:SLAB,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-          this.scratch.push(buf);
+          const idx=this.scratch.uniformSlabIdx||0;
+          this.scratch.uniformSlabIdx=idx+1;
+          let buf;
+          if(this.cmd.getRenderUniformSlab){
+            const res=this.cmd.getRenderUniformSlab(idx,SLAB);
+            buf=res.buffer;
+            if(!res.persistent)this.scratch.push(buf);
+          }else{
+            buf=this.cmd.takeUniform?this.cmd.takeUniform(SLAB):gpu.createBuffer({size:SLAB,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+            this.scratch.push(buf);
+          }
           slab=this.scratch.uniformSlab={buffer:buf,offset:0,capacity:SLAB};
         }
         uniforms=slab.buffer;
@@ -468,9 +477,16 @@ export class Render {
       const key=[t.format,t.width,t.height].join('/');
       if(!pool.has(key)){
         this.reserve(t.width*t.height*t.bpp);
-        const copy=this.cmd.takeFbCopy?this.cmd.takeFbCopy(t.format,t.width,t.height,t.bpp):gpu.createTexture({size:[t.width,t.height],format:t.format,
-          usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
-        this.scratch.push(copy);
+        let copy;
+        if(this.cmd.getRenderFbCopy){
+          const res=this.cmd.getRenderFbCopy(t.format,t.width,t.height,t.bpp,this.scratch);
+          copy=res.tex;
+          if(!res.persistent)this.scratch.push(copy);
+        }else{
+          copy=this.cmd.takeFbCopy?this.cmd.takeFbCopy(t.format,t.width,t.height,t.bpp):gpu.createTexture({size:[t.width,t.height],format:t.format,
+            usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
+          this.scratch.push(copy);
+        }
         pool.set(key,copy);
       }
       snapshot=pool.get(key);
@@ -515,8 +531,17 @@ export class Render {
         let record=pool.get(key);
         if(!record){
           this.reserve(size);
-          const buffer=this.cmd.takeStorage?this.cmd.takeStorage(size):gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.STORAGE});
-          this.scratch.push(buffer);
+          let buffer;
+          if(this.cmd.getRenderGammaStorage){
+            const gIdx=this.scratch.gammaIdx||0;
+            this.scratch.gammaIdx=gIdx+1;
+            const res=this.cmd.getRenderGammaStorage(gIdx,size);
+            buffer=res.buffer;
+            if(!res.persistent)this.scratch.push(buffer);
+          }else{
+            buffer=this.cmd.takeStorage?this.cmd.takeStorage(size):gpu.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.STORAGE});
+            this.scratch.push(buffer);
+          }
           record={buffer};
           pool.set(key,record);
         }

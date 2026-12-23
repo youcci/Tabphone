@@ -263,6 +263,201 @@ export class MetalLink{
     }
     return true;
   }
+  // Compare shadow-eligible Metal buffer pages directly against guest SAB RAM
+  // without copying unchanged non-contiguous pages into a scratch buffer first.
+  // Dirty pages copy once straight into b._shadow and upload from sh.subarray().
+  async readBatchShadowDirect(id,spans,uploads,cmd,writeRange,fallbackUpload,profile){
+    if(!this.directActive||!this.directVerified||!this.ramBytes||!spans.length||this._inOwnZero>0)return false;
+    for(const [at,n] of spans){
+      if(n<=0||at<0||at+n>(256<<20))return false;
+      const sp=at>>>12,ep=(at+n-1)>>>12;
+      if(n>16777216&&!this._allPfnsCached(id,sp,ep))return false;
+    }
+    let gen=this._checkEvict();
+    for(const [at,n] of spans){
+      if(!await this._ensurePfns(id,at>>>12,(at+n-1)>>>12)){
+        this._checkEvict();
+        return false;
+      }
+    }
+    gen=Atomics.load(this.evictGen,0);
+    if(gen!==this.lastEvictGen){
+      this._checkEvict();
+      return false;
+    }
+    const table=this.pfnTables.get(id);
+    if(!table)return false;
+    const ram=this.ramBytes,ramU32=this.ramU32;
+    const SHADOW_MIN=16384,SHADOW_MAX=32<<20;
+    for(let i=0;i<spans.length;i++){
+      const [at,len]=spans[i];
+      const [b,start]=uploads[i];
+      const canShadow=len>=SHADOW_MIN&&b.at&&b.size>=SHADOW_MIN&&b.size<=SHADOW_MAX&&
+        (start&3)===0&&start+len<=b.size&&!(b._shadowBypass>0);
+      if(canShadow){
+        const sh=cmd._ensureShadow(b),shU32=b._shadowU32,pages=b._shadowPages;
+        const p0=start>>>12,p1=(start+len-1)>>>12;
+        let runStart=-1,runEnd=-1,dirtyBytes=0,skippedBytes=0,ok=true;
+        const flushRun=()=>{
+          if(runStart>=0){
+            writeRange(b.handle,runStart,sh,runStart,runEnd-runStart);
+            runStart=-1;
+          }
+        };
+        for(let p=p0;p<=p1;p++){
+          const c0=Math.max(start,p<<12),c1=Math.min(start+len,(p+1)<<12);
+          const clen=c1-c0,guestAt=at+(c0-start);
+          const gp0=guestAt>>>12,gp1=(guestAt+clen-1)>>>12;
+          let same=false;
+          if(gp0===gp1){
+            const pfn=table[gp0];
+            if(!pfn){ok=false;break;}
+            const rBase=pfn*page+(guestAt&(page-1));
+            if(pages[p]){
+              same=true;
+              if(ramU32&&shU32&&((rBase|c0|clen)&3)===0){
+                let ri=rBase>>>2,si=c0>>>2;
+                const end=si+(clen>>>2),end8=end-7;
+                while(si<end8){
+                  if((ramU32[ri]^shU32[si])|(ramU32[ri+1]^shU32[si+1])|
+                     (ramU32[ri+2]^shU32[si+2])|(ramU32[ri+3]^shU32[si+3])|
+                     (ramU32[ri+4]^shU32[si+4])|(ramU32[ri+5]^shU32[si+5])|
+                     (ramU32[ri+6]^shU32[si+6])|(ramU32[ri+7]^shU32[si+7])){same=false;break;}
+                  ri+=8;si+=8;
+                }
+                if(same){
+                  while(si<end){
+                    if(ramU32[ri]!==shU32[si]){same=false;break;}
+                    ri++;si++;
+                  }
+                }
+              }else{
+                for(let j=0;j<clen;j++){
+                  if(ram[rBase+j]!==sh[c0+j]){same=false;break;}
+                }
+              }
+            }
+            if(!same){
+              sh.set(ram.subarray(rBase,rBase+clen),c0);
+              if(c0<=(p<<12)&&c1>=Math.min(b.size,(p+1)<<12))pages[p]=1;
+            }
+          }else{
+            // Cross-page unaligned guest buffer: check each physical page slice directly.
+            if(pages[p]){
+              same=true;
+              let rem=clen,pos=guestAt,sOff=c0;
+              while(rem>0){
+                const pfn=table[pos>>>12];
+                if(!pfn){ok=false;same=false;break;}
+                const pOff=pos&(page-1),take=Math.min(rem,page-pOff);
+                const rBase=pfn*page+pOff;
+                if(ramU32&&shU32&&((rBase|sOff|take)&3)===0){
+                  let ri=rBase>>>2,si=sOff>>>2;
+                  const end=si+(take>>>2),end4=end-3;
+                  while(si<end4){
+                    if((ramU32[ri]^shU32[si])|(ramU32[ri+1]^shU32[si+1])|
+                       (ramU32[ri+2]^shU32[si+2])|(ramU32[ri+3]^shU32[si+3])){same=false;break;}
+                    ri+=4;si+=4;
+                  }
+                  if(same){
+                    while(si<end){if(ramU32[ri]!==shU32[si]){same=false;break;}ri++;si++;}
+                  }
+                }else{
+                  for(let j=0;j<take;j++){if(ram[rBase+j]!==sh[sOff+j]){same=false;break;}}
+                }
+                if(!same)break;
+                pos+=take;sOff+=take;rem-=take;
+              }
+              if(!ok)break;
+            }
+            if(!same){
+              if(!this._copyFromRam(table,guestAt,clen,sh,c0)){ok=false;break;}
+              if(c0<=(p<<12)&&c1>=Math.min(b.size,(p+1)<<12))pages[p]=1;
+            }
+          }
+          if(same){
+            skippedBytes+=clen;
+            flushRun();
+          }else{
+            dirtyBytes+=clen;
+            if(runStart<0){runStart=c0;runEnd=c1;}
+            else if(c0===runEnd)runEnd=c1;
+            else{flushRun();runStart=c0;runEnd=c1;}
+          }
+        }
+        if(ok&&Atomics.load(this.evictGen,0)===gen){
+          flushRun();
+          if(dirtyBytes>0)b._uploadGen=(b._uploadGen||0)+1;
+          if(dirtyBytes*10>len*6){
+            b._shadowHotDirty=(b._shadowHotDirty||0)+1;
+            if(b._shadowHotDirty>=3){
+              b._shadowHotDirty=0;
+              b._shadowBypass=16;
+              cmd._dropShadow(b);
+            }
+          }else{
+            b._shadowHotDirty=0;
+          }
+          if(profile){
+            profile.shadowSkippedBytes=(profile.shadowSkippedBytes||0)+skippedBytes;
+            profile.shadowDirtyBytes=(profile.shadowDirtyBytes||0)+dirtyBytes;
+          }
+          this.directStats.zeroCopyHits++;
+          this.directStats.zeroCopyBytes+=len;
+          this.directStats.readBytes+=len;
+          continue;
+        }
+        // Evicted mid-span: invalidate shadow pages and re-upload safely via mailbox.
+        this._checkEvict();
+        cmd._invalidateShadowRange(b,start,start+len);
+        this.directStats.fallbacks++;
+        fallbackUpload(i,await this.post(2,len,id,at));
+        gen=Atomics.load(this.evictGen,0);
+        continue;
+      }
+      let view=this._sabWriteOk?this._contiguousView(table,at,len):null;
+      let usedZeroCopy=false;
+      if(view){
+        try{
+          fallbackUpload(i,view);
+          usedZeroCopy=true;
+        }catch(err){
+          if(err instanceof TypeError){
+            this._sabWriteOk=false;
+            view=null;
+          }else{
+            throw err;
+          }
+        }
+      }
+      if(usedZeroCopy){
+        if(Atomics.load(this.evictGen,0)===gen){
+          this.directStats.zeroCopyHits++;
+          this.directStats.zeroCopyBytes+=len;
+          this.directStats.readBytes+=len;
+          continue;
+        }
+        this._checkEvict();
+        this.directStats.fallbacks++;
+        fallbackUpload(i,await this.post(2,len,id,at));
+        gen=Atomics.load(this.evictGen,0);
+        continue;
+      }
+      const scratch=this._takeScratch(len);
+      if(this._copyFromRam(table,at,len,scratch,0)&&Atomics.load(this.evictGen,0)===gen){
+        fallbackUpload(i,scratch);
+        this.directStats.pooledHits++;
+        this.directStats.pooledBytes+=len;
+        this.directStats.readBytes+=len;
+      }else{
+        this._checkEvict();
+        this.directStats.fallbacks++;
+        fallbackUpload(i,await this.post(2,len,id,at));
+        gen=Atomics.load(this.evictGen,0);
+      }
+    }
+    return true;
+  }
   tryCompareBufferShadow(id,at,shadow,shadowU32,off,len){
     if(!this.directActive||!this.directVerified||!this.ramBytes||this._inOwnZero>0||
        len<=0||at<0||at+len>(256<<20)||off<0||off+len>shadow.byteLength)return null;
