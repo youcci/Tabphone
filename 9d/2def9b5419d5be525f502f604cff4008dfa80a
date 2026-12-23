@@ -1,0 +1,29 @@
+work/unkernel-lab/bench-fps-v18.mjs
+  s_31f98129d26367::t_20937d499590a6 1-500
+work/unkernel-lab/opfs-boot-manifest.mjs
+  s_fb330ab0426378::t_64a0a550d41825 13,279-312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d2def9b5419d5be525f502f604cff4008dfa80a",
+  "prompts": {},
+  "sessions": {
+    "s_31f98129d26367": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0860fa3-0d2f-44ab-9c06-7d9d39a238c9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_fb330ab0426378": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a02636ef-4767-4a23-b7c0-8d2290a1cdb2",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
