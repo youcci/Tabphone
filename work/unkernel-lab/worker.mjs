@@ -206,39 +206,40 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       bgTouchYieldUs:typeof LAB_BG_YIELD_US!=='undefined'?LAB_BG_YIELD_US:20000,
     });
   }
-  let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,bootBlocksInFlight=false,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
+  let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,bootBlocksInFlight=false,idleQuietTicks=0,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
   const maybeSettleCaches=()=>{
     const seq=gpu.display?.sequence??0;
     const now=performance.now();
     const dt=Math.max(100,now-lastTickAt);
     recentFps=((seq-lastSeqSeen)*1000)/dt;
     lastSeqSeen=seq;lastTickAt=now;
-    // Never write or fsync OPFS caches on the GPU worker thread during active touch/drag/animation!
-    if((push&&!push.idle())||isTouchActive()||isAnimActive())return;
+    // Never write or fsync OPFS caches during active touch/drag or >15 fps motion.
+    // Note: iOS 26's Home Screen Clock icon second hand animates at ~10 fps, so
+    // untouched Home Screen idle stays <= 15 fps while drags/Stopwatch run at 30-60 fps.
+    if((push&&!push.idle())||isTouchActive()||recentFps>15){idleQuietTicks=0;return;}
     if(seq>0&&(gpu.liveGlass||seq>=20)){
       if(!bootSettledNotified){
         bootSettledNotified=true;
         notifyBootSettled();
       }
-      // Flush boot manifest and shader/pipeline OPFS caches only when not mid-drag or animating.
-      if(recentFps<=3){
-        if(!bootManifestSaved&&bootManifest){
-          bootManifestSaved=true;
-          void bootManifest.save();
-        }
-        shaderCache?.flush(16);
-        pipelineCache?.flush(16);
+      idleQuietTicks++;
+      // Flush boot manifest and shader/pipeline OPFS caches while untouched & <= 15 fps.
+      if(!bootManifestSaved&&bootManifest){
+        bootManifestSaved=true;
+        void bootManifest.save();
       }
-      // Start cooperative time-sliced LZ4 boot-block OPFS snapshot once SpringBoard
-      // settles to low frame rate (<= 5 fps, allowing the 1 fps Home clock hand and
-      // status bar ticks) with no active touch or animation.
-      if(!bootBlocksSaved&&!bootBlocksInFlight&&seq>=15&&bootManifest&&recentFps<=5){
+      shaderCache?.flush(32);
+      pipelineCache?.flush(32);
+      // Start off-thread LZ4 boot-block OPFS snapshot after 6+ seconds of
+      // sustained untouched low-fps idle (idleQuietTicks >= 3) so short pauses
+      // between drags never trigger background SSD/APFS flush contention.
+      if(!bootBlocksSaved&&!bootBlocksInFlight&&seq>=15&&bootManifest&&idleQuietTicks>=3){
         bootBlocksInFlight=true;
         void bootManifest.saveBlocks(disks,()=>{
           if(phase!=='running')return 'abort';
           if(push&&!push.idle())return true;
           if(isTouchActive()||isAnimActive())return true;
-          return recentFps>6;
+          return recentFps>15;
         }).then(ok=>{
           bootBlocksInFlight=false;
           if(ok)bootBlocksSaved=true;

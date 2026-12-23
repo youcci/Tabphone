@@ -10,6 +10,7 @@
 // Strictly validated by rootfs.img + data.img size and mtime.
 
 import { initLz4Wasm, lz4Compress, lz4Decompress } from './lz4.mjs';
+import { shared as modShared } from './modules.mjs';
 
 const FILE_NAME = 'tabphone-v8-boot-manifest.json';
 const BLOB_NAME = 'tabphone-v11-rootfs-boot.bin';
@@ -274,6 +275,40 @@ export async function openOpfsBootManifest({
           work.push([id, Math.floor(k / 4), k]);
         }
         if (!work.length) return false;
+
+        // Offload full 1,000-1,536 block LZ4 blob creation to an ephemeral background
+        // ckpt-worker.js off the GPU/CPU0 worker thread (zero frame stalls, writes ALL
+        // recorded hot boot blocks instead of pausing at 96/1,536!).
+        if (typeof Worker === 'function' && !opfsRoot && disks.files?.[1]) {
+          try {
+            const w = new Worker(new URL('./ckpt-worker.js', import.meta.url), { type: 'module' });
+            const res = await new Promise((resolve) => {
+              const finish = (val) => {
+                try { w.terminate(); } catch {}
+                resolve(val);
+              };
+              w.onmessage = ({ data }) => finish(data);
+              w.onerror = () => finish(null);
+              w.postMessage({
+                op: 'write-boot-blob',
+                id: 1,
+                files: { 1: disks.files[1], 2: disks.files[2] },
+                work: work.map(([id, idx]) => [id, idx]),
+                stamp,
+                maxBlobBytes,
+                blobName: BLOB_NAME,
+                lz4Url: new URL('./lz4', import.meta.url).href,
+                formatVersion: FORMAT_VERSION,
+                touchActive: modShared?.touchActive?.buffer || null,
+              });
+            });
+            if (res?.ok && res.writtenCount > 0) {
+              blobBytes = res.blobBytes || 0;
+              blobSaved = true;
+              return true;
+            }
+          } catch {}
+        }
 
         const hdr = new Uint8Array(BLOB_HDR);
         const hdv = new DataView(hdr.buffer);

@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v17">/);
-  assert.match(html,/<span id="appVersion" class="ver">v17<\/span>/);
-  assert.match(visitorPage(template,true,'v17'),/<title>Tabphone v17 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v18">/);
+  assert.match(html,/<span id="appVersion" class="ver">v18<\/span>/);
+  assert.match(visitorPage(template,true,'v18'),/<title>Tabphone v18 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -2994,4 +2994,36 @@ test('Tabphone v17 engine-v17.wasm maintains exact 80-import ABI parity and expo
     'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
     assert.ok(ex17.has(`${name}:global`),`exports ${name} global`);
   }
+});
+
+test('Tabphone v18 engine-v18.wasm maintains exact 80-import ABI parity and exports all v18 globals',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v18.wasm'))return;
+  const m17=await WebAssembly.compile(readFileSync('engine-v17.wasm'));
+  const m18=await WebAssembly.compile(readFileSync('engine-v18.wasm'));
+  const i17=WebAssembly.Module.imports(m17).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i18=WebAssembly.Module.imports(m18).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.equal(i18.length,80,'exact 80-import ABI count');
+  assert.deepEqual(i18,i17,'exact 80-import ABI parity with engine-v17.wasm');
+  const ex18=new Set(WebAssembly.Module.exports(m18).map(x=>`${x.name}:${x.kind}`));
+  for(const name of ['tp_yield_bg_us','tp_page_heat_thresh','tp_yield_cpu0_us','tp_jit_thresh_ui',
+    'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
+    assert.ok(ex18.has(`${name}:global`),`exports ${name} global`);
+  }
+});
+
+test('Tabphone v18 badge, keep_live adapter, UI OPFS JIT shard, and off-thread boot blob wiring',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {visitorPage}=await import('./visitor.mjs');
+  const html=readFileSync('index.html','utf8');
+  assert.ok(html.includes('<span id="appVersion" class="ver">v18</span>'),'lab index.html shows v18 badge');
+  const standalone=visitorPage(html,true,'v18');
+  assert.ok(standalone.includes('<span id="appVersion" class="ver">v18</span>'),'visitor relay page shows v18 badge');
+  assert.ok(standalone.includes('<title>Tabphone v18 · Internet</title>'),'visitor relay title shows v18');
+  const adapterSrc=readFileSync('adapter.mjs','utf8');
+  assert.ok(adapterSrc.includes('!(flags & 2)'),'adapter.mjs honors compile_keep_live flags bit 1');
+  const jitWorkerSrc=readFileSync('jit-worker.mjs','utf8');
+  assert.ok(jitWorkerSrc.includes('ui-cache-s${shardId}.bin'),'jit-worker.mjs maintains dedicated post-boot UI OPFS shard');
+  const ckptWorkerSrc=readFileSync('ckpt-worker.mjs','utf8');
+  assert.ok(ckptWorkerSrc.includes("data.op === 'write-boot-blob'"),'ckpt-worker.mjs supports off-thread boot-block OPFS blob');
 });

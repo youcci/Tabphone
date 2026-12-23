@@ -2535,3 +2535,24 @@ test('Tabphone v17 blur, brim, and material dynamicPipelineLayout & cachedDynami
   assert.equal(profile.bindGroupCacheMisses,2);
   assert.equal(bgCount,2);
 });
+
+test('Tabphone v18 path dynamicPipelineLayout and cachedDynamicBindGroup reuse',async()=>{
+  const {dynamicPipelineLayout,cachedDynamicBindGroup}=await import('./metal-view.mjs');
+  let bgCount=0;
+  const gpu={
+    createBindGroupLayout:desc=>({kind:'bgl',entries:desc.entries}),
+    createPipelineLayout:desc=>({kind:'pl',bgls:desc.bindGroupLayouts}),
+    createBindGroup:desc=>{bgCount++;return {kind:'bg',layout:desc.layout,entries:desc.entries};},
+  };
+  const pathLayout=dynamicPipelineLayout(gpu,'path');
+  assert.ok(pathLayout,'path dynamicPipelineLayout created');
+  assert.equal(pathLayout.bgl.entries.length,1);
+  assert.equal(pathLayout.bgl.entries[0].buffer.hasDynamicOffset,true);
+  const slab={id:'slab-path'};
+  const profile={};
+  const p1=cachedDynamicBindGroup(gpu,pathLayout.bgl,slab,464,[{binding:0,resource:{buffer:slab,offset:0,size:464}}],profile);
+  const p2=cachedDynamicBindGroup(gpu,pathLayout.bgl,slab,464,[{binding:0,resource:{buffer:slab,offset:0,size:464}}],profile);
+  assert.equal(p1,p2,'path draws reuse single cached GPUBindGroup per slab');
+  assert.equal(bgCount,1);
+  assert.equal(profile.bindGroupCacheHits,1);
+});

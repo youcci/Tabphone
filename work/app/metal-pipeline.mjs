@@ -453,6 +453,7 @@ export async function pipeline(cmd,id,bytes,seq){
     check(!fetchColor||samples===1,'multisample framebuffer input');
     const gpu=cmd.gpu;
     const dynSpec=fixed?('fixed:'+((sampled?1:0)|(fetchColor?2:0)|(noise?4:0)|(auxFlag?8:0)|(readMask?16:0)|(gamma?32:0))):
+      path?'path':
       luma?'luma':
       blur?'blur':
       brim?(brim===111?'brim:111':'brim:2'):

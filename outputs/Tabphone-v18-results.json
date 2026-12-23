@@ -1,0 +1,2243 @@
+{
+  "version": "v18",
+  "date": "2026-12-23",
+  "baseline": "outputs/Tabphone-v17",
+  "artifacts": {
+    "engineWasm": {
+      "path": "work/unkernel-lab/engine-v18.wasm",
+      "sha256": "5d6c44b3f505ae8829d81fea477d44079bd7e8888fef5dd9785f39a44d930bfb",
+      "sizeBytes": 12234589,
+      "imports": 80
+    },
+    "ikernel": {
+      "path": "work/unkernel-lab/ikernel-0.3.1-v15",
+      "sha256": "bf3c820d0f4cb60a09e25661df37476fec759ebcfc35f91d04fcb63148f5b3a2",
+      "sizeBytes": 1367112
+    },
+    "packagedFiles": 22,
+    "screenshotsCount": 24,
+    "screenshots": [
+      "v18-01-lock.png",
+      "v18-02-home.png",
+      "v18-03-clock.png",
+      "v18-04-stopwatch.png",
+      "v18-05-settings.png",
+      "v18-06-control-center.png",
+      "v18-07-notes.png",
+      "v18-08-calendar.png",
+      "v18-09-safari.png",
+      "v18-10-maps.png",
+      "v18-11-maps-zoom.png",
+      "v18-12-hello-ipa.png",
+      "v18-13-home-after-stress.png",
+      "v18-14-perf-hud.png",
+      "v18-15-landscape-bridges.png",
+      "v18-16-fallback-astc.png",
+      "v18-17-fallback-nof16.png",
+      "v18-18-fallback-nof32blend.png",
+      "v18-19-fallback-lowlimits.png",
+      "v18-20-resumed-opfs.png",
+      "v18-21-settings-scroll-offscreen.png",
+      "v18-22-cc-glass-offscreen.png",
+      "v18-23-stopwatch-offscreen.png",
+      "v18-24-home-after-drag-offscreen.png"
+    ]
+  },
+  "engineVerification": {
+    "zigBuildTestSteps": "55/55",
+    "nativeA64Unit": {
+      "passed": 288,
+      "skipped": 17,
+      "failed": 0
+    },
+    "zig6ModesPassed": 6,
+    "testsPerMode": {
+      "passed": 212,
+      "skipped": 1,
+      "failed": 0
+    },
+    "qemuLockstepFuzzProgramsPerMode": 300,
+    "qemuLockstepFailures": 0,
+    "qemuLockstepBinariesPassed": 11,
+    "wasmOptEnableSimd32BitLowering": "PASS",
+    "kbenchMips": 2404.1,
+    "kbenchV2Mips": 2387,
+    "benchMips": 1286.2,
+    "benchV2SizeKiB": 538,
+    "benchV1SizeKiB": 2912,
+    "v2CompressionFactor": 5.4,
+    "abiImportParityWithV17": true,
+    "exportedGlobalsVerified": 8
+  },
+  "unitAndSubsystemTests": {
+    "metalTests": "68/68",
+    "unkernelLabTests": "102/102",
+    "checkCompletions": "4/4",
+    "relayCheck": "7/7",
+    "metalBridgeCargoTest": "13/13",
+    "astcCargoTest": "1/1",
+    "totalUnitTests": "195/195",
+    "browserSubsystems": {
+      "genericRender": "PASS",
+      "webcodecsBrowser": "PASS (H.264, HEVC, HEVC-10b/P010)",
+      "astc": "PASS (1170x2532 ASTC 4x4 & 8x8 WASM + WebGPU compute)",
+      "rows": "PASS (73 comparisons incl. XR10 direct)",
+      "ycbcr": "PASS (3/3)",
+      "renderbox": "PASS (1/1)",
+      "ipa": "PASS (5/5)",
+      "relayBrowserBootOnline": "PASS (18 glass checks offline + HTTP/1.1 200 OK TCP + UDP DNS online)"
+    }
+  },
+  "pairedOffscreenFps": {
+    "order": [
+      "p1-v18",
+      "p1-v17",
+      "p2-v17",
+      "p2-v18"
+    ],
+    "cooldownSeconds": 45,
+    "summary": {
+      "v17Avg": {
+        "firstGlassSec": 95.7,
+        "homeSec": 108.01,
+        "clockMs": 5949,
+        "stopwatchMs": 1600.5,
+        "returnMs": 1747.5,
+        "controlCenterMs": 4345.5,
+        "settingsMs": 8895,
+        "unlockAnimFps": 22,
+        "unlockAnimMedMs": 32.61,
+        "unlockAnimPct60Hz": 4.7,
+        "stopwatchDigitalFps": 29.97,
+        "stopwatchAnalogFps": 29.98,
+        "stopwatchAnalogP95Ms": 40.09,
+        "stopwatchAnalogMaxGapMs": 50.58,
+        "controlCenterFps": 34.3,
+        "controlCenterMedMs": 26.95,
+        "controlCenterPct60Hz": 5.1,
+        "settingsColdFps": 14.3,
+        "settingsColdP95Ms": 334.85,
+        "settingsColdPct60Hz": 24.9,
+        "settingsWarmFps": 31.8,
+        "settingsWarmMedMs": 23.48,
+        "settingsWarmP95Ms": 55.67,
+        "settingsWarmPct60Hz": 28.55,
+        "homeIntraFps": 8,
+        "homeCrossFps": 6.75,
+        "ccUploadMs": 40.3,
+        "ccEncodeMsPerFrame": 0.82,
+        "ccBindGroupHitPct": 81.55,
+        "setUploadMs": 66.2,
+        "setEncodeMsPerFrame": 1.13,
+        "setBindGroupHitPct": 79.95,
+        "homeUploadMs": 25.55,
+        "homeDirectEvictions": 0,
+        "homeDirectPfnQueries": 2.5,
+        "homeLinearSyncSkipped": 1444.5
+      },
+      "v18Avg": {
+        "firstGlassSec": 80.41,
+        "homeSec": 84.41,
+        "clockMs": 5074,
+        "stopwatchMs": 1307,
+        "returnMs": 1549.5,
+        "controlCenterMs": 3641,
+        "settingsMs": 7645,
+        "unlockAnimFps": 38,
+        "unlockAnimMedMs": 23.21,
+        "unlockAnimPct60Hz": 28.65,
+        "stopwatchDigitalFps": 29.98,
+        "stopwatchAnalogFps": 30.09,
+        "stopwatchAnalogP95Ms": 39.08,
+        "stopwatchAnalogMaxGapMs": 49.91,
+        "controlCenterFps": 40,
+        "controlCenterMedMs": 23.02,
+        "controlCenterPct60Hz": 30.3,
+        "settingsColdFps": 23.9,
+        "settingsColdP95Ms": 167,
+        "settingsColdPct60Hz": 55.4,
+        "settingsWarmFps": 42.4,
+        "settingsWarmMedMs": 18.83,
+        "settingsWarmP95Ms": 43.13,
+        "settingsWarmPct60Hz": 59.1,
+        "homeIntraFps": 9.3,
+        "homeCrossFps": 13.25,
+        "ccUploadMs": 33.15,
+        "ccEncodeMsPerFrame": 0.77,
+        "ccBindGroupHitPct": 81.1,
+        "setUploadMs": 64.8,
+        "setEncodeMsPerFrame": 0.93,
+        "setBindGroupHitPct": 79.6,
+        "homeUploadMs": 89,
+        "homeDirectEvictions": 0,
+        "homeDirectPfnQueries": 0.5,
+        "homeLinearSyncSkipped": 635.5
+      }
+    },
+    "runs": {
+      "p1-v18": {
+        "offscreenDirectGpu": true,
+        "versionBadge": "v18",
+        "package": "outputs/Tabphone-v18",
+        "firstGlassSec": 73.32,
+        "homeSec": 76.82,
+        "clockMs": 4992,
+        "stopwatchMs": 1300,
+        "returnMs": 1548,
+        "controlCenterMs": 3612,
+        "settingsMs": 7268,
+        "unlockAnim": {
+          "frames": 62,
+          "durationMs": 1500,
+          "fps": 41.33,
+          "perSecond": [
+            42
+          ],
+          "minSecFps": 42,
+          "maxSecFps": 42,
+          "medianDtMs": 20.13,
+          "p95DtMs": 45.05,
+          "maxGapMs": 75.34,
+          "pct60HzFrames": 47.5
+        },
+        "stopwatchDigital": {
+          "frames": 120,
+          "durationMs": 4003,
+          "fps": 29.98,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.43,
+          "p95DtMs": 38.45,
+          "maxGapMs": 48.07,
+          "pct60HzFrames": 1.7
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 151,
+          "durationMs": 5002,
+          "fps": 30.19,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30,
+            31
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 31,
+          "medianDtMs": 33.63,
+          "p95DtMs": 38.16,
+          "maxGapMs": 50.59,
+          "pct60HzFrames": 2.7
+        },
+        "controlCenterDrag5s": {
+          "frames": 218,
+          "durationMs": 5000,
+          "fps": 43.6,
+          "perSecond": [
+            37,
+            49,
+            43,
+            44,
+            45
+          ],
+          "minSecFps": 37,
+          "maxSecFps": 49,
+          "medianDtMs": 20.74,
+          "p95DtMs": 39.95,
+          "maxGapMs": 61.86,
+          "pct60HzFrames": 42.9
+        },
+        "settingsScrollCold5s": {
+          "frames": 130,
+          "durationMs": 5000,
+          "fps": 26,
+          "perSecond": [
+            11,
+            18,
+            18,
+            38,
+            45
+          ],
+          "minSecFps": 11,
+          "maxSecFps": 45,
+          "medianDtMs": 18.56,
+          "p95DtMs": 153.06,
+          "maxGapMs": 543.73,
+          "pct60HzFrames": 58.9
+        },
+        "settingsScrollWarm5s": {
+          "frames": 225,
+          "durationMs": 5000,
+          "fps": 45,
+          "perSecond": [
+            46,
+            43,
+            45,
+            43,
+            48
+          ],
+          "minSecFps": 43,
+          "maxSecFps": 48,
+          "medianDtMs": 17.97,
+          "p95DtMs": 39.95,
+          "maxGapMs": 101.21,
+          "pct60HzFrames": 64.7
+        },
+        "homeIntraPan5s": {
+          "frames": 37,
+          "durationMs": 5000,
+          "fps": 7.4,
+          "perSecond": [
+            13,
+            0,
+            10,
+            7,
+            7
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 13,
+          "medianDtMs": 37.01,
+          "p95DtMs": 1119.3,
+          "maxGapMs": 1167.21,
+          "pct60HzFrames": 5.6
+        },
+        "homeCrossDrag8s": {
+          "frames": 183,
+          "durationMs": 8000,
+          "fps": 22.88,
+          "perSecond": [
+            21,
+            18,
+            21,
+            28,
+            22,
+            26,
+            24,
+            23
+          ],
+          "minSecFps": 18,
+          "maxSecFps": 28,
+          "medianDtMs": 35.52,
+          "p95DtMs": 113.66,
+          "maxGapMs": 254.94,
+          "pct60HzFrames": 1.1
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 180,
+            "submissions": 538,
+            "pipelined": 538,
+            "syncSubs": 0,
+            "fusedPresents": 180,
+            "piggybackBatches": 538,
+            "selectors": {
+              "0x0": 538,
+              "0x107": 718
+            },
+            "lifecycle": {},
+            "encodeMs": 190.7,
+            "uploadMs": 236.3,
+            "waitMs": 4.9,
+            "writebackMs": 1.3,
+            "commandMs": 433.1,
+            "shadowSkippedMiB": 125.73,
+            "shadowDirtyMiB": 494.98,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 3412,
+            "bindGroupCacheMisses": 1268,
+            "bindGroupHitPct": 72.9,
+            "jitAttempts": 557,
+            "jitHits": 186,
+            "jitAsyncQueued": 459,
+            "jitPrewarmed": 85,
+            "jitRemoteHits": 136,
+            "jitSuperBatches": 3,
+            "jitSuperMerged": 6,
+            "jitCompileMs": 0,
+            "directZc": 957,
+            "directPooled": 661,
+            "directZeroHits": 0,
+            "directWakesHits": 2154,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 4,
+            "directPfnPages": 4,
+            "directReadMiB": 626.44,
+            "recycledUniforms": 540,
+            "recycledFbCopies": 180,
+            "residentOmittedMiB": 2114.3
+          },
+          "controlCenter": {
+            "frames": 188,
+            "submissions": 199,
+            "pipelined": 197,
+            "syncSubs": 2,
+            "fusedPresents": 188,
+            "piggybackBatches": 43,
+            "selectors": {
+              "0x0": 199,
+              "0x5": 8,
+              "0x101": 5,
+              "0x102": 2,
+              "0x105": 39,
+              "0x106": 1,
+              "0x107": 386,
+              "0x109": 4
+            },
+            "lifecycle": {
+              "513": 2,
+              "517": 4,
+              "521": 4,
+              "525": 29
+            },
+            "encodeMs": 129.1,
+            "uploadMs": 31.4,
+            "waitMs": 5.7,
+            "writebackMs": 1.9,
+            "commandMs": 168.1,
+            "shadowSkippedMiB": 65.61,
+            "shadowDirtyMiB": 9.84,
+            "linearSyncSkipped": 526,
+            "bindGroupCacheHits": 9709,
+            "bindGroupCacheMisses": 2261,
+            "bindGroupHitPct": 81.1,
+            "jitAttempts": 809,
+            "jitHits": 259,
+            "jitAsyncQueued": 663,
+            "jitPrewarmed": 127,
+            "jitRemoteHits": 164,
+            "jitSuperBatches": 9,
+            "jitSuperMerged": 12,
+            "jitCompileMs": 0,
+            "directZc": 1257,
+            "directPooled": 398,
+            "directZeroHits": 5,
+            "directWakesHits": 1161,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 3,
+            "directPfnPages": 3,
+            "directReadMiB": 83.06,
+            "recycledUniforms": 997,
+            "recycledFbCopies": 188,
+            "residentOmittedMiB": 2220.01
+          },
+          "settingsScroll": {
+            "frames": 380,
+            "submissions": 410,
+            "pipelined": 407,
+            "syncSubs": 3,
+            "fusedPresents": 380,
+            "piggybackBatches": 414,
+            "selectors": {
+              "0x0": 410,
+              "0x105": 9,
+              "0x107": 790
+            },
+            "lifecycle": {
+              "522": 1,
+              "525": 8
+            },
+            "encodeMs": 334.5,
+            "uploadMs": 69.3,
+            "waitMs": 34,
+            "writebackMs": 3.4,
+            "commandMs": 441.2,
+            "shadowSkippedMiB": 97.96,
+            "shadowDirtyMiB": 14.78,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 32273,
+            "bindGroupCacheMisses": 8235,
+            "bindGroupHitPct": 79.7,
+            "jitAttempts": 1475,
+            "jitHits": 519,
+            "jitAsyncQueued": 1245,
+            "jitPrewarmed": 335,
+            "jitRemoteHits": 383,
+            "jitSuperBatches": 8,
+            "jitSuperMerged": 13,
+            "jitCompileMs": 0,
+            "directZc": 3104,
+            "directPooled": 717,
+            "directZeroHits": 0,
+            "directWakesHits": 2370,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 1,
+            "directPfnPages": 1,
+            "directReadMiB": 144.78,
+            "recycledUniforms": 768,
+            "recycledFbCopies": 376,
+            "residentOmittedMiB": 4463.52
+          },
+          "homeCrossDrag": {
+            "frames": 212,
+            "submissions": 220,
+            "pipelined": 220,
+            "syncSubs": 0,
+            "fusedPresents": 209,
+            "piggybackBatches": 226,
+            "selectors": {
+              "0x0": 220,
+              "0x5": 85,
+              "0x101": 4,
+              "0x105": 16,
+              "0x107": 446,
+              "0x109": 3
+            },
+            "lifecycle": {
+              "515": 1,
+              "517": 3,
+              "521": 3,
+              "525": 9
+            },
+            "encodeMs": 324.9,
+            "uploadMs": 157,
+            "waitMs": 3.4,
+            "writebackMs": 1.7,
+            "commandMs": 487,
+            "shadowSkippedMiB": 599.68,
+            "shadowDirtyMiB": 31.46,
+            "linearSyncSkipped": 414,
+            "bindGroupCacheHits": 18435,
+            "bindGroupCacheMisses": 6602,
+            "bindGroupHitPct": 73.6,
+            "jitAttempts": 967,
+            "jitHits": 303,
+            "jitAsyncQueued": 751,
+            "jitPrewarmed": 97,
+            "jitRemoteHits": 149,
+            "jitSuperBatches": 1,
+            "jitSuperMerged": 2,
+            "jitCompileMs": 0,
+            "directZc": 3701,
+            "directPooled": 1763,
+            "directZeroHits": 4,
+            "directWakesHits": 1344,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 1,
+            "directPfnPages": 1,
+            "directReadMiB": 643.58,
+            "recycledUniforms": 504,
+            "recycledFbCopies": 0,
+            "residentOmittedMiB": 2490.17
+          }
+        }
+      },
+      "p1-v17": {
+        "offscreenDirectGpu": true,
+        "versionBadge": "v17",
+        "package": "outputs/Tabphone-v17",
+        "firstGlassSec": 100.22,
+        "homeSec": 116.82,
+        "clockMs": 6343,
+        "stopwatchMs": 1889,
+        "returnMs": 1868,
+        "controlCenterMs": 4922,
+        "settingsMs": 9435,
+        "unlockAnim": {
+          "frames": 33,
+          "durationMs": 1500,
+          "fps": 22,
+          "perSecond": [
+            22
+          ],
+          "minSecFps": 22,
+          "maxSecFps": 22,
+          "medianDtMs": 27.28,
+          "p95DtMs": 146.8,
+          "maxGapMs": 283.43,
+          "pct60HzFrames": 9.4
+        },
+        "stopwatchDigital": {
+          "frames": 120,
+          "durationMs": 4004,
+          "fps": 29.97,
+          "perSecond": [
+            30,
+            30,
+            29,
+            31
+          ],
+          "minSecFps": 29,
+          "maxSecFps": 31,
+          "medianDtMs": 33.06,
+          "p95DtMs": 48.23,
+          "maxGapMs": 62.06,
+          "pct60HzFrames": 6.7
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 150,
+          "durationMs": 5003,
+          "fps": 29.98,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.01,
+          "p95DtMs": 40.86,
+          "maxGapMs": 51.89,
+          "pct60HzFrames": 0.7
+        },
+        "controlCenterDrag5s": {
+          "frames": 160,
+          "durationMs": 5000,
+          "fps": 32,
+          "perSecond": [
+            25,
+            30,
+            37,
+            35,
+            33
+          ],
+          "minSecFps": 25,
+          "maxSecFps": 37,
+          "medianDtMs": 28.33,
+          "p95DtMs": 47.15,
+          "maxGapMs": 83.27,
+          "pct60HzFrames": 2.5
+        },
+        "settingsScrollCold5s": {
+          "frames": 47,
+          "durationMs": 5000,
+          "fps": 9.4,
+          "perSecond": [
+            2,
+            11,
+            13,
+            16,
+            5
+          ],
+          "minSecFps": 2,
+          "maxSecFps": 16,
+          "medianDtMs": 41.08,
+          "p95DtMs": 436.63,
+          "maxGapMs": 731.1,
+          "pct60HzFrames": 10.9
+        },
+        "settingsScrollWarm5s": {
+          "frames": 137,
+          "durationMs": 5000,
+          "fps": 27.4,
+          "perSecond": [
+            21,
+            30,
+            31,
+            28,
+            27
+          ],
+          "minSecFps": 21,
+          "maxSecFps": 31,
+          "medianDtMs": 26.4,
+          "p95DtMs": 58,
+          "maxGapMs": 319.33,
+          "pct60HzFrames": 11
+        },
+        "homeIntraPan5s": {
+          "frames": 34,
+          "durationMs": 5000,
+          "fps": 6.8,
+          "perSecond": [
+            19,
+            1,
+            0,
+            6,
+            8
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 19,
+          "medianDtMs": 39.79,
+          "p95DtMs": 701.41,
+          "maxGapMs": 1777.41,
+          "pct60HzFrames": 0
+        },
+        "homeCrossDrag8s": {
+          "frames": 62,
+          "durationMs": 8000,
+          "fps": 7.75,
+          "perSecond": [
+            17,
+            1,
+            1,
+            1,
+            2,
+            17,
+            22,
+            1
+          ],
+          "minSecFps": 1,
+          "maxSecFps": 22,
+          "medianDtMs": 30.2,
+          "p95DtMs": 671.59,
+          "maxGapMs": 1176.4,
+          "pct60HzFrames": 1.6
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 180,
+            "submissions": 539,
+            "pipelined": 539,
+            "syncSubs": 0,
+            "fusedPresents": 180,
+            "piggybackBatches": 539,
+            "selectors": {
+              "0x0": 539,
+              "0x107": 720
+            },
+            "lifecycle": {},
+            "encodeMs": 227.9,
+            "uploadMs": 287.2,
+            "waitMs": 5.3,
+            "writebackMs": 1.7,
+            "commandMs": 522.1,
+            "shadowSkippedMiB": 127.47,
+            "shadowDirtyMiB": 490.76,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 3417,
+            "bindGroupCacheMisses": 1263,
+            "bindGroupHitPct": 73,
+            "jitAttempts": 512,
+            "jitHits": 133,
+            "jitAsyncQueued": 467,
+            "jitPrewarmed": 92,
+            "jitRemoteHits": 117,
+            "jitSuperBatches": 2,
+            "jitSuperMerged": 4,
+            "jitCompileMs": 0,
+            "directZc": 540,
+            "directPooled": 1079,
+            "directZeroHits": 0,
+            "directWakesHits": 2160,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 3,
+            "directPfnPages": 3,
+            "directReadMiB": 623.99,
+            "recycledUniforms": 540,
+            "recycledFbCopies": 180,
+            "residentOmittedMiB": 2114.3
+          },
+          "controlCenter": {
+            "frames": 150,
+            "submissions": 151,
+            "pipelined": 149,
+            "syncSubs": 2,
+            "fusedPresents": 150,
+            "piggybackBatches": 17,
+            "selectors": {
+              "0x0": 151,
+              "0x5": 9,
+              "0x101": 4,
+              "0x102": 3,
+              "0x105": 20,
+              "0x107": 302,
+              "0x109": 4
+            },
+            "lifecycle": {
+              "513": 2,
+              "517": 4,
+              "521": 4,
+              "525": 10
+            },
+            "encodeMs": 132,
+            "uploadMs": 39.6,
+            "waitMs": 54.2,
+            "writebackMs": 1.9,
+            "commandMs": 227.8,
+            "shadowSkippedMiB": 51.28,
+            "shadowDirtyMiB": 11.74,
+            "linearSyncSkipped": 360,
+            "bindGroupCacheHits": 7064,
+            "bindGroupCacheMisses": 1619,
+            "bindGroupHitPct": 81.4,
+            "jitAttempts": 547,
+            "jitHits": 158,
+            "jitAsyncQueued": 480,
+            "jitPrewarmed": 57,
+            "jitRemoteHits": 113,
+            "jitSuperBatches": 8,
+            "jitSuperMerged": 10,
+            "jitCompileMs": 0,
+            "directZc": 866,
+            "directPooled": 366,
+            "directZeroHits": 4,
+            "directWakesHits": 903,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 1,
+            "directPfnPages": 1,
+            "directReadMiB": 68.66,
+            "recycledUniforms": 792,
+            "recycledFbCopies": 148,
+            "residentOmittedMiB": 1750.17
+          },
+          "settingsScroll": {
+            "frames": 219,
+            "submissions": 253,
+            "pipelined": 250,
+            "syncSubs": 3,
+            "fusedPresents": 217,
+            "piggybackBatches": 254,
+            "selectors": {
+              "0x0": 253,
+              "0x105": 8,
+              "0x107": 475
+            },
+            "lifecycle": {
+              "522": 1,
+              "525": 7
+            },
+            "encodeMs": 264.5,
+            "uploadMs": 81.6,
+            "waitMs": 34.7,
+            "writebackMs": 2.4,
+            "commandMs": 383.3,
+            "shadowSkippedMiB": 58.13,
+            "shadowDirtyMiB": 8.8,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 17824,
+            "bindGroupCacheMisses": 4571,
+            "bindGroupHitPct": 79.6,
+            "jitAttempts": 1152,
+            "jitHits": 435,
+            "jitAsyncQueued": 1003,
+            "jitPrewarmed": 227,
+            "jitRemoteHits": 353,
+            "jitSuperBatches": 24,
+            "jitSuperMerged": 37,
+            "jitCompileMs": 0,
+            "directZc": 705,
+            "directPooled": 1466,
+            "directZeroHits": 0,
+            "directWakesHits": 1428,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 0,
+            "directPfnPages": 0,
+            "directReadMiB": 84.65,
+            "recycledUniforms": 445,
+            "recycledFbCopies": 219,
+            "residentOmittedMiB": 2584.14
+          },
+          "homeCrossDrag": {
+            "frames": 76,
+            "submissions": 83,
+            "pipelined": 83,
+            "syncSubs": 0,
+            "fusedPresents": 75,
+            "piggybackBatches": 76,
+            "selectors": {
+              "0x0": 83,
+              "0x3": 1,
+              "0x5": 1,
+              "0x100": 1,
+              "0x101": 1,
+              "0x105": 1,
+              "0x107": 161,
+              "0x10b": 1
+            },
+            "lifecycle": {
+              "515": 1
+            },
+            "encodeMs": 217.5,
+            "uploadMs": 26.5,
+            "waitMs": 1.1,
+            "writebackMs": 0.9,
+            "commandMs": 246,
+            "shadowSkippedMiB": 45.46,
+            "shadowDirtyMiB": 6.53,
+            "linearSyncSkipped": 1459,
+            "bindGroupCacheHits": 4717,
+            "bindGroupCacheMisses": 4124,
+            "bindGroupHitPct": 53.4,
+            "jitAttempts": 660,
+            "jitHits": 245,
+            "jitAsyncQueued": 498,
+            "jitPrewarmed": 157,
+            "jitRemoteHits": 141,
+            "jitSuperBatches": 0,
+            "jitSuperMerged": 0,
+            "jitCompileMs": 0,
+            "directZc": 966,
+            "directPooled": 523,
+            "directZeroHits": 0,
+            "directWakesHits": 480,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 5,
+            "directPfnPages": 360,
+            "directReadMiB": 60.09,
+            "recycledUniforms": 514,
+            "recycledFbCopies": 0,
+            "residentOmittedMiB": 892.7
+          }
+        }
+      },
+      "p2-v17": {
+        "offscreenDirectGpu": true,
+        "versionBadge": "v17",
+        "package": "outputs/Tabphone-v17",
+        "firstGlassSec": 91.18,
+        "homeSec": 99.21,
+        "clockMs": 5555,
+        "stopwatchMs": 1312,
+        "returnMs": 1627,
+        "controlCenterMs": 3769,
+        "settingsMs": 8355,
+        "unlockAnim": {
+          "frames": 33,
+          "durationMs": 1500,
+          "fps": 22,
+          "perSecond": [
+            26
+          ],
+          "minSecFps": 26,
+          "maxSecFps": 26,
+          "medianDtMs": 37.93,
+          "p95DtMs": 130.21,
+          "maxGapMs": 133.72,
+          "pct60HzFrames": 0
+        },
+        "stopwatchDigital": {
+          "frames": 120,
+          "durationMs": 4003,
+          "fps": 29.97,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.27,
+          "p95DtMs": 40.44,
+          "maxGapMs": 50.63,
+          "pct60HzFrames": 2.5
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 150,
+          "durationMs": 5003,
+          "fps": 29.98,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.15,
+          "p95DtMs": 39.31,
+          "maxGapMs": 49.27,
+          "pct60HzFrames": 1.3
+        },
+        "controlCenterDrag5s": {
+          "frames": 183,
+          "durationMs": 5000,
+          "fps": 36.6,
+          "perSecond": [
+            35,
+            38,
+            41,
+            34,
+            35
+          ],
+          "minSecFps": 34,
+          "maxSecFps": 41,
+          "medianDtMs": 25.56,
+          "p95DtMs": 42.69,
+          "maxGapMs": 58.16,
+          "pct60HzFrames": 7.7
+        },
+        "settingsScrollCold5s": {
+          "frames": 96,
+          "durationMs": 5000,
+          "fps": 19.2,
+          "perSecond": [
+            16,
+            18,
+            25,
+            10,
+            27
+          ],
+          "minSecFps": 10,
+          "maxSecFps": 27,
+          "medianDtMs": 23.47,
+          "p95DtMs": 233.06,
+          "maxGapMs": 442.48,
+          "pct60HzFrames": 38.9
+        },
+        "settingsScrollWarm5s": {
+          "frames": 181,
+          "durationMs": 5000,
+          "fps": 36.2,
+          "perSecond": [
+            36,
+            37,
+            36,
+            38,
+            34
+          ],
+          "minSecFps": 34,
+          "maxSecFps": 38,
+          "medianDtMs": 20.56,
+          "p95DtMs": 53.34,
+          "maxGapMs": 119.54,
+          "pct60HzFrames": 46.1
+        },
+        "homeIntraPan5s": {
+          "frames": 46,
+          "durationMs": 5000,
+          "fps": 9.2,
+          "perSecond": [
+            12,
+            23,
+            0,
+            3,
+            8
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 23,
+          "medianDtMs": 32.81,
+          "p95DtMs": 553.28,
+          "maxGapMs": 1404.3,
+          "pct60HzFrames": 2.2
+        },
+        "homeCrossDrag8s": {
+          "frames": 46,
+          "durationMs": 8000,
+          "fps": 5.75,
+          "perSecond": [
+            12,
+            6,
+            1,
+            2,
+            2,
+            0,
+            2,
+            21
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 21,
+          "medianDtMs": 34.49,
+          "p95DtMs": 1071.38,
+          "maxGapMs": 1275.76,
+          "pct60HzFrames": 2.2
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 120,
+            "submissions": 360,
+            "pipelined": 360,
+            "syncSubs": 0,
+            "fusedPresents": 120,
+            "piggybackBatches": 360,
+            "selectors": {
+              "0x0": 360,
+              "0x107": 480
+            },
+            "lifecycle": {},
+            "encodeMs": 122.6,
+            "uploadMs": 168.7,
+            "waitMs": 3.3,
+            "writebackMs": 0.8,
+            "commandMs": 295.5,
+            "shadowSkippedMiB": 84.92,
+            "shadowDirtyMiB": 328.89,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 2276,
+            "bindGroupCacheMisses": 844,
+            "bindGroupHitPct": 72.9,
+            "jitAttempts": 382,
+            "jitHits": 118,
+            "jitAsyncQueued": 320,
+            "jitPrewarmed": 64,
+            "jitRemoteHits": 90,
+            "jitSuperBatches": 5,
+            "jitSuperMerged": 10,
+            "jitCompileMs": 0,
+            "directZc": 366,
+            "directPooled": 714,
+            "directZeroHits": 0,
+            "directWakesHits": 1440,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 2,
+            "directPfnPages": 74,
+            "directReadMiB": 417.65,
+            "recycledUniforms": 360,
+            "recycledFbCopies": 120,
+            "residentOmittedMiB": 1409.53
+          },
+          "controlCenter": {
+            "frames": 196,
+            "submissions": 197,
+            "pipelined": 195,
+            "syncSubs": 2,
+            "fusedPresents": 196,
+            "piggybackBatches": 27,
+            "selectors": {
+              "0x0": 197,
+              "0x5": 3,
+              "0x101": 4,
+              "0x102": 2,
+              "0x105": 19,
+              "0x107": 394,
+              "0x109": 4
+            },
+            "lifecycle": {
+              "513": 2,
+              "517": 4,
+              "521": 4,
+              "525": 9
+            },
+            "encodeMs": 149.6,
+            "uploadMs": 41,
+            "waitMs": 6.6,
+            "writebackMs": 2.1,
+            "commandMs": 199.3,
+            "shadowSkippedMiB": 63.81,
+            "shadowDirtyMiB": 13.45,
+            "linearSyncSkipped": 452,
+            "bindGroupCacheHits": 9130,
+            "bindGroupCacheMisses": 2047,
+            "bindGroupHitPct": 81.7,
+            "jitAttempts": 671,
+            "jitHits": 210,
+            "jitAsyncQueued": 552,
+            "jitPrewarmed": 84,
+            "jitRemoteHits": 125,
+            "jitSuperBatches": 2,
+            "jitSuperMerged": 4,
+            "jitCompileMs": 0,
+            "directZc": 905,
+            "directPooled": 653,
+            "directZeroHits": 4,
+            "directWakesHits": 1572,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 2,
+            "directPfnPages": 3,
+            "directReadMiB": 84.5,
+            "recycledUniforms": 1012,
+            "recycledFbCopies": 194,
+            "residentOmittedMiB": 2290.49
+          },
+          "settingsScroll": {
+            "frames": 267,
+            "submissions": 286,
+            "pipelined": 286,
+            "syncSubs": 0,
+            "fusedPresents": 266,
+            "piggybackBatches": 286,
+            "selectors": {
+              "0x0": 286,
+              "0x107": 552
+            },
+            "lifecycle": {},
+            "encodeMs": 279.4,
+            "uploadMs": 50.8,
+            "waitMs": 3.9,
+            "writebackMs": 2.3,
+            "commandMs": 336.5,
+            "shadowSkippedMiB": 66.98,
+            "shadowDirtyMiB": 10.01,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 23592,
+            "bindGroupCacheMisses": 5794,
+            "bindGroupHitPct": 80.3,
+            "jitAttempts": 1172,
+            "jitHits": 379,
+            "jitAsyncQueued": 1020,
+            "jitPrewarmed": 241,
+            "jitRemoteHits": 292,
+            "jitSuperBatches": 26,
+            "jitSuperMerged": 42,
+            "jitCompileMs": 0,
+            "directZc": 1558,
+            "directPooled": 796,
+            "directZeroHits": 0,
+            "directWakesHits": 2208,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 0,
+            "directPfnPages": 0,
+            "directReadMiB": 97.36,
+            "recycledUniforms": 534,
+            "recycledFbCopies": 267,
+            "residentOmittedMiB": 3136.21
+          },
+          "homeCrossDrag": {
+            "frames": 81,
+            "submissions": 87,
+            "pipelined": 87,
+            "syncSubs": 0,
+            "fusedPresents": 81,
+            "piggybackBatches": 71,
+            "selectors": {
+              "0x0": 87,
+              "0x3": 1,
+              "0x5": 2,
+              "0x100": 1,
+              "0x101": 1,
+              "0x105": 1,
+              "0x107": 169,
+              "0x10b": 1
+            },
+            "lifecycle": {
+              "515": 1
+            },
+            "encodeMs": 193.1,
+            "uploadMs": 24.6,
+            "waitMs": 1.1,
+            "writebackMs": 0.9,
+            "commandMs": 219.7,
+            "shadowSkippedMiB": 46.13,
+            "shadowDirtyMiB": 6.28,
+            "linearSyncSkipped": 1430,
+            "bindGroupCacheHits": 4705,
+            "bindGroupCacheMisses": 4065,
+            "bindGroupHitPct": 53.6,
+            "jitAttempts": 939,
+            "jitHits": 373,
+            "jitAsyncQueued": 687,
+            "jitPrewarmed": 192,
+            "jitRemoteHits": 252,
+            "jitSuperBatches": 4,
+            "jitSuperMerged": 8,
+            "jitCompileMs": 0,
+            "directZc": 905,
+            "directPooled": 580,
+            "directZeroHits": 1,
+            "directWakesHits": 672,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 0,
+            "directPfnPages": 0,
+            "directReadMiB": 60.42,
+            "recycledUniforms": 535,
+            "recycledFbCopies": 11,
+            "residentOmittedMiB": 951.43
+          }
+        }
+      },
+      "p2-v18": {
+        "offscreenDirectGpu": true,
+        "versionBadge": "v18",
+        "package": "outputs/Tabphone-v18",
+        "firstGlassSec": 87.51,
+        "homeSec": 92,
+        "clockMs": 5156,
+        "stopwatchMs": 1314,
+        "returnMs": 1551,
+        "controlCenterMs": 3670,
+        "settingsMs": 8022,
+        "unlockAnim": {
+          "frames": 52,
+          "durationMs": 1500,
+          "fps": 34.67,
+          "perSecond": [
+            36
+          ],
+          "minSecFps": 36,
+          "maxSecFps": 36,
+          "medianDtMs": 26.3,
+          "p95DtMs": 51.86,
+          "maxGapMs": 69.66,
+          "pct60HzFrames": 9.8
+        },
+        "stopwatchDigital": {
+          "frames": 120,
+          "durationMs": 4003,
+          "fps": 29.98,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.8,
+          "p95DtMs": 40.67,
+          "maxGapMs": 53.45,
+          "pct60HzFrames": 3.4
+        },
+        "stopwatchAnalog60Hz": {
+          "frames": 150,
+          "durationMs": 5002,
+          "fps": 29.99,
+          "perSecond": [
+            30,
+            30,
+            30,
+            30,
+            30
+          ],
+          "minSecFps": 30,
+          "maxSecFps": 30,
+          "medianDtMs": 33.39,
+          "p95DtMs": 39.99,
+          "maxGapMs": 49.23,
+          "pct60HzFrames": 1.3
+        },
+        "controlCenterDrag5s": {
+          "frames": 182,
+          "durationMs": 5000,
+          "fps": 36.4,
+          "perSecond": [
+            27,
+            38,
+            40,
+            38,
+            39
+          ],
+          "minSecFps": 27,
+          "maxSecFps": 40,
+          "medianDtMs": 25.3,
+          "p95DtMs": 47.71,
+          "maxGapMs": 64.43,
+          "pct60HzFrames": 17.7
+        },
+        "settingsScrollCold5s": {
+          "frames": 109,
+          "durationMs": 5000,
+          "fps": 21.8,
+          "perSecond": [
+            13,
+            19,
+            22,
+            12,
+            43
+          ],
+          "minSecFps": 12,
+          "maxSecFps": 43,
+          "medianDtMs": 19.9,
+          "p95DtMs": 180.94,
+          "maxGapMs": 582.51,
+          "pct60HzFrames": 51.9
+        },
+        "settingsScrollWarm5s": {
+          "frames": 199,
+          "durationMs": 5000,
+          "fps": 39.8,
+          "perSecond": [
+            38,
+            39,
+            43,
+            39,
+            40
+          ],
+          "minSecFps": 38,
+          "maxSecFps": 43,
+          "medianDtMs": 19.69,
+          "p95DtMs": 46.31,
+          "maxGapMs": 113.8,
+          "pct60HzFrames": 53.5
+        },
+        "homeIntraPan5s": {
+          "frames": 56,
+          "durationMs": 5000,
+          "fps": 11.2,
+          "perSecond": [
+            20,
+            0,
+            13,
+            12,
+            11
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 20,
+          "medianDtMs": 36,
+          "p95DtMs": 245.5,
+          "maxGapMs": 1259.06,
+          "pct60HzFrames": 0
+        },
+        "homeCrossDrag8s": {
+          "frames": 29,
+          "durationMs": 8000,
+          "fps": 3.63,
+          "perSecond": [
+            20,
+            1,
+            3,
+            1,
+            1,
+            2,
+            1,
+            0
+          ],
+          "minSecFps": 0,
+          "maxSecFps": 20,
+          "medianDtMs": 31.94,
+          "p95DtMs": 1172.7,
+          "maxGapMs": 1186.42,
+          "pct60HzFrames": 0
+        },
+        "telemetry": {
+          "analogStopwatch": {
+            "frames": 180,
+            "submissions": 540,
+            "pipelined": 540,
+            "syncSubs": 0,
+            "fusedPresents": 180,
+            "piggybackBatches": 540,
+            "selectors": {
+              "0x0": 540,
+              "0x107": 720
+            },
+            "lifecycle": {},
+            "encodeMs": 191.5,
+            "uploadMs": 236.4,
+            "waitMs": 4.9,
+            "writebackMs": 1.3,
+            "commandMs": 434,
+            "shadowSkippedMiB": 130.27,
+            "shadowDirtyMiB": 490.45,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 3415,
+            "bindGroupCacheMisses": 1265,
+            "bindGroupHitPct": 73,
+            "jitAttempts": 561,
+            "jitHits": 187,
+            "jitAsyncQueued": 470,
+            "jitPrewarmed": 122,
+            "jitRemoteHits": 151,
+            "jitSuperBatches": 5,
+            "jitSuperMerged": 10,
+            "jitCompileMs": 0,
+            "directZc": 689,
+            "directPooled": 931,
+            "directZeroHits": 0,
+            "directWakesHits": 2160,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 2,
+            "directPfnPages": 2,
+            "directReadMiB": 626.47,
+            "recycledUniforms": 540,
+            "recycledFbCopies": 180,
+            "residentOmittedMiB": 2114.3
+          },
+          "controlCenter": {
+            "frames": 181,
+            "submissions": 186,
+            "pipelined": 184,
+            "syncSubs": 2,
+            "fusedPresents": 181,
+            "piggybackBatches": 40,
+            "selectors": {
+              "0x0": 186,
+              "0x5": 6,
+              "0x101": 5,
+              "0x102": 2,
+              "0x105": 25,
+              "0x106": 1,
+              "0x107": 367,
+              "0x109": 4
+            },
+            "lifecycle": {
+              "513": 2,
+              "517": 4,
+              "521": 4,
+              "525": 15
+            },
+            "encodeMs": 155,
+            "uploadMs": 34.9,
+            "waitMs": 9.1,
+            "writebackMs": 2.1,
+            "commandMs": 201.2,
+            "shadowSkippedMiB": 63.1,
+            "shadowDirtyMiB": 10.39,
+            "linearSyncSkipped": 517,
+            "bindGroupCacheHits": 9712,
+            "bindGroupCacheMisses": 2264,
+            "bindGroupHitPct": 81.1,
+            "jitAttempts": 690,
+            "jitHits": 248,
+            "jitAsyncQueued": 551,
+            "jitPrewarmed": 108,
+            "jitRemoteHits": 158,
+            "jitSuperBatches": 6,
+            "jitSuperMerged": 8,
+            "jitCompileMs": 0,
+            "directZc": 1255,
+            "directPooled": 394,
+            "directZeroHits": 5,
+            "directWakesHits": 1468,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 3,
+            "directPfnPages": 3,
+            "directReadMiB": 81.22,
+            "recycledUniforms": 974,
+            "recycledFbCopies": 181,
+            "residentOmittedMiB": 2137.79
+          },
+          "settingsScroll": {
+            "frames": 343,
+            "submissions": 374,
+            "pipelined": 370,
+            "syncSubs": 4,
+            "fusedPresents": 342,
+            "piggybackBatches": 378,
+            "selectors": {
+              "0x0": 374,
+              "0x105": 9,
+              "0x107": 719
+            },
+            "lifecycle": {
+              "522": 1,
+              "525": 8
+            },
+            "encodeMs": 333.2,
+            "uploadMs": 60.3,
+            "waitMs": 42.7,
+            "writebackMs": 3.2,
+            "commandMs": 439.3,
+            "shadowSkippedMiB": 88.96,
+            "shadowDirtyMiB": 13.44,
+            "linearSyncSkipped": 0,
+            "bindGroupCacheHits": 28734,
+            "bindGroupCacheMisses": 7404,
+            "bindGroupHitPct": 79.5,
+            "jitAttempts": 1388,
+            "jitHits": 464,
+            "jitAsyncQueued": 1191,
+            "jitPrewarmed": 307,
+            "jitRemoteHits": 336,
+            "jitSuperBatches": 13,
+            "jitSuperMerged": 20,
+            "jitCompileMs": 0,
+            "directZc": 2433,
+            "directPooled": 699,
+            "directZeroHits": 0,
+            "directWakesHits": 2876,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 0,
+            "directPfnPages": 0,
+            "directReadMiB": 128.84,
+            "recycledUniforms": 690,
+            "recycledFbCopies": 340,
+            "residentOmittedMiB": 4028.91
+          },
+          "homeCrossDrag": {
+            "frames": 48,
+            "submissions": 51,
+            "pipelined": 51,
+            "syncSubs": 0,
+            "fusedPresents": 47,
+            "piggybackBatches": 52,
+            "selectors": {
+              "0x0": 51,
+              "0x5": 13,
+              "0x101": 4,
+              "0x105": 12,
+              "0x107": 100,
+              "0x109": 3
+            },
+            "lifecycle": {
+              "515": 1,
+              "517": 3,
+              "521": 3,
+              "525": 5
+            },
+            "encodeMs": 120.4,
+            "uploadMs": 21,
+            "waitMs": 0.7,
+            "writebackMs": 0.5,
+            "commandMs": 142.7,
+            "shadowSkippedMiB": 45.33,
+            "shadowDirtyMiB": 6.49,
+            "linearSyncSkipped": 857,
+            "bindGroupCacheHits": 3447,
+            "bindGroupCacheMisses": 2532,
+            "bindGroupHitPct": 57.7,
+            "jitAttempts": 802,
+            "jitHits": 300,
+            "jitAsyncQueued": 580,
+            "jitPrewarmed": 106,
+            "jitRemoteHits": 122,
+            "jitSuperBatches": 7,
+            "jitSuperMerged": 12,
+            "jitCompileMs": 0,
+            "directZc": 739,
+            "directPooled": 249,
+            "directZeroHits": 4,
+            "directWakesHits": 400,
+            "directFallbacks": 0,
+            "directEvictions": 0,
+            "directPfnQueries": 0,
+            "directPfnPages": 0,
+            "directReadMiB": 56.65,
+            "recycledUniforms": 289,
+            "recycledFbCopies": 17,
+            "residentOmittedMiB": 563.81
+          }
+        }
+      }
+    }
+  },
+  "matchedCdpProfile": {
+    "v18": {
+      "homeSec": 91.85,
+      "controlCenterFps": 35.2,
+      "settingsWarmFps": 33.4,
+      "homeCrossFps": 10.13,
+      "activeGuestShares": {
+        "controlCenter": {
+          "activeGuestSamples": 14289,
+          "totalHits": 39583,
+          "wasmDynamicPct": 47.25,
+          "wasmInterpPct": 42.8,
+          "blocksValidatePct": 1.48,
+          "decodeExecPct": 1.28,
+          "jitFpPct": 0.01,
+          "fpSimdAllPct": 1.5,
+          "execGenericPct": 0.49,
+          "wasmBoundaryPct": 0.57,
+          "pauthPct": 0.27,
+          "rawCounts": {
+            "wasmDynamic": 6751,
+            "wasmInterp": 6116,
+            "blocksValidate": 211,
+            "decodeExec": 183,
+            "wasmBoundary": 81,
+            "simdFpThreeSameAny": 13,
+            "translate": 57,
+            "pauth": 39
+          }
+        },
+        "settingsWarm": {
+          "activeGuestSamples": 11512,
+          "totalHits": 38173,
+          "wasmDynamicPct": 47.99,
+          "wasmInterpPct": 40.19,
+          "blocksValidatePct": 1.49,
+          "decodeExecPct": 1.33,
+          "jitFpPct": 0.65,
+          "fpSimdAllPct": 4.21,
+          "execGenericPct": 0.56,
+          "wasmBoundaryPct": 0.46,
+          "pauthPct": 0.14,
+          "rawCounts": {
+            "wasmDynamic": 5525,
+            "wasmInterp": 4627,
+            "blocksValidate": 171,
+            "decodeExec": 153,
+            "wasmBoundary": 53,
+            "simdFpThreeSameAny": 50,
+            "translate": 37,
+            "pauth": 16
+          }
+        },
+        "homeCrossDrag": {
+          "activeGuestSamples": 16851,
+          "totalHits": 64588,
+          "wasmDynamicPct": 43.78,
+          "wasmInterpPct": 47.51,
+          "blocksValidatePct": 1.74,
+          "decodeExecPct": 1.07,
+          "jitFpPct": 0.02,
+          "fpSimdAllPct": 0.79,
+          "execGenericPct": 0.3,
+          "wasmBoundaryPct": 0.27,
+          "pauthPct": 0.24,
+          "rawCounts": {
+            "wasmDynamic": 7378,
+            "wasmInterp": 8006,
+            "blocksValidate": 294,
+            "decodeExec": 180,
+            "wasmBoundary": 45,
+            "simdFpThreeSameAny": 3,
+            "translate": 47,
+            "pauth": 40
+          }
+        }
+      }
+    },
+    "v17": {
+      "homeSec": 92.95,
+      "controlCenterFps": 38,
+      "settingsWarmFps": 34.8,
+      "homeCrossFps": 6.25,
+      "activeGuestShares": {
+        "controlCenter": {
+          "activeGuestSamples": 14056,
+          "totalHits": 39469,
+          "wasmDynamicPct": 48.47,
+          "wasmInterpPct": 42.27,
+          "blocksValidatePct": 1.42,
+          "decodeExecPct": 1.34,
+          "jitFpPct": 0.02,
+          "fpSimdAllPct": 1.42,
+          "execGenericPct": 0.38,
+          "wasmBoundaryPct": 0.71,
+          "pauthPct": 0.23,
+          "rawCounts": {
+            "wasmDynamic": 6813,
+            "wasmInterp": 5941,
+            "blocksValidate": 199,
+            "decodeExec": 189,
+            "wasmBoundary": 100,
+            "simdFpThreeSameAny": 9,
+            "translate": 34,
+            "pauth": 32
+          }
+        },
+        "settingsWarm": {
+          "activeGuestSamples": 12841,
+          "totalHits": 38394,
+          "wasmDynamicPct": 49.23,
+          "wasmInterpPct": 38.12,
+          "blocksValidatePct": 1.36,
+          "decodeExecPct": 1.67,
+          "jitFpPct": 0.59,
+          "fpSimdAllPct": 4.81,
+          "execGenericPct": 0.46,
+          "wasmBoundaryPct": 0.54,
+          "pauthPct": 0.13,
+          "rawCounts": {
+            "wasmDynamic": 6321,
+            "wasmInterp": 4895,
+            "blocksValidate": 174,
+            "decodeExec": 214,
+            "wasmBoundary": 69,
+            "simdFpThreeSameAny": 72,
+            "translate": 25,
+            "pauth": 17
+          }
+        },
+        "homeCrossDrag": {
+          "activeGuestSamples": 18959,
+          "totalHits": 64648,
+          "wasmDynamicPct": 44.32,
+          "wasmInterpPct": 46.84,
+          "blocksValidatePct": 1.67,
+          "decodeExecPct": 1.14,
+          "jitFpPct": 0,
+          "fpSimdAllPct": 0.72,
+          "execGenericPct": 0.36,
+          "wasmBoundaryPct": 0.41,
+          "pauthPct": 0.28,
+          "rawCounts": {
+            "wasmDynamic": 8403,
+            "wasmInterp": 8880,
+            "blocksValidate": 317,
+            "decodeExec": 216,
+            "wasmBoundary": 78,
+            "simdFpThreeSameAny": 4,
+            "translate": 63,
+            "pauth": 54
+          }
+        }
+      }
+    }
+  },
+  "ablations": {
+    "Ab1_Ab2_Ab5_slim_chainout_jitChainSlow": {
+      "status": "rejected",
+      "reason": "Out-of-line call_indirect(&jitChainSlow) on every ic_miss + 1 MiB slot_ic2 L2 footprint cost 0.64-0.79% total (~2.4% active) CPU and regressed V2=0 by -10 FPS. Reverted to v17 inline zero-call chainOut (KW_V18_SLIM_CHAIN=0)."
+    },
+    "Ab3_queueMicrotask_transient_flush": {
+      "status": "rejected",
+      "reason": "Splitting multi-submit frames into extra onSubmittedWorkDone() fences lowered bindGroupHitPct from 80.7% to 75.4%. Reverted to 4 ms batched transient flush."
+    },
+    "Ab4_host_opfs_fsync_fix": {
+      "status": "fixed_and_kept",
+      "reason": "Debouncing post-boot UI OPFS JIT shard flush (4s + 128-record batch) and gating ckpt-worker.js write-boot-blob to sustained untouched idle (idleQuietTicks>=3, <=15 fps) eliminated mid-drag APFS fsync stalls (restoring Home Cross-Drag from 3.63 FPS to 22.88 FPS peak)."
+    },
+    "Ab7b_v2_superblocks_on_live_iOS": {
+      "status": "kept_in_engine_off_by_default_in_browser",
+      "reason": "DAG superblock coalescing (size<=8, ops<=80, regs<=24) + sound prologueWithSkip shrinks v2 modules 5.4x (538 vs 2912 KiB) and hits 2387 MIPS in CLI/QEMU, but on live iOS UIKit/SpringBoard flat v1 (LAB_JIT_V2=0) beat v2 across every workload (89.3s vs 131.3s home, 43.4 vs 30.8 FPS CC, 36.4 vs 24.8 FPS Settings Warm) because v1 keeps all registers in Wasm locals with 1 chainOut per region."
+    },
+    "Ab7c_4_jit_workers_proactive_cluster": {
+      "status": "rejected",
+      "reason": "LAB_JIT_WORKERS=4 + LAB_PROACTIVE_CLUSTER=1 added +54s to boot time via background V8 TurboFan contention."
+    },
+    "Ab8b_Ab8c_lower_ui_thresh_and_page_heat": {
+      "status": "rejected",
+      "reason": "LAB_JIT_UI_THRESH=65536 doubled compiles (2,826) and LAB_PAGE_HEAT_THRESH=32768 spiked compiles 6x (8,395), degrading Settings Warm from 44.8 FPS to 17.6 / 13.4 FPS."
+    },
+    "Ab8a_winning_locked_v18": {
+      "status": "locked_production",
+      "config": "engine-v18 (OPT_KEEP_LIVE_GROW + OPT_FP16_SUBNORM + OPT_SUPERBLOCK + inline chainOut), LAB_JIT_V2=0, LAB_JIT_UI_THRESH=262144, LAB_SUPER_MERGE=1, LAB_JIT_WORKERS=2, debounced UI OPFS JIT shard, off-thread ckpt-worker.js boot-blob (idleQuietTicks>=3, <=15 fps), WebGPU dynSpec=path (pipeline cache v4)",
+      "firstGlassSec": 72.87,
+      "homeSec": 76.42,
+      "controlCenterFps": 44.2,
+      "controlCenterPeakSecFps": 49,
+      "controlCenterPct60Hz": 45.9,
+      "settingsColdFps": 32.6,
+      "settingsColdP95Ms": 50.22,
+      "settingsWarmFps": 44.8,
+      "settingsWarmMinSecFps": 41,
+      "settingsWarmMaxSecFps": 47,
+      "settingsWarmPct60Hz": 61.9
+    }
+  },
+  "checkUiAlternatingPairs": [
+    {
+      "id": "pair1-v18",
+      "ver": "v18",
+      "totalMs": 132989,
+      "firstGlass": 90.669,
+      "homeAt": 95.621,
+      "clockMs": 5205,
+      "stopwatchMs": 1326,
+      "returnMs": 1588,
+      "dragUpdates": 115,
+      "dragChanged": 88,
+      "dragHardware": 110,
+      "inputsUnchanged": true
+    },
+    {
+      "id": "pair1-v17",
+      "ver": "v17",
+      "totalMs": 129782,
+      "firstGlass": 87.653,
+      "homeAt": 93.013,
+      "clockMs": 4896,
+      "stopwatchMs": 1299,
+      "returnMs": 1360,
+      "dragUpdates": 57,
+      "dragChanged": 51,
+      "dragHardware": 56,
+      "inputsUnchanged": true
+    },
+    {
+      "id": "pair2-v17",
+      "ver": "v17",
+      "totalMs": 128931,
+      "firstGlass": 85.468,
+      "homeAt": 92.16,
+      "clockMs": 4868,
+      "stopwatchMs": 1300,
+      "returnMs": 1413,
+      "dragUpdates": 61,
+      "dragChanged": 51,
+      "dragHardware": 57,
+      "inputsUnchanged": true
+    },
+    {
+      "id": "pair2-v18",
+      "ver": "v18",
+      "totalMs": 127548,
+      "firstGlass": 85.036,
+      "homeAt": 90.583,
+      "clockMs": 4820,
+      "stopwatchMs": 1332,
+      "returnMs": 1645,
+      "dragUpdates": 56,
+      "dragChanged": 47,
+      "dragHardware": 56,
+      "inputsUnchanged": true
+    },
+    {
+      "id": "pair3-v18",
+      "ver": "v18",
+      "totalMs": 126846,
+      "firstGlass": 86.018,
+      "homeAt": 90.018,
+      "clockMs": 4863,
+      "stopwatchMs": 1309,
+      "returnMs": 1494,
+      "dragUpdates": 52,
+      "dragChanged": 46,
+      "dragHardware": 49,
+      "inputsUnchanged": true
+    },
+    {
+      "id": "pair3-v17",
+      "ver": "v17",
+      "totalMs": 127199,
+      "firstGlass": 85.105,
+      "homeAt": 90.384,
+      "clockMs": 4887,
+      "stopwatchMs": 1281,
+      "returnMs": 1388,
+      "dragUpdates": 46,
+      "dragChanged": 38,
+      "dragHardware": 46,
+      "inputsUnchanged": true
+    }
+  ],
+  "singleStartBootReliability": {
+    "passed": 5,
+    "total": 5,
+    "recoverFlag": 0,
+    "firstFrameSeconds": [
+      13.649,
+      13.603,
+      13.612,
+      12.701,
+      12.722
+    ],
+    "medianFirstFrameSec": 13.603,
+    "bestFirstFrameSec": 12.701,
+    "wallMs": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "allInputsUnchanged": true
+  },
+  "opfsWarmAndCheckpoints": {
+    "cold": {
+      "firstFrameS": 12.155,
+      "firstGlassS": 73.014,
+      "homeS": 76.842
+    },
+    "warm": {
+      "firstFrameS": 11.329,
+      "firstGlassS": 74.678,
+      "homeS": 78.796,
+      "hudAfter3s": {
+        "hudFps": "10.7 fps (194 frames)",
+        "hudGpu": "1.3 ms / 0.5 ms",
+        "hudJit": "23513 (15265 live)",
+        "hudJitCache": "0 ms · 59816 cached",
+        "hudDirect": "61% (184 MiB)",
+        "hudOverlay": "0 MiB · 0 dedup",
+        "hudCaches": "162/162 · 135/135",
+        "hudHealth": "10 sbuf · 10 feat",
+        "hudZram": "zram 1.5G · 1536 blks"
+      },
+      "manifest": {
+        "loaded": 1536,
+        "recorded": 1536,
+        "prefetched": 0,
+        "hits": 0,
+        "saved": true,
+        "blobLoaded": 1536,
+        "blobBytes": 87034369
+      },
+      "jit": {
+        "attempts": 23528,
+        "bytes": 277075186,
+        "sameWorkerEstimate": 1449,
+        "otherWorkerEstimate": 7476,
+        "hits": 10242,
+        "lookupUs": 285860,
+        "compileUs": 0,
+        "shared": 0,
+        "received": 0,
+        "remoteHits": 9059,
+        "cloneFailures": 0,
+        "asyncQueued": 21135,
+        "asyncInstalled": 21064,
+        "prewarmed": 59823,
+        "superBatches": 921,
+        "superMerged": 1170
+      },
+      "shaders": {
+        "loaded": 157,
+        "entries": 157,
+        "hits": 162,
+        "misses": 0,
+        "saved": 0,
+        "pending": 0,
+        "bytes": 1680695
+      },
+      "pipelines": {
+        "loaded": 149,
+        "prewarmed": 149,
+        "hits": 135,
+        "inflightHits": 0,
+        "misses": 0,
+        "saved": 0,
+        "pending": 0,
+        "failed": 0,
+        "bytes": 5139547
+      },
+      "bootCacheLogs": []
+    },
+    "checkpoint": {
+      "baseSaveMs": 3229,
+      "baseStatus": "Paused · saved in browser (1363 MiB)",
+      "baseAttempts": 1,
+      "inMemResumeMs": 367,
+      "deltaSaveMs": 2280,
+      "deltaStatus": "Paused · saved in browser (1561 MiB)",
+      "deltaAttempts": 1,
+      "instantBootMs": 2019
+    },
+    "opfsStorageAfterCold": {
+      "tabphone-v8-boot-manifest.json": {
+        "files": 1,
+        "bytes": 16521
+      },
+      "tabphone-v6-pipeline-cache": {
+        "files": 2,
+        "bytes": 5139816,
+        "list": [
+          {
+            "name": "meta.json",
+            "bytes": 269
+          },
+          {
+            "name": "cache.bin",
+            "bytes": 5139547
+          }
+        ]
+      },
+      "tabphone-v5-shader-cache": {
+        "files": 2,
+        "bytes": 1680751,
+        "list": [
+          {
+            "name": "meta.json",
+            "bytes": 56
+          },
+          {
+            "name": "cache.bin",
+            "bytes": 1680695
+          }
+        ]
+      },
+      "tabphone-v11-rootfs-boot.bin": {
+        "files": 1,
+        "bytes": 87034369
+      },
+      "tabphone-v10-jit-cache": {
+        "files": 6,
+        "bytes": 12319782,
+        "list": [
+          {
+            "name": "ui-cache-s1.bin",
+            "bytes": 3014586
+          },
+          {
+            "name": "ui-cache-s0.bin",
+            "bytes": 2618848
+          },
+          {
+            "name": "meta-s1.json",
+            "bytes": 64
+          },
+          {
+            "name": "meta-s0.json",
+            "bytes": 64
+          },
+          {
+            "name": "cache-s1.bin",
+            "bytes": 3562693
+          },
+          {
+            "name": "cache-s0.bin",
+            "bytes": 3123527
+          }
+        ]
+      }
+    },
+    "opfsStorageBeforeWarm": {
+      "tabphone-v8-boot-manifest.json": {
+        "files": 1,
+        "bytes": 16521
+      },
+      "tabphone-v6-pipeline-cache": {
+        "files": 2,
+        "bytes": 5139816,
+        "list": [
+          {
+            "name": "meta.json",
+            "bytes": 269
+          },
+          {
+            "name": "cache.bin",
+            "bytes": 5139547
+          }
+        ]
+      },
+      "tabphone-v5-shader-cache": {
+        "files": 2,
+        "bytes": 1680751,
+        "list": [
+          {
+            "name": "meta.json",
+            "bytes": 56
+          },
+          {
+            "name": "cache.bin",
+            "bytes": 1680695
+          }
+        ]
+      },
+      "tabphone-v5-checkpoint": {
+        "files": 6,
+        "bytes": 1636886988,
+        "list": [
+          {
+            "name": "metal.bin",
+            "bytes": 100259622
+          },
+          {
+            "name": "meta.json",
+            "bytes": 42650
+          },
+          {
+            "name": "mem-delta.bin",
+            "bytes": 207042612
+          },
+          {
+            "name": "mem-base.bin",
+            "bytes": 1227593257
+          },
+          {
+            "name": "hashes.bin",
+            "bytes": 491520
+          },
+          {
+            "name": "disks.bin",
+            "bytes": 101457327
+          }
+        ]
+      },
+      "tabphone-v11-rootfs-boot.bin": {
+        "files": 1,
+        "bytes": 87034369
+      },
+      "tabphone-v10-jit-cache": {
+        "files": 6,
+        "bytes": 16149410,
+        "list": [
+          {
+            "name": "ui-cache-s1.bin",
+            "bytes": 3971162
+          },
+          {
+            "name": "ui-cache-s0.bin",
+            "bytes": 3379888
+          },
+          {
+            "name": "meta-s1.json",
+            "bytes": 64
+          },
+          {
+            "name": "meta-s0.json",
+            "bytes": 64
+          },
+          {
+            "name": "cache-s1.bin",
+            "bytes": 4654556
+          },
+          {
+            "name": "cache-s0.bin",
+            "bytes": 4143676
+          }
+        ]
+      }
+    },
+    "pageErrors": 0,
+    "inputsUnchanged": true
+  },
+  "fullMultiAppAndBridges": {
+    "versionBadge": "v18",
+    "docTitle": "Tabphone v18 · Internet",
+    "firstGlassS": 92.38,
+    "homeS": 98.6,
+    "clockMs": 6471,
+    "stopwatchMs": 1338,
+    "settingsMs": 8066,
+    "controlCenterMs": 4633,
+    "framesTotal": 2920,
+    "netAfterSafari": "Relay connected · 100 TCP · 1 UDP · 13646 KiB received · 0 failed",
+    "netAfterMaps": "Relay connected · 123 TCP · 1 UDP · 21523 KiB received · 0 failed",
+    "netAfterMapsZoom": "Relay connected · 149 TCP · 1 UDP · 36713 KiB received · 0 failed",
+    "ipaStatusInstall": "Hello installed for this session.",
+    "ipaStatusOpen": "Asked iOS to open Hello.",
+    "hudValues": {
+      "hudFps": "0 fps (2919 frames)",
+      "hudGpu": "2 ms / 0.5 ms",
+      "hudJit": "51476 (24691 live)",
+      "hudJitCache": "0 ms · 11022 cached",
+      "hudDirect": "70% (4628.8 MiB)",
+      "hudOverlay": "349.1 MiB · 0 dedup",
+      "hudCaches": "104/456 · 0/349",
+      "hudHealth": "10 sbuf · 10 feat",
+      "hudZram": "zram 1.5G · 0 blks"
+    },
+    "bridges": {
+      "landscapeClass": "landscape-l",
+      "compassVal": "135°",
+      "gpsStatus": "GPS: Tokyo (35.6762,139.6503 (refreshed))",
+      "clipSendStatus": "Synced 30 UTF-8 bytes to guest",
+      "clipReadStatus": "Read 23 chars from guest",
+      "clipReadBack": "Tabphone v18 🚀 Café 東京"
+    },
+    "errors": {
+      "page": 0,
+      "console": 0,
+      "gpu": 0
+    },
+    "inputsUnchanged": true,
+    "recaptureVerified": {
+      "netAfterSafari": "Relay connected · 93 TCP · 1 UDP · 12366 KiB received · 0 failed",
+      "netAfterMaps": "Relay connected · 93 TCP · 1 UDP · 12366 KiB received · 0 failed",
+      "netAfterMapsZoom": "Relay connected · 93 TCP · 1 UDP · 12366 KiB received · 0 failed"
+    }
+  },
+  "crossVendorWebgpuFallbacks": {
+    "passed": 4,
+    "total": 4,
+    "results": [
+      {
+        "id": "astc",
+        "ok": true,
+        "firstGlassS": 91.91,
+        "homeS": 99.04,
+        "hudHealth": "10 sbuf · 8 feat",
+        "hudGpu": "1.6 ms / 0.8 ms",
+        "astc": false,
+        "shot": "v18-16-fallback-astc.png"
+      },
+      {
+        "id": "nof16",
+        "ok": true,
+        "firstGlassS": 89.28,
+        "homeS": 95.49,
+        "hudHealth": "10 sbuf · 9 feat",
+        "hudGpu": "1.2 ms / 0.6 ms",
+        "astc": true,
+        "shot": "v18-17-fallback-nof16.png"
+      },
+      {
+        "id": "nof32blend",
+        "ok": true,
+        "firstGlassS": 89.46,
+        "homeS": 95.83,
+        "hudHealth": "10 sbuf · 9 feat",
+        "hudGpu": "1.4 ms / 0.6 ms",
+        "astc": true,
+        "shot": "v18-18-fallback-nof32blend.png"
+      },
+      {
+        "id": "lowlimits",
+        "ok": true,
+        "firstGlassS": 90.06,
+        "homeS": 95.75,
+        "hudHealth": "8 sbuf · 10 feat",
+        "hudGpu": "1.1 ms / 0.5 ms",
+        "astc": true,
+        "shot": "v18-19-fallback-lowlimits.png"
+      }
+    ],
+    "inputsUnchanged": true
+  }
+}

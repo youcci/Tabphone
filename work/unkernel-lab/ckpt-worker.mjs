@@ -6,11 +6,15 @@
 import { initLz4Wasm, processCheckpointChunk, lz4Compress, lz4Decompress } from './lz4.mjs';
 
 const CHUNK = 65536;
+const BOOT_CHUNK = 128 * 1024;
+const BLOB_MAGIC = 0x54505242; // 'TPRB'
+const BLOB_HDR = 28;
+const REC_HDR = 16;
 const FLAG_LZ4 = 1;
 const hashTable = new Int32Array(1 << 14);
-const scratchComp = new Uint8Array(CHUNK + 256);
+const scratchComp = new Uint8Array(BOOT_CHUNK + 2048);
 
-self.onmessage = ({ data }) => {
+self.onmessage = async ({ data }) => {
   if (!data) return;
   try {
     if (data.op === 'init-wasm') {
@@ -194,6 +198,100 @@ self.onmessage = ({ data }) => {
         if (payload.byteLength > 0) transfer.push(payload.buffer);
       }
       self.postMessage({ id, ok: true, results }, transfer);
+      return;
+    }
+
+    if (data.op === 'write-boot-blob') {
+      // Off-thread sequential LZ4 OPFS boot-block blob builder (Tabphone v18):
+      // reads read-only rootfs.img + data.img via FileReaderSync off the GPU/CPU0
+      // worker thread so all 1,000-1,536 hot boot blocks persist cleanly in ~1-2s
+      // with zero interactive UI latency impact.
+      const { id, files, work, stamp, maxBlobBytes, blobName, lz4Url, formatVersion = 1, touchActive = null } = data;
+      const touchView = touchActive instanceof SharedArrayBuffer ? new Int32Array(touchActive) : null;
+      let sh = null;
+      try {
+        if (lz4Url && typeof fetch === 'function' && typeof WebAssembly?.compile === 'function') {
+          try {
+            const res = await fetch(lz4Url);
+            if (res.ok) initLz4Wasm(await WebAssembly.compile(await res.arrayBuffer()));
+          } catch {}
+        }
+        const root = await navigator.storage.getDirectory();
+        const reader = new FileReaderSync();
+        const hdr = new Uint8Array(BLOB_HDR);
+        const hdv = new DataView(hdr.buffer);
+        hdv.setUint32(0, BLOB_MAGIC, true);
+        hdv.setUint32(4, formatVersion >>> 0, true);
+        hdv.setUint32(8, stamp.rootSize >>> 0, true);
+        hdv.setUint32(12, Math.floor(stamp.rootSize / 4294967296) >>> 0, true);
+        hdv.setUint32(16, 0, true);
+        hdv.setUint32(20, stamp.dataSize >>> 0, true);
+        hdv.setUint32(24, Math.floor(stamp.dataSize / 4294967296) >>> 0, true);
+        const recHdr = new Uint8Array(REC_HDR);
+        const rdv = new DataView(recHdr.buffer);
+        let writtenCount = 0;
+        let writePos = 0;
+        let sliceCount = 0;
+        for (const [diskId, idx] of work) {
+          if (touchView && Atomics.load(touchView, 0) !== 0) {
+            while (Atomics.load(touchView, 0) !== 0) {
+              await new Promise((r) => setTimeout(r, 250));
+            }
+          }
+          const file = files?.[diskId];
+          if (!file) continue;
+          const off = idx * BOOT_CHUNK;
+          if (off >= file.size) continue;
+          const rawLen = Math.min(BOOT_CHUNK, file.size - off);
+          const bytes = new Uint8Array(reader.readAsArrayBuffer(file.slice(off, off + rawLen)));
+          if (!bytes.byteLength || bytes.byteLength > BOOT_CHUNK) continue;
+          const comp = bytes.byteLength >= 256 ? lz4Compress(bytes, hashTable, scratchComp, bytes.byteLength - 64) : null;
+          const payload = comp || bytes;
+          const recLen = REC_HDR + payload.byteLength;
+          if (!sh) {
+            const fh = await root.getFileHandle(blobName, { create: true });
+            if (typeof fh.createSyncAccessHandle !== 'function') {
+              self.postMessage({ id, ok: false, error: 'SyncAccessHandle unavailable' });
+              return;
+            }
+            sh = await fh.createSyncAccessHandle();
+            sh.truncate(0);
+            sh.write(hdr, { at: 0 });
+            writePos = BLOB_HDR;
+          }
+          if (writePos + recLen > maxBlobBytes) break;
+          rdv.setUint32(0, idx >>> 0, true);
+          rdv.setUint32(4, bytes.byteLength >>> 0, true);
+          rdv.setUint32(8, (comp ? FLAG_LZ4 : 0) | ((diskId & 3) << 8), true);
+          rdv.setUint32(12, payload.byteLength >>> 0, true);
+          sh.write(recHdr, { at: writePos });
+          sh.write(payload, { at: writePos + REC_HDR });
+          writePos += recLen;
+          writtenCount++;
+          if ((writtenCount & 63) === 0) {
+            hdv.setUint32(16, writtenCount >>> 0, true);
+            sh.write(hdr, { at: 0 });
+          }
+          sliceCount++;
+          if (sliceCount >= 32) {
+            sliceCount = 0;
+            await new Promise((r) => setTimeout(r, 12));
+          }
+        }
+        if (sh && writtenCount > 0) {
+          if (touchView && Atomics.load(touchView, 0) !== 0) {
+            while (Atomics.load(touchView, 0) !== 0) {
+              await new Promise((r) => setTimeout(r, 250));
+            }
+          }
+          hdv.setUint32(16, writtenCount >>> 0, true);
+          sh.write(hdr, { at: 0 });
+          sh.flush();
+        }
+        self.postMessage({ id, ok: writtenCount > 0, writtenCount, blobBytes: writePos });
+      } finally {
+        try { sh?.close(); } catch {}
+      }
       return;
     }
 

@@ -59,7 +59,9 @@ export function dynamicPipelineLayout(gpu,spec){
   let cached=bySpec.get(spec);
   if(cached)return cached;
   const entries=[{binding:0,visibility:STAGE_VERT|STAGE_FRAG,buffer:{type:'uniform',hasDynamicOffset:true}}];
-  if(spec==='luma'){
+  if(spec==='path'){
+    // Path blit/clear uses binding 0 (uniform buffer) only.
+  }else if(spec==='luma'){
     entries.push(
       {binding:1,visibility:STAGE_FRAG,texture:{sampleType:'float'}},
       {binding:2,visibility:STAGE_FRAG,sampler:{type:'filtering'}},

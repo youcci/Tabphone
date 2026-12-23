@@ -480,10 +480,17 @@ export const adapter={name:'lab-worker',setup(build){
 \t\t\tconst idx = this.#big ? BigInt(slot) : slot;
 \t\t\tconst compiledRes = compileOrDefer(mem.buffer instanceof ArrayBuffer ? view : view.slice(), !(mem.buffer instanceof ArrayBuffer), slot, gen);
 \t\t\tif (compiledRes === null) {
-\t\t\t\tif (this.#saved.has(slot)) {
-\t\t\t\t\ttable.set(idx, this.#saved.get(slot));
-\t\t\t\t\tthis.#releaseSlotRec(slot);
-\t\t\t\t} else {
+\t\t\t\t// flags bit 1 (compile_keep_live): in-place exit_grow preserves 0..old_n-1
+\t\t\t\t// in exact slot order; keep the existing compiled function live in table[slot]
+\t\t\t\t// until #installAsync swaps the grown region in atomically (zero interpreter dip!).
+\t\t\t\tif (!(flags & 2)) {
+\t\t\t\t\tif (this.#saved.has(slot)) {
+\t\t\t\t\t\ttable.set(idx, this.#saved.get(slot));
+\t\t\t\t\t\tthis.#releaseSlotRec(slot);
+\t\t\t\t\t} else {
+\t\t\t\t\t\tthis.#saved.set(slot, table.get(idx));
+\t\t\t\t\t}
+\t\t\t\t} else if (!this.#saved.has(slot)) {
 \t\t\t\t\tthis.#saved.set(slot, table.get(idx));
 \t\t\t\t}
 \t\t\t\tthis.#asyncPending.set(slot, { gen, flags });

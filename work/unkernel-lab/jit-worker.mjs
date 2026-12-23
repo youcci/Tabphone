@@ -17,6 +17,10 @@ const FLAG_UI = 2;
 const RECORD_HDR = 24; // [magic, keyHi, keyLo, rawLen, flags, compLen]
 const MAX_OPFS_BYTES = 32 * 1024 * 1024;
 const MAX_OPFS_ENTRIES = 16384;
+// Dedicated post-boot UI-only OPFS JIT shard so hot SpringBoard/Control Center/
+// Settings/Maps/Safari super-modules are NEVER crowded out by early-boot daemons!
+const MAX_UI_OPFS_BYTES = 16 * 1024 * 1024;
+const MAX_UI_OPFS_ENTRIES = 8192;
 const MAX_MEM_CACHE = 8192;
 const PREWARM_BATCH = 32;
 const FALLBACK_SETTLE_MS = 180000;
@@ -71,6 +75,7 @@ async function ensureLz4() {
 // Local deduplicated Promise<WebAssembly.Module> cache keyed by 64-bit fingerprint.
 const compiled = new Map();
 const persistedKeys = new Set();
+const uiPersistedKeys = new Set();
 const ports = new Map(); // cpuId -> MessagePort
 const prewarmedItems = []; // OPFS-prewarmed { key, bytes, module, entry } for late-attaching CPUs
 const clusterPending = new Map(); // cpuId -> Array<{key, bytes, module}>
@@ -92,12 +97,20 @@ let opfsWritePos = 0;
 let opfsMaxBytes = MAX_OPFS_BYTES;
 let opfsMaxEntries = MAX_OPFS_ENTRIES;
 let opfsEnabled = false;
+let uiOpfsHandle = null;
+let uiOpfsWritePos = 0;
+let uiOpfsMaxBytes = MAX_UI_OPFS_BYTES;
+let uiOpfsMaxEntries = MAX_UI_OPFS_ENTRIES;
+let uiOpfsEnabled = false;
 let bootSettled = false;
 let jitReady = null;
 const lastWake = new Float64Array(32);
 const writeQueue = [];
+const uiWriteQueue = [];
 let writeTimer = null;
 let settleTimer = null;
+let uiUnflushed = 0;
+let bootUnflushed = 0;
 
 function rememberCompiled(key, entry) {
   if (compiled.has(key)) {
@@ -126,60 +139,91 @@ function bytesEqual(a, b) {
 }
 
 function enqueuePersist(key, bytes, isUi = false) {
-  if (!opfsEnabled || !opfsHandle || persistedKeys.has(key) || persistedKeys.size >= opfsMaxEntries) return;
   if (bytes.byteLength < 64 || bytes.byteLength > 65536) return;
+  if (bootSettled && isUi) {
+    if (!uiOpfsEnabled || !uiOpfsHandle || uiPersistedKeys.has(key) || uiPersistedKeys.size >= uiOpfsMaxEntries) return;
+    uiPersistedKeys.add(key);
+    persistedKeys.add(key);
+    uiWriteQueue.push({ key, bytes, isUi: true });
+    // Debounce post-boot UI persistence by 4s so interactive drags never contend with OPFS writes/fsync!
+    if (writeTimer) clearTimeout(writeTimer);
+    writeTimer = setTimeout(drainPersist, 4000);
+    return;
+  }
+  if (!opfsEnabled || !opfsHandle || persistedKeys.has(key) || persistedKeys.size >= opfsMaxEntries) return;
   persistedKeys.add(key);
   writeQueue.push({ key, bytes, isUi: !!isUi });
   if (bootSettled && !writeTimer) {
-    writeTimer = setTimeout(drainPersist, 800);
+    writeTimer = setTimeout(drainPersist, 4000);
+  }
+}
+
+function writeRecordToHandle(handle, writePos, maxBytes, item) {
+  const rawLen = item.bytes.byteLength;
+  const comp = rawLen >= 128 ? lz4Compress(item.bytes, lz4Hash, lz4Scratch, rawLen - 16) : null;
+  const payload = comp || item.bytes;
+  const recLen = RECORD_HDR + payload.byteLength;
+  if (writePos + recLen > maxBytes) return -1;
+  try {
+    const rec = new Uint8Array(recLen);
+    const dv = new DataView(rec.buffer);
+    dv.setUint32(0, RECORD_MAGIC, true);
+    dv.setUint32(4, Number((item.key >> 32n) & 0xffffffffn), true);
+    dv.setUint32(8, Number(item.key & 0xffffffffn), true);
+    dv.setUint32(12, rawLen, true);
+    dv.setUint32(16, (comp ? FLAG_LZ4 : 0) | (item.isUi ? FLAG_UI : 0), true);
+    dv.setUint32(20, payload.byteLength, true);
+    rec.set(payload, RECORD_HDR);
+    const w = handle.write(rec, { at: writePos });
+    return w === recLen ? writePos + recLen : -1;
+  } catch {
+    return -1;
   }
 }
 
 function drainPersist() {
   writeTimer = null;
-  if (!opfsEnabled || !opfsHandle || !writeQueue.length) return;
+  if (!uiWriteQueue.length && !writeQueue.length) return;
   if (activeHi + activeLo > 0 || hiQueue.length > 0) {
     writeTimer = setTimeout(drainPersist, 1000);
     return;
   }
-  const batch = writeQueue.splice(0, 16);
-  for (const item of batch) {
-    const rawLen = item.bytes.byteLength;
-    const comp = rawLen >= 128 ? lz4Compress(item.bytes, lz4Hash, lz4Scratch, rawLen - 16) : null;
-    const payload = comp || item.bytes;
-    const recLen = RECORD_HDR + payload.byteLength;
-    if (opfsWritePos + recLen > opfsMaxBytes) {
-      opfsEnabled = false;
-      writeQueue.length = 0;
-      return;
-    }
-    try {
-      const rec = new Uint8Array(recLen);
-      const dv = new DataView(rec.buffer);
-      dv.setUint32(0, RECORD_MAGIC, true);
-      dv.setUint32(4, Number((item.key >> 32n) & 0xffffffffn), true);
-      dv.setUint32(8, Number(item.key & 0xffffffffn), true);
-      dv.setUint32(12, rawLen, true);
-      dv.setUint32(16, (comp ? FLAG_LZ4 : 0) | (item.isUi ? FLAG_UI : 0), true);
-      dv.setUint32(20, payload.byteLength, true);
-      rec.set(payload, RECORD_HDR);
-      const w = opfsHandle.write(rec, { at: opfsWritePos });
-      if (w !== recLen) {
-        opfsEnabled = false;
-        writeQueue.length = 0;
-        return;
+  if (uiOpfsEnabled && uiOpfsHandle && uiWriteQueue.length) {
+    const batch = uiWriteQueue.splice(0, 16);
+    for (const item of batch) {
+      const next = writeRecordToHandle(uiOpfsHandle, uiOpfsWritePos, uiOpfsMaxBytes, item);
+      if (next < 0) {
+        uiOpfsEnabled = false;
+        uiWriteQueue.length = 0;
+        break;
       }
-      opfsWritePos += recLen;
-    } catch {
-      opfsEnabled = false;
-      writeQueue.length = 0;
-      return;
+      uiOpfsWritePos = next;
+      uiUnflushed++;
+    }
+    if (!uiWriteQueue.length && uiUnflushed >= 128) {
+      uiUnflushed = 0;
+      try { uiOpfsHandle.flush(); } catch {}
     }
   }
-  if (writeQueue.length) {
-    writeTimer = setTimeout(drainPersist, 400);
-  } else {
-    try { opfsHandle.flush(); } catch {}
+  if (opfsEnabled && opfsHandle && writeQueue.length) {
+    const batch = writeQueue.splice(0, 16);
+    for (const item of batch) {
+      const next = writeRecordToHandle(opfsHandle, opfsWritePos, opfsMaxBytes, item);
+      if (next < 0) {
+        opfsEnabled = false;
+        writeQueue.length = 0;
+        break;
+      }
+      opfsWritePos = next;
+      bootUnflushed++;
+    }
+    if (!writeQueue.length && bootUnflushed >= 128) {
+      bootUnflushed = 0;
+      try { opfsHandle.flush(); } catch {}
+    }
+  }
+  if (uiWriteQueue.length || writeQueue.length) {
+    writeTimer = setTimeout(drainPersist, 600);
   }
 }
 
@@ -461,12 +505,55 @@ function pumpQueues(flushSmall = false) {
   }
 }
 
+function readOpfsRecords(handle, maxBytes, maxEntries, seenSet, secondarySet) {
+  const out = [];
+  const size = handle.getSize();
+  if (size <= 0 || size > maxBytes) {
+    if (size > maxBytes) handle.truncate(0);
+    return { records: out, writePos: 0 };
+  }
+  const buf = new Uint8Array(size);
+  const got = handle.read(buf, { at: 0 });
+  const dv = new DataView(buf.buffer, buf.byteOffset, got);
+  let pos = 0;
+  while (pos + RECORD_HDR <= got && out.length < maxEntries) {
+    const magic = dv.getUint32(pos, true);
+    const hi = BigInt(dv.getUint32(pos + 4, true));
+    const lo = BigInt(dv.getUint32(pos + 8, true));
+    const rawLen = dv.getUint32(pos + 12, true);
+    const flags = dv.getUint32(pos + 16, true);
+    const compLen = dv.getUint32(pos + 20, true);
+    const recLen = RECORD_HDR + compLen;
+    if (magic !== RECORD_MAGIC || rawLen < 8 || rawLen > 65536 || compLen < 4 || compLen > 65536 + 64 || pos + recLen > got) break;
+    const key = (hi << 32n) | lo;
+    const payload = buf.subarray(pos + RECORD_HDR, pos + recLen);
+    let bytes;
+    if (flags & FLAG_LZ4) {
+      bytes = lz4Decompress(payload, rawLen);
+    } else {
+      if (compLen !== rawLen) break;
+      bytes = payload.slice();
+    }
+    if (!seenSet.has(key)) {
+      seenSet.add(key);
+      if (secondarySet) secondarySet.add(key);
+      out.push({ key, bytes, isUi: !!(flags & FLAG_UI) });
+    }
+    pos += recLen;
+  }
+  if (pos < got) handle.truncate(pos);
+  return { records: out, writePos: pos };
+}
+
 async function initOpfsPrewarm(engineDigest, maxBytes) {
   if (!engineDigest || !globalThis.navigator?.storage?.getDirectory) return;
   opfsMaxBytes = Math.max(512 * 1024, Math.ceil((maxBytes || MAX_OPFS_BYTES) / shardCount));
   opfsMaxEntries = Math.max(256, Math.ceil(MAX_OPFS_ENTRIES / shardCount));
+  uiOpfsMaxBytes = Math.max(512 * 1024, Math.ceil(MAX_UI_OPFS_BYTES / shardCount));
+  uiOpfsMaxEntries = Math.max(256, Math.ceil(MAX_UI_OPFS_ENTRIES / shardCount));
   const metaName = `meta-s${shardId}.json`;
   const logName = `cache-s${shardId}.bin`;
+  const uiLogName = `ui-cache-s${shardId}.bin`;
   let prewarmRecords = [];
   try {
     const root = await navigator.storage.getDirectory();
@@ -480,9 +567,19 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
     const logFile = await dir.getFileHandle(logName, { create: true });
     if (typeof logFile.createSyncAccessHandle !== 'function') return;
     opfsHandle = await logFile.createSyncAccessHandle();
+    try {
+      const uiFile = await dir.getFileHandle(uiLogName, { create: true });
+      if (typeof uiFile.createSyncAccessHandle === 'function') {
+        uiOpfsHandle = await uiFile.createSyncAccessHandle();
+      }
+    } catch {}
     if (!match) {
       opfsHandle.truncate(0);
       opfsHandle.flush();
+      if (uiOpfsHandle) {
+        uiOpfsHandle.truncate(0);
+        uiOpfsHandle.flush();
+      }
       const metaFile = await dir.getFileHandle(metaName, { create: true });
       const mh = await metaFile.createSyncAccessHandle();
       try {
@@ -494,60 +591,37 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
         mh.close();
       }
       opfsWritePos = 0;
+      uiOpfsWritePos = 0;
     } else {
       await ensureLz4();
-      const size = opfsHandle.getSize();
-      if (size > 0 && size <= opfsMaxBytes) {
-        const buf = new Uint8Array(size);
-        const got = opfsHandle.read(buf, { at: 0 });
-        const dv = new DataView(buf.buffer, buf.byteOffset, got);
-        let pos = 0;
-        while (pos + RECORD_HDR <= got && prewarmRecords.length < opfsMaxEntries) {
-          const magic = dv.getUint32(pos, true);
-          const hi = BigInt(dv.getUint32(pos + 4, true));
-          const lo = BigInt(dv.getUint32(pos + 8, true));
-          const rawLen = dv.getUint32(pos + 12, true);
-          const flags = dv.getUint32(pos + 16, true);
-          const compLen = dv.getUint32(pos + 20, true);
-          const recLen = RECORD_HDR + compLen;
-          if (magic !== RECORD_MAGIC || rawLen < 8 || rawLen > 65536 || compLen < 4 || compLen > 65536 + 64 || pos + recLen > got) break;
-          const key = (hi << 32n) | lo;
-          const payload = buf.subarray(pos + RECORD_HDR, pos + recLen);
-          let bytes;
-          if (flags & FLAG_LZ4) {
-            bytes = lz4Decompress(payload, rawLen);
-          } else {
-            if (compLen !== rawLen) break;
-            bytes = payload.slice();
-          }
-          persistedKeys.add(key);
-          prewarmRecords.push({ key, bytes, isUi: !!(flags & FLAG_UI) });
-          pos += recLen;
-        }
-        // Prioritize UI-cluster (SpringBoard/backboardd/app) regions first so they
-        // always fit inside prewarmedItems and warm up before early-boot daemons.
-        if (prewarmRecords.length > 1) {
-          const uiRecs = [];
-          const bootRecs = [];
-          for (const rec of prewarmRecords) {
-            if (rec.isUi) uiRecs.push(rec);
-            else bootRecs.push(rec);
-          }
-          prewarmRecords = uiRecs.concat(bootRecs);
-        }
-        opfsWritePos = pos;
-        if (pos < got) opfsHandle.truncate(pos);
-      } else if (size > opfsMaxBytes) {
-        opfsHandle.truncate(0);
-        opfsWritePos = 0;
+      // Read dedicated post-boot UI OPFS shard FIRST so SpringBoard/Control Center/
+      // Settings/Maps/Safari blocks ALWAYS prewarm at the very front of the queue!
+      let postUiRecs = [];
+      if (uiOpfsHandle) {
+        const r = readOpfsRecords(uiOpfsHandle, uiOpfsMaxBytes, uiOpfsMaxEntries, uiPersistedKeys, persistedKeys);
+        postUiRecs = r.records;
+        uiOpfsWritePos = r.writePos;
       }
+      const bootRes = readOpfsRecords(opfsHandle, opfsMaxBytes, opfsMaxEntries, persistedKeys, null);
+      opfsWritePos = bootRes.writePos;
+      const bootUiRecs = [];
+      const bootOtherRecs = [];
+      for (const rec of bootRes.records) {
+        if (rec.isUi) bootUiRecs.push(rec);
+        else bootOtherRecs.push(rec);
+      }
+      prewarmRecords = postUiRecs.concat(bootUiRecs, bootOtherRecs);
     }
     void ensureLz4();
     opfsEnabled = true;
+    uiOpfsEnabled = !!uiOpfsHandle;
   } catch {
     try { opfsHandle?.close(); } catch {}
+    try { uiOpfsHandle?.close(); } catch {}
     opfsHandle = null;
+    uiOpfsHandle = null;
     opfsEnabled = false;
+    uiOpfsEnabled = false;
     return;
   }
 
@@ -726,7 +800,10 @@ self.onmessage = ({ data }) => {
     drainPersist();
     try { opfsHandle?.flush(); } catch {}
     try { opfsHandle?.close(); } catch {}
+    try { uiOpfsHandle?.flush(); } catch {}
+    try { uiOpfsHandle?.close(); } catch {}
     opfsHandle = null;
+    uiOpfsHandle = null;
     for (const p of ports.values()) p.close();
     ports.clear();
   }
