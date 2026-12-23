@@ -1,0 +1,63 @@
+"outputs/Tabphone-v20/Open Tabphone Internet.command"
+  s_80d1775b05f3c5::t_12a2e858aa3393 1-5
+outputs/Tabphone-v20/README.md
+  s_80d1775b05f3c5::t_4555817f99096a 1-31
+outputs/Tabphone-v20/RELAY-LICENSES.txt
+  s_80d1775b05f3c5::t_f80c6ba0f1e5a3 1-45
+outputs/Tabphone-v20/browser/NOTICES.txt
+  s_80d1775b05f3c5::t_b2d7526c6c9d0c 1-3563
+outputs/Tabphone-v20/browser/audio-worklet.js
+  s_80d1775b05f3c5::t_03c083207975e3 1-79
+outputs/Tabphone-v20/browser/ckpt-worker.js
+  s_80d1775b05f3c5::t_60f30c5d5fa88f 1-589
+outputs/Tabphone-v20/browser/index.html
+  s_80d1775b05f3c5::t_4dee71fb9e4ae2 1-137
+outputs/Tabphone-v20/browser/io-worker.js
+  s_80d1775b05f3c5::t_60496cfa07a59d 1-423
+outputs/Tabphone-v20/browser/jit-worker.js
+  s_80d1775b05f3c5::t_28bb9c9b9d4539 1-1641
+outputs/Tabphone-v20/browser/ui.js
+  s_80d1775b05f3c5::t_63e5b873aff054 1-4389
+outputs/Tabphone-v20/browser/web-cpu-entry.js
+  s_80d1775b05f3c5::t_475e8ee0fdcbe5 1-1250
+outputs/Tabphone-v20/browser/worker.js
+  s_80d1775b05f3c5::t_26216d5498f0ae 1-57415
+outputs/Tabphone-v20/start.cjs
+  s_80d1775b05f3c5::t_96c5f30be14584 1-4948
+work/app/metal-tests.mjs
+  s_80d1775b05f3c5::t_17537afc5febde 2559-2788
+work/app/metal-view.mjs
+  s_80d1775b05f3c5::t_676532fb7d3ef1 48-49,171,204-205,207,283-299,302-315,332-333,336-354
+work/unkernel-lab/kw-v20-opt-test.zig
+  s_80d1775b05f3c5::t_2d785a1b6906f9 1-333
+work/unkernel-lab/kw-v20-opt.py
+  s_80d1775b05f3c5::t_de1198025b10e8 1-1188
+work/unkernel-lab/modules.mjs
+  s_7eb0b4611f8d4f::t_67f01743c35e0b 366-368
+work/unkernel-lab/worker.mjs
+  s_7eb0b4611f8d4f::t_88990878e9f953 207-209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8623c1dc66116578a217d51b00ef5ed3a0f81e63",
+  "prompts": {},
+  "sessions": {
+    "s_7eb0b4611f8d4f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a23e-6059-7280-b16a-7e3bdc7ac6ea",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_80d1775b05f3c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a2e3-b1b2-7101-9638-8709f50e3578",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
