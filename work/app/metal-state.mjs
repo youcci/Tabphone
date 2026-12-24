@@ -141,6 +141,15 @@ export function drawPipeline(render,primitive=3,index){
   const sourceMode=primary?samplingMode(render.samplers.get(0),render.textures.get(pipe.maps?0:3)):0;
   const auxMode=pipe.fixed&&pipe.secondSampler?samplingMode(render.samplers.get(1),render.textures.get(4)):0;
   if(!sourceMode&&!auxMode&&!render.unclippedDepth&&!depth&&frontFace==='cw'&&cullMode==='none'&&primitive===3)return pipe.pipeline;
+  const variants=pipe.variants;
+  const indexedStrip=!!(index&&(primitive===2||primitive===4));
+  const simpleKey=(!depth&&!render.unclippedDepth&&!indexedStrip)
+    ?(primitive|(frontFace==='ccw'?8:0)|(cullMode==='front'?16:cullMode==='back'?32:0)|(sourceMode<<6)|(auxMode<<12))
+    :null;
+  if(simpleKey!==null){
+    const hit=variants.get(simpleKey);
+    if(hit)return hit;
+  }
   const desc={...pipe.descriptor,primitive:{frontFace,cullMode,topology}};
   if(sourceMode||auxMode){
     const constants={};
@@ -149,7 +158,7 @@ export function drawPipeline(render,primitive=3,index){
     desc.fragment={...desc.fragment,constants};
   }
   if(render.unclippedDepth)desc.primitive.unclippedDepth=true;
-  if(index&&(primitive===2||primitive===4))desc.primitive.stripIndexFormat=index.format;
+  if(indexedStrip)desc.primitive.stripIndexFormat=index.format;
   if(depth){
     const {item,texture:{format}}=depth;
     const state=desc.depthStencil={format};
@@ -164,11 +173,27 @@ export function drawPipeline(render,primitive=3,index){
         stencilReadMask:ds.read[0],stencilWriteMask:ds.write[0]});
     }
   }
-  const key=JSON.stringify([desc.primitive,desc.depthStencil,sourceMode,auxMode]);
-  const variants=pipe.variants;
+  const key=simpleKey!==null?simpleKey:JSON.stringify([desc.primitive,desc.depthStencil,sourceMode,auxMode]);
   if(!variants.has(key)){
     check(variants.size<64,'raster state limit');
-    variants.set(key,cmd.gpu.createRenderPipeline(desc));
+    const shared=pipe.sharedVariants;
+    const sharedHit=shared?.get(key);
+    if(sharedHit){
+      variants.set(key,sharedHit);
+      const p=cmd.memory?.device?.profile;
+      if(p)p.variantCacheHits=(p.variantCacheHits||0)+1;
+      return sharedHit;
+    }
+    const p=cmd.memory?.device?.profile;
+    const t0=p?performance.now():0;
+    const compiled=cmd.gpu.createRenderPipeline(desc);
+    variants.set(key,compiled);
+    if(shared&&shared.size<128)shared.set(key,compiled);
+    if(p){
+      p.variantCompiles=(p.variantCompiles||0)+1;
+      p.variantCompileMs=(p.variantCompileMs||0)+(performance.now()-t0);
+    }
+    return compiled;
   }
   return variants.get(key);
 }

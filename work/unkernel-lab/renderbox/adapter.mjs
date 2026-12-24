@@ -45,9 +45,10 @@ export function extendRenderBox(contents,render){
         check(u32(v,100)===3&&matches(128,[target,+!!blend,1,blend,0,1,blend,0,15])&&
           matches(168,[105,0,1,0,0,1,0,0,0])&&matches(208,[spillLayerFmt,0,1,0,0,1,0,0,15]),'RenderBox spill attachments');
       }
+      if(rb===192)check(u32(v,100)===3&&u32(v,128)===80&&!u32(v,160)&&!u32(v,200)&&!u32(v,240),'RenderBox resolve color attachments');
       if(slot===1)check(u32(v,200)===([162,188,190].includes(rb)?4:rb===165?12:8),'RenderBox coverage blending');
     }
-    const valid=rb===171?[10,80,90,115,542,552,554].includes(target):rb===176?[80,115,542,554].includes(target):[167,168,170,180,185].includes(rb)?target===80||target===115||target===542:rb===164?target===65||target===550||target===115:rb===166?target===65||target===80||target===25:rb&&slot?target===105:integer?`);
+    const valid=rb===192?target===80:rb===171?[10,80,90,115,542,552,554].includes(target):rb===176?[80,115,542,554].includes(target):[167,168,170,180,185].includes(rb)?target===80||target===115||target===542:rb===164?target===65||target===550||target===115:rb===166?target===65||target===80||target===25:rb&&slot?target===105:integer?`);
     once('check(i===slot||!u32(v,160+40*i)','check(i===slot||rb===167&&i===1||rb===185&&i===2||!u32(v,160+40*i)');
     once('const code=((fixed||blur||maps===78)?fragmentSampling:\'\')+prelude+vert.code+frag.code;',
       'let code=((fixed||blur||maps===78)?fragmentSampling:\'\')+prelude+vert.code+frag.code;');
@@ -55,8 +56,9 @@ export function extendRenderBox(contents,render){
       `const rbEmulateF32=!!(rb&&slot===1&&!cmd.gpu.features.has('float32-blendable')&&color.blend);
     const rbF32Blend=rbEmulateF32?{blend:color.blend,writeMask:color.writeMask}:null;
     if(rbEmulateF32){code=wrapFloat32Blend(code,rbF32Blend);color.blend=undefined;color.writeMask=15;}
-    const targets=rb===185?[color,{format:target===542?'bgra8unorm':format,writeMask:15}]:rb===167?[color,{format:'rg32float',writeMask:2}]:[color];
-    const key=JSON.stringify([buffers,targets,samples,flags,depthFormat,rbEmulateF32])+code;`);
+    const targets=rb===192?[{format:'r8unorm',writeMask:15}]:rb===185?[color,{format:target===542?'bgra8unorm':format,writeMask:15}]:rb===167?[color,{format:'rg32float',writeMask:2}]:[color];
+    const key=JSON.stringify([buffers,targets,samples,flags,rb===192?null:depthFormat,rbEmulateF32])+code;`);
+    once("if(depthFormat)descriptor.depthStencil=","if(depthFormat&&rb!==192)descriptor.depthStencil=");
     once("entryPoint:'fs',targets:[color]","entryPoint:'fs',targets");
     once('check((fixed||siri===72','check((rb||fixed||siri===72');
     once('const count=maps>=160?','const count=rb?0:maps>=160?');
@@ -66,7 +68,7 @@ export function extendRenderBox(contents,render){
       `const fsLibrary=cmd.objects.get(u64(v,32));
     const frag=rb===187?{resources:0,textured:false,code:''}:
       compile(api,rb===178||rb===182?rbLink(rb,cmd,v,str,fsLibrary):fsLibrary,fragmentProfile,params(72));`);
-    once("const prelude=vector?vector.prelude:path?'':","const prelude=rb===164||rb>=170&&rb!==190?'enable f16;':rb?'':vector?vector.prelude:path?'':");
+    once("const prelude=vector?vector.prelude:path?'':","const prelude=rb===164||rb>=170&&rb!==190&&rb!==192?'enable f16;':rb?'':vector?vector.prelude:path?'':");
     once('const readMask=!!',`const rbMode=rb>=171&&rb<=176||rb===184||rb===186?primitiveMode(rb,target,v,vertexParams,params(72)):rb===167||rb===185?u32(view(params(72)),12):rb===164||rb===170?u32(view(params(72)),8):0;
     if(rb===164)check(target===(rbMode===655391||rbMode===65567?115:rbMode===589855||rbMode===31?550:65),'RenderBox field format');
     if(rb===166)check(target===(u32(view(params(72)),8)===33816606?65:u32(view(params(72)),16)===63513?25:80),'RenderBox blur format');
@@ -75,12 +77,14 @@ export function extendRenderBox(contents,render){
     if(rb===167||rb===168)check(slot===(u32(view(params(72)),12)===163840?2:0),'RenderBox resolve slot');
     if(rb===170||rb===180)check(slot===(u32(view(params(72)),12)===32768?2:0)&&(!slot||target===115&&!u32(v,212)&&u32(v,240)===15),'RenderBox filter slot');
     const readMask=!!(rb&&slot===1&&!cmd.gpu.features.has('float32-blendable')&&color.blend)||rb===165||rb===167||rb===174&&rbMode!==18629||rb===171&&[147456,1654784].includes(u32(view(params(72)),12))||[58720390,58720326,6291484,147456,61870342].includes(rbMode)||!!`);
-    once('const fetchColor=luma||','const fetchColor=rb===170||rb===180||[31,69,65567,393247,655391,58720326,76546119,68157511,2818048,2883584].includes(rbMode)||luma||');
+    once('const fetchColor=luma||','const fetchColor=rb===170||rb===180||rb===192||[31,69,65567,393247,655391,58720326,76546119,68157511,2818048,2883584].includes(rbMode)||luma||');
     once("label:maps?'Guest VectorKit'", "label:rb?'Guest RenderBox':maps?'Guest VectorKit'");
     once('luma,siri,maps,vector,spline,blur,brim','luma,siri,rb,rbMode,rbEmulateF32,maps,vector,spline,blur,brim');
+    once('descriptor,depthFormat,samples,variants:','descriptor,depthFormat:rb===192?null:depthFormat,samples,variants:');
   }else{
     contents="import {bind as rbBind} from '../unkernel-lab/renderbox/bindings.mjs';\n"+contents;
     once('const glass=!pipe.path', 'const glass=!pipe.rb&&!pipe.path');
+    once('const pipeline=drawPipeline(this,primitive,index);\n    const glass=!pipe.rb&&!pipe.path', 'const pipeline=drawPipeline(pipe.rb===192?{...this,depth:null}:this,primitive,index);\n    const glass=!pipe.rb&&!pipe.path');
     once('const size=pipe.vector?pipe.vector.size:', 'const size=pipe.rb>=171&&pipe.rb<187&&pipe.rb!==185?512:pipe.rb?192:pipe.vector?pipe.vector.size:');
     once('if(!pipe.siri&&!pipe.maps)copy(', 'if(!pipe.rb&&!pipe.siri&&!pipe.maps)copy(');
     once('if(pipe.path){\n      check(!this.depth',`if(pipe.rb){
@@ -100,10 +104,11 @@ export function extendRenderBox(contents,render){
     once('resource:defaultTextureView(snapshot)', 'resource:defaultTextureView(frame)');
     once('if(pipe.fetchColor||pipe.luma)fetch(0,3);','if(pipe.fetchColor||pipe.luma)fetch(pipe.rb===180||pipe.rb===170?pipe.slot:0,3);');
     once('if(pipe.readMask)fetch(1,8);','if(pipe.readMask)fetch(1,8);if(pipe.rb===185)fetch(2,9);');
-    once('const n=multisampled?1:d.plan.total;', 'const n=multisampled?1:d.plan.total*d.snapshot.length;');
+    once('const n=multisampled?1:d.plan.total;', 'const n=multisampled||d.pipe?.rb===192?1:d.plan.total*d.snapshot.length;');
     once('d.pipe.readMask&&this.colors[1]===entry','d.pipe.readMask&&this.colors[1]===entry||d.pipe.rb===185&&this.colors[2]===entry');
+    once('this.draws.push({pipe,pipeline,snapshot,plan,barrier:this.barrier,', 'this.draws.push({pipe,pipeline,snapshot,plan,rbResolveDst:pipe.rb===192?this.textures.get(0):null,barrier:this.barrier,');
     once('if(d.snapshot&&!d.pipe.slot)splits+=d.plan.total;',
-      'if(d.snapshot&&(!d.pipe.slot||d.pipe.rb===167))splits+=d.plan.total+([167,185].includes(d.pipe.rb)?1:0);');
+      'if(d.pipe.rb===192)splits++; else if(d.snapshot&&(!d.pipe.slot||d.pipe.rb===167))splits+=d.plan.total+([167,185].includes(d.pipe.rb)?1:0);');
     once('const auxiliary=d.pipe.slot?', 'const auxiliary=d.pipe.slot&&d.pipe.rb!==167?');
     once('colorAttachments:color?[color]:[]',`colorAttachments:extra?[color,{...this.colors[extra].color,
           loadOp:'load',storeOp:'store'}]:color?[color]:[]`);
@@ -119,7 +124,31 @@ export function extendRenderBox(contents,render){
         if(d.pipe.rb===167&&(this.colors[1].store&1))this.sync(this.colors[1].t,true);`);
     once('const begin=reload=>{\n      const color=this.color&&{...this.color};',
       'const begin=(reload,target=this.color,extra=0)=>{\n      const color=target&&{...target};');
-    once('some(d=>d.snapshot)','some(d=>d.snapshot&&!d.pipe.rbEmulateF32&&![165,167,170,180,185].includes(d.pipe.rb)&&![31,69,65567,393247,655391,58720326,76546119,68157511].includes(d.pipe.rbMode))');
+    once('if(!auxiliary&&!d.snapshot){draw(0,d.count);continue;}', `if(d.pipe.rb===192){
+        pass.end();
+        for(const {entry:{t,slice},frame} of d.snapshot){
+          const [x,y,w,h]=d.scissor||[0,0,t.width,t.height];
+          if(w&&h)this.encoder.copyTextureToTexture({texture:t.handle,mipLevel:t.baseMip||0,origin:[x,y,(t.baseSlice||0)+slice]},
+            {texture:frame,origin:[x,y,0]},[w,h]);
+        }
+        const dst=d.rbResolveDst;
+        const rpass=this.encoder.beginRenderPass({colorAttachments:[{view:gpuView(dst,0,1),loadOp:'load',storeOp:'store'}]});
+        rpass.setViewport(0,0,dst.width,dst.height,0,1);
+        if(d.scissor){
+          const sx=Math.max(0,Math.min(dst.width,d.scissor[0]*3)),sy=Math.max(0,Math.min(dst.height,d.scissor[1]));
+          const sw=Math.max(0,Math.min(d.scissor[2]*3,dst.width-sx)),sh=Math.max(0,Math.min(d.scissor[3],dst.height-sy));
+          rpass.setScissorRect(sx,sy,sw,sh);
+        }
+        rpass.setPipeline(d.pipeline);
+        rpass.setBindGroup(0,d.bind);
+        rpass.draw(d.count,d.instances,d.start,d.firstInstance);
+        rpass.end();
+        this.sync(dst,true);
+        splits--;setPass(begin(true));
+        continue;
+      }
+      if(!auxiliary&&!d.snapshot){draw(0,d.count);continue;}`);
+    once('some(d=>d.snapshot)','some(d=>d.snapshot&&!d.pipe.rbEmulateF32&&![165,167,170,180,185,192].includes(d.pipe.rb)&&![31,69,65567,393247,655391,58720326,76546119,68157511].includes(d.pipe.rbMode))');
     once("if(auxiliary)check(!this.depth&&!queries,'auxiliary state');",`if(auxiliary)check(!queries&&(!this.depth||[162,165,168,170,171,173,176,180,182,184,186,188,190].includes(d.pipe.rb)&&
         auxiliary.t.width===this.target.width&&auxiliary.t.height===this.target.height),'auxiliary state');`);
     once("setPass(this.encoder.beginRenderPass({colorAttachments:[{...auxiliary.color,loadOp:'load',storeOp:'store'}]}));",

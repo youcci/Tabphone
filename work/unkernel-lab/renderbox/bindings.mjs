@@ -22,6 +22,7 @@ export function pair(vs,fs){
   if(vs==='path_edges_vertex'&&fs==='vertex_only')return 187;
   if(vs==='path_interior_vertex'&&fs==='path_interior_fragment')return 188;
   if(vs==='path_distance_vertex'&&fs==='path_distance_fragment')return 190;
+  if(vs==='plane__vertex'&&fs==='resolve_color_fragment')return 192;
   return 0;
 }
 
@@ -39,6 +40,7 @@ export function stages(profile){
     case 187:pair=[187,null];break;
     case 188:pair=[188,189];break;
     case 190:pair=[190,191];break;
+    case 192:pair=[193,192];break;
     default:pair=[160,profile];break;
   }
   return [pair[0]+RB_STAGE_OFFSET,pair[1]===null?null:pair[1]+RB_STAGE_OFFSET];
@@ -247,6 +249,20 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
   if(profile===160){
     copy(render.vertex,0,0,28);
     copy(render.fragment,0,28,36);
+    return;
+  }
+  if(profile===192){
+    const dst=render.textures.get(0);
+    if(dst?.kind!=='texture'||dst.packed||dst.volume||dst.slices!==1||dst.samples!==1||
+      dst.format!=='r8unorm'||dst.handle===render.target.handle||dst.width<3||dst.height<1)
+      throw Error('RenderBox resolve color target');
+    if(!render.inputs.has(dst))render.sync(dst,false);
+    render.inputs.add(dst);
+    copy(render.vertex,0,0,28);
+    const vp=render.viewport;
+    const vx=vp?vp[0]:0,vy=vp?vp[1]:0,vw=vp?vp[2]:render.target.width,vh=vp?vp[3]:render.target.height;
+    const meta=new Float32Array([vx,vy,vw,vh,dst.width,dst.height]);
+    render.cmd.gpu.queue.writeBuffer(uniforms,uOff+160,meta);
     return;
   }
   if(![162,187,188,190].includes(profile))throw Error('RenderBox bindings');

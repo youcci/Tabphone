@@ -95,7 +95,10 @@ let proactiveCluster = false;
 let offThreadWarm = true;
 let postSuperWaitMs = 0;
 let maxConcurrentHiPost = MAX_CONCURRENT_HI;
+let loTouchPause = false;
+let superBackpressure = false;
 let superBatchTimer = null;
+let loResumeTimer = null;
 
 // Tiny 1-page (64 KiB) shared dummy memory + 1-slot dummy table matching the
 // exact import signature emitted by jitcore.zig (mem32 shared max 65536).
@@ -540,8 +543,9 @@ function scheduleBatchFlush(waitMs = SUPER_BATCH_WAIT_MS) {
 }
 
 function pumpQueues(flushSmall = false) {
+  const touchBusy = !!(bootSettled && touchActiveView && Atomics.load(touchActiveView, 0) !== 0);
   const hiCap = bootSettled ? maxConcurrentHiPost : MAX_CONCURRENT_HI;
-  const loCap = bootSettled ? MAX_CONCURRENT_LO_POST : MAX_CONCURRENT_LO_BOOT;
+  const loCap = bootSettled ? (loTouchPause && touchBusy ? 0 : MAX_CONCURRENT_LO_POST) : MAX_CONCURRENT_LO_BOOT;
   if (!superMergeEnabled) {
     while (hiQueue.length && activeHi < hiCap) {
       startCompileJob(hiQueue.shift());
@@ -549,15 +553,19 @@ function pumpQueues(flushSmall = false) {
     while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
       startCompileJob(loQueue.shift());
     }
+    if (loTouchPause && touchBusy && loQueue.length && !loResumeTimer) {
+      loResumeTimer = setTimeout(() => { loResumeTimer = null; pumpQueues(true); }, 120);
+    }
     return;
   }
   const hiWaitMs = bootSettled ? postSuperWaitMs : SUPER_BATCH_WAIT_MS;
   while (hiQueue.length && activeHi < hiCap) {
-    // During boot (2 ms) and post-boot when postSuperWaitMs > 0 (e.g. 4 ms),
-    // coalesce bursts arriving from multiple UI vCPUs into a single fused
-    // super-module instead of issuing individual WebAssembly.compile() calls.
-    if (hiWaitMs > 0 && !flushSmall && hiQueue.length < SUPER_BATCH_FLUSH_NOW) {
-      scheduleBatchFlush(hiWaitMs);
+    // During boot (2 ms), when postSuperWaitMs > 0, or when superBackpressure is
+    // enabled and a compile is already in flight (activeHi >= 1), coalesce bursts
+    // into a single fused super-module instead of contending on WasmCodeManager.
+    const bpWait = bootSettled && superBackpressure && activeHi >= 1 ? Math.max(1, hiWaitMs) : hiWaitMs;
+    if (bpWait > 0 && !flushSmall && hiQueue.length < SUPER_BATCH_FLUSH_NOW) {
+      scheduleBatchFlush(bpWait);
       break;
     }
     const batch = takeBatch(hiQueue);
@@ -573,7 +581,10 @@ function pumpQueues(flushSmall = false) {
     if (batch.length === 1) startCompileJob(batch[0]);
     else startSuperBatch(batch, false);
   }
-  if ((hiQueue.length || loQueue.length) && !superBatchTimer) {
+  if (loTouchPause && touchBusy && loQueue.length && !loResumeTimer) {
+    loResumeTimer = setTimeout(() => { loResumeTimer = null; pumpQueues(true); }, 120);
+  }
+  if ((hiQueue.length || (loQueue.length && loCap > 0)) && !superBatchTimer) {
     scheduleBatchFlush(hiQueue.length ? Math.max(1, hiWaitMs) : SUPER_BATCH_WAIT_MS);
   }
 }
@@ -843,6 +854,8 @@ self.onmessage = ({ data }) => {
     if (Number.isFinite(data.maxConcurrentHiPost) && data.maxConcurrentHiPost >= 1) {
       maxConcurrentHiPost = Math.min(MAX_CONCURRENT_HI, Math.floor(data.maxConcurrentHiPost));
     }
+    if (typeof data.loTouchPause === 'boolean') loTouchPause = data.loTouchPause;
+    if (typeof data.superBackpressure === 'boolean') superBackpressure = data.superBackpressure;
     if (data.touchActive instanceof SharedArrayBuffer) {
       touchActiveView = new Int32Array(data.touchActive, 0, 1);
     }
@@ -883,6 +896,7 @@ self.onmessage = ({ data }) => {
   }
   if (data.t === 'close') {
     if (superBatchTimer) { clearTimeout(superBatchTimer); superBatchTimer = null; }
+    if (loResumeTimer) { clearTimeout(loResumeTimer); loResumeTimer = null; }
     if (writeTimer) { clearTimeout(writeTimer); writeTimer = null; }
     if (clusterFlushTimer) { clearTimeout(clusterFlushTimer); clusterFlushTimer = null; }
     for (let i = 0; i < pendingWakeTimers.length; i++) {

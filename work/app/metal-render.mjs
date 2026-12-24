@@ -9,6 +9,9 @@ import {siriBindings,snapshotSamples} from './metal-siri.mjs';
 import {bindSamplers,depthAttachment,drawPipeline,resolveDepthAttachment} from './metal-state.mjs';
 import {check,residency,u32,u64} from './metal-wire.mjs';
 
+// Immutable cached 1-element dynamic offset arrays for 256-byte aligned slab offsets.
+const DYN_OFFSETS=[];
+
 // A Metal color input sees earlier rasterized primitives, including earlier
 // instances. Strip primitives share vertices. Advancing by their full width
 // would skip every other triangle of a four-vertex quad.
@@ -221,14 +224,17 @@ export class Render {
       case 4096:
         check(v.byteLength===8&&obj(0)?.kind==='pipeline','invalid pipeline');
         this.pipeline=obj(0);break;
-      case 4097:case 4098:
+      case 4097:case 4098:{
         check(v.byteLength===24&&q(2)<31,'buffer binding');
-        (op===4097?this.vertex:this.fragment).set(q(2),[q(0),q(1)]);break;
+        const table=op===4097?this.vertex:this.fragment,slot=q(2),cur=table.get(slot);
+        if(cur){cur[0]=q(0);cur[1]=q(1);}else table.set(slot,[q(0),q(1)]);
+        break;
+      }
       case 4134:case 4135:{
         const table=op===4134?this.vertex:this.fragment;
         const pair=table.get(q(1));
         check(v.byteLength===16&&pair&&q(0)<this.cmd.objects.get(pair[0])?.size,'offset without buffer');
-        table.set(q(1),[pair[0],q(0)]);
+        pair[1]=q(0);
         break;
       }
       case 4099:
@@ -327,8 +333,11 @@ export class Render {
         this.colors[q(1)].store=q(0);break;
       case 4155:case 4156:{
         check(q(0)+q(1)<=31&&v.byteLength===16+16*q(1),'buffer range binding');
-        const table=op===4155?this.vertex:this.fragment;
-        for(let i=0;i<q(1);i++)table.set(q(0)+i,[q(2+2*i),q(3+2*i)]);
+        const table=op===4155?this.vertex:this.fragment,base=q(0),n=q(1);
+        for(let i=0;i<n;i++){
+          const slot=base+i,cur=table.get(slot);
+          if(cur){cur[0]=q(2+2*i);cur[1]=q(3+2*i);}else table.set(slot,[q(2+2*i),q(3+2*i)]);
+        }
         break;
       }
       case 4159:case 4160:
@@ -601,7 +610,7 @@ export class Render {
     const bind=useDyn
       ?cachedDynamicBindGroup(gpu,pipe.dynLayout.bgl,uniforms,size,entries,this.cmd.memory?.device?.profile)
       :gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
-    const dynOffsets=useDyn?[uOff]:null;
+    const dynOffsets=useDyn?((uOff&255)===0&&uOff<524288?(DYN_OFFSETS[uOff>>>8]??=[uOff]):[uOff]):null;
     const vertices=pipe.bindings.map((slot,i)=>{
       const pair=this.vertex.get(slot);check(pair,'missing vertex stream');
       const [id,offset]=pair;

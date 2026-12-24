@@ -367,6 +367,8 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           offThreadWarm:opts.offThreadWarm!==false,
           postSuperWaitMs:Number.isFinite(opts.postSuperWaitMs)?opts.postSuperWaitMs:0,
           maxConcurrentHiPost:Number.isFinite(opts.maxConcurrentHiPost)?opts.maxConcurrentHiPost:8,
+          loTouchPause:!!opts.loTouchPause,
+          superBackpressure:!!opts.superBackpressure,
           touchActive:touchActive.buffer,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
           maxBytes:opts.opfsJitMaxBytes||Math.min(Math.max(limit||0,24*1024*1024),32*1024*1024),

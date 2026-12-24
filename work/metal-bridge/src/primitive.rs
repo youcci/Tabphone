@@ -23,6 +23,7 @@ fn image_kind(selector: [u32; 4]) -> Result<u8> {
         [68224071, 131072, 1112074, 0] => Ok(15),
         [1639495, 131072 | 163840, 64030, 0] => Ok(16),
         [277872711, 0, 64042, 20] => Ok(17),
+        [1048839, 131072, 64042, 4] => Ok(18),
         _ => Err("RenderBox image specialization"),
     }
 }
@@ -141,6 +142,9 @@ pub(super) fn lower(e: &air::Entry, profile: usize, params: &[u8]) -> Result<(St
                         [IMAGE_INPUT, TRANSFER, IMAGE_CONVERT_OPAQUE, IMAGE_RGBA].concat(),
                         0,
                     ));
+                }
+                (172, 18) => {
+                    return Ok(([IMAGE_INPUT, ROUND_DISTANCE, IMAGE_ROUND, IMAGE_RGBA].concat(), 0));
                 }
                 _ => return Err("RenderBox image output"),
             };
@@ -297,6 +301,15 @@ fn texel(v:Primitive)->vec4h {
 const IMAGE_EDGE: &str = r#"
 fn texel(v:Primitive)->vec4h {
   return vec4h(sourceSample(v.uv,data[15].y))*edgeAlpha(v);
+}
+"#;
+const IMAGE_ROUND: &str = r#"
+fn texel(v:Primitive)->vec4h {
+  let edge=roundedDistance(v);
+  let width=f16(fwidth(edge))*0.5h;
+  let t=saturate((width-f16(edge))/(width+width));
+  let amount=(t*t*fma(t,-2.0h,3.0h))*opacity();
+  return vec4h(sourceSample(v.uv,data[15].y))*amount;
 }
 "#;
 const IMAGE: &str = r#"

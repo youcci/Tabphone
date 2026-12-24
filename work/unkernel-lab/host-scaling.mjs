@@ -42,10 +42,10 @@ export function selectHostProfile(env = globalThis, opts = {}) {
   const ioWorkers = Number(opts.ioWorkers || (hostCores <= 6 ? 2 : 4));
 
   // Scale sharded async JIT compiler workers (power of 2 for bitmask sharding):
-  // 1 on <=4-core hosts, 2 on 5+-core desktops (measured optimal on 16-core hosts
-  // where 4 JIT workers oversubscribe alongside 16 vCPUs + 4 I/O workers; callers
-  // may still opt into 4 via explicit opts.jitWorkers).
-  const rawJit = Number(opts.jitWorkers || (hostCores <= 4 ? 1 : 2));
+  // 1 on <=4-core laptops, 2 on 5..10-core systems, and 4 on 12+-core desktops
+  // (measured optimal in Tabphone v23 with synchronous off-thread Liftoff
+  // prewarming + 24-member first-tier folded regions).
+  const rawJit = Number(opts.jitWorkers || (hostCores <= 4 ? 1 : hostCores <= 10 ? 2 : 4));
   const jitWorkers = rawJit >= 4 ? 4 : rawJit >= 2 ? 2 : 1;
 
   // Respect deviceMemory hints (Chromium caps at 8 GiB) and supply a safe

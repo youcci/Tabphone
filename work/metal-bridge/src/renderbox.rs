@@ -59,6 +59,8 @@ pub const NAMES: &[&str] = &[
     "path_interior_fragment",
     "path_distance_vertex",
     "path_distance_fragment",
+    "resolve_color_fragment",
+    "plane__vertex",
 ];
 
 fn state(params: &[u8]) -> Result<[u32; 4]> {
@@ -174,11 +176,13 @@ pub(super) fn lower(
         189 => (3216, 15743039315243878517, 1, 1),
         190 => (9488, 12247684755448931180, 4, 4),
         191 => (3728, 15865232778808745167, 4, 1),
+        192 => (15920, 1962161411569978486, 4, 0),
+        193 => (4080, 5510686481348572569, 2, 1),
         _ => return Err("RenderBox profile"),
     };
     let vertex = matches!(
         profile,
-        160 | 162 | 168 | 171 | 174 | 176 | 178 | 180 | 182 | 187 | 188 | 190
+        160 | 162 | 168 | 171 | 174 | 176 | 178 | 180 | 182 | 187 | 188 | 190 | 193
     );
     if !tile::matches_air(bytes, size, tag)
         || e.ep.params.len() != count
@@ -275,6 +279,18 @@ pub(super) fn lower(
             return Err("RenderBox path distance fragment");
         }
         return Ok((PATH_DISTANCE_FRAGMENT.into(), 0));
+    }
+    if profile == 192 {
+        if state(params)? != [16777376, 0, 63568, 32] || e.ep.params[1].ty.size != Some(84) {
+            return Err("RenderBox resolve color selector");
+        }
+        return Ok((RESOLVE_COLOR_PLANAR.into(), 0));
+    }
+    if profile == 193 {
+        if !params.is_empty() || e.ep.params[0].ty.size != Some(28) {
+            return Err("RenderBox resolve color vertex");
+        }
+        return Ok(([GLOBALS, RESOLVE_COLOR_VERTEX].concat(), 0));
     }
     if profile >= 171 {
         return primitive::lower(e, profile, params);
@@ -433,6 +449,33 @@ const PLANE_VERTEX: &str = r#"
   let i=n&65535u;
   let p=vec2f(select(1.0,0.0,i==0u || i==3u),select(0.0,1.0,i>1u));
   return vec4f(transformPoint(p),bitcast<f32>(data[1].z)*2.3283064365386963e-10,1.0);
+}
+"#;
+
+// Portable planar RGB subpixel resolve (resolve_color_fragment [16777376,0,63568,32]):
+// maps slot-0 NDC into the 3x-wide r8unorm destination texture without storage_2d<r8unorm>.
+const RESOLVE_COLOR_VERTEX: &str = r#"
+@vertex fn vs(@builtin(vertex_index) n:u32)->@builtin(position) vec4f{
+  let i=n&65535u;
+  let p=vec2f(select(1.0,0.0,i==0u || i==3u),select(0.0,1.0,i>1u));
+  let q=transformPoint(p);
+  let vp=bitcast<vec4f>(data[10]);
+  let dstSize=bitcast<vec2f>(data[11].xy);
+  let srcPx=vec2f(vp.x+(q.x*0.5+0.5)*vp.z,vp.y+(0.5-q.y*0.5)*vp.w);
+  let dstPx=vec2f(srcPx.x*3.0,srcPx.y);
+  let ndc=vec2f((dstPx.x/dstSize.x)*2.0-1.0,1.0-(dstPx.y/dstSize.y)*2.0);
+  return vec4f(ndc,0.0,1.0);
+}
+"#;
+
+const RESOLVE_COLOR_PLANAR: &str = r#"
+@group(0) @binding(3) var destination:texture_2d<f32>;
+@fragment fn fs(@builtin(position) pos:vec4f)->@location(0) vec4f {
+  let p=vec2i(pos.xy);
+  let c=textureLoad(destination,vec2i(p.x/3,p.y),0);
+  let ch=p.x%3;
+  let v=select(select(c.b,c.g,ch==1),c.r,ch==0);
+  return vec4f(v,0.0,0.0,1.0);
 }
 "#;
 

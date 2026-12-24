@@ -211,6 +211,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       offThreadWarm:typeof LAB_OFFTHREAD_WARM!=='undefined'?LAB_OFFTHREAD_WARM:true,
       postSuperWaitMs:typeof LAB_POST_SUPER_MS!=='undefined'?LAB_POST_SUPER_MS:0,
       maxConcurrentHiPost:typeof LAB_POST_HI_CONC!=='undefined'?LAB_POST_HI_CONC:8,
+      loTouchPause:typeof LAB_LO_TOUCH_PAUSE!=='undefined'&&LAB_LO_TOUCH_PAUSE,
+      superBackpressure:typeof LAB_SUPER_BACKPRESSURE!=='undefined'&&LAB_SUPER_BACKPRESSURE,
     });
   }
   let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,bootBlocksInFlight=false,idleQuietTicks=0,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;

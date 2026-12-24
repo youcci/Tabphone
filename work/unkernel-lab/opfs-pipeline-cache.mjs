@@ -169,7 +169,17 @@ export async function openOpfsPipelineCache({
             try {
               const descriptor = buildDescriptor(gpu, rec);
               const pipeHandle = await gpu.createRenderPipelineAsync(descriptor);
-              const baked = { handle: pipeHandle, descriptor };
+              const sharedVariants = new Map();
+              const baked = { handle: pipeHandle, descriptor, sharedVariants, _stripPrewarmed: false };
+              if (rec.label === 'Guest QuartzCore' && !rec.depthFormat) {
+                baked._stripPrewarmed = true;
+                gpu.createRenderPipelineAsync({
+                  ...descriptor,
+                  primitive: { frontFace: 'cw', cullMode: 'none', topology: 'triangle-strip' },
+                }).then((sp) => {
+                  if (!sharedVariants.has(4)) sharedVariants.set(4, sp);
+                }, () => {});
+              }
               readyMap.set(rec.key, baked);
               prewarmed++;
               return baked;

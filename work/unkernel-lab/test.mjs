@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v22">/);
-  assert.match(html,/<span id="appVersion" class="ver">v22<\/span>/);
-  assert.match(visitorPage(template,true,'v22'),/<title>Tabphone v22 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v23">/);
+  assert.match(html,/<span id="appVersion" class="ver">v23<\/span>/);
+  assert.match(visitorPage(template,true,'v23'),/<title>Tabphone v23 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -1783,8 +1783,8 @@ test('host-scaling jitWorkers, deterministic shardForKey, and touch-active yield
 
   assert.equal(selectHostProfile({navigator:{hardwareConcurrency:4,deviceMemory:8}},{adaptive:true}).jitWorkers,1);
   assert.equal(selectHostProfile({navigator:{hardwareConcurrency:8,deviceMemory:8}},{adaptive:true}).jitWorkers,2);
-  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{adaptive:true}).jitWorkers,2);
-  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{adaptive:true,jitWorkers:4}).jitWorkers,4);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{adaptive:true}).jitWorkers,4);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{adaptive:true,jitWorkers:2}).jitWorkers,2);
 
   const seen=new Set();
   for(let i=0n;i<64n;i++){
@@ -3017,10 +3017,10 @@ test('Tabphone v18 badge, keep_live adapter, UI OPFS JIT shard, and off-thread b
   const {readFileSync}=await import('node:fs');
   const {visitorPage}=await import('./visitor.mjs');
   const html=readFileSync('index.html','utf8');
-  assert.ok(html.includes('<span id="appVersion" class="ver">v22</span>'),'lab index.html shows v22 badge');
-  const standalone=visitorPage(html,true,'v22');
-  assert.ok(standalone.includes('<span id="appVersion" class="ver">v22</span>'),'visitor relay page shows v22 badge');
-  assert.ok(standalone.includes('<title>Tabphone v22 · Internet</title>'),'visitor relay title shows v22');
+  assert.ok(html.includes('<span id="appVersion" class="ver">v23</span>'),'lab index.html shows v23 badge');
+  const standalone=visitorPage(html,true,'v23');
+  assert.ok(standalone.includes('<span id="appVersion" class="ver">v23</span>'),'visitor relay page shows v23 badge');
+  assert.ok(standalone.includes('<title>Tabphone v23 · Internet</title>'),'visitor relay title shows v23');
   const adapterSrc=readFileSync('adapter.mjs','utf8');
   assert.ok(adapterSrc.includes('!(flags & 2)'),'adapter.mjs honors compile_keep_live flags bit 1');
   const jitWorkerSrc=readFileSync('jit-worker.mjs','utf8');
@@ -3084,7 +3084,7 @@ test('Tabphone v21 engine-v21.wasm maintains exact 80-import ABI parity, exports
   assert.ok(jwSrc.includes('touchActiveView'),'jit-worker.mjs defers OPFS writes while touchActive');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v21'")||buildSrc.includes("LAB_ENGINE:'v22'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v21'")||buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'"))&&
     buildSrc.includes("LAB_MODULE_KIB:'16384'"),
     'relay/build.mjs locks release defaults',
   );
@@ -3186,11 +3186,81 @@ test('Tabphone v22 engine-v22.wasm maintains exact 80-import ABI parity, exports
   assert.ok(jwSrc.includes('const MAX_MEM_CACHE = 24576;'),'jit-worker.mjs uses 24576-entry cache');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    buildSrc.includes("LAB_ENGINE:'v22'")&&
-    buildSrc.includes("LAB_VERSION:'v22'")&&
+    (buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'"))&&
+    (buildSrc.includes("LAB_VERSION:'v22'")||buildSrc.includes("LAB_VERSION:'v23'"))&&
     buildSrc.includes("LAB_RENDERBOX:'0'")&&
     buildSrc.includes("LAB_POST_SUPER_MS:'0'")&&
     buildSrc.includes("LAB_ASYNC_JIT_MIN:'512'"),
-    'relay/build.mjs locks verified Tabphone v22 defaults',
+    'relay/build.mjs locks verified release defaults',
   );
+});
+
+test('Tabphone v23 engine-v23.wasm ABI/export parity, Metal drawPipeline fast-path/sharedVariants, adaptive 4-shard JIT, and v23 release defaults',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  const {selectHostProfile}=await import('./host-scaling.mjs');
+  const {drawPipeline}=await import('../app/metal-state.mjs');
+
+  // 1. engine-v23.wasm exact 80-import ABI parity & 20-export parity vs engine-v22.wasm
+  if(existsSync('engine-v23.wasm')&&existsSync('engine-v22.wasm')){
+    const m22=await WebAssembly.compile(readFileSync('engine-v22.wasm'));
+    const m23=await WebAssembly.compile(readFileSync('engine-v23.wasm'));
+    const i22=WebAssembly.Module.imports(m22).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+    const i23=WebAssembly.Module.imports(m23).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+    assert.equal(i23.length,80,'exact 80-import ABI count');
+    assert.deepEqual(i23,i22,'exact 80-import ABI parity with engine-v22.wasm');
+    const e22=WebAssembly.Module.exports(m22).map(x=>`${x.name}:${x.kind}`).sort();
+    const e23=WebAssembly.Module.exports(m23).map(x=>`${x.name}:${x.kind}`).sort();
+    assert.deepEqual(e23,e22,'exact 20-export parity with engine-v22.wasm');
+  }
+
+  // 2. Adaptive 4-shard JIT workers on 12+-core desktops, 2 on 8-core, 1 on 4-core
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:4,deviceMemory:8}},{adaptive:true}).jitWorkers,1);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:10,deviceMemory:8}},{adaptive:true}).jitWorkers,2);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:12,deviceMemory:8}},{adaptive:true}).jitWorkers,4);
+  assert.equal(selectHostProfile({navigator:{hardwareConcurrency:16,deviceMemory:8}},{adaptive:true}).jitWorkers,4);
+
+  // 3. drawPipeline zero-JSON SMI simpleKey + cross-pipeline sharedVariants reuse
+  let created=0;
+  const fakeGpu={createRenderPipeline:(desc)=>({id:++created,desc})};
+  const sharedVariants=new Map();
+  const baseDesc={
+    layout:'auto',
+    vertex:{module:'v',entryPoint:'main'},
+    fragment:{module:'f',entryPoint:'main',targets:[{format:'bgra8unorm'}]},
+    primitive:{topology:'triangle-list',cullMode:'none',frontFace:'cw'},
+  };
+  const profile={};
+  const cmd={gpu:fakeGpu,memory:{device:{profile}}};
+  const pipeA={pipeline:{id:0},depthFormat:null,descriptor:baseDesc,variants:new Map(),sharedVariants};
+  const pipeB={pipeline:{id:0},depthFormat:null,descriptor:baseDesc,variants:new Map(),sharedVariants};
+  const mkRender=(pipe)=>({
+    pipeline:pipe,cmd,depth:null,ds:null,frontFace:'cw',cullMode:'none',
+    bias:null,unclippedDepth:false,samplers:new Map(),textures:new Map(),
+  });
+  const rA=mkRender(pipeA),rB=mkRender(pipeB);
+  const p1=drawPipeline(rA,4);
+  const p2=drawPipeline(rA,4);
+  const p3=drawPipeline(rB,4);
+  assert.equal(created,1,'second pipeline reuses compiled variant from sharedVariants');
+  assert.equal(p1,p2);
+  assert.equal(p1,p3);
+  assert.equal(profile.variantCompiles,1);
+  assert.equal(profile.variantCacheHits,1);
+  // Default triangle-list / no cull / no depth returns pipe.pipeline directly with zero allocations
+  assert.equal(drawPipeline(rA,3),pipeA.pipeline);
+
+  // 4. v23 release defaults and version badge
+  const buildSrc=readFileSync('relay/build.mjs','utf8');
+  assert.ok(
+    buildSrc.includes("LAB_ENGINE:'v23'")&&
+    buildSrc.includes("LAB_VERSION:'v23'")&&
+    buildSrc.includes("LAB_JIT_WORKERS:'0'")&&
+    buildSrc.includes("LAB_LO_TOUCH_PAUSE:'0'")&&
+    buildSrc.includes("LAB_SUPER_BACKPRESSURE:'0'")&&
+    buildSrc.includes("LAB_RENDERBOX:'0'")&&
+    buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'"),
+    'relay/build.mjs locks verified Tabphone v23 defaults',
+  );
+  assert.ok(readFileSync('index.html','utf8').includes('class="ver">v23<'),'index.html displays v23 badge');
+  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v23'"),'visitor.mjs defaults to v23 badge');
 });
