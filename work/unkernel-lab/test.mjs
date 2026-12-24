@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v21">/);
-  assert.match(html,/<span id="appVersion" class="ver">v21<\/span>/);
-  assert.match(visitorPage(template,true,'v21'),/<title>Tabphone v21 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v22">/);
+  assert.match(html,/<span id="appVersion" class="ver">v22<\/span>/);
+  assert.match(visitorPage(template,true,'v22'),/<title>Tabphone v22 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -3017,10 +3017,10 @@ test('Tabphone v18 badge, keep_live adapter, UI OPFS JIT shard, and off-thread b
   const {readFileSync}=await import('node:fs');
   const {visitorPage}=await import('./visitor.mjs');
   const html=readFileSync('index.html','utf8');
-  assert.ok(html.includes('<span id="appVersion" class="ver">v21</span>'),'lab index.html shows v21 badge');
-  const standalone=visitorPage(html,true,'v21');
-  assert.ok(standalone.includes('<span id="appVersion" class="ver">v21</span>'),'visitor relay page shows v21 badge');
-  assert.ok(standalone.includes('<title>Tabphone v21 · Internet</title>'),'visitor relay title shows v21');
+  assert.ok(html.includes('<span id="appVersion" class="ver">v22</span>'),'lab index.html shows v22 badge');
+  const standalone=visitorPage(html,true,'v22');
+  assert.ok(standalone.includes('<span id="appVersion" class="ver">v22</span>'),'visitor relay page shows v22 badge');
+  assert.ok(standalone.includes('<title>Tabphone v22 · Internet</title>'),'visitor relay title shows v22');
   const adapterSrc=readFileSync('adapter.mjs','utf8');
   assert.ok(adapterSrc.includes('!(flags & 2)'),'adapter.mjs honors compile_keep_live flags bit 1');
   const jitWorkerSrc=readFileSync('jit-worker.mjs','utf8');
@@ -3079,16 +3079,118 @@ test('Tabphone v21 engine-v21.wasm maintains exact 80-import ABI parity, exports
     assert.ok(ex21.has(`${name}:global`),`exports ${name} global`);
   }
   const jwSrc=readFileSync('jit-worker.mjs','utf8');
-  assert.ok(jwSrc.includes('const MAX_MEM_CACHE = 16384;'),'jit-worker.mjs uses 16384-entry cache');
+  assert.ok(jwSrc.includes('const MAX_MEM_CACHE = 24576;')||jwSrc.includes('const MAX_MEM_CACHE = 16384;'),'jit-worker.mjs uses enlarged cache');
   assert.ok(jwSrc.includes('pendingWakeTimers'),'jit-worker.mjs coalesces UI vCPU wakes without drops');
   assert.ok(jwSrc.includes('touchActiveView'),'jit-worker.mjs defers OPFS writes while touchActive');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    buildSrc.includes("LAB_ENGINE:'v21'")&&
-    buildSrc.includes("LAB_VERSION:'v21'")&&
-    buildSrc.includes("LAB_MODULE_KIB:'16384'")&&
-    buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'")&&
-    buildSrc.includes("LAB_RENDERBOX:'0'"),
-    'relay/build.mjs locks Tabphone v21 release defaults',
+    (buildSrc.includes("LAB_ENGINE:'v21'")||buildSrc.includes("LAB_ENGINE:'v22'"))&&
+    buildSrc.includes("LAB_MODULE_KIB:'16384'"),
+    'relay/build.mjs locks release defaults',
+  );
+});
+
+test('Tabphone v22 multi-touch 8 ms move coalescing, flush-on-touchend, and 32-module super-merge with local.tee',async()=>{
+  const {createMultiTouchBridge,ORIENT_PORTRAIT}=await import('./device-bridges.mjs');
+  const {mergeWasmModules}=await import('./wasm-supermerge.mjs');
+  // 1. Multi-touch 8 ms move coalescing with deterministic clock/timers
+  const sent=[];
+  let nowMs=100;
+  let scheduledFn=null;
+  const mt=createMultiTouchBridge({
+    getFrameRect:()=>({left:0,top:0,width:100,height:100}),
+    getOrientation:()=>ORIENT_PORTRAIT,
+    send:()=>ev=>sent.push(ev),
+    coalesceMs:8,
+    now:()=>nowMs,
+    setTimer:(fn)=>{scheduledFn=fn;return 1;},
+    clearTimer:()=>{scheduledFn=null;},
+  });
+  mt.onTouchStart({changedTouches:[{identifier:1,clientX:10,clientY:10}]});
+  assert.equal(sent.length,1);
+  // First move after start fires immediately (lastMoveSent=0)
+  mt.onTouchMove({changedTouches:[{identifier:1,clientX:20,clientY:20}]});
+  assert.equal(sent.length,2);
+  // Rapid 2 ms and 5 ms moves coalesce into one pending move
+  nowMs=102;mt.onTouchMove({changedTouches:[{identifier:1,clientX:30,clientY:30}]});
+  nowMs=105;mt.onTouchMove({changedTouches:[{identifier:1,clientX:40,clientY:40}]});
+  assert.equal(sent.length,2,'intermediate high-Hz moves coalesced');
+  assert.ok(scheduledFn,'timer scheduled for coalesced move');
+  // Advancing to 108 ms flushes the latest (40, 40) position only
+  nowMs=108;scheduledFn();
+  assert.equal(sent.length,3);
+  assert.ok(Math.abs(sent[2].x-0.4)<1e-6&&Math.abs(sent[2].y-0.4)<1e-6);
+  // Pending move right before touchend MUST flush in order before phase=2
+  nowMs=110;mt.onTouchMove({changedTouches:[{identifier:1,clientX:50,clientY:50}]});
+  assert.equal(sent.length,3);
+  nowMs=111;mt.onTouchEnd({changedTouches:[{identifier:1,clientX:55,clientY:55}]});
+  assert.equal(sent.length,5,'pending move flushed before touchend');
+  assert.equal(sent[3].phase,1);assert.ok(Math.abs(sent[3].x-0.5)<1e-6);
+  assert.equal(sent[4].phase,2);assert.ok(Math.abs(sent[4].x-0.55)<1e-6);
+  mt.reset();
+
+  // 2. 32-module super-merge including local.tee (0x22) emitted by v22 peephole
+  const makeTeeMod=(k)=>{
+    // (module (type (func (param i64 i64 i64 i64) (result i64)))
+    //   (import "env" "memory" (memory 1 1 shared))
+    //   (func (export "f") (type 0) (local i64)
+    //     (i64.add (local.tee 4 (local.get 0)) (i64.const k))))
+    const kBytes=[];
+    let v=k;
+    do{let b=v&0x7f;v>>=7;if(v!==0||(b&0x40))b|=0x80;kBytes.push(b);}while(v!==0||(kBytes.at(-1)&0x80));
+    const body=[1,1,0x7e, 0x20,0x00, 0x22,0x04, 0x42,...kBytes, 0x7c, 0x0b];
+    return new Uint8Array([
+      0x00,0x61,0x73,0x6d,0x01,0x00,0x00,0x00,
+      0x01,0x09,0x01,0x60,0x04,0x7e,0x7e,0x7e,0x7e,0x01,0x7e,
+      0x02,0x10,0x01,0x03,0x65,0x6e,0x76,0x06,0x6d,0x65,0x6d,0x6f,0x72,0x79,0x02,0x03,0x01,0x01,
+      0x03,0x02,0x01,0x00,
+      0x07,0x05,0x01,0x01,0x66,0x00,0x00,
+      0x0a,body.length+2,0x01,body.length,...body,
+    ]);
+  };
+  const mods=Array.from({length:32},(_,i)=>makeTeeMod(i+1));
+  const merged=mergeWasmModules(mods);
+  assert.ok(merged&&merged.merged.length===32&&merged.skipped.length===0,'all 32 local.tee modules fused');
+  assert.ok(WebAssembly.validate(merged.bytes),'fused 32-module super-module validates');
+  const mem=new WebAssembly.Memory({initial:1,maximum:1,shared:true});
+  const inst=new WebAssembly.Instance(new WebAssembly.Module(merged.bytes),{env:{memory:mem}});
+  for(let i=0;i<32;i++){
+    assert.equal(inst.exports['f'+i](100n,0n,0n,0n),BigInt(100+i+1));
+  }
+});
+
+test('Tabphone v22 engine-v22.wasm maintains exact 80-import ABI parity, exports all v22 globals, and supports independent shared_fast_thresh',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  if(!existsSync('engine-v22.wasm'))return;
+  const m21=await WebAssembly.compile(readFileSync('engine-v21.wasm'));
+  const m22=await WebAssembly.compile(readFileSync('engine-v22.wasm'));
+  const i21=WebAssembly.Module.imports(m21).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const i22=WebAssembly.Module.imports(m22).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  assert.equal(i22.length,80,'exact 80-import ABI count');
+  assert.deepEqual(i22,i21,'exact 80-import ABI parity with engine-v21.wasm');
+  const ex22=new Set(WebAssembly.Module.exports(m22).map(x=>`${x.name}:${x.kind}`));
+  for(const name of ['tp_yield_bg_us','tp_page_heat_thresh','tp_yield_cpu0_us','tp_jit_thresh_ui',
+    'tp_jit_threshold','tp_jit_ready','tp_yield_us','tp_shmem_evict_gen']){
+    assert.ok(ex22.has(`${name}:global`),`exports ${name} global`);
+  }
+  const modApi=await import('./modules.mjs?v22ph');
+  modApi.beginModules(16<<20,false,true,false,{pageHeatThresh:256});
+  const phWord=new Int32Array(1);
+  modApi.attachPageHeatWord(phWord);
+  assert.equal(phWord[0],0,'independent shared_fast_thresh stays 0 during boot');
+  modApi.notifyBootSettled();
+  assert.equal(phWord[0],256,'independent shared_fast_thresh activates after boot settles');
+  const jwSrc=readFileSync('jit-worker.mjs','utf8');
+  assert.ok(jwSrc.includes('const SUPER_BATCH_MAX = 32;'),'jit-worker.mjs uses 32-module mega-batch');
+  assert.ok(jwSrc.includes('const SUPER_BATCH_BYTES = 384 * 1024;'),'jit-worker.mjs uses 384 KiB mega-batch');
+  assert.ok(jwSrc.includes('const MAX_MEM_CACHE = 24576;'),'jit-worker.mjs uses 24576-entry cache');
+  const buildSrc=readFileSync('relay/build.mjs','utf8');
+  assert.ok(
+    buildSrc.includes("LAB_ENGINE:'v22'")&&
+    buildSrc.includes("LAB_VERSION:'v22'")&&
+    buildSrc.includes("LAB_RENDERBOX:'0'")&&
+    buildSrc.includes("LAB_POST_SUPER_MS:'0'")&&
+    buildSrc.includes("LAB_ASYNC_JIT_MIN:'512'"),
+    'relay/build.mjs locks verified Tabphone v22 defaults',
   );
 });

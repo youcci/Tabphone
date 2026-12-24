@@ -121,7 +121,7 @@ pub(super) fn lower(
                 [76546119, 1654784, ..] => 9,
                 [68157511, 1654784, ..] => 8,
                 [76546119, ..] => 8,
-                [68157511 | 1083179143 | 1083179079 | 9437255, ..]
+                [68157511 | 1083179143 | 1083179079 | 9437255 | 277872711, ..]
                 | [1048647 | 1115207, 147456, ..] => 7,
                 _ => 6,
             },
@@ -132,7 +132,11 @@ pub(super) fn lower(
         175 => (
             26896,
             1214669081279971472,
-            if state(params)?[0] == 69 { 5 } else { 4 },
+            match state(params)?[0] {
+                69 => 5,
+                18629 => 3,
+                _ => 4,
+            },
             2,
         ),
         176 => (6352, 3230201358430697170, 2, 3),
@@ -198,7 +202,7 @@ pub(super) fn lower(
             [35, 2818048, 63603, 45] => ["const offsetRGB=false;", SPILL_ADD],
             [35, 2883584, 63603, 45] => ["const offsetRGB=true;", SPILL_ADD],
             [35, 147456, 63568, 64] => ["", SPILL_MASK],
-            [35, 131072, 63603, 12] => ["", SPILL_OVER],
+            [35, 131072, 63603, 12] | [35, 131072, 64030 | 63568, 0] => ["", SPILL_OVER],
             _ => return Err("RenderBox spill selector"),
         };
         return Ok(([SPILL, variant[0], variant[1]].concat(), 0));
@@ -279,7 +283,7 @@ pub(super) fn lower(
         160 if params.is_empty() && e.ep.params[0].ty.size == Some(28) => PLANE_VERTEX,
         161 if matches!(
             state(params)?,
-            [2, 0, 64038, 4] | [2, 0, 63568, 0] | [2, 0, 63603, 12]
+            [2, 0, 64038, 4] | [2, 0, 63568, 0] | [66, 0 | 131072, 63568, 0] | [2, 0, 63603, 12] | [66, 0 | 131072, 64030, 0] | [66, 0, 64042, 4]
         ) && e.ep.params[0].ty.size == Some(36) =>
         {
             PLANE_FRAGMENT
@@ -287,7 +291,7 @@ pub(super) fn lower(
         162 if matches!(
             state(params)?,
             [25, 720896, 63603, 12]
-                | [25, 720896, 64038, 4]
+                | [25, 720896, 64038 | 64042, 4]
                 | [25, 720896 | 753664, 63568, 0]
                 | [89, 720896 | 753664, 63603, 12]
         ) && e.ep.params[0].ty.size == Some(52) =>
@@ -354,6 +358,13 @@ pub(super) fn lower(
                 _ => "const pairs=4u;",
             };
             return Ok(([count, BLUR].concat(), 0));
+        }
+        167 if matches!(
+            state(params)?,
+            [18, 131072 | 163840, 63568 | 64030, 64] | [18, 131072 | 163840, 63603, 76]
+        ) && e.ep.params[1].ty.size == Some(44) =>
+        {
+            COLOR_RESOLVE_DIRECT
         }
         167 if matches!(
             state(params)?,
@@ -841,6 +852,20 @@ fn lookup(uv:vec2f)->vec4f {
 
 // Consume the signed path mask, blend the covered color, and reset G
 // in the same raster operation. The red mask channel is write-protected.
+const COLOR_RESOLVE_DIRECT: &str = r#"
+struct Resolved {
+  @location(0) color:vec4f,
+  @location(1) mask:vec2f,
+}
+@group(0) @binding(8) var winding:texture_2d<f32>;
+@fragment fn fs(@builtin(position) pos:vec4f)->Resolved {
+  let area=quantizeToF16(textureLoad(winding,vec2i(pos.xy),0).g);
+  let rgba=vec4f(unpack2x16float(data[4].y),unpack2x16float(data[4].z));
+  let color=quantizeToF16(rgba*area);
+  return Resolved(color,vec2f(color.a,0));
+}
+"#;
+
 const COLOR_RESOLVE: &str = r#"
 struct Resolved {
   @location(0) color:vec4f,

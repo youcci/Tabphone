@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Build a standalone system launcher from the same layout as the lab.
 // Reject template changes instead of shipping inactive benchmark controls.
-export function visitorPage(input,relay=false,version='v21'){
+export function visitorPage(input,relay=false,version='v22'){
   let html=input;
   const ver=String(version||'').replace(/[^a-zA-Z0-9._-]/g,'');
   function replace(pattern,text){

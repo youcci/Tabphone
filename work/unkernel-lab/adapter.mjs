@@ -187,8 +187,13 @@ export const adapter={name:'lab-worker',setup(build){
       const sampler='export function sampler(cmd,id,v,seq){';
       if(source.split(sampler).length!==2)throw Error('Review sampler trace');
       source=source.replace(sampler,sampler+`
+  try{
   if(![72,80].includes(v.byteLength)||u32(v,68)&~5||u32(v,52)||v.byteLength===80&&(u32(v,72)||u32(v,76)))
     console.log('RBSAMPLER '+JSON.stringify([v.byteLength,...[24,28,32,36,40,44,48,52,56,68,72,76].map(i=>i+4<=v.byteLength?u32(v,i):null)]));`);
+      const sampEnd="  view(reply).setBigUint64(24,BigInt(id),true);\n  return reply;\n}";
+      if(source.split(sampEnd).length===2){
+        source=source.replace(sampEnd,"  view(reply).setBigUint64(24,BigInt(id),true);\n  return reply;\n  }catch(e){console.log('RBSAMPLER_ERR '+e.message+' '+JSON.stringify([v.byteLength,...[24,28,32,36,40,44,48,52,56,68,72,76].map(i=>i+4<=v.byteLength?u32(v,i):null)]));throw e;}\n}");
+      }
       const marker="    const path=vs==='path_blit_vert_lph'&&fs==='attachment_clear_frag_lph';";
       const range="    const vs=str(40),";
       if(source.split(range).length!==2)throw Error('Review RenderBox descriptor trace');
@@ -200,8 +205,12 @@ export const adapter={name:'lab-worker',setup(build){
     }
 `+range);
       if(source.split(marker).length!==2)throw Error('Review RenderBox trace');
+      const rejMarker="}catch(e){set(result,68,1);cmd.log('Pipeline rejected: '+label+' ('+e.message.slice(0,110)+')');}";
+      if(source.split(rejMarker).length===2){
+        source=source.replace(rejMarker,"}catch(e){set(result,68,1);console.log('RBREJECT '+label+' :: '+e.message);cmd.log('Pipeline rejected: '+label+' ('+e.message.slice(0,110)+')');}");
+      }
       const log=`
-    if(/^(path_|plane_|mesh_|glyph_|gradient_|shape_|custom_effect_|alpha_effect_|primitive_|filter_|accumulator_)/.test(vs)&&!path){
+    if(/^(path_|plane_|mesh_|glyph_|gradient_|shape_|custom_effect_|alpha_effect_|primitive_|filter_|accumulator_|mask_)/.test(vs)&&!path){
       const params=where=>{
         const offset=u32(v,where),count=u32(v,where+4);
         if(!count||count>128||offset<496||offset+40*count>v.byteLength)return [];

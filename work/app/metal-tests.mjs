@@ -2925,3 +2925,47 @@ test('Tabphone v21 enlarged persistent WebGPU pools hold 48 sampledView and 10 F
     globalThis.GPUTextureUsage=savedTex;
   }
 });
+
+test('Tabphone v22 supports 64-bit extended-range formats 552 (BGRA10_XR) and 553 (BGRA10_XR_sRGB)',async()=>{
+  const {xrLayout}=await import('./metal-xr.mjs');
+  const {texture}=await import('./metal-pipeline.mjs');
+  const savedTex=globalThis.GPUTextureUsage;
+  globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16};
+  try{
+    // Validate xrLayout for 552 ('w40a' 0x77343061) and 553 ('w40m' 0x7734306d)
+    const makeFacts=(fourcc,w,h)=>{
+      const buf=new ArrayBuffer(160),dv=new DataView(buf);
+      dv.setUint32(120,fourcc,true);dv.setUint32(124,0,true);
+      dv.setUint32(128,w,true);dv.setUint32(132,h,true);
+      return dv;
+    };
+    const l552=xrLayout(makeFacts(0x77343061,16,8),552,16,8,0,128,1024);
+    assert.equal(l552.alpha,0);assert.equal(l552.stride,0);assert.equal(l552.end,1024);
+    const l553=xrLayout(makeFacts(0x7734306d,16,8),553,16,8,0,128,1024);
+    assert.equal(l553.alpha,0);assert.equal(l553.stride,0);assert.equal(l553.end,1024);
+    // Reject mismatched FourCC for 552/553
+    assert.throws(()=>xrLayout(makeFacts(0x77333072,16,8),552,16,8,0,128,1024),/BGRA10_XR/);
+    assert.throws(()=>xrLayout(makeFacts(0x77333072,16,8),553,16,8,0,128,1024),/BGRA10_XR/);
+
+    // Validate private op=519 and linear op=539 creation for 552 & 553
+    const objects=new Map([[10,{kind:'buffer',size:4096}]]);
+    const created=[];
+    const fakeCmd={
+      allocated:0,capacity:1<<24,objects,
+      gpu:{features:new Set(),limits:{maxTextureDimension3D:2048,maxTextureArrayLayers:256},
+        createTexture:d=>{created.push(d);return {destroy(){}};}}
+    };
+    for(const [id,fmt] of [[101,552],[102,553]]){
+      const b=new ArrayBuffer(112),dv=new DataView(b);
+      dv.setUint32(56,fmt,true);dv.setUint32(60,2,true);dv.setUint32(64,16,true);dv.setUint32(68,8,true);
+      dv.setUint32(72,1,true);dv.setUint32(76,1,true);dv.setUint32(80,1,true);dv.setUint32(84,1,true);
+      texture(fakeCmd,id,dv,519);
+      const t=objects.get(id);
+      assert.equal(t.format,'rgba16float');assert.equal(t.xr,true);assert.equal(t.xr64,true);
+      assert.equal(t.xrSrgb,fmt===553);
+    }
+    assert.equal(created.length,2);
+  }finally{
+    globalThis.GPUTextureUsage=savedTex;
+  }
+});

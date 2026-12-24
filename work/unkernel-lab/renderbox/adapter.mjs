@@ -37,16 +37,17 @@ export function extendRenderBox(contents,render){
       if(rb===178||rb===180||rb===182)check(u32(v,128)===(rb===178?550:rb===180&&!slot?80:115),'RenderBox effect format');
       if(rb===188)check(u32(v,128)===115&&u32(v,172)===1&&u32(v,176)===1&&u32(v,180)===1&&!u32(v,184),'RenderBox path winding');
       if(rb===190)check(u32(v,172)===1&&u32(v,176)===1&&u32(v,180)===1&&u32(v,184)===4&&u32(v,188)===1&&u32(v,192)===1&&u32(v,196)===4,'RenderBox path distance blend');
-      if(rb===167)check((target===115||target===80)&&u32(v,100)>1&&u32(v,168)===105&&!u32(v,172)&&u32(v,200)===4,'RenderBox mask resolve');
+      if(rb===167)check((target===115||target===80||target===542)&&u32(v,100)>1&&u32(v,168)===105&&!u32(v,172)&&u32(v,200)===4,'RenderBox mask resolve');
       if(rb===185){
         const blend=u32(v,132)?5:0;
         const matches=(at,values)=>values.every((n,i)=>u32(v,at+4*i)===n);
+        const spillLayerFmt=target===542?80:target;
         check(u32(v,100)===3&&matches(128,[target,+!!blend,1,blend,0,1,blend,0,15])&&
-          matches(168,[105,0,1,0,0,1,0,0,0])&&matches(208,[target,0,1,0,0,1,0,0,15]),'RenderBox spill attachments');
+          matches(168,[105,0,1,0,0,1,0,0,0])&&matches(208,[spillLayerFmt,0,1,0,0,1,0,0,15]),'RenderBox spill attachments');
       }
       if(slot===1)check(u32(v,200)===([162,188,190].includes(rb)?4:rb===165?12:8),'RenderBox coverage blending');
     }
-    const valid=rb===171?[10,80,90,115].includes(target):[167,168,170,176,180,185].includes(rb)?target===80||target===115:rb===164?target===65||target===550||target===115:rb===166?target===65||target===80||target===25:rb&&slot?target===105:integer?`);
+    const valid=rb===171?[10,80,90,115,542,552,554].includes(target):rb===176?[80,115,542,554].includes(target):[167,168,170,180,185].includes(rb)?target===80||target===115||target===542:rb===164?target===65||target===550||target===115:rb===166?target===65||target===80||target===25:rb&&slot?target===105:integer?`);
     once('check(i===slot||!u32(v,160+40*i)','check(i===slot||rb===167&&i===1||rb===185&&i===2||!u32(v,160+40*i)');
     once('const code=((fixed||blur||maps===78)?fragmentSampling:\'\')+prelude+vert.code+frag.code;',
       'let code=((fixed||blur||maps===78)?fragmentSampling:\'\')+prelude+vert.code+frag.code;');
@@ -54,7 +55,7 @@ export function extendRenderBox(contents,render){
       `const rbEmulateF32=!!(rb&&slot===1&&!cmd.gpu.features.has('float32-blendable')&&color.blend);
     const rbF32Blend=rbEmulateF32?{blend:color.blend,writeMask:color.writeMask}:null;
     if(rbEmulateF32){code=wrapFloat32Blend(code,rbF32Blend);color.blend=undefined;color.writeMask=15;}
-    const targets=rb===185?[color,{format,writeMask:15}]:rb===167?[color,{format:'rg32float',writeMask:2}]:[color];
+    const targets=rb===185?[color,{format:target===542?'bgra8unorm':format,writeMask:15}]:rb===167?[color,{format:'rg32float',writeMask:2}]:[color];
     const key=JSON.stringify([buffers,targets,samples,flags,depthFormat,rbEmulateF32])+code;`);
     once("entryPoint:'fs',targets:[color]","entryPoint:'fs',targets");
     once('check((fixed||siri===72','check((rb||fixed||siri===72');
@@ -69,11 +70,11 @@ export function extendRenderBox(contents,render){
     once('const readMask=!!',`const rbMode=rb>=171&&rb<=176||rb===184||rb===186?primitiveMode(rb,target,v,vertexParams,params(72)):rb===167||rb===185?u32(view(params(72)),12):rb===164||rb===170?u32(view(params(72)),8):0;
     if(rb===164)check(target===(rbMode===655391||rbMode===65567?115:rbMode===589855||rbMode===31?550:65),'RenderBox field format');
     if(rb===166)check(target===(u32(view(params(72)),8)===33816606?65:u32(view(params(72)),16)===63513?25:80),'RenderBox blur format');
-    if([167,168,170,185].includes(rb))check(target===(u32(view(params(72)),16)===63603?115:80),'RenderBox color format');
+    if([167,168,170,185].includes(rb))check(target===(u32(view(params(72)),16)===63603?115:u32(view(params(72)),16)===64030?542:80),'RenderBox color format');
     if(rb===185)check(!!u32(v,132)===[131072,147456].includes(rbMode),'RenderBox spill blend');
     if(rb===167||rb===168)check(slot===(u32(view(params(72)),12)===163840?2:0),'RenderBox resolve slot');
     if(rb===170||rb===180)check(slot===(u32(view(params(72)),12)===32768?2:0)&&(!slot||target===115&&!u32(v,212)&&u32(v,240)===15),'RenderBox filter slot');
-    const readMask=!!(rb&&slot===1&&!cmd.gpu.features.has('float32-blendable')&&color.blend)||rb===165||rb===167||rb===174||rb===171&&[147456,1654784].includes(u32(view(params(72)),12))||[58720390,58720326,6291484,147456,61870342].includes(rbMode)||!!`);
+    const readMask=!!(rb&&slot===1&&!cmd.gpu.features.has('float32-blendable')&&color.blend)||rb===165||rb===167||rb===174&&rbMode!==18629||rb===171&&[147456,1654784].includes(u32(view(params(72)),12))||[58720390,58720326,6291484,147456,61870342].includes(rbMode)||!!`);
     once('const fetchColor=luma||','const fetchColor=rb===170||rb===180||[31,69,65567,393247,655391,58720326,76546119,68157511,2818048,2883584].includes(rbMode)||luma||');
     once("label:maps?'Guest VectorKit'", "label:rb?'Guest RenderBox':maps?'Guest VectorKit'");
     once('luma,siri,maps,vector,spline,blur,brim','luma,siri,rb,rbMode,rbEmulateF32,maps,vector,spline,blur,brim');

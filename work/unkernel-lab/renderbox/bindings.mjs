@@ -80,20 +80,20 @@ export function primitiveMode(profile,target,desc,vs,fs){
   if(profile===171||profile===173){
     if(vs.length!==40||fs.length!==40||vs.subarray(0,24).some((b,i)=>b!==fs[i]))
       throw Error('RenderBox image stage constants');
-    const format=({1112074:10,63568:80,63578:90,63603:115,64038:550})[view.getUint32(16,true)];
-    const layer=[1083179143,1074790535,1083179079,1074790471,9437255].includes(mode);
-    if(u(128)!==format||target!==(profile===173?105:format)||
+    const format=({1112074:10,63568:80,63578:90,63603:115,64030:542,64038:550,64042:554})[view.getUint32(16,true)];
+    const layer=[1083179143,1074790535,1083179079,1074790471,9437255].includes(mode)||(mode===1639495||mode===1115207)&&view.getUint32(12,true)===163840;
+    if(u(128)!==format||target!==(profile===173?105:mode===1639495&&layer?80:format)||
       profile===171&&layer!==(u(100)===3&&!!u(240))||
       layer&&(u(240)!==15||u(212)!==1||u(216)!==1||u(220)!==5||u(228)!==1||u(232)!==5))
       throw Error('RenderBox image format');
   }else if(profile===184||profile===186){
     if(target!==105||u(128)!==115)throw Error('RenderBox primitive depth format');
-  }else if(target!==(profile===174?550:view.getUint32(16,true)===63568?80:115))throw Error('RenderBox shape format');
+  }else if(target!==(profile===174?(mode===18629?542:550):view.getUint32(16,true)===63568?80:view.getUint32(16,true)===64030?542:view.getUint32(16,true)===64042?554:115))throw Error('RenderBox shape format');
   if(profile===176){
     const layer=[180224,32768].includes(view.getUint32(12,true));
     if(layer!==(u(100)===3&&!!u(240))||layer&&(u(128)!==115||u(240)!==15))throw Error('RenderBox gradient slot');
   }
-  if((profile===174||[58720390,58720326,61870342].includes(mode)||profile===171&&[147456,1654784].includes(view.getUint32(12,true)))&&(u(100)<2||u(168)!==105))
+  if((profile===174&&mode!==18629||[58720390,58720326,61870342].includes(mode)||profile===171&&[147456,1654784].includes(view.getUint32(12,true)))&&(u(100)<2||u(168)!==105))
     throw Error('RenderBox primitive mask');
   return mode;
 }
@@ -112,7 +112,7 @@ function bindSampler(render,t,entries,uniforms,offset,uOff=0){
 }
 
 // Byte 120 is past the live vertex and filter words in both layouts.
-function bindTransfer(render,entries,uniforms,uOff=0){
+function bindTransfer(render,entries,uniforms,uOff=0,binding=5){
   const {cmd}=render,{gpu}=cmd;
   const [id,offset]=render.fragment.get(5)??[];
   const table=cmd.objects.get(id);
@@ -122,14 +122,14 @@ function bindTransfer(render,entries,uniforms,uOff=0){
   const skip=offset-aligned;
   const buffer=render.get(id,offset,16384);
   gpu.queue.writeBuffer(uniforms,uOff+120,new Uint32Array([skip/4]));
-  entries.push({binding:5,resource:{buffer,offset:aligned,size:skip+16384}});
+  entries.push({binding,resource:{buffer,offset:aligned,size:skip+16384}});
 }
 
 function bindPrimitive(render,pipe,entries,copy,uniforms,sampledView,uOff=0){
   const {cmd}=render,{gpu}=cmd,profile=pipe.rb;
   const image=profile===171||profile===173;
   const solid=profile===174||profile===186;
-  const transfer=[76546119,1083179143,1083179079,9437255].includes(pipe.rbMode);
+  const transfer=[76546119,1083179143,1083179079,9437255,277872711].includes(pipe.rbMode);
   // Only live AIR loads are copied. The fragment may have a different
   // transform, opacity or clip rectangle from the vertex binding.
   copy(render.vertex,0,0,solid?72:108);
@@ -154,7 +154,8 @@ function bindPrimitive(render,pipe,entries,copy,uniforms,sampledView,uOff=0){
 
 function bindGradient(render,pipe,entries,uniforms,uOff=0){
   const {cmd}=render,{gpu}=cmd;
-  const linear=pipe.rb===180;
+  const oklab=pipe.rbMode===25624646||pipe.rbMode===8847430;
+  const linear=pipe.rb===180||oklab;
   entries.push({binding:4,resource:cmd.rbNoise??=gpu.createSampler({
     addressModeU:'repeat',addressModeV:'repeat',minFilter:'linear',magFilter:'linear'})});
   if(!linear&&![58720390,58720326,58721350,61870342].includes(pipe.rbMode))return;
@@ -165,12 +166,13 @@ function bindGradient(render,pipe,entries,uniforms,uOff=0){
     throw Error('RenderBox gradient buffer');
   const aligned=offset-offset%gpu.limits.minStorageBufferOffsetAlignment;
   const skip=offset-aligned;
-  const stride=linear?8:32;
+  const stride=pipe.rbMode===8847430?4:linear?8:32;
   const size=Math.min(32768*stride,Math.floor((stops.size-offset)/stride)*stride);
-  if(size<(linear?16:32))throw Error('RenderBox gradient range');
+  if(size<(pipe.rbMode===8847430?32:linear?16:32))throw Error('RenderBox gradient range');
   const buffer=render.get(id,offset,size);
-  gpu.queue.writeBuffer(uniforms,uOff+(linear?168:248),new Uint32Array([skip/4]));
+  gpu.queue.writeBuffer(uniforms,uOff+(pipe.rb===180?168:248),new Uint32Array([skip/4]));
   entries.push({binding:5,resource:{buffer,offset:aligned,size:skip+size}});
+  if(oklab)bindTransfer(render,entries,uniforms,uOff,7);
 }
 
 export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,sampledView,uOff=0){
@@ -195,7 +197,7 @@ export function bind(render,pipe,entries,copy,uniforms,instances,firstInstance,s
   }
   if(profile===185){
     const layer=render.colors[2],t=layer?.t,primary=render.target;
-    if(!t||layer.resolve||t.format!==primary.format||t.samples!==1||t.handle===primary.handle||
+    if(!t||layer.resolve||(t.format!==primary.format&&!(primary.format==='rgba16float'&&t.format==='bgra8unorm'))||t.samples!==1||t.handle===primary.handle||
        t.width!==primary.width||t.height!==primary.height||
        pipe.readMask&&render.colors[1]?.t.format!=='rg32float')throw Error('RenderBox spill targets');
     copy(render.vertex,0,0,28);

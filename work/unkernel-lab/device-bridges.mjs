@@ -95,10 +95,23 @@ export function hasNonAscii(text) {
 /**
  * Multi-touch TouchEvent -> Carryseed IDTC finger slots (0..4).
  * Uses a 5-slot active identifier table so simultaneous multi-finger gestures
- * (pinch, rotate, two-finger scroll) forward natively on touchscreens.
+ * (pinch, rotate, two-finger scroll) forward natively on touchscreens, with
+ * zero-latency 125 Hz (8 ms) per-finger move coalescing matching bindPointer().
  */
-export function createMultiTouchBridge({ getFrameRect, getOrientation, send, stamp }) {
+export function createMultiTouchBridge({
+  getFrameRect,
+  getOrientation,
+  send,
+  stamp,
+  coalesceMs = 8,
+  now = () => performance.now(),
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  clearTimer = (id) => clearTimeout(id),
+}) {
   const slots = new Array(5).fill(null);
+  const pendingMoves = new Array(5).fill(null);
+  const lastMoveSent = new Float64Array(5);
+  let moveTimer = 0;
 
   const allocSlot = (id) => {
     const existing = slots.indexOf(id);
@@ -106,6 +119,8 @@ export function createMultiTouchBridge({ getFrameRect, getOrientation, send, sta
     const free = slots.indexOf(null);
     if (free < 0) return -1;
     slots[free] = id;
+    lastMoveSent[free] = 0;
+    pendingMoves[free] = null;
     return free;
   };
   const releaseSlot = (id) => {
@@ -113,6 +128,42 @@ export function createMultiTouchBridge({ getFrameRect, getOrientation, send, sta
     if (idx >= 0) slots[idx] = null;
     return idx;
   };
+
+  function flushPending(finger = -1) {
+    const fn = send();
+    if (!fn) {
+      if (finger >= 0) pendingMoves[finger] = null;
+      else pendingMoves.fill(null);
+      return;
+    }
+    const ts = now();
+    if (finger >= 0) {
+      const ev = pendingMoves[finger];
+      if (ev) {
+        pendingMoves[finger] = null;
+        lastMoveSent[finger] = ts;
+        fn(ev);
+      }
+      return;
+    }
+    moveTimer = 0;
+    let nextWait = Infinity;
+    for (let i = 0; i < 5; i++) {
+      const ev = pendingMoves[i];
+      if (!ev) continue;
+      const wait = coalesceMs - (ts - lastMoveSent[i]);
+      if (wait <= 0) {
+        pendingMoves[i] = null;
+        lastMoveSent[i] = ts;
+        fn(ev);
+      } else if (wait < nextWait) {
+        nextWait = wait;
+      }
+    }
+    if (nextWait < Infinity && !moveTimer) {
+      moveTimer = setTimer(() => flushPending(-1), nextWait);
+    }
+  }
 
   function handle(phase, event) {
     const fn = send();
@@ -122,6 +173,7 @@ export function createMultiTouchBridge({ getFrameRect, getOrientation, send, sta
     const orient = getOrientation();
     const list = event.changedTouches || [];
     let sentAny = false;
+    const ts = phase === 1 && coalesceMs > 0 ? now() : 0;
     for (let i = 0; i < list.length; i++) {
       const t = list[i];
       const finger = phase === 0 ? allocSlot(t.identifier)
@@ -131,14 +183,32 @@ export function createMultiTouchBridge({ getFrameRect, getOrientation, send, sta
       const nx = (t.clientX - rect.left) / rect.width;
       const ny = (t.clientY - rect.top) / rect.height;
       const pt = mapScreenPoint(nx, ny, orient);
-      fn({
+      const ev = {
         phase,
         finger,
         ...(stamp ? { at: stamp(event) } : {}),
         x: pt.x,
         y: pt.y,
-      });
-      sentAny = true;
+      };
+      if (phase === 1 && coalesceMs > 0) {
+        const wait = coalesceMs - (ts - lastMoveSent[finger]);
+        if (wait <= 0) {
+          pendingMoves[finger] = null;
+          lastMoveSent[finger] = ts;
+          fn(ev);
+          sentAny = true;
+        } else {
+          pendingMoves[finger] = ev;
+          if (!moveTimer) moveTimer = setTimer(() => flushPending(-1), wait);
+        }
+      } else {
+        if (phase >= 2) {
+          flushPending(finger);
+          lastMoveSent[finger] = 0;
+        }
+        fn(ev);
+        sentAny = true;
+      }
     }
     return sentAny;
   }
@@ -150,6 +220,12 @@ export function createMultiTouchBridge({ getFrameRect, getOrientation, send, sta
     onTouchEnd: (e) => handle(2, e),
     onTouchCancel: (e) => handle(3, e),
     reset() {
+      if (moveTimer) {
+        clearTimer(moveTimer);
+        moveTimer = 0;
+      }
+      pendingMoves.fill(null);
+      lastMoveSent.fill(0);
       const fn = send();
       for (let i = 0; i < slots.length; i++) {
         if (slots[i] !== null) {

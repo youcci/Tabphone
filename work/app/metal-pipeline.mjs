@@ -119,7 +119,7 @@ const formats=new Map([
   // Both ASTC footprints use 16 bytes per block, even at cropped edges.
   [186,['astc-4x4-unorm-srgb',16]],[204,['astc-4x4-unorm',16]],
   [194,['astc-8x8-unorm-srgb',16]],[212,['astc-8x8-unorm',16]],
-  [550,['rgba16float',8]],[554,['rgba16float',8]],[115,['rgba16float',8]],
+  [550,['rgba16float',8]],[552,['rgba16float',8]],[553,['rgba16float',8]],[554,['rgba16float',8]],[115,['rgba16float',8]],
   // Apple bi-planar RGB8/RGB10 2P IOSurfaces (540..545, e.g. RenderBox 542 '_RB4')
   // back onto rgba16float via ycbcr.mjs read/write conversion passes.
   [540,['rgba16float',8]],[541,['rgba16float',8]],[542,['rgba16float',8]],
@@ -134,7 +134,7 @@ export const storageFormats=new Set([
   'rgba32float','rgba32uint','rgba32sint',
   'r32float','r32uint','r32sint','rg32float','rg32uint','rg32sint'
 ]);
-const glassFormats=new Set([70,71,80,81,90,110,115,542,550,554]);
+const glassFormats=new Set([70,71,80,81,90,110,115,542,550,552,553,554]);
 function checkColorSupport(cmd,fmt){
   // Metal 16-bit normalized formats require WebGPU texture-formats-tier1.
   if(fmt===20||fmt===22||fmt===60||fmt===62||fmt===110||fmt===112)
@@ -521,14 +521,14 @@ function textureLayout(cmd,v,base,op){
   const type=u32(v,base+4),depth=u32(v,base+16),mips=u32(v,base+20);
   const layers=u32(v,base+24),samples=u32(v,base+28);
   const volume=type===7,multi=type===4,aspect=fmt>=250&&fmt<=260;
-  const xr=fmt===550||fmt===554,astc=astcEdge(fmt);
+  const xr64=fmt===552||fmt===553,xr=fmt===550||fmt===554||xr64,astc=astcEdge(fmt);
   const softwareAstc=astc&&(!cmd.gpu.features.has('texture-compression-astc')||
     !!(width%astc||height%astc)&&!cmd.gpu.features.has('texture-compression-unaligned'));
   if(astc){
     check(op===519&&type===2&&samples===1&&layers===1,'ASTC texture type');
     check(!softwareAstc||cmd.memory?.device?.astcDecoder,'ASTC unavailable');
   }
-  if(xr)check((op===521||op===519)&&type===2&&layers===1&&mips===1&&samples===1,'XR10 texture type');
+  if(xr&&(!xr64||op!==519))check((op===521||op===519||xr64&&op===539)&&type===2&&layers===1&&mips===1&&samples===1,'XR10 texture type');
   const dimension=volume?'3d':'2d';
   const cube=type===5||type===6,array=type===3||type===6;
   const slices=cube?layers*6:layers;
@@ -555,7 +555,7 @@ function textureLayout(cmd,v,base,op){
     physical=Math.max(physical,rgba);
   }
   return {fmt,format:softwareAstc?(format.endsWith('-srgb')?'rgba8unorm-srgb':'rgba8unorm'):format,
-    bpp,width,height,type,depth,mips,samples,volume,multi,aspect,dimension,size,slices,xr,astc,softwareAstc,physical};
+    bpp,width,height,type,depth,mips,samples,volume,multi,aspect,dimension,size,slices,xr,xr64,astc,softwareAstc,physical};
 }
 
 // Device-local texture placements are logical ranges. The guest allocator
@@ -573,7 +573,7 @@ export function heapTextureSize(cmd,v,seq){
 export function texture(cmd,id,v,op){
   if(op===535)return newTextureView(cmd,id,v,formats);
   const base=op===521||op===539?64:56;
-  const {fmt,format,bpp,width,height,type,depth,mips,samples,volume,multi,aspect,dimension,size,slices,xr,astc,softwareAstc,physical}=textureLayout(cmd,v,base,op);
+  const {fmt,format,bpp,width,height,type,depth,mips,samples,volume,multi,aspect,dimension,size,slices,xr,xr64,astc,softwareAstc,physical}=textureLayout(cmd,v,base,op);
   check(cmd.allocated+physical<=cmd.capacity,'texture memory limit');
   let linear,placement;
   if(op===519){
@@ -591,7 +591,7 @@ export function texture(cmd,id,v,op){
     }
   }else{
     const buffer=u64(v,32),offset=u64(v,40),pitch=u64(v,48),b=cmd.objects.get(buffer);
-    const rowBytes=xr?4:bpp;
+    const rowBytes=xr?(xr64?8:4):bpp;
     check(mips===1&&b?.kind==='buffer'&&offset%Math.max(4,rowBytes)===0&&pitch%rowBytes===0&&pitch>=width*rowBytes&&
       offset+(height-1)*pitch+width*rowBytes<=b.size,'linear texture extent');
     linear={id:buffer,offset,pitch};
@@ -623,7 +623,7 @@ export function texture(cmd,id,v,op){
   placement?.heap.placements.add(placement);
   cmd.objects.set(id,{kind:'texture',size:physical,softwareAstc,type,slices,baseSlice:0,baseMip:0,
     allocation:{refs:1,format,width,height,depth,mips,slices,volume,bpp,astc,softwareAstc,handle},handle,width,height,depth,format,bpp,linear,mips,
-    xr,astc,alphaOnly:fmt===1,packed:fmt===43,placement,aspect,samples,volume,glass:type===2&&(!!astc||glassFormats.has(fmt))});
+    xr,xr64,xrSrgb:fmt===553,astc,alphaOnly:fmt===1,packed:fmt===43,placement,aspect,samples,volume,glass:type===2&&(!!astc||glassFormats.has(fmt))});
   cmd.allocated+=physical;
   if(linear?.flushMultiClient&&!cmd.memory.device?._restoring)return cmd.memory.device?.flushResidentSurface?.(linear.flushMultiClient);
 }

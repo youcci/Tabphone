@@ -5,7 +5,7 @@ use super::{Result, air, state};
 
 fn image_kind(selector: [u32; 4]) -> Result<u8> {
     match selector {
-        [1115207, 131072, 63578 | 63568, 0] | [1115207, 131072 | 1048576, 63603, 12] => Ok(0),
+        [1115207, 131072, 63578 | 63568, 0] | [1115207, 163840, 63568, 0] | [1115207, 131072 | 1048576, 63603, 12] => Ok(0),
         [1115207, 131072, 1112074, 0] => Ok(1),
         [1115207, 1277952 | 1310720, 63568, 128] => Ok(2),
         [76546119, 1638400, 63603, 61] | [76546119, 1654784, 63603, 125] => Ok(3),
@@ -14,13 +14,15 @@ fn image_kind(selector: [u32; 4]) -> Result<u8> {
         [1048711, 1245184, 64038, 132] => Ok(6),
         [1048647, 147456, 63603, 76] => Ok(7),
         [68157575, 1245184, 63603, 140] => Ok(8),
-        [1048647, 131072, 63568, 0] => Ok(9),
+        [1048647, 131072, 63568, 0] | [1048647, 0, 64042, 4] => Ok(9),
         [1074790535, 163840, 63568, 0] => Ok(10),
         [1083179143, 163840, 63568, 16] => Ok(11),
         [1083179079 | 9437255, 163840, 63568, 16] => Ok(12),
         [1074790471, 163840, 63568, 0] => Ok(13),
         [1115207, 147456, 63603, 76] => Ok(14),
         [68224071, 131072, 1112074, 0] => Ok(15),
+        [1639495, 131072 | 163840, 64030, 0] => Ok(16),
+        [277872711, 0, 64042, 20] => Ok(17),
         _ => Err("RenderBox image specialization"),
     }
 }
@@ -131,6 +133,15 @@ pub(super) fn lower(e: &air::Entry, profile: usize, params: &[u8]) -> Result<(St
                         0,
                     ));
                 }
+                (172, 16) => {
+                    return Ok(([IMAGE_INPUT, BSPLINE_SAMPLE, IMAGE_RGBA].concat(), 0));
+                }
+                (172, 17) if size(6) == Some(16384) => {
+                    return Ok((
+                        [IMAGE_INPUT, TRANSFER, IMAGE_CONVERT_OPAQUE, IMAGE_RGBA].concat(),
+                        0,
+                    ));
+                }
                 _ => return Err("RenderBox image output"),
             };
             [IMAGE_INPUT, CLIPPED_SAMPLE, IMAGE, out].concat()
@@ -144,11 +155,22 @@ pub(super) fn lower(e: &air::Entry, profile: usize, params: &[u8]) -> Result<(St
         175 if size(2) == Some(92) && state(params)? == [69, 16384, 64038, 101] => {
             MIX_COLOR.to_string()
         }
+        175 if size(2) == Some(92) && state(params)? == [18629, 131072, 64030, 0] => {
+            ROUND_SOFT_COLOR.to_string()
+        }
         176 if size(0) == Some(140) && params.is_empty() => {
             ["const useTransform=true;", VERTEX].concat()
         }
         177 if size(3) == Some(140) => match state(params)? {
             [1094, 0 | 32768, 63603, 12] => [GRADIENT, LINEAR].concat(),
+            [25624646, 0, 64030 | 63568, 16] if size(6) == Some(16384) => {
+                [GRADIENT, TRANSFER_B7, OKLAB_LINEAR].concat()
+            }
+            [8847430, 786432, 64030 | 63568, 16] | [8847430, 786432, 64042, 20]
+                if size(4) == Some(108) && size(6) == Some(16384) =>
+            {
+                [GRADIENT, TRANSFER_B7, OKLAB_STOPS].concat()
+            }
             [61870342, 180224, 63603, 76] => {
                 [MASK, ROUND_DISTANCE, GRADIENT, CUBIC, ANGULAR_STROKE].concat()
             }
@@ -283,6 +305,36 @@ fn texel(v:Primitive)->vec4h {
 }
 "#;
 
+// 4-tap quadratic B-spline image filter matching RenderBox selector 0x00190447.
+const BSPLINE_SAMPLE: &str = r#"
+fn bsplineSample(v:Primitive)->vec4h {
+  let a=bitcast<vec4f>(data[23]);let b=bitcast<vec4f>(data[24]);
+  let lo=a.yz;let hi=vec2f(a.w,b.x);
+  let size=vec2f(textureDimensions(imageSource));
+  let p=v.uv*size;
+  let fl=floor(p);
+  let f=vec2h(p-fl);
+  let f2=f*f;
+  let w=fma(f2,vec2h(-0.5h),vec2h(1.0h));
+  let off=vec2f(((f-f2)+vec2h(0.5h))/w);
+  let c0=clamp(fl-0.5+off,lo,hi);
+  let c1=clamp(fl+1.5,lo,hi);
+  let inv=vec2f(1.0)/size;
+  let s00=vec4h(textureSampleBias(imageSource,imageSampler,c0*inv,0.0));
+  let s10=vec4h(textureSampleBias(imageSource,imageSampler,vec2f(c1.x,c0.y)*inv,0.0));
+  let s01=vec4h(textureSampleBias(imageSource,imageSampler,vec2f(c0.x,c1.y)*inv,0.0));
+  let s11=vec4h(textureSampleBias(imageSource,imageSampler,c1*inv,0.0));
+  let wx=vec4h(w.x);
+  let r0=fma(wx,s00,fma(wx,-s10,s10));
+  let r1=fma(wx,s01,fma(wx,-s11,s11));
+  let wy=vec4h(w.y);
+  return fma(wy,r0,fma(wy,-r1,r1));
+}
+fn texel(v:Primitive)->vec4h {
+  return bsplineSample(v)*opacity();
+}
+"#;
+
 const IMAGE_RGBA: &str = r#"
 @fragment fn fs(v:Primitive)->@location(0) vec4f {return vec4f(texel(v));}
 "#;
@@ -315,6 +367,17 @@ fn convertSample(sampleColor:vec4h)->vec4h {
   let b=vec3h(f16(unpack2x16float(data[27].z).y),vec2h(unpack2x16float(data[27].w)));
   let corrected=fma(rgb.bbb,b,fma(rgb.rrr,r,g*rgb.g));
   return vec4h(convertRGB(corrected,0u)*x.a,x.a);
+}
+"#;
+const IMAGE_CONVERT_OPAQUE: &str = r#"
+fn texel(v:Primitive)->vec4h {
+  let sampleColor=vec4h(sourceSample(v.uv,data[15].y));
+  let rgb=convertRGB(sampleColor.rgb,2048u);
+  let r=vec3h(f16(unpack2x16float(data[26].w).y),vec2h(unpack2x16float(data[27].x)));
+  let g=vec3h(vec2h(unpack2x16float(data[27].y)),f16(unpack2x16float(data[27].z).x));
+  let b=vec3h(f16(unpack2x16float(data[27].z).y),vec2h(unpack2x16float(data[27].w)));
+  let corrected=fma(rgb.bbb,b,fma(rgb.rrr,r,g*rgb.g));
+  return vec4h(convertRGB(corrected,0u),sampleColor.a)*opacity();
 }
 "#;
 const IMAGE_MULTIPLY: &str = r#"
@@ -444,6 +507,20 @@ const COLOR: &str = r#"
 }
 "#;
 
+const ROUND_SOFT_COLOR: &str = r#"
+@fragment fn fs(v:Primitive)->@location(0) vec4f {
+  let delta=abs(v.local)-bitcast<vec2f>(data[17].zw);
+  let p=max(delta,vec2f(0.0));
+  let r=bitcast<f32>(data[18].x);
+  let d=length(p)+min(max(delta.x,delta.y),0.0)-r;
+  let scale=unpack2x16float(data[20].w).x;
+  let t=saturate(f16(scale*(-d))+0.5h);
+  let s1=t*t*fma(t,-2.0h,3.0h);
+  let s2=s1*s1*fma(s1,-2.0h,3.0h);
+  return vec4f((s2*opacity())*halfColor(data[21].yz));
+}
+"#;
+
 const MIX_COLOR: &str = r#"
 @group(0) @binding(3) var destination:texture_2d<f32>;
 @group(0) @binding(8) var previous:texture_2d<f32>;
@@ -469,6 +546,80 @@ const LINEAR: &str = r#"
   let t=saturate(f16(v.uv.x));
   let color=mix(halfColor(data[23].zw),halfColor(data[24].xy),t);
   return vec4f(dither(v,color)*opacity());
+}
+"#;
+
+const TRANSFER_B7: &str = r#"
+@group(0) @binding(7) var<storage,read> transfer7:array<u32>;
+fn convertChannel7(x:f16,table:u32)->f16 {
+  let bits=pack2x16float(vec2f(f32(x),0.0));
+  let i=(bits&0x7fffu)>>3u;
+  let pair=transfer7[data[7].z+table+(i>>1u)];
+  let value=(pair>>((i&1u)*16u))&0x7fffu;
+  return f16(unpack2x16float(value|(bits&0x8000u)).x);
+}
+fn convertRGB7(c:vec3h,table:u32)->vec3h {
+  return vec3h(convertChannel7(c.r,table),convertChannel7(c.g,table),convertChannel7(c.b,table));
+}
+"#;
+
+const OKLAB_LINEAR: &str = r#"
+@group(0) @binding(5) var<storage,read> stops:array<u32>;
+fn stopColor(i:u32)->vec4h {
+  return halfColor(vec2u(stops[i],stops[i+1u]));
+}
+fn oklabFinish(v:Primitive,c:vec4h)->vec4f {
+  let lms=c.rgb;
+  let lms3=lms*(lms*lms);
+  let colR=vec3h(4.078125h,-1.2685546875h,-0.0041961669921875h);
+  let colG=vec3h(-3.30859375h,2.609375h,-0.70361328125h);
+  let colB=vec3h(0.23095703125h,-0.34130859375h,1.7080078125h);
+  let lin=fma(vec3h(lms3.b),colB,fma(vec3h(lms3.r),colR,vec3h(lms3.g)*colG));
+  let color=vec4h(convertRGB7(lin,0u),c.a);
+  return vec4f(dither(v,color)*opacity());
+}
+@fragment fn fs(v:Primitive)->@location(0) vec4f {
+  let scaled=saturate(f16(v.uv.x))*f16(unpack2x16float(data[24].z).x);
+  let base=data[15].z;
+  if(!(scaled>=0.0h && scaled<32768.0h)){return vec4f(0);}
+  let i=base+u32(scaled)*2u;
+  if(i+3u>=arrayLength(&stops)){return vec4f(0);}
+  return oklabFinish(v,mix(stopColor(i),stopColor(i+2u),fract(scaled)));
+}
+"#;
+
+const OKLAB_STOPS: &str = r#"
+@group(0) @binding(5) var<storage,read> stops:array<u32>;
+fn stopColor(i:u32)->vec4h {
+  return halfColor(vec2u(stops[i],stops[i+1u]));
+}
+fn oklabFinish(v:Primitive,c:vec4h)->vec4f {
+  let lms=c.rgb;
+  let lms3=lms*(lms*lms);
+  let colR=vec3h(4.078125h,-1.2685546875h,-0.0041961669921875h);
+  let colG=vec3h(-3.30859375h,2.609375h,-0.70361328125h);
+  let colB=vec3h(0.23095703125h,-0.34130859375h,1.7080078125h);
+  let lin=fma(vec3h(lms3.b),colB,fma(vec3h(lms3.r),colR,vec3h(lms3.g)*colG));
+  let color=vec4h(convertRGB7(lin,0u),c.a);
+  return vec4f(dither(v,color)*opacity());
+}
+@fragment fn fs(v:Primitive)->@location(0) vec4f {
+  let x=saturate(f16(v.uv.x));
+  let base=data[15].z;
+  var rem=i32(data[24].z>>16u);
+  if(rem>=32768){rem-=65536;}
+  var idx=0u;
+  var u=0.0h;
+  if(base+7u>=arrayLength(&stops)){return vec4f(0);}
+  loop {
+    let ab=vec2h(unpack2x16float(stops[base+idx*4u]));
+    u=saturate(fma(x,ab.x,ab.y));
+    if(u<1.0h || rem<=1 || base+(idx+1u)*4u+7u>=arrayLength(&stops)){break;}
+    idx+=1u;
+    rem-=1;
+  }
+  let p=base+idx*4u;
+  return oklabFinish(v,mix(stopColor(p+2u),stopColor(p+6u),u));
 }
 "#;
 

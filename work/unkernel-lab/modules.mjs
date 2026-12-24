@@ -91,10 +91,10 @@ export function attachJitUiThresholdWord(view){
 }
 export function attachPageHeatWord(view){
   pageHeatView=view;
-  if(pageHeatView)Atomics.store(pageHeatView,0,(pageHeatThresh===1||(bootSettled&&pageHeatThresh>=4096))?(pageHeatThresh|0):0);
+  if(pageHeatView)Atomics.store(pageHeatView,0,(pageHeatThresh===1||(bootSettled&&pageHeatThresh>=2))?(pageHeatThresh|0):0);
 }
 export function setPageHeatThreshold(thresh){
-  if(pageHeatView)Atomics.store(pageHeatView,0,(thresh===1||thresh>=4096)?(thresh|0):0);
+  if(pageHeatView)Atomics.store(pageHeatView,0,(thresh===1||thresh>=2)?(thresh|0):0);
 }
 export function setJitThreshold(thresh){
   if(thresh<64)return;
@@ -143,7 +143,7 @@ export function setTouchActive(active,holdMs=1500,sustainedDrag=false){
 
 function remember(key,entry){
   if(!limit||entry.bytes.length>limit)return;
-  const maxEntries=limit>=(16<<20)?16384:limit>=(8<<20)?8192:limit>=(1<<20)?4096:256;
+  const maxEntries=limit>=(16<<20)?24576:limit>=(8<<20)?8192:limit>=(1<<20)?4096:256;
   if(cache.has(key)){total-=cache.get(key).bytes.length;cache.delete(key);}
   while(total+entry.bytes.length>limit||cache.size>=maxEntries){
     const first=cache.keys().next().value;
@@ -266,7 +266,7 @@ export function notifyBootSettled(){
   syncYieldWord();
   if(jitIdleThreshold>=64)setJitThreshold(jitIdleThreshold);
   else if(jitUiThreshold>=64)setJitThreshold(jitUiThreshold);
-  if(pageHeatThresh>=4096)setPageHeatThreshold(pageHeatThresh);
+  if(pageHeatThresh>=2)setPageHeatThreshold(pageHeatThresh);
   for(const w of jitWorkers){
     try{w.postMessage({t:'boot-settled'});}catch{}
   }

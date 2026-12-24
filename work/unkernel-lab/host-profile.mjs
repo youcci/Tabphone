@@ -6,7 +6,7 @@ function classify(frame){
   const n=frame.functionName||'';
   if(frame.url?.startsWith('wasm:')){
     if(/^wasm-function\[\d+\]$/.test(n))return 'WASM dynamic';
-    if(n==='user_mode_loop'||n==='kw_run')return 'WASM execution loop';
+    if(n==='user_mode_loop'||n==='kw_run')return process.env.LAB_CDP_SPLIT_LOOP==='1'?n:'WASM execution loop';
     if(n==='kw_secondary_entry')return 'WASM secondary entry';
     if(n.startsWith('js-to-wasm:'))return 'WASM boundary';
     if(/^(?:\.L)?(?:emu|a64)\./.test(n))return n.replace(/^\.L/,'').split('(')[0].slice(0,82);

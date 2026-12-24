@@ -647,7 +647,7 @@ export class MetalCommands{
     const candidates=[];
     const emitSync=(t,write)=>{
       const {id,offset,pitch}=t.linear;
-      const row=t.width*(t.xr?4:t.bpp);
+      const row=t.width*(t.xr?(t.xr64?8:4):t.bpp);
       const span=t.xr?t.linear.end-offset:pitch*(t.height-1)+row;
       // Only a complete, single-plane write can skip the upload. Defer
       // that decision until every other use in the command is known.

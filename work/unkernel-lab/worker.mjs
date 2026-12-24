@@ -45,6 +45,9 @@ self.addEventListener('unhandledrejection',e=>fail(e.reason));
 let text='', pending, write, systemLog=false, foundationMarks, activeGpu=null, pendingResize=null;
 function output(bytes){
   const part=decode.decode(bytes,{stream:true});
+  if (typeof LAB_RB_TRACE!=='undefined'&&LAB_RB_TRACE&&/RenderBox|precondition|iconservices|RBDevice|fatal|abort/i.test(part)){
+    for(const line of part.split(/\r?\n/))if(/RenderBox|precondition|iconservices|RBDevice|fatal|abort/i.test(line))console.log('RBGPUREJ [VM] '+line.slice(0,220));
+  }
   if (systemLog) emit('tty',part);
   text=(text+part).slice(-65536);
   // The unbuffered Foundation probe reports its milestones in order. These
@@ -130,6 +133,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   let gpuDoneLogs=0;
   const gpu=await setupMetalDisk(disks,binaries.kit,binaries.record,binaries.compiler,s=>{
     if(!live)gpuLog.push(s);
+    if(typeof LAB_RB_TRACE!=='undefined'&&LAB_RB_TRACE&&/reject|fail|error|unsupported|invalid|renderbox|precondition|552|554|192x192/i.test(s))console.log('RBGPUREJ '+s);
     if(systemLog){
       if(live&&!liveTimeline&&s.startsWith('WebGPU completed ')&&++gpuDoneLogs>20)return;
       emit('gpu',s);
