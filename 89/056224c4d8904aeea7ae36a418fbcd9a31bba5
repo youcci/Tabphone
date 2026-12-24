@@ -1,0 +1,94 @@
+.dockerignore
+  h_f0c464c471478b 1,13-15
+Dockerfile
+  h_f0c464c471478b 24,31
+docker/server.mjs
+  h_f0c464c471478b 3,85,167
+outputs/Tabphone-v23-report.md
+  h_f0c464c471478b 1-109
+outputs/Tabphone-v23-results.json
+  h_f0c464c471478b 1-1549
+"outputs/Tabphone-v23/Open Tabphone Internet.command"
+  h_f0c464c471478b 1-5
+outputs/Tabphone-v23/README.md
+  h_f0c464c471478b 1-31
+outputs/Tabphone-v23/RELAY-LICENSES.txt
+  h_f0c464c471478b 1-45
+outputs/Tabphone-v23/browser/NOTICES.txt
+  h_f0c464c471478b 1-3563
+outputs/Tabphone-v23/browser/audio-worklet.js
+  h_f0c464c471478b 1-79
+outputs/Tabphone-v23/browser/ckpt-worker.js
+  h_f0c464c471478b 1-589
+outputs/Tabphone-v23/browser/index.html
+  h_f0c464c471478b 1-137
+outputs/Tabphone-v23/browser/io-worker.js
+  h_f0c464c471478b 1-423
+outputs/Tabphone-v23/browser/jit-worker.js
+  h_f0c464c471478b 1-1689
+outputs/Tabphone-v23/browser/ui.js
+  h_f0c464c471478b 1-4463
+outputs/Tabphone-v23/browser/web-cpu-entry.js
+  h_f0c464c471478b 1-1250
+outputs/Tabphone-v23/browser/worker.js
+  h_f0c464c471478b 1-57944
+outputs/Tabphone-v23/start.cjs
+  h_f0c464c471478b 1-4948
+work/app/metal-pipeline.mjs
+  h_f0c464c471478b 500,505-513,519
+work/app/metal-render.mjs
+  h_f0c464c471478b 12-14,227,229-232,237,336-340,613
+work/app/metal-state.mjs
+  h_f0c464c471478b 144-152,161,176,179-196
+work/metal-bridge/src/primitive.rs
+  h_f0c464c471478b 26,146-148,306-314
+work/metal-bridge/src/renderbox.rs
+  h_f0c464c471478b 62-63,179-180,185,283-294,455-481
+work/unkernel-lab/bench-fps-v23.mjs
+  h_f0c464c471478b 1-550
+work/unkernel-lab/host-scaling.mjs
+  h_f0c464c471478b 45-48
+work/unkernel-lab/index.html
+  h_f0c464c471478b 83
+work/unkernel-lab/jit-worker.mjs
+  h_f0c464c471478b 98-99,101,546,548,556-558,563-568,584-587,857-858,899
+work/unkernel-lab/kw-rebuild.sh
+  h_f0c464c471478b 141-144,229,264,270,478-493,509,515,551
+work/unkernel-lab/kw-v23-linux.py
+  h_f0c464c471478b 1-16
+work/unkernel-lab/kw-v23-opt-test.zig
+  h_f0c464c471478b 1-185
+work/unkernel-lab/kw-v23-opt.py
+  h_f0c464c471478b 1-1275
+work/unkernel-lab/modules.mjs
+  h_f0c464c471478b 370-371
+work/unkernel-lab/opfs-pipeline-cache.mjs
+  h_f0c464c471478b 172-182
+work/unkernel-lab/relay/README.md
+  h_f0c464c471478b 1,10,31
+work/unkernel-lab/relay/build.mjs
+  h_f0c464c471478b 20,26-27
+work/unkernel-lab/renderbox/adapter.mjs
+  h_f0c464c471478b 48,51,59-61,71,80,83,87,107,109,111,127-151
+work/unkernel-lab/renderbox/bindings.mjs
+  h_f0c464c471478b 25,43,254-267
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 75,78,140,150,208-209
+work/unkernel-lab/test.mjs
+  h_f0c464c471478b 575-577,1786-1787,3020-3023,3087,3189-3190,3194,3197-3266
+work/unkernel-lab/visitor.mjs
+  h_f0c464c471478b 4
+work/unkernel-lab/worker.mjs
+  h_f0c464c471478b 214-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89056224c4d8904aeea7ae36a418fbcd9a31bba5",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
