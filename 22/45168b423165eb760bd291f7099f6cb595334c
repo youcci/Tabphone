@@ -1,0 +1,19 @@
+outputs/Tabphone-v22-results.json
+  s_7eb0b4611f8d4f::t_b03572b48d4c52 1-6448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2245168b423165eb760bd291f7099f6cb595334c",
+  "prompts": {},
+  "sessions": {
+    "s_7eb0b4611f8d4f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a23e-6059-7280-b16a-7e3bdc7ac6ea",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
