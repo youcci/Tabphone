@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Production HTTP + Wisp v1 WebSocket relay server for Docker / Coolify deployments.
-// Serves the prebuilt Tabphone v23 browser assets with mandatory COOP/COEP headers
+// Serves the prebuilt Tabphone v24 browser assets with mandatory COOP/COEP headers
 // for SharedArrayBuffer + Wasm threads, plus optional dual-stack IPv4/IPv6 relay.
 import {createServer} from 'node:http';
 import {timingSafeEqual,createHash} from 'node:crypto';
@@ -82,7 +82,7 @@ const server=createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
     res.end(JSON.stringify({
       ok:true,
-      release:'Tabphone-v23',
+      release:'Tabphone-v24',
       relay:ENABLE_RELAY,
       clients:wss.clients.size,
       maxClients:MAX_CLIENTS,
@@ -164,7 +164,7 @@ server.on('upgrade',(req,socket,head)=>{
 server.listen(PORT,HOST,()=>{
   const authMode=AUTH_PASSWORD&&ACCESS_TOKEN?'Basic Auth + Access Token':
     AUTH_PASSWORD?'HTTP Basic Auth':ACCESS_TOKEN?'Access Token URL':'NONE (protect via Coolify Basic Auth or set AUTH_PASSWORD / ACCESS_TOKEN!)';
-  console.log(`Tabphone v23 Docker server listening on http://${HOST}:${PORT}${prefix}`);
+  console.log(`Tabphone v24 Docker server listening on http://${HOST}:${PORT}${prefix}`);
   console.log(`  Relay: ${ENABLE_RELAY?`enabled (max ${MAX_CLIENTS} clients, dual-stack IPv4+IPv6)`:'disabled (offline-only)'}`);
   console.log(`  Auth:  ${authMode}`);
   if(ENABLE_RELAY&&!AUTH_PASSWORD&&!ACCESS_TOKEN){

@@ -99,7 +99,7 @@ export function extendRenderBox(contents,render){
     // inputs of one draw. Keep the source subresource beside its snapshot
     // and allocate a different scratch texture per simultaneous input.
     once('if(slot!==(pipe.slot||0)){','if(slot!==(pipe.slot||0)&&pipe.rb!==167&&!(pipe.rb===185&&slot===2)){');
-    once('const key=[t.format,t.width,t.height]', 'const key=[snapshot?.length||0,t.format,t.width,t.height]');
+    once("const key=t.format+'/'+t.width+'/'+t.height;", "const key=(snapshot?.length||0)+'/'+t.format+'/'+t.width+'/'+t.height;");
     once('snapshot=pool.get(key);','const frame=pool.get(key);(snapshot??=[]).push({entry,frame});');
     once('resource:defaultTextureView(snapshot)', 'resource:defaultTextureView(frame)');
     once('if(pipe.fetchColor||pipe.luma)fetch(0,3);','if(pipe.fetchColor||pipe.luma)fetch(pipe.rb===180||pipe.rb===170?pipe.slot:0,3);');

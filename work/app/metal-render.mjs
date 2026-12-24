@@ -483,7 +483,7 @@ export class Render {
       // Encoders in one command buffer execute in order. A later pass
       // can reuse a snapshot after the last draw that sampled it.
       const pool=this.scratch.framebufferCopies??=new Map();
-      const key=[t.format,t.width,t.height].join('/');
+      const key=t.format+'/'+t.width+'/'+t.height;
       if(!pool.has(key)){
         this.reserve(t.width*t.height*t.bpp);
         let copy;
@@ -611,14 +611,16 @@ export class Render {
       ?cachedDynamicBindGroup(gpu,pipe.dynLayout.bgl,uniforms,size,entries,this.cmd.memory?.device?.profile)
       :gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
     const dynOffsets=useDyn?((uOff&255)===0&&uOff<524288?(DYN_OFFSETS[uOff>>>8]??=[uOff]):[uOff]):null;
-    const vertices=pipe.bindings.map((slot,i)=>{
-      const pair=this.vertex.get(slot);check(pair,'missing vertex stream');
-      const [id,offset]=pair;
+    const pb=pipe.bindings,pbl=pb.length;
+    const vertices=new Array(pbl);
+    for(let i=0;i<pbl;i++){
+      const pair=this.vertex.get(pb[i]);check(pair,'missing vertex stream');
+      const id=pair[0],offset=pair[1];
       // The indices can come from an earlier GPU blit. Bind the available
       // vertex range without walking the index stream on the CPU.
-      const size=pipe.path?(firstInstance+instances)*24:(index||indirect)?this.cmd.objects.get(id)?.size-offset:(start+count)*pipe.buffers[i].arrayStride;
-      return [this.get(id,offset,size),offset];
-    });
+      const vsize=pipe.path?(firstInstance+instances)*24:(index||indirect)?this.cmd.objects.get(id)?.size-offset:(start+count)*pipe.buffers[i].arrayStride;
+      vertices[i]=[this.get(id,offset,vsize),offset];
+    }
     if(indirect)check(!snapshot,'indirect framebuffer fetch');
     const coverage=pipe.fixed&&!index&&!indirect&&!pipe.sampled&&pipe.buffers[0]?.arrayStride===16;
     const plan=snapshot&&fetchPlan(primitive,count,instances,this.cullMode,coverage);

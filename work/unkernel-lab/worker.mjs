@@ -217,6 +217,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   }
   let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,bootBlocksInFlight=false,idleQuietTicks=0,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;
   const maybeSettleCaches=()=>{
+    if(!live)return;
     const seq=gpu.display?.sequence??0;
     const now=performance.now();
     const dt=Math.max(100,now-lastTickAt);
@@ -257,6 +258,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     }
   };
   gpu.onLiveGlass=()=>{
+    if(!live)return;
     if(!bootSettledNotified){
       bootSettledNotified=true;
       notifyBootSettled();
@@ -812,6 +814,9 @@ mount -t ext4 -o noatime,commit=120 /dev/${uk?'w':'v'}da /data && test -x /data/
   const test=runMetal.split('\nif [ $? = 0 ]')[0].replace('test "$(cat /sys/block/vdc/serial)" = vetro-disk0','test -b /dev/vdc');
   if(!test.includes('test -b /dev/vdc')||!test.trim().endsWith(')'))throw Error('Unexpected Metal setup');
   await run('metal',test);
+  // Clear synthetic self-test liveGlass before live iOS boot so boot-settled,
+  // post-boot JIT thresholds, and OPFS cache flushes wait for real iOS glass.
+  gpu.liveGlass=false;
   live=true;
   if(system&&LAB_GPU_RESIDENT)gpu.fastGpuSubmit=true;
   if(system){

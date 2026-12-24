@@ -291,7 +291,7 @@ export class MetalCommands{
       return {tex:hit.tex,persistent:true};
     }
     if(bytes<=16*1024*1024){
-      while((this._persistSample.size>=64||this._persistSampleBytes+bytes>96*1024*1024)&&this._persistSample.size){
+      while((this._persistSample.size>=256||this._persistSampleBytes+bytes>128*1024*1024)&&this._persistSample.size){
         const [oldKey,old]=this._persistSample.entries().next().value;
         this._persistSample.delete(oldKey);
         this._persistSampleBytes-=old.bytes;

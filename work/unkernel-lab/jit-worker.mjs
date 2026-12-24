@@ -109,10 +109,13 @@ let warmMem32 = null;
 let warmTable32 = null;
 let warmMem64 = null;
 let warmTable64 = null;
+let warmPrefer64 = false;
 let warmOk = 0;
 let warmFail = 0;
+let superBatches = 0;
+let superMerged = 0;
 
-function ensureWarmEnv(use64 = false) {
+function ensureWarmEnv(use64 = true) {
   if (!use64) {
     if (!warmMem32) {
       warmMem32 = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
@@ -131,10 +134,12 @@ function prewarmModuleOffThread(module, exportNames) {
   if (!offThreadWarm || !exportNames || !exportNames.length) return;
   let inst = null;
   try {
-    inst = new WebAssembly.Instance(module, ensureWarmEnv(false));
+    inst = new WebAssembly.Instance(module, ensureWarmEnv(warmPrefer64));
   } catch {
     try {
-      inst = new WebAssembly.Instance(module, ensureWarmEnv(true));
+      const alt = !warmPrefer64;
+      inst = new WebAssembly.Instance(module, ensureWarmEnv(alt));
+      warmPrefer64 = alt;
     } catch {
       warmFail++;
       return;
@@ -463,6 +468,8 @@ function startSuperBatch(jobs, isHi) {
 
   if (isHi) activeHi++;
   else activeLo++;
+  superBatches++;
+  superMerged += mergedMeta.length;
 
   promise.then(
     (module) => {
@@ -877,7 +884,7 @@ self.onmessage = ({ data }) => {
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
     if (!bootSettled) {
       bootSettled = true;
-      if (offThreadWarm) console.log(`[jit-worker s${shardId}] off-thread Liftoff prewarm: ok=${warmOk} fail=${warmFail}`);
+      if (offThreadWarm) console.log(`[jit-worker s${shardId}] off-thread Liftoff prewarm: ok=${warmOk} fail=${warmFail} mode=${warmPrefer64 ? 'wasm64' : 'wasm32'} super=${superBatches}/${superMerged}`);
       if (writeQueue.length && !writeTimer) writeTimer = setTimeout(drainPersist, 250);
     }
     return;
