@@ -1,0 +1,34 @@
+.dockerignore
+  h_f0c464c471478b 1,13-15
+Dockerfile
+  h_f0c464c471478b 24,31
+docker/server.mjs
+  h_f0c464c471478b 3,7,10,28-31,89,171
+work/unkernel-lab/index.html
+  h_f0c464c471478b 83
+work/unkernel-lab/kw-v26-opt.py
+  h_f0c464c471478b 15-16,22-24
+work/unkernel-lab/relay/README.md
+  h_f0c464c471478b 1,10,31
+work/unkernel-lab/relay/build.mjs
+  h_f0c464c471478b 7,20,26-30,55,75-78
+work/unkernel-lab/relay/host.mjs
+  h_f0c464c471478b 5,16,20-23
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 151
+work/unkernel-lab/test.mjs
+  h_f0c464c471478b 575-577,3020-3023,3087,3189-3190,3252,3255-3256,3264-3265,3341,3344-3345,3351,3353-3400
+work/unkernel-lab/visitor.mjs
+  h_f0c464c471478b 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e611774487cb266b39fd736c105a83441c3357f6",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
