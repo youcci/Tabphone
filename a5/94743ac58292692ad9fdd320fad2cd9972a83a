@@ -1,0 +1,21 @@
+work/unkernel-lab/adapter.mjs
+  s_ef4fdf586a1d1a::t_7c385d0d7317f1 67,416-418,527-531
+work/unkernel-lab/modules.mjs
+  s_ef4fdf586a1d1a::t_08fe3213611afc 2,366,379-380,384,397-398,425-427,533-535,555-562,566,571-577
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a594743ac58292692ad9fdd320fad2cd9972a83a",
+  "prompts": {},
+  "sessions": {
+    "s_ef4fdf586a1d1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ebf092-ecce-44f6-bacd-d313a8bf4a27",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
