@@ -201,12 +201,15 @@ class Recent {
     this.units+=units;
     while(this.entries.size>192||this.units>4*1024*1024){
       const oldest=this.entries.keys().next().value;
-      this.units-=this.entries.get(oldest).units;
-      this.entries.delete(oldest);
+      this.drop(oldest);
     }
   }
+  drop(key){
+    this.units-=this.entries.get(key)?.units??0;
+    this.entries.delete(key);
+  }
 }
-const stages=new WeakMap(),libraries=new WeakMap(),pipelines=new WeakMap(),diskCaches=new WeakMap(),pipelineCaches=new WeakMap();
+const stages=new WeakMap(),libraries=new WeakMap(),pipelines=new WeakMap(),diskCaches=new WeakMap(),pipelineCaches=new WeakMap(),samplers=new WeakMap();
 export function setShaderCache(api,cache){
   if(api&&cache)diskCaches.set(api,cache);
 }
@@ -320,6 +323,22 @@ export function colorTarget(v,format){
     return {operation,srcFactor,dstFactor};
   };
   return {format,writeMask,blend:{color:component(136),alpha:component(148)}};
+}
+
+// A deferred pipeline is still compiling, or done but not picked up yet. Its
+// first draw waits here, and fails here if the browser rejected it after all.
+export async function finishPipeline(pipe,profile){
+  const {deferred}=pipe;
+  if(deferred.pending){
+    const start=performance.now();
+    if(profile)profile.asyncPipeDrawWaits=(profile.asyncPipeDrawWaits||0)+1;
+    try{await deferred.pending;}
+    finally{
+      if(profile)profile.asyncPipeDrawWaitMs=(profile.asyncPipeDrawWaitMs||0)+performance.now()-start;
+    }
+  }
+  pipe.pipeline=deferred.handle;
+  pipe.deferred=null;
 }
 
 export async function pipeline(cmd,id,bytes,seq){
@@ -473,12 +492,19 @@ export async function pipeline(cmd,id,bytes,seq){
     // identical. Bind groups, resources and dynamic raster state stay local.
     const key=JSON.stringify([buffers,color,samples,flags,depthFormat])+code;
     let baked=cache.get(key);
-    const pipeCache=pipelineCaches.get(gpu);
+    const pipeCache=pipelineCaches.get(gpu),device=cmd.memory?.device,profile=device?.profile;
+    // LAB_ASYNC_PIPELINE: this adapter and browser accepted the same pipeline
+    // before, so answer the guest now and let the first draw wait for the rest.
+    const known=!baked&&device?.asyncPipelines&&pipeCache?.validated?.(key);
     if(!baked&&pipeCache){
-      baked=await pipeCache.get(key);
-      if(baked)cache.put(key,baked);
+      baked=known?pipeCache.peek(key):await pipeCache.get(key);
+      if(baked){
+        cache.put(key,baked);
+        pipeCache.markValidated?.(key);
+      }
     }
     if(!baked){
+      if(!known&&device?.asyncPipelines&&profile)profile.asyncPipeSyncMisses=(profile.asyncPipeSyncMisses||0)+1;
       gpu.pushErrorScope('validation');
       let ready,error,descriptor;
       try{
@@ -490,18 +516,31 @@ export async function pipeline(cmd,id,bytes,seq){
         if(depthFormat)descriptor.depthStencil={format:depthFormat,depthWriteEnabled:false,depthCompare:'always'};
         ready=gpu.createRenderPipelineAsync(descriptor);
       }finally{error=gpu.popErrorScope();}
-      const [handle,failure]=await Promise.all([ready,error]).catch(async cause=>{
+      const compiled={handle:null,descriptor,sharedVariants:new Map()};
+      compiled.pending=Promise.all([ready,error]).catch(async cause=>{
         const info=await descriptor.vertex.module.getCompilationInfo();
         const first=info.messages.find(m=>m.type==='error');
         if(first)throw Error('WGSL '+first.lineNum+' '+first.message);
         throw cause;
+      }).then(([handle,failure])=>{
+        check(!failure,'pipeline validation');
+        compiled.handle=handle;
+        compiled.pending=null;
+        pipeCache?.put(key,{label:descriptor.vertex.module.label,buffers,targets:descriptor.fragment.targets,samples,flags,depthFormat,code,dynSpec});
+        pipeCache?.markValidated?.(key);
       });
-      check(!failure,'pipeline validation');
-      baked={handle,descriptor,sharedVariants:new Map()};
+      if(!known)await compiled.pending;
+      baked=compiled;
       cache.put(key,baked);
-      pipeCache?.put(key,{label:descriptor.vertex.module.label,buffers,targets:descriptor.fragment.targets,samples,flags,depthFormat,code,dynSpec});
     }
     const {handle,descriptor}=baked;
+    if(!handle){
+      if(profile)profile.asyncPipeDeferHits=(profile.asyncPipeDeferHits||0)+1;
+      baked.pending.catch(e=>{
+        cache.drop(key);pipeCache.forget(key);
+        cmd.log('Pipeline rejected: '+label+' ('+e.message.slice(0,110)+')');
+      });
+    }
     const sharedVariants=baked.sharedVariants??=new Map();
     // Prewarm QuartzCore triangle-strip (primitive=4) asynchronously so first draw never stalls.
     if(!depthFormat&&(fixed||blur||brim||material||glass||luma)&&!sharedVariants.has(4)&&!baked._stripPrewarmed&&typeof gpu.createRenderPipelineAsync==='function'){
@@ -516,7 +555,7 @@ export async function pipeline(cmd,id,bytes,seq){
       fixed,fixedBytes,colorBytes,gamma,readMask,uvMatrix,dualUV:!!(vert.resources&0x2000000),
       sampled,lodBias,fetchColor,noiseScale,noise,aux:auxFlag,
       secondSampler:!!(frag.resources&0x4000000),secondBias:!!(frag.resources&0x8000000),
-      luma,siri,maps,vector,spline,blur,brim,material,descriptor,depthFormat,samples,variants:new Map(),sharedVariants,dynLayout});
+      luma,siri,maps,vector,spline,blur,brim,material,descriptor,depthFormat,samples,variants:new Map(),sharedVariants,dynLayout,deferred:handle?null:baked});
     cmd.log('Translated guest vertex and fragment pair '+vs+' + '+fs+(sampled?' (textured)':''));
   }catch(e){set(result,68,1);cmd.log('Pipeline rejected: '+label+' ('+e.message.slice(0,110)+')');}
   return reply;
@@ -627,11 +666,22 @@ export function texture(cmd,id,v,op){
     (fmt===43?0:GPUTextureUsage.TEXTURE_BINDING)|
     (fmt===43||volume||astc?0:GPUTextureUsage.RENDER_ATTACHMENT)|
     (!multi&&!astc&&storageFormats.has(format)?GPUTextureUsage.STORAGE_BINDING:0);
-  const handle=cmd.gpu.createTexture({size:[width,height,volume?depth:slices],mipLevelCount:mips,
+  // Everything else that shapes a color texture follows from its format.
+  const pool=samples===1&&slices===1&&!volume&&!aspect&&!astc&&fmt!==43?[format,width,height,mips].join('/'):null;
+  const place=linear?linear.id+'/'+linear.offset+'/'+linear.pitch:u64(v,40)+'/'+v.getBigUint64(48,true);
+  const reused=pool&&cmd.takeTexture?.(pool,place);
+  const handle=reused?.handle??cmd.gpu.createTexture({size:[width,height,volume?depth:slices],mipLevelCount:mips,
     sampleCount:samples,dimension,format,usage,viewFormats:compatibleViews(format)});
+  const allocation={refs:1,format,width,height,depth,mips,slices,volume,bpp,astc,softwareAstc,handle,pool,place,stale:0};
+  if(reused){
+    allocation.stale=(1<<mips)-1;
+    cmd._stale.set(allocation,allocation.stale);
+    // A private texture never invalidates this, so only linear ones keep it.
+    if(linear)allocation._linearSynced=reused.synced;
+  }
   placement?.heap.placements.add(placement);
   cmd.objects.set(id,{kind:'texture',size:physical,softwareAstc,type,slices,baseSlice:0,baseMip:0,
-    allocation:{refs:1,format,width,height,depth,mips,slices,volume,bpp,astc,softwareAstc,handle},handle,width,height,depth,format,bpp,linear,mips,
+    allocation,handle,width,height,depth,format,bpp,linear,mips,
     xr,xr64,xrSrgb:fmt===553,astc,alphaOnly:fmt===1,packed:fmt===43,placement,aspect,samples,volume,glass:type===2&&(!!astc||glassFormats.has(fmt))});
   cmd.allocated+=physical;
   if(linear?.flushMultiClient&&!cmd.memory.device?._restoring)return cmd.memory.device?.flushResidentSurface?.(linear.flushMultiClient);
@@ -660,7 +710,10 @@ export function sampler(cmd,id,v,seq){
     const cmpNames=['never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
     descriptor.compare=cmpNames[cmp];
   }
-  const state=cmd.gpu.createSampler(descriptor);
+  // Samplers are immutable. Share equal ones, so their bind groups match too.
+  const made=recent(samplers,cmd.gpu),key=JSON.stringify(descriptor);
+  const state=made.get(key)??cmd.gpu.createSampler(descriptor);
+  made.put(key,state);
   const flags=addressFlags(s,t,u32(v,48),magFilter==='linear');
   cmd.objects.set(id,{kind:'sampler',state,normalized,mips,descriptor,addressFlags:flags,size:0});
   const reply=event(1028,seq,32);

@@ -50,6 +50,14 @@ const sampleBindCache=new WeakMap();
 const pipelineLayouts=new WeakMap();
 const dynLayoutCache=new WeakMap();
 const dynBgCache=new WeakMap();
+const viewTextures=new WeakMap();
+const bound=new WeakSet();
+
+function createView(handle,options){
+  const v=handle.createView(options);
+  if(v&&typeof v==='object')viewTextures.set(v,handle);
+  return v;
+}
 
 const STAGE_VERT=typeof GPUShaderStage!=='undefined'?GPUShaderStage.VERTEX:1;
 const STAGE_FRAG=typeof GPUShaderStage!=='undefined'?GPUShaderStage.FRAGMENT:2;
@@ -133,24 +141,42 @@ export function dynamicPipelineLayout(gpu,spec){
   return cached;
 }
 
+// Name the first thing that was new. A resource bound before, but never in
+// this combination, counts as bgMissResource, and so do storage buffers.
+function missReason(resource){
+  if(resource.buffer||bound.has(resource))return 'bgMissResource';
+  const texture=viewTextures.get(resource);
+  return !texture?'bgMissSampler':bound.has(texture)?'bgMissView':'bgMissTexture';
+}
+function countMiss(profile,reason,entries){
+  profile.bindGroupCacheMisses=(profile.bindGroupCacheMisses||0)+1;
+  profile[reason]=(profile[reason]||0)+1;
+  for(let i=1;i<entries.length;i++){
+    const r=entries[i].resource,texture=viewTextures.get(r);
+    if(r&&typeof r==='object')bound.add(r);
+    if(texture)bound.add(texture);
+  }
+}
+
 export function cachedDynamicBindGroup(gpu,bgl,uniforms,size,entries,profile){
+  let reason;
   let byLayout=dynBgCache.get(uniforms);
-  if(!byLayout){byLayout=new WeakMap();dynBgCache.set(uniforms,byLayout);}
+  if(!byLayout){byLayout=new WeakMap();dynBgCache.set(uniforms,byLayout);reason='bgMissUniform';}
   let bySize=byLayout.get(bgl);
-  if(!bySize){bySize=new Map();byLayout.set(bgl,bySize);}
+  if(!bySize){bySize=new Map();byLayout.set(bgl,bySize);reason??='bgMissLayout';}
   let node=bySize.get(size);
-  if(!node){node={bg:null,next:null};bySize.set(size,node);}
+  if(!node){node={bg:null,next:null};bySize.set(size,node);reason??='bgMissSize';}
   for(let i=1;i<entries.length;i++){
     const raw=entries[i].resource;
     const key=(raw&&typeof raw==='object'&&raw.buffer)?raw.buffer:raw;
     if(!key||typeof key!=='object'){
-      if(profile)profile.bindGroupCacheMisses=(profile.bindGroupCacheMisses||0)+1;
+      if(profile)countMiss(profile,reason??'bgMissResource',entries);
       return gpu.createBindGroup({layout:bgl,entries});
     }
     let nextMap=node.next;
     if(!nextMap){nextMap=new WeakMap();node.next=nextMap;}
     let child=nextMap.get(key);
-    if(!child){child={bg:null,next:null};nextMap.set(key,child);}
+    if(!child){child={bg:null,next:null};nextMap.set(key,child);reason??=missReason(raw);}
     node=child;
   }
   if(node.bg){
@@ -159,7 +185,7 @@ export function cachedDynamicBindGroup(gpu,bgl,uniforms,size,entries,profile){
   }
   const bg=gpu.createBindGroup({layout:bgl,entries});
   node.bg=bg;
-  if(profile)profile.bindGroupCacheMisses=(profile.bindGroupCacheMisses||0)+1;
+  if(profile)countMiss(profile,reason??'bgMissResource',entries);
   return bg;
 }
 
@@ -172,11 +198,23 @@ export function clearTextureViews(handle){
   }
 }
 
+// WebGPU promises zeros in a new texture, but a reused one still holds its
+// last owner's pixels. allocation.stale has a bit for every such mip level.
+export function clearStale(encoder,allocation,levels=~0){
+  for(let mip=0;mip<allocation.mips;mip++)if(allocation.stale&levels&1<<mip)
+    encoder.beginRenderPass({colorAttachments:[{view:gpuView(allocation,mip,1),loadOp:'clear',storeOp:'store',
+      clearValue:[0,0,0,0]}]}).end();
+}
+// The command buffer writes this whole level before anything can read it.
+export function replaceMip(t,mip=0){
+  if(t.allocation?.stale)t.allocation.stale&=~(1<<(t.baseMip??0)+mip);
+}
+
 export function defaultTextureView(handle){
   if(handle&&typeof handle==='object'){
     let v=defaultViews.get(handle);
     if(!v){
-      v=handle.createView();
+      v=createView(handle);
       defaultViews.set(handle,v);
     }
     return v;
@@ -208,7 +246,7 @@ export function gpuView(t,mip=0,count=t.mips,slice=0,fullDimension=false){
     const hit=def2dViews.get(handle);
     if(hit&&hit.format===t.format&&hit.count===count)return hit.view;
     check(slice<(t.slices??1),'texture slice range');
-    const view=handle.createView({format:t.format,baseMipLevel:0,mipLevelCount:count,dimension:'2d',baseArrayLayer:0,arrayLayerCount:1});
+    const view=createView(handle,{format:t.format,baseMipLevel:0,mipLevelCount:count,dimension:'2d',baseArrayLayer:0,arrayLayerCount:1});
     def2dViews.set(handle,{format:t.format,count,view});
     return view;
   }
@@ -243,7 +281,7 @@ export function gpuView(t,mip=0,count=t.mips,slice=0,fullDimension=false){
       options.arrayLayerCount=layerCount;
     }
     if(usage)options.usage=usage;
-    const v=handle.createView(options);
+    const v=createView(handle,options);
     if(byKey.size>=64)byKey.delete(byKey.keys().next().value);
     byKey.set(key,v);
     return v;
@@ -307,7 +345,7 @@ export function sampledView(render,t){
     const vkey=dim+'/'+slices;
     result=byKey.get(vkey);
     if(!result){
-      result=dst.createView({dimension:dim,baseArrayLayer:0,arrayLayerCount:slices});
+      result=createView(dst,{dimension:dim,baseArrayLayer:0,arrayLayerCount:slices});
       byKey.set(vkey,result);
     }
   }else{

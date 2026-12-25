@@ -53,6 +53,8 @@ export class MetalDisplay {
     this.pendingPresents=0;
     this.sequence=0;
     this.offscreen=null;
+    this.vsync=typeof LAB_VSYNC_PRESENT!=='undefined'&&LAB_VSYNC_PRESENT&&typeof requestAnimationFrame==='function';
+    this.held=null;
   }
   noteSurfaceClient(surface,clientId){
     if(!surface)return false;
@@ -116,6 +118,7 @@ export class MetalDisplay {
   showSoftware(frame){
     const o=this.offscreen;
     if(!o||!frame?.pixels)return false;
+    this.showHeld();
     const format=frame.format||'rgba8unorm';
     const w=frame.w,h=frame.h;
     if(!o.swTex||o.swW!==w||o.swH!==h||o.swFmt!==format){
@@ -255,6 +258,20 @@ export class MetalDisplay {
         this.gpuFrames.delete(id);this.releaseGpuTex(f.slot);
       }
   }
+  // LAB_VSYNC_PRESENT: draw a GPU frame on the next host refresh. Only one is
+  // held, and a newer frame pushes it out early, so none is ever dropped.
+  showAtRefresh(emit){
+    this.showHeld();
+    this.held=emit;
+    const show=()=>{if(this.held===emit)this.showHeld();};
+    requestAnimationFrame(show);
+    setTimeout(show,50); // A hidden tab gets no animation frames.
+  }
+  showHeld(){
+    const emit=this.held;
+    this.held=null;
+    emit?.();
+  }
   present(surface){
     if(!surface){
       this.frames.clear();
@@ -267,7 +284,7 @@ export class MetalDisplay {
     if(gf&&this.offscreen){
       this.gpuFrames.delete(surface);
       const swap=++this.sequence;
-      const emitGpu=()=>{
+      const draw=()=>{
         const prevSlot=this.offscreen.lastSlot;
         this.offscreen.lastSlot=gf.slot;
         this.offscreen.lastTex=gf.slot.tex;
@@ -277,6 +294,7 @@ export class MetalDisplay {
         this.onPresent?.();
         this.show({type:'frame',command:'SwapEnd',surface,w:gf.w,h:gf.h,format:gf.format,swap,directGpu:true});
       };
+      const emitGpu=()=>this.vsync?this.showAtRefresh(draw):draw();
       if(this.pendingPresents>0){
         this.pendingPresents++;
         this.presentChain=this.presentChain.then(()=>{
@@ -319,6 +337,7 @@ export class MetalDisplay {
   }
   async flush(){
     await this.presentChain;
+    this.showHeld();
     if(this.inFlight.size)await Promise.allSettled([...this.inFlight]);
   }
 }

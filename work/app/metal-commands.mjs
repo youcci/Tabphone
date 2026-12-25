@@ -4,11 +4,14 @@ import {depthState} from './metal-state.mjs';
 import {Compute,computePipeline,prewarmChannelPipelines} from './metal-compute.mjs';
 import {Render,transferTexture,copyTexture} from './metal-render.mjs';
 import {VideoPass,createVideoSession} from './metal-video.mjs';
-import {uploadLibrary,texture,pipeline,sampler,heapTextureSize} from './metal-pipeline.mjs';
-import {clearTextureViews,pipelineLayout0} from './metal-view.mjs';
+import {uploadLibrary,texture,pipeline,finishPipeline,sampler,heapTextureSize} from './metal-pipeline.mjs';
+import {clearStale,clearTextureViews,pipelineLayout0,replaceMip} from './metal-view.mjs';
 import {check,operations,view,u32,u64} from './metal-wire.mjs';
 
 const SHADOW_MIN=16384,SHADOW_MAX=32<<20,SHADOW_CAP=96<<20;
+// Zero turns texture reuse off.
+const PARK_COUNT=128,PARK_BYTES=96<<20;
+let syncEpochs=0;
 
 const linearRepackWGSL=`
 struct Params { rowWords: u32, height: u32, srcBase: u32, srcStride: u32, dstBase: u32, dstStride: u32 };
@@ -63,6 +66,7 @@ export class MetalCommands{
     this._persistGamma=[];
     this._persistSample=new Map();this._persistSampleBytes=0;
     this._shadows=new Map();this._shadowBytes=0;
+    this._parked=new Set();this._parkedBytes=0;this._stale=new Map();
     this._deferredTransients=[];this._deferredFlushTimer=null;
   }
   _dropShadow(b){
@@ -72,7 +76,7 @@ export class MetalCommands{
     if(b._shadowArenaOff>=0&&b._shadowArenaLen>0){
       this.memory?.link?.freeShadowArena?.(b._shadowArenaOff,b._shadowArenaLen);
     }
-    b._shadow=null;b._shadowU32=null;b._shadowPages=null;
+    b._shadow=null;b._shadowU32=null;b._shadowPages=null;b._shadowSeen=null;
     b._shadowArenaOff=-1;b._shadowArenaLen=0;
   }
   _ensureShadow(b){
@@ -93,6 +97,7 @@ export class MetalCommands{
       b._shadowArenaOff=arenaAlloc.off;
       b._shadowArenaLen=arenaAlloc.len;
       b._shadowPages=new Uint8Array(Math.ceil(b.size/4096));
+      b._shadowSeen=new Uint32Array(b._shadowPages.length);
       this._shadows.set(b,arenaAlloc.bytes);
       this._shadowBytes+=alloc;
       return arenaAlloc.bytes;
@@ -309,8 +314,42 @@ export class MetalCommands{
     }
     return {tex:this.takeSampleTex(format,width,height,mips,slices,bytes),persistent:false};
   }
+  // QuartzCore destroys and re-creates its offscreen targets every frame. Hand
+  // the next one of the same shape the old WebGPU texture along with its views,
+  // so the bind groups that use them stay cached.
+  parkTexture(a,bytes){
+    this._stale.delete(a);
+    if(!a?.pool||this._closed||bytes>32<<20)return false;
+    this._parked.add({key:a.pool,place:a.place,handle:a.handle,synced:a._linearSynced,bytes});
+    this._parkedBytes+=bytes;
+    for(const entry of this._parked){
+      if(this._parked.size<=PARK_COUNT&&this._parkedBytes<=PARK_BYTES)break;
+      this.dropParked(entry);
+    }
+    return true;
+  }
+  dropParked(entry){
+    this._parked.delete(entry);this._parkedBytes-=entry.bytes;
+    clearTextureViews(entry.handle);
+    entry.handle.destroy();
+  }
+  // Prefer the texture that last sat at this heap or buffer offset.
+  takeTexture(key,place){
+    let hit;
+    for(const entry of this._parked){
+      if(entry.key!==key)continue;
+      if(entry.place===place){hit=entry;break;}
+      hit??=entry;
+    }
+    if(!hit)return;
+    this._parked.delete(hit);this._parkedBytes-=hit.bytes;
+    const p=this.memory.device?.profile;
+    if(p)p.recycledTextures=(p.recycledTextures||0)+1;
+    return hit;
+  }
   disposeTransients(){
     this._closed=true;
+    for(const entry of this._parked)this.dropParked(entry);
     if(this._deferredFlushTimer){clearTimeout(this._deferredFlushTimer);this._deferredFlushTimer=null;}
     for(const b of this._deferredTransients)b.destroy();
     this._deferredTransients=[];
@@ -366,8 +405,10 @@ export class MetalCommands{
     this._dropShadow(object);
     object.gpuResident=false;
     this.memory.device?.display?.release(object);
-    clearTextureViews(object.handle);
-    object.handle?.destroy();
+    if(!this.parkTexture(object.allocation,object.size)){
+      clearTextureViews(object.handle);
+      object.handle?.destroy();
+    }
     object.placement?.heap.placements.delete(object.placement);
     this.allocated-=object.size;
   }
@@ -517,7 +558,9 @@ export class MetalCommands{
   async execute(bytes){
     const profile=this.memory.device?.profile;
     const pool=this.memory.device?.readbacks;
-    let reusable=false;
+    let reusable=false,submitted=false;
+    const link=this.memory.link;
+    if(link)link.syncEpoch=++syncEpochs;
     const start=profile?performance.now():0;
     const gpu=this.gpu,ops=operations(bytes);
     const signals=new Map(),values=new Map(),glass=new Set();
@@ -739,7 +782,21 @@ export class MetalCommands{
       for(let p=p0;p<=p1;p++)if(!pages[p])return false;
       return true;
     };
+    // Textures are only reused between command buffers, so old pixels can be
+    // cleared ahead of this one, even after a pass has written part of a level.
+    let prologue;
+    const refresh=(t,write)=>{
+      const a=t.allocation,levels=((1<<(write===false?t.mips:1))-1)<<(t.baseMip??0);
+      if(!(a.stale&levels))return;
+      // Reading a linear texture uploads all of it first.
+      if(!t.linear||write!==false){
+        clearStale(prologue??=gpu.createCommandEncoder({label:'Reused texture reset'}),a,levels);
+        if(profile)profile.staleClears=(profile.staleClears||0)+1;
+      }
+      a.stale&=~levels;
+    };
     const sync=(t,write)=>{
+      if(t.allocation?.stale)refresh(t,write);
       if(!t.linear)return;
       if(write===null){
         if(t.allocation)t.allocation._linearSynced=null;
@@ -776,7 +833,7 @@ export class MetalCommands{
          prev.buf===b&&prev.lo===lo&&prev.hi===hi&&prev.pitch===t.linear.pitch&&
          prev.width===t.width&&prev.height===t.height&&prev.gen===(b._uploadGen||0)&&
          !hasDirtyOverlap(b,lo,hi)&&allShadowPagesValid(b,lo,hi)&&
-         this.memory.link?.tryCompareBufferShadow?.(this.memory.id,b.at+lo,b._shadow,b._shadowU32,lo,hi-lo,b._shadowArenaOff??-1)===true){
+         this.memory.link?.tryCompareBufferShadow?.(this.memory.id,b.at+lo,b._shadow,b._shadowU32,lo,hi-lo,b._shadowArenaOff??-1,b._shadowSeen)===true){
         resident.set(t.handle,{t,b,lo,hi,dirty:false});
         if(profile)profile.linearSyncSkipped=(profile.linearSyncSkipped||0)+1;
         return;
@@ -839,9 +896,20 @@ export class MetalCommands{
           if(active===9)video=null;
           active=0;continue;
         }
-        if(active===1){render.op(op,v);continue;}
+        if(active===1){
+          if(op>=4102&&op<=4109&&render.pipeline?.deferred)await finishPipeline(render.pipeline,profile);
+          render.op(op,v);continue;
+        }
         if(active===2){const pending=compute.op(op,v,dirty);if(pending)await pending;continue;}
-        if(active===9){await video.op(op,v);continue;}
+        if(active===9){
+          // Decoded planes go straight to the queue, so the reset must too.
+          for(const i of [3,4]){
+            const plane=this.objects.get(q(i));
+            if(plane?.allocation?.stale)refresh(plane,true);
+          }
+          if(prologue){gpu.queue.submit([prologue.finish()]);prologue=null;}
+          await video.op(op,v);continue;
+        }
         check(active===3,'unsupported encoder '+op);
         switch(op){
           case 12289:case 12290:case 12291:case 12292:{
@@ -854,7 +922,11 @@ export class MetalCommands{
           case 12301:{
             check(v.byteLength===8,'mipmap descriptor');
             const mt=this.objects.get(q(0));
-            if(mt?.allocation)mt.allocation._linearSynced=null;
+            if(mt?.allocation){
+              mt.allocation._linearSynced=null;
+              for(let mip=1;mip<mt.mips;mip++)replaceMip(mt,mip);
+              refresh(mt,false);
+            }
             generateMips(this,encoder,mt,budget,scratch,reserve);break;
           }
           // Shared resources are synchronized on submission. WebGPU manages
@@ -1091,12 +1163,13 @@ export class MetalCommands{
       }
       const markLinearSyncs=()=>{
         for(const [t,b,lo,hi] of linearSyncs){
-          if(!t.allocation||b.gpuResident||!b._shadow||hasDirtyOverlap(b,lo,hi)||!allShadowPagesValid(b,lo,hi))continue;
+          // A pass that discarded its result also ended the texture's residency.
+          if(!t.allocation||!resident.has(t.handle)||b.gpuResident||!b._shadow||hasDirtyOverlap(b,lo,hi)||!allShadowPagesValid(b,lo,hi))continue;
           t.allocation._linearSynced={buf:b,lo,hi,pitch:t.linear.pitch,width:t.width,height:t.height,gen:b._uploadGen||0};
         }
       };
       const prepared=profile?performance.now():0;
-      const commands=[encoder.finish()];
+      const commands=prologue?[prologue.finish(),encoder.finish()]:[encoder.finish()];
       const canPipelineMicro=!!(!readbacks.length&&!dirty.size&&!wait&&this.memory.device?.gpuResident);
       if(!readbacks.length&&(asyncDisplay.length||stagedGpu.size||canPipelineMicro)){
         // Pipelined GPU-resident display or GPU-private micro-pass submission:
@@ -1113,7 +1186,7 @@ export class MetalCommands{
         }else{
           this._microInFlight=0;
         }
-        gpu.queue.submit(commands);
+        gpu.queue.submit(commands);submitted=true;
         markLinearSyncs();
         if(scope){
           scope=false;
@@ -1169,13 +1242,13 @@ export class MetalCommands{
       // Submitting an invalid GPUCommandBuffer is a WebGPU no-op, and the
       // error scope is checked before any guest write, display commit, or
       // event acknowledgement.
-      gpu.queue.submit(commands);
+      gpu.queue.submit(commands);submitted=true;
       markLinearSyncs();
       const validation=scope?(scope=false,gpu.popErrorScope()):Promise.resolve(null);
       const completion=readbacks.length?Promise.all(readbacks.map(([,to])=>Promise.resolve(to.mapAsync(GPUMapMode.READ)).catch(e=>e))):
         Promise.resolve(gpu.queue.onSubmittedWorkDone()).catch(e=>e);
       const [error,done]=await Promise.all([validation,completion]);
-      if(error)throw Error('GPU validation '+error.message.slice(0,200));
+      if(error){submitted=false;throw Error('GPU validation '+error.message.slice(0,200));}
       if(done instanceof Error)throw done;
       if(Array.isArray(done))for(const item of done)if(item instanceof Error)throw item;
       const mapped=profile?performance.now():0;
@@ -1234,6 +1307,13 @@ export class MetalCommands{
       }
       throw error;
     }finally{
+      if(link)link.syncEpoch=0;
+      // Without a submission, every reused texture is as stale as before.
+      for(const [a,levels] of this._stale){
+        if(!submitted)a.stale=levels;
+        else if(a.stale)this._stale.set(a,a.stale);
+        else this._stale.delete(a);
+      }
       if(scope)await gpu.popErrorScope();
       if(!asyncTransferred){
         for(const [,to] of asyncDisplay)to.destroy();

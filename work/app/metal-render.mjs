@@ -4,7 +4,7 @@ import {brimBindings} from './metal-brim.mjs';
 import {blurBindings} from './metal-blur.mjs';
 import {visibilityBuffer,visibilityMode,visibilityQueries} from './metal-visibility.mjs';
 import {mapBindings} from './metal-maps.mjs';
-import {cachedDynamicBindGroup,defaultTextureView,gpuView,pipelineLayout0,sampledView} from './metal-view.mjs';
+import {cachedDynamicBindGroup,defaultTextureView,gpuView,pipelineLayout0,replaceMip,sampledView} from './metal-view.mjs';
 import {siriBindings,snapshotSamples} from './metal-siri.mjs';
 import {bindSamplers,depthAttachment,drawPipeline,resolveDepthAttachment} from './metal-state.mjs';
 import {check,residency,u32,u64} from './metal-wire.mjs';
@@ -78,6 +78,7 @@ export function transferTexture(op,v,objects,get,encoder,sync,budget,expand){
   // offset follows texel alignment, but shared buffer writes are words.
   if(!upload&&span>rowBytes*lines*d)get(bufferId,offset,span,false,true);
   const buffer=get(bufferId,offset,span,!upload,true);
+  if(upload&&!x&&!y&&!z&&w===width&&h===height&&d===depth)replaceMip(texture,q(9));
   if(!upload||w!==texture.width||h!==texture.height)sync(texture,false);
   // A Metal image may have a slice stride that isn't a whole number of
   // rows. Fall back to copying separate slices, or separate unaligned rows.
@@ -105,6 +106,8 @@ export function copyTexture(op,v,objects,encoder,sync,snapshotBuffer){
   const copy=(src,dst,w,h,d)=>{
     check(w&&h&&d&&w<=src.width&&h<=src.height&&w<=dst.width&&h<=dst.height&&
       d<=src.depth&&d<=dst.depth,'texture copy bounds');
+    const [x,y]=dst.image.origin;
+    if(a!==b&&!x&&!y&&w===dst.width&&h===dst.height&&d===dst.depth)replaceMip(b,dst.image.mipLevel-(b.baseMip??0));
     if(a!==b&&(w!==b.width||h!==b.height))sync(b,false);
     if(a.astc){
       const block=a.astc;
@@ -427,7 +430,7 @@ export class Render {
     // Pack per-draw uniforms into persistent per-client 512 KiB slabs aligned to
     // minUniformBufferOffsetAlignment (256 B), keeping one stable GPUBuffer handle
     // across submissions so cachedDynamicBindGroup stays ~99% hot.
-    let uniforms=null,uOff=0;
+    let uniforms=null,uOff=0,range=size;
     if(size){
       const align=Math.max(256,gpu.limits?.minUniformBufferOffsetAlignment||256);
       const step=Math.ceil(size/align)*align;
@@ -451,6 +454,8 @@ export class Render {
         uniforms=slab.buffer;
         uOff=slab.offset;
         slab.offset+=step;
+        // One rounded size, so optional trailing colors don't split bind groups.
+        if(pipe.dynLayout)range=step;
       }else{
         uniforms=this.cmd.takeUniform?this.cmd.takeUniform(size):gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
         this.scratch.push(uniforms);
@@ -469,7 +474,7 @@ export class Render {
     };
     if(!pipe.siri&&!pipe.maps)copy(this.vertex,2,368,64);
     const useDyn=!!(pipe.dynLayout&&size&&uniforms);
-    const entries=size?[{binding:0,resource:{buffer:uniforms,offset:useDyn?0:uOff,size}}]:[];
+    const entries=size?[{binding:0,resource:{buffer:uniforms,offset:useDyn?0:uOff,size:range}}]:[];
     // A read from the inactive attachment can sample its stored contents
     // directly. Reading the current draw target needs a pre-draw snapshot.
     let snapshot;
@@ -608,7 +613,7 @@ export class Render {
       if(!pipe.analytic)entries.push({binding:2,resource:sampledView(this,distance)});
     }
     const bind=useDyn
-      ?cachedDynamicBindGroup(gpu,pipe.dynLayout.bgl,uniforms,size,entries,this.cmd.memory?.device?.profile)
+      ?cachedDynamicBindGroup(gpu,pipe.dynLayout.bgl,uniforms,range,entries,this.cmd.memory?.device?.profile)
       :gpu.createBindGroup({layout:pipelineLayout0(pipeline),entries});
     const dynOffsets=useDyn?((uOff&255)===0&&uOff<524288?(DYN_OFFSETS[uOff>>>8]??=[uOff]):[uOff]):null;
     const pb=pipe.bindings,pbl=pb.length;
@@ -635,6 +640,8 @@ export class Render {
       if(!entry)continue;
       const {t,resolve,color,store}=entry;
       check(store<=3,'unset color store');
+      // An unused second color with nothing to store never reaches a pass.
+      if(color.loadOp==='clear'&&(color===this.color||store))replaceMip(t);
       color.storeOp=store&1?'store':'discard';
       if(store&2){
         check(resolve,'missing resolve attachment');

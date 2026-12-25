@@ -11,6 +11,8 @@ const inline=512-16; // same first sector as virtual-metal/link.c
 // and fixed ShadowWasmArena (mem 1, offset `sa`) using 64-byte unrolled v128.xor +
 // v128.any_true loops with 16-byte SIMD and 4-byte i32 tails. 100% bit-exact for
 // all payloads (including NaNs and -0/+0) and safe for u32 offsets up to 4 GiB.
+// `pages` runs that over up to 32 whole pages. Their guest addresses come from a
+// list in mem 1, so scattered pages batch too. It returns one dirty bit per page.
 const SHADOW_ARENA_PAGES=1024; // 64 MiB non-growing WebAssembly.Memory (never detaches)
 const SHADOW_ARENA_BYTES=SHADOW_ARENA_PAGES*65536;
 let simdDiffModule=null;
@@ -67,16 +69,30 @@ function getSimdDiffModule(){
       0x41,0x00, // return 0
       0x0b,
     ];
+    // params: 0=list, 1=sa, 2=n (1..32) -> i32 mask, locals: 3=mask, 4=i
+    const pages=[
+      0x01,0x02,0x7f,
+      0x03,0x40,
+        0x20,0x03,
+        0x20,0x00, 0x20,0x04, 0x41,0x02, 0x74, 0x6a, 0x28,0x42,0x01,0x00, // ra = list[i]
+        0x20,0x01, 0x20,0x04, 0x41,0x0c, 0x74, 0x6a, // sa + i*4096
+        0x41,0x80,0x20, 0x10,0x00, // diff(ra, sa + i*4096, 4096)
+        0x20,0x04, 0x74, 0x72, 0x21,0x03, // mask |= dirty << i
+        0x20,0x04, 0x41,0x01, 0x6a, 0x22,0x04, 0x20,0x02, 0x49, 0x0d,0x00, // while ++i < n
+      0x0b,
+      0x20,0x03,
+      0x0b,
+    ];
     const bytes=new Uint8Array([
       0x00,0x61,0x73,0x6d, 0x01,0x00,0x00,0x00,
       ...sec(1,[0x01, 0x60, 0x03, 0x7f,0x7f,0x7f, 0x01, 0x7f]),
       ...sec(2,[0x02,
         ...str('env'), ...str('ram'), 0x02, 0x03, 0x01, ...leb(65536),
-        ...str('env'), ...str('sh'),  0x02, 0x01, ...leb(SHADOW_ARENA_PAGES), ...leb(SHADOW_ARENA_PAGES),
+        ...str('env'), ...str('sh'),  0x02, 0x01, ...leb(SHADOW_ARENA_PAGES+1), ...leb(SHADOW_ARENA_PAGES+1),
       ]),
-      ...sec(3,[0x01, 0x00]),
-      ...sec(7,[0x01, ...str('diff'), 0x00, 0x00]),
-      ...sec(10,[0x01, ...leb(code.length), ...code]),
+      ...sec(3,[0x02, 0x00, 0x00]),
+      ...sec(7,[0x02, ...str('diff'), 0x00, 0x00, ...str('pages'), 0x00, 0x01]),
+      ...sec(10,[0x02, ...leb(code.length), ...code, ...leb(pages.length), ...pages]),
     ]);
     simdDiffModule=new WebAssembly.Module(bytes);
   }catch{
@@ -184,11 +200,17 @@ export class MetalLink{
     this._shadowArenaMem=null;
     this._shadowArenaFree=null;
     this._simdDiff=null;
+    this._simdPages=null;
+    this._simdList=null;
+    this._dirtyPages=0;
+    // Nonzero while one command buffer executes. The guest can't change what a
+    // committed command buffer reads, so a page found equal stays equal.
+    this.syncEpoch=0;
     this.evictGen=null;
     this.lastEvictGen=0;
     this.fenceWord=typeof SharedArrayBuffer==='function'?new Int32Array(new SharedArrayBuffer(4)):null;
     this.pfnTables=new Map();
-    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,wakesDirectHits:0,simdDiffHits:0,simdDiffBytes:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
+    this.directStats={readHits:0,readBytes:0,writeHits:0,writeBytes:0,gatherHits:0,rowHits:0,zeroCopyHits:0,zeroCopyBytes:0,pooledHits:0,pooledBytes:0,zeroDirectHits:0,wakesDirectHits:0,simdDiffHits:0,simdDiffCalls:0,simdDiffReused:0,simdDiffBytes:0,pfnQueries:0,pfnPages:0,evictions:0,fallbacks:0};
     this._directScratch=null;
     this._sabWriteOk=true;
     this._inOwnZero=0;
@@ -201,14 +223,43 @@ export class MetalLink{
     if(!mod)return;
     try{
       if(!this._shadowArenaMem){
-        this._shadowArenaMem=new WebAssembly.Memory({initial:SHADOW_ARENA_PAGES,maximum:SHADOW_ARENA_PAGES});
+        // The last 64 KiB page only holds the address list.
+        this._shadowArenaMem=new WebAssembly.Memory({initial:SHADOW_ARENA_PAGES+1,maximum:SHADOW_ARENA_PAGES+1});
         this._shadowArenaFree=[[0,SHADOW_ARENA_BYTES]];
+        this._simdList=new Uint32Array(this._shadowArenaMem.buffer,SHADOW_ARENA_BYTES,32);
       }
       const inst=new WebAssembly.Instance(mod,{env:{ram:this.ramMemory,sh:this._shadowArenaMem}});
-      if(typeof inst.exports?.diff==='function')this._simdDiff=inst.exports.diff;
+      if(typeof inst.exports?.diff==='function'){
+        this._simdDiff=inst.exports.diff;
+        this._simdPages=inst.exports.pages;
+      }
     }catch{
       this._simdDiff=null;
     }
+  }
+  // Compare a run of whole shadow pages, starting at page p, with guest pages
+  // gp onwards. Leaves a bit per differing page in _dirtyPages, and returns the
+  // page after the last one covered.
+  _diffPages(table,gp,sa,p,end,pages,seen){
+    const epoch=this.syncEpoch,stats=this.directStats,list=this._simdList;
+    if(epoch&&seen?.[p]===epoch){
+      stats.simdDiffReused++;
+      this._dirtyPages=0;
+      return p+1;
+    }
+    let n=0,last=-1;
+    for(;n<32&&p+n<end&&(!pages||pages[p+n])&&!(epoch&&seen?.[p+n]===epoch);n++){
+      const pfn=table[gp+n];
+      if(!pfn)break;
+      if(pfn!==last+1)stats.simdDiffHits++;
+      list[n]=(last=pfn)*page;
+    }
+    const dirty=this._simdPages(SHADOW_ARENA_BYTES,sa|0,n);
+    stats.simdDiffCalls++;
+    stats.simdDiffBytes+=n*page;
+    if(epoch&&seen)for(let i=0;i<n;i++)if(!(dirty>>>i&1))seen[p+i]=epoch;
+    this._dirtyPages=dirty;
+    return p+n;
   }
   allocShadowArena(size){
     if(!this._simdDiff||!this._shadowArenaMem||!this._shadowArenaFree)return null;
@@ -278,6 +329,7 @@ export class MetalLink{
     if(gen!==this.lastEvictGen){
       this.pfnTables.clear();
       this.lastEvictGen=gen;
+      this.syncEpoch=0;
       this.directStats.evictions++;
     }
     return gen;
@@ -326,6 +378,15 @@ export class MetalLink{
     }
     return this._directScratch.subarray(0,n);
   }
+  // The relay reads through the client's own mapping, wherever its pages are.
+  async _readRelay(id,at,n){
+    this._checkEvict();
+    this.directStats.fallbacks++;
+    if(n<=limit)return this.post(2,n,id,at);
+    const out=new Uint8Array(n);
+    for(let i=0;i<n;i+=limit)out.set(await this.post(2,Math.min(limit,n-i),id,at+i),i);
+    return out;
+  }
   async readBatchDirect(id,spans,consume){
     if(!this.directActive||!this.directVerified||!spans.length)return false;
     // Only take the direct batch path when every span is within the 256 MiB
@@ -348,6 +409,8 @@ export class MetalLink{
       this._checkEvict();
       return false;
     }
+    // gen belongs to this table, so it never moves on: after an eviction, every
+    // later span fails its check and goes through the relay.
     const table=this.pfnTables.get(id);
     if(!table)return false;
     for(let i=0;i<spans.length;i++){
@@ -376,10 +439,7 @@ export class MetalLink{
           continue;
         }
         // Evicted mid-upload: re-read safely via mailbox and re-consume.
-        this._checkEvict();
-        this.directStats.fallbacks++;
-        consume(i,await this.post(2,n,id,at));
-        gen=Atomics.load(this.evictGen,0);
+        consume(i,await this._readRelay(id,at,n));
         continue;
       }
       const scratch=this._takeScratch(n);
@@ -388,12 +448,7 @@ export class MetalLink{
         this.directStats.pooledHits++;
         this.directStats.pooledBytes+=n;
         this.directStats.readBytes+=n;
-      }else{
-        this._checkEvict();
-        this.directStats.fallbacks++;
-        consume(i,await this.post(2,n,id,at));
-        gen=Atomics.load(this.evictGen,0);
-      }
+      }else consume(i,await this._readRelay(id,at,n));
     }
     return true;
   }
@@ -419,6 +474,7 @@ export class MetalLink{
       this._checkEvict();
       return false;
     }
+    // As in readBatchDirect, gen stays with this table.
     const table=this.pfnTables.get(id);
     if(!table)return false;
     const ram=this.ramBytes,ramU32=this.ramU32;
@@ -433,6 +489,7 @@ export class MetalLink{
         const simdDiff=b._shadowArenaOff>=0?this._simdDiff:null;
         const shArenaBase=b._shadowArenaOff;
         const p0=start>>>12,p1=(start+len-1)>>>12;
+        let first=p0,next=p0,dirty=0;
         let runStart=-1,runEnd=-1,dirtyBytes=0,skippedBytes=0,ok=true;
         const flushRun=()=>{
           if(runStart>=0){
@@ -450,9 +507,17 @@ export class MetalLink{
             if(!pfn){ok=false;break;}
             const rBase=pfn*page+(guestAt&(page-1));
             if(pages[p]){
-              if(simdDiff&&((rBase|c0|clen)&3)===0){
+              if(simdDiff&&clen===page){
+                if(p>=next){
+                  first=p;
+                  next=this._diffPages(table,gp0,shArenaBase+c0,p,(start+len)>>>12,pages,b._shadowSeen);
+                  dirty=this._dirtyPages;
+                }
+                same=!(dirty>>>(p-first)&1);
+              }else if(simdDiff&&((rBase|c0|clen)&3)===0){
                 same=simdDiff(rBase|0,(shArenaBase+c0)|0,clen|0)===0;
                 this.directStats.simdDiffHits++;
+                this.directStats.simdDiffCalls++;
                 this.directStats.simdDiffBytes+=clen;
               }else if(ramU32&&shU32&&((rBase|c0|clen)&3)===0){
                 same=true;
@@ -495,6 +560,7 @@ export class MetalLink{
                 if(simdDiff&&((rBase|sOff|take)&3)===0){
                   if(simdDiff(rBase|0,(shArenaBase+sOff)|0,take|0)!==0)same=false;
                   this.directStats.simdDiffHits++;
+                  this.directStats.simdDiffCalls++;
                   this.directStats.simdDiffBytes+=take;
                 }else if(ramU32&&shU32&&((rBase|sOff|take)&3)===0){
                   let ri=rBase>>>2,si=sOff>>>2;
@@ -553,11 +619,8 @@ export class MetalLink{
           continue;
         }
         // Evicted mid-span: invalidate shadow pages and re-upload safely via mailbox.
-        this._checkEvict();
         cmd._invalidateShadowRange(b,start,start+len);
-        this.directStats.fallbacks++;
-        fallbackUpload(i,await this.post(2,len,id,at));
-        gen=Atomics.load(this.evictGen,0);
+        fallbackUpload(i,await this._readRelay(id,at,len));
         continue;
       }
       let view=this._sabWriteOk?this._contiguousView(table,at,len):null;
@@ -582,10 +645,7 @@ export class MetalLink{
           this.directStats.readBytes+=len;
           continue;
         }
-        this._checkEvict();
-        this.directStats.fallbacks++;
-        fallbackUpload(i,await this.post(2,len,id,at));
-        gen=Atomics.load(this.evictGen,0);
+        fallbackUpload(i,await this._readRelay(id,at,len));
         continue;
       }
       const scratch=this._takeScratch(len);
@@ -594,16 +654,11 @@ export class MetalLink{
         this.directStats.pooledHits++;
         this.directStats.pooledBytes+=len;
         this.directStats.readBytes+=len;
-      }else{
-        this._checkEvict();
-        this.directStats.fallbacks++;
-        fallbackUpload(i,await this.post(2,len,id,at));
-        gen=Atomics.load(this.evictGen,0);
-      }
+      }else fallbackUpload(i,await this._readRelay(id,at,len));
     }
     return true;
   }
-  tryCompareBufferShadow(id,at,shadow,shadowU32,off,len,shadowArenaOff=-1){
+  tryCompareBufferShadow(id,at,shadow,shadowU32,off,len,shadowArenaOff=-1,seen=null){
     if(!this.directActive||!this.directVerified||!this.ramBytes||this._inOwnZero>0||
        len<=0||at<0||at+len>(256<<20)||off<0||off+len>shadow.byteLength)return null;
     const gen=Atomics.load(this.evictGen,0);
@@ -624,8 +679,16 @@ export class MetalLink{
       const pOff=pos&(page-1);
       const take=Math.min(rem,page-pOff);
       const rBase=pfn*page+pOff;
+      if(simdDiff&&take===page&&(sOff&(page-1))===0){
+        const p=sOff>>>12;
+        const n=(this._diffPages(table,pos>>>12,shadowArenaOff+sOff,p,(sOff+rem)>>>12,null,seen)-p)*page;
+        if(this._dirtyPages)return false;
+        pos+=n;sOff+=n;rem-=n;
+        continue;
+      }
       if(simdDiff&&((rBase|sOff|take)&3)===0){
         this.directStats.simdDiffHits++;
+        this.directStats.simdDiffCalls++;
         this.directStats.simdDiffBytes+=take;
         if(simdDiff(rBase|0,(shadowArenaOff+sOff)|0,take|0)!==0)return false;
       }else if(useWords&&((rBase|sOff|take)&3)===0){

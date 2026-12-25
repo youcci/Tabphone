@@ -11,10 +11,12 @@ import { dynamicPipelineLayout } from '../app/metal-view.mjs';
 const DIR_NAME = 'tabphone-v6-pipeline-cache';
 const META_NAME = 'meta.json';
 const LOG_NAME = 'cache.bin';
+const MANIFEST_NAME = 'validated.txt';
 const FORMAT_VERSION = 4;
 const RECORD_MAGIC = 0x54505031; // 'TPP1'
 const MAX_CACHE_BYTES = 12 * 1024 * 1024;
 const MAX_ENTRIES = 256;
+const MAX_VALIDATED = 2048;
 const PREWARM_BATCH = 8;
 
 const enc = new TextEncoder();
@@ -40,6 +42,16 @@ export async function clearOpfsPipelineCache(opfsRoot = null) {
 export function gpuFeatureDigest(gpu) {
   if (!gpu?.features) return 'none';
   return [...gpu.features].sort().join(',');
+}
+
+// Pipelines accepted by one adapter and browser build may fail on another. Null
+// means they can't be told apart, so nothing outlives the session.
+async function validationSignature(gpu) {
+  const info = gpu.adapterInfo, nav = globalThis.navigator;
+  const id = [info?.vendor, info?.architecture, info?.device, info?.description];
+  const versions = await nav?.userAgentData?.getHighEntropyValues?.(['fullVersionList']).catch(() => null);
+  const browser = versions?.fullVersionList ?? nav?.userAgent;
+  return id.some(Boolean) && browser ? JSON.stringify([id, gpuFeatureDigest(gpu), browser]) : null;
 }
 
 function buildDescriptor(gpu, rec) {
@@ -70,10 +82,11 @@ export async function openOpfsPipelineCache({
   opfsRoot = null,
   maxBytes = MAX_CACHE_BYTES,
   prewarm = true,
+  manifest = typeof LAB_ASYNC_PIPELINE !== 'undefined' && LAB_ASYNC_PIPELINE,
 } = {}) {
   if (!gpu || !compilerBytes?.byteLength) return null;
-  const root = await getRootDir(opfsRoot);
-  if (!root) return null;
+  const root = await getRootDir(opfsRoot).catch(() => null);
+  if (!root && !manifest) return null;
 
   const cacheDigest = hashBytes(compilerBytes) + '|' + gpuFeatureDigest(gpu);
   const readyMap = new Map();
@@ -94,9 +107,29 @@ export async function openOpfsPipelineCache({
   let closed = false;
   let dirty = false;
   const pendingWrites = [];
+  // Hashes of the pipeline keys this adapter and browser have accepted, saved
+  // one per line after the signature. A torn or foreign file only costs the
+  // head start, because an unknown pipeline is validated as usual.
+  const validated = new Set();
+  let signature = null;
+  let manifestHandle = null;
+  let manifestDirty = false;
 
   try {
     const dir = await root.getDirectoryHandle(DIR_NAME, { create: true });
+    if (manifest) {
+      try {
+        signature = await validationSignature(gpu);
+        if (signature) {
+          const file = await dir.getFileHandle(MANIFEST_NAME, { create: true });
+          manifestHandle = await file.createSyncAccessHandle();
+          const buf = new Uint8Array(manifestHandle.getSize());
+          manifestHandle.read(buf, { at: 0 });
+          const [head, ...hashes] = dec.decode(buf).split('\n');
+          if (head === signature) for (const hash of hashes.slice(0, MAX_VALIDATED)) validated.add(hash);
+        }
+      } catch {}
+    }
     let match = false;
     try {
       const mh = await dir.getFileHandle(META_NAME, { create: false });
@@ -105,7 +138,7 @@ export async function openOpfsPipelineCache({
     } catch {}
 
     const logFile = await dir.getFileHandle(LOG_NAME, { create: true });
-    if (typeof logFile.createSyncAccessHandle !== 'function') return null;
+    if (typeof logFile.createSyncAccessHandle !== 'function') throw Error('No synchronous OPFS access');
     handle = await logFile.createSyncAccessHandle();
 
     if (!match) {
@@ -155,8 +188,24 @@ export async function openOpfsPipelineCache({
     }
   } catch {
     try { handle?.close(); } catch {}
-    return null;
+    try { manifestHandle?.close(); } catch {}
+    if (!manifest) return null;
+    handle = manifestHandle = null; // remember for this session only
   }
+
+  const keyHash = key => hashBytes(enc.encode(key));
+  const saveManifest = () => {
+    if (!manifestHandle || !manifestDirty) return;
+    manifestDirty = false;
+    try {
+      manifestHandle.truncate(0);
+      manifestHandle.write(enc.encode([signature, ...validated].join('\n')), { at: 0 });
+      manifestHandle.flush();
+    } catch {
+      try { manifestHandle.close(); } catch {}
+      manifestHandle = null;
+    }
+  };
 
   let prewarmPromise = Promise.resolve();
   if (prewarm && loadedRecords.length && typeof gpu.createRenderPipelineAsync === 'function') {
@@ -165,13 +214,14 @@ export async function openOpfsPipelineCache({
         const slice = loadedRecords.slice(i, i + PREWARM_BATCH);
         await Promise.all(slice.map(async (rec) => {
           if (closed || readyMap.has(rec.key)) return;
-          const p = (async () => {
-            try {
-              const descriptor = buildDescriptor(gpu, rec);
-              const pipeHandle = await gpu.createRenderPipelineAsync(descriptor);
-              const sharedVariants = new Map();
-              const baked = { handle: pipeHandle, descriptor, sharedVariants, _stripPrewarmed: false };
-              if (rec.label === 'Guest QuartzCore' && !rec.depthFormat) {
+          try {
+            const descriptor = buildDescriptor(gpu, rec);
+            const sharedVariants = new Map();
+            const baked = { handle: null, descriptor, sharedVariants, _stripPrewarmed: false };
+            baked.pending = gpu.createRenderPipelineAsync(descriptor).then((pipeHandle) => {
+              baked.handle = pipeHandle;
+              baked.pending = null;
+              if (rec.label === 'Guest QuartzCore' && !rec.depthFormat && !baked._stripPrewarmed) {
                 baked._stripPrewarmed = true;
                 gpu.createRenderPipelineAsync({
                   ...descriptor,
@@ -182,16 +232,14 @@ export async function openOpfsPipelineCache({
               }
               readyMap.set(rec.key, baked);
               prewarmed++;
-              return baked;
-            } catch {
-              failed++;
-              return null;
-            } finally {
-              inflightMap.delete(rec.key);
-            }
-          })();
-          inflightMap.set(rec.key, p);
-          await p;
+            });
+            inflightMap.set(rec.key, baked);
+            await baked.pending;
+          } catch {
+            failed++;
+          } finally {
+            inflightMap.delete(rec.key);
+          }
         }));
       }
     })();
@@ -206,16 +254,38 @@ export async function openOpfsPipelineCache({
         hits++;
         return ready;
       }
-      const pending = inflightMap.get(key);
-      if (pending) {
-        const res = await pending;
-        if (res) {
+      const baked = inflightMap.get(key);
+      if (baked) {
+        await baked.pending.catch(() => {});
+        if (baked.handle) {
           inflightHits++;
-          return res;
+          return baked;
         }
       }
       misses++;
       return null;
+    },
+    // get() without the wait. The entry of a running prewarm has no handle yet.
+    peek(key) {
+      const baked = readyMap.get(key) ?? inflightMap.get(key) ?? null;
+      if (!baked) misses++;
+      else if (baked.handle) hits++;
+      else inflightHits++;
+      return baked;
+    },
+    validated(key) {
+      return validated.size > 0 && validated.has(keyHash(key));
+    },
+    markValidated(key) {
+      if (!manifest) return;
+      const hash = keyHash(key);
+      if (validated.has(hash)) return;
+      if (validated.size >= MAX_VALIDATED) validated.delete(validated.values().next().value);
+      validated.add(hash);
+      manifestDirty = true;
+    },
+    forget(key) {
+      if (validated.delete(keyHash(key))) manifestDirty = true;
     },
     put(key, rec) {
       if (!key || !rec?.code || knownKeys.has(key) || knownKeys.size >= MAX_ENTRIES) return false;
@@ -249,6 +319,7 @@ export async function openOpfsPipelineCache({
       }
     },
     flush(maxBatch = Infinity) {
+      saveManifest();
       if (!handle || disabled || (!pendingWrites.length && !dirty)) return 0;
       let writtenCount = 0;
       try {
@@ -283,10 +354,11 @@ export async function openOpfsPipelineCache({
       closed = true;
       this.flush(Infinity);
       try { handle?.close(); } catch {}
-      handle = null;
+      try { manifestHandle?.close(); } catch {}
+      handle = manifestHandle = null;
     },
     stats() {
-      return { loaded, prewarmed, hits, inflightHits, misses, saved, pending: pendingWrites.length, failed, bytes: writePos };
+      return { loaded, prewarmed, hits, inflightHits, misses, saved, pending: pendingWrites.length, failed, bytes: writePos, validated: validated.size };
     },
   };
 }

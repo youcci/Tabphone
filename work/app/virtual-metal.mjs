@@ -2,6 +2,7 @@
 // One WebGPU device with separate, bounded object tables per GPU client.
 import {MetalCommands,MetalWait,prewarmCommandPipelines} from './metal-commands.mjs';
 import {prewarmDisplayPipeline} from './metal-display.mjs';
+import {clearStale} from './metal-view.mjs';
 import {writeVideoCaps} from '../unkernel-lab/webcodecs-video.mjs';
 export const transferLimit=4<<20;
 const region=256<<20, page=16384, requestSize=176, replySize=176;
@@ -60,6 +61,8 @@ export class VirtualMetal{
     this.ports=new Map();
     this.nextPort=0;
     this.displayWaits=new Map();
+    this.asyncPipelines=typeof LAB_ASYNC_PIPELINE!=='undefined'&&LAB_ASYNC_PIPELINE;
+    this.fastDisplayWake=typeof LAB_FAST_DISPLAY_WAKE!=='undefined'&&LAB_FAST_DISPLAY_WAKE;
     this.record=Uint8Array.from(record);
     const v=view(this.record);
     if(get(v,0)!==0x56444749||get(v,4)!==3||get(v,36)+get(v,40)+48!==record.length)
@@ -133,6 +136,7 @@ export class VirtualMetal{
       const block=t.softwareAstc?1:(t.astc||1);
       const bpp=t.softwareAstc?4:t.bpp;
       const mipMeta=[];
+      if(t.allocation?.stale)clearStale(encoder,t.allocation);
       for(let mip=0;mip<t.mips;mip++){
         const mw=Math.max(1,t.width>>mip);
         const mh=Math.max(1,t.height>>mip);
@@ -360,9 +364,15 @@ export class VirtualMetal{
       this._restoring=false;
     }
   }
+  // No finished frame is staged, so the guest copies the surface to the panel.
+  _unstaged(surface){
+    if(!surface)return;
+    if(this.profile)this.profile.unstagedPresents=(this.profile.unstagedPresents||0)+1;
+    if(!this.missed){this.missed=true;this.log('Panel scanout for IOSurface '+surface);}
+  }
   async _completeFusedPresent(link,surface,sigEv,sigVal,waitOk){
     if(!this.display.present(surface)){
-      if(surface&&!this.missed){this.missed=true;this.log('Panel scanout for IOSurface '+surface);}
+      this._unstaged(surface);
       return {resp:reply(unsupported,[waitOk?0:4]),signaled:false};
     }
     if(this.display.sequence===1)this.log('Metal display copied IOSurface '+surface);
@@ -381,13 +391,22 @@ export class VirtualMetal{
   // Hold the reply while the display waits. The relay can then forward the
   // command that signals it, even when both arrive on the same virtual CPU.
   async poll(link){
+    if(await this.wakeDisplays(link))await this.resume(link);
+  }
+  // Answer each wait whose event has come and, with expire, each one that ran
+  // out of time. Returns true when a fused present signaled another event.
+  async wakeDisplays(link,expire=true){
     let signaledAny=false;
     for(const [slot,entry] of [...this.displayWaits]){
       const {event,value,until,fused}=entry;
       const ready=event.value>=value;
-      if(!ready&&performance.now()<until)continue;
+      if(!ready&&(!expire||performance.now()<until))continue;
       this.displayWaits.delete(slot);
       this.frameTrace?.write('displayWait.complete',slot,fused?.surface??0,+ready,value,event.value);
+      if(this.profile){
+        if(!ready)this.profile.displayWaitTimeouts=(this.profile.displayWaitTimeouts||0)+1;
+        else if(!expire)this.profile.displayFastWakes=(this.profile.displayFastWakes||0)+1;
+      }
       if(fused&&this.display){
         const {resp,signaled}=await this._completeFusedPresent(link,fused.surface,fused.sigEv,fused.sigVal,ready);
         if(signaled)signaledAny=true;
@@ -396,7 +415,7 @@ export class VirtualMetal{
         await link.wake(slot,reply(ready?0:0xe00002d6,[event.value]).bytes);
       }
     }
-    if(signaledAny)await this.resume(link);
+    return signaledAny;
   }
   async port(slot,c,op,v,nin,nout){
     if(op===5){
@@ -512,7 +531,7 @@ export class VirtualMetal{
         const surface=get(v,48);
         if(nin===3){
           if(!this.display.present(surface)){
-            if(surface&&!this.missed){this.missed=true;this.log('Panel scanout for IOSurface '+surface);}
+            this._unstaged(surface);
             return reply(unsupported);
           }
           if(this.display.sequence===1)this.log('Metal display copied IOSurface '+surface);
@@ -549,7 +568,10 @@ export class VirtualMetal{
       if(op!==4||!c)return reply(unsupported);
       const input=Array.from({length:nin},(_,i)=>wide(v,48+8*i));
       const out=await c.method(slot,selector,input,nout,wide(v,40),bytes.subarray(requestSize));
-      if(selector===0||selector===0x105&&bytes.length>=180&&get(v,176)===538)await this.resume(link);
+      // Batched creates can precede the message. Look past them, or a queue
+      // parked on this signal sleeps until some later call resumes it.
+      const at=requestSize+(this.fastDisplayWake&&nin===1?input[0]:0);
+      if(selector===0||selector===0x105&&bytes.length>=at+4&&get(v,at)===538)await this.resume(link);
       return out;
     }catch(error){
       this.log('Rejected GPU call '+selector.toString(16)+' ('+error.message+')');
@@ -838,6 +860,9 @@ class Client{
   async run(q){
     const before=this.wakes;
     while(q.pending.length){
+      // Present a frame that is done before the next buffer runs, not after the
+      // whole queue. packet() then resumes whatever that present signaled.
+      if(this.device.fastDisplayWake&&this.device.displayWaits.size)await this.device.wakeDisplays(this.link,false);
       const item=q.pending[0],{body,seq,id}=item;
       if(item.wait&&item.wait.event.value<item.wait.value)break;
       item.wait=null;
