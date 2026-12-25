@@ -1,0 +1,38 @@
+work/unkernel-lab/jit-emitter.zig
+  s_c1689336476afe::t_1b885cde05f7b1 1-177
+work/unkernel-lab/kw-v26-emitter.py
+  s_c1689336476afe::t_3680c7d2b8060c 4,23,40-44,106,108,123-124,126,133-134
+  s_c1689336476afe::t_154a97ffefb71a 119
+  s_c1689336476afe::t_5c84e347cfc8b3 1-3,5-22,24-39,45-105,107,109-117,120-122,125,127-132,135-169
+  s_c1689336476afe::t_47e9ad9f30da1e 118
+work/unkernel-lab/jit-emitter.mjs
+  s_c1689336476afe::t_c28f2e3dcf92e7 1-39
+work/unkernel-lab/build-jit-emitter.sh
+  s_c1689336476afe::t_154a97ffefb71a 1-4,7-8,10-11,13-20,22,24-41
+  s_c1689336476afe::t_3680c7d2b8060c 5,9,12,21,23
+  s_c1689336476afe::t_a0d8b5220d4491 6
+work/unkernel-lab/test-v26-emitter.mjs
+  s_c1689336476afe::t_3680c7d2b8060c 85,87-88,137,143
+  s_c1689336476afe::t_154a97ffefb71a 10,25,108-110,124-128,133-134,136,138-139,142
+  s_c1689336476afe::t_cdc7d786dfbfcf 129-132,140,145,150,168,177,179
+  s_c1689336476afe::t_2244203b1258fe 1-9,11-24,26-83,89-107,111-123,141,144,146-149,151-167,169-176,178
+  s_c1689336476afe::t_a55617f51f66b8 84,86,135
+work/unkernel-lab/kw-v26-linux.py
+  s_c1689336476afe::t_5980251d57a328 1-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3470608ad7d34d551294519c0ce2b21221dbc279",
+  "prompts": {},
+  "sessions": {
+    "s_c1689336476afe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bfb066df-b51c-44d0-92c0-fd8607384090",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
