@@ -128,20 +128,29 @@ export class MetalCommands{
       this._deferredFlushTimer=setTimeout(()=>this.flushDeferredTransients(),1);
     }
   }
-  flushDeferredTransients(){
+  flushDeferredTransients(fence){
     if(this._deferredFlushTimer){clearTimeout(this._deferredFlushTimer);this._deferredFlushTimer=null;}
-    if(!this._deferredTransients.length)return;
+    if(!this._deferredTransients.length)return fence;
     const batch=this._deferredTransients;
     this._deferredTransients=[];
     if(this._closed){
       for(const b of batch)b.destroy();
-      return;
+      return fence;
     }
-    Promise.resolve(this.gpu.queue.onSubmittedWorkDone()).then(()=>{
+    const timing=this.memory.device?.metalTiming;
+    const start=timing&&!fence?performance.now():0;
+    const done=fence??Promise.resolve(this.gpu.queue.onSubmittedWorkDone());
+    if(timing){
+      timing.transientBatches=(timing.transientBatches||0)+1;
+      if(!fence)timing.transientFences=(timing.transientFences||0)+1;
+    }
+    done.then(()=>{
+      if(timing&&!fence)timing.transientFenceMs=(timing.transientFenceMs||0)+performance.now()-start;
       for(const b of batch)this.releaseTransient(b);
     },()=>{
       for(const b of batch)b.destroy();
     });
+    return done;
   }
   takeUniform(size){
     const list=this._uPool.get(size);
@@ -557,6 +566,7 @@ export class MetalCommands{
   }
   async execute(bytes){
     const profile=this.memory.device?.profile;
+    const timing=this.memory.device?.metalTiming;
     const pool=this.memory.device?.readbacks;
     let reusable=false,submitted=false;
     const link=this.memory.link;
@@ -662,7 +672,7 @@ export class MetalCommands{
         check(object.at+lo>=start+span||object.at+hi<=start,'ASTC upload after an overlapping GPU write');
       const bytesPerRow=Math.ceil(w/64)*256,size=bytesPerRow*h;
       const source=await this.memory.read(start,span);
-      const before=performance.now();
+      const before=profile?performance.now():0;
       const usedGpu=!!this.memory.device.gpuAstcDecoder?.(encoder,source,w,h,pitch,image,block,scratch,reserve);
       if(!usedGpu){
         reserve(size);
@@ -1111,8 +1121,13 @@ export class MetalCommands{
         this._invalidateShadowRange(b,start,start+len);
       };
       if(spans.length){
+        const before=timing?performance.now():0;
         const directShadowDone=this.memory.link?.readBatchShadowDirect&&
           await this.memory.link.readBatchShadowDirect(this.memory.id,spans,uploads,this,writeRange,upload,profile);
+        if(timing&&directShadowDone){
+          timing.shadowBatches=(timing.shadowBatches||0)+1;
+          timing.shadowBatchMs=(timing.shadowBatchMs||0)+performance.now()-before;
+        }
         if(!directShadowDone){
           if(this.memory.readBatch)await this.memory.readBatch(spans,upload);
           else for(let i=0;i<spans.length;i++)upload(i,await this.memory.read(...spans[i]));
@@ -1134,7 +1149,7 @@ export class MetalCommands{
             pitch:dispInfo.linear.pitch,height:dispInfo.height};
           if(profile)profile.residentWritebacksOmitted=(profile.residentWritebacksOmitted||0)+1;
           if(display.offscreen&&resident.has(dispInfo.texture?.handle)&&
-             display.stageGpu(encoder,dispInfo.surface,dispInfo,stagedGpu)){
+             display.stageGpu(encoder,dispInfo.surface,dispInfo,stagedGpu,this.objects)){
             continue;
           }
           const size=Math.ceil((end-start)/4)*4;
@@ -1175,12 +1190,26 @@ export class MetalCommands{
         // Pipelined GPU-resident display or GPU-private micro-pass submission:
         // submit immediately onto the FIFO WebGPU queue without blocking on an
         // IPC round-trip per micro-pass, keeping bounded backpressure.
-        if(asyncDisplay.length&&display.inFlight?.size>=2)await display.waitSlot();
+        if(asyncDisplay.length&&display.inFlight?.size>=2){
+          const before=timing?performance.now():0;
+          await display.waitSlot();
+          if(timing){
+            timing.displaySlotWaits=(timing.displaySlotWaits||0)+1;
+            timing.displaySlotMs=(timing.displaySlotMs||0)+performance.now()-before;
+          }
+        }
         if(canPipelineMicro){
           this._microInFlight=(this._microInFlight||0)+1;
           if(this._microInFlight>=8){
             this._microInFlight=0;
-            if(this._prevMicroDone)await this._prevMicroDone;
+            if(this._prevMicroDone){
+              const before=timing?performance.now():0;
+              await this._prevMicroDone;
+              if(timing){
+                timing.microWaits=(timing.microWaits||0)+1;
+                timing.microWaitMs=(timing.microWaitMs||0)+performance.now()-before;
+              }
+            }
             this._prevMicroDone=Promise.resolve(gpu.queue.onSubmittedWorkDone()).catch(()=>{});
           }
         }else{
@@ -1244,10 +1273,21 @@ export class MetalCommands{
       // event acknowledgement.
       gpu.queue.submit(commands);submitted=true;
       markLinearSyncs();
+      const beforeWait=timing?performance.now():0;
       const validation=scope?(scope=false,gpu.popErrorScope()):Promise.resolve(null);
       const completion=readbacks.length?Promise.all(readbacks.map(([,to])=>Promise.resolve(to.mapAsync(GPUMapMode.READ)).catch(e=>e))):
         Promise.resolve(gpu.queue.onSubmittedWorkDone()).catch(e=>e);
       const [error,done]=await Promise.all([validation,completion]);
+      if(timing){
+        const ms=performance.now()-beforeWait;
+        if(readbacks.length){
+          timing.readbackWaits=(timing.readbackWaits||0)+1;
+          timing.readbackWaitMs=(timing.readbackWaitMs||0)+ms;
+        }else{
+          timing.queueWaits=(timing.queueWaits||0)+1;
+          timing.queueWaitMs=(timing.queueWaitMs||0)+ms;
+        }
+      }
       if(error){submitted=false;throw Error('GPU validation '+error.message.slice(0,200));}
       if(done instanceof Error)throw done;
       if(Array.isArray(done))for(const item of done)if(item instanceof Error)throw item;

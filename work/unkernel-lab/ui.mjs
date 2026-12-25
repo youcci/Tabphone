@@ -25,7 +25,7 @@ const defaultGuest=$('guest').value;
 const networkHint=$('networkStatus').textContent;
 const names=['Image','rootfs.img','data.img'];
 let files,controller,send,display,pointer,control,audioOut=null,autoSaveTriggered=false,userStopped=false;
-let screenOrient=ORIENT_PORTRAIT,pendingOverlayFlush=null;
+let screenOrient=ORIENT_PORTRAIT,pendingOverlayFlush=null,cacheControl=null;
 const heldHidKeys=new Set();
 const AUTO_SAVE_KEY='tabphone-v8-auto-save';
 const PERSIST_DATA_KEY='tabphone-v9-persist-data';
@@ -103,11 +103,11 @@ function enabled(active){
   controls.forEach(b=>b.disabled=!active);
   deviceButtons.forEach(b=>b.disabled=!active);
   if(!active)releaseHeldKeys();
-  send=active?control:null;
+  send=active?orderedInput:null;
   installer.enable(active);
 }
 $('snapshot').onclick=()=>{
-  if(!control||pointer!=null||installer.busy)return;
+  if(!control||pointer!=null||multiTouch.activeCount()||installer.busy)return;
   const resume=canvas.dataset.checkpoint==='saved';
   enabled(false);
   canvas.dataset.checkpoint=resume?'restoring':'saving';
@@ -360,22 +360,84 @@ if($('compassHeading'))$('compassHeading').oninput=e=>{
   if($('compassValue'))$('compassValue').textContent=deg+'°';
   send?.({sensor:{id:6,x:deg,y:5,z:0}});
 };
+// Sample actual moves, never frame ticks. Keep the last raw delta on each
+// axis, including moves that haven't reached the worker yet. One ordered
+// pending list also prevents a later finger or key overtaking an earlier move.
+function coalesceInput(post){
+  const ms=typeof LAB_INPUT_COALESCE_MS!=='undefined'?Number(LAB_INPUT_COALESCE_MS):8;
+  const interval=Number.isFinite(ms)&&ms>=0?ms:8;
+  const reversal=typeof LAB_REVERSAL_FLUSH==='undefined'||Number(LAB_REVERSAL_FLUSH)===1;
+  const contacts=new Map(),pending=new Map();
+  let timer,due,seq=0;
+  const emit=ev=>post({...ev,inputSeq:++seq});
+  function clear(){
+    if(timer!==undefined)clearTimeout(timer);
+    timer=undefined;
+    pending.clear();
+  }
+  function flush(){
+    if(pending.size){
+      const now=performance.now();
+      for(const [contact,ev] of pending){
+        contact.sent=now;
+        emit(ev);
+      }
+    }
+    clear();
+  }
+  function push(ev){
+    const {phase,finger=-1,x,y}=ev;
+    if(phase===1&&!window.labTimeline&&interval){
+      const contact=contacts.get(finger);
+      if(contact){
+        const dx=x-contact.x,dy=y-contact.y;
+        const turn=reversal&&(dx*contact.dx<0||dy*contact.dy<0);
+        contact.x=x;contact.y=y;
+        if(dx)contact.dx=dx;
+        if(dy)contact.dy=dy;
+        const now=performance.now(),next=contact.sent+interval;
+        // Never overwrite the turning point, even when its timer ran late.
+        if(!turn)pending.delete(contact);
+        if(!turn&&next>now){
+          pending.set(contact,ev);
+          if(timer===undefined||next<due){
+            if(timer!==undefined)clearTimeout(timer);
+            due=next;
+            timer=setTimeout(flush,next-now);
+          }
+          return;
+        }
+        flush();
+        contact.sent=now;
+        emit(ev);
+        return;
+      }
+    }
+    if(pending.size)flush();
+    if(phase===0)contacts.set(finger,{x,y,dx:0,dy:0,sent:-Infinity});
+    else if(phase>=2)contacts.delete(finger);
+    emit(ev);
+  }
+  push.flush=flush;
+  push.reset=()=>{clear();contacts.clear();};
+  return push;
+}
+const orderedInput=coalesceInput(ev=>control?.(ev));
+function flushPage(){
+  orderedInput.flush();
+  cacheControl?.({flushOpfs:true});
+}
+window.addEventListener('pagehide',flushPage);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPage();});
 const multiTouch=createMultiTouchBridge({
   getFrameRect:()=>$('phone')?.getBoundingClientRect()||canvas.getBoundingClientRect(),
   getOrientation:()=>screenOrient,
   send:()=>send,
   stamp:LAB_STAMPS?eventTime:null,
+  coalesceMs:0, // Physical contacts share the same coalescer and sequence.
 });
 function bindPointer(el){
-  // Zero-latency 125 Hz (8 ms) pointermove coalescing: never defers moves to
-  // requestAnimationFrame (which adds 16.7-33 ms frame-skip jitter), while
-  // bounding 250-1000 Hz mice so SpringBoard isn't flooded mid-frame.
-  let pendingMove=null,moveTimer=0,lastMoveSent=0,lastWheelPinch=0;
-  const flushMove=()=>{
-    moveTimer=0;
-    if(!pendingMove||!send)return;
-    const ev=pendingMove;pendingMove=null;lastMoveSent=performance.now();send(ev);
-  };
+  let lastWheelPinch=0;
   ['pointerdown','pointermove','pointerup','pointercancel'].forEach((name,phase)=>{
     el.addEventListener(name,e=>{
       if(!send||e.pointerType==='touch')return;
@@ -386,26 +448,8 @@ function bindPointer(el){
       if(e.pointerId!==pointer)return;
       const r=($('phone')||el).getBoundingClientRect();
       const pt=mapScreenPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,screenOrient);
-      const ev={phase,...(LAB_STAMPS?{at:eventTime(e)}:{}),x:pt.x,y:pt.y};
-      if(phase===1&&!window.labTimeline){
-        const now=performance.now();
-        const wait=8-(now-lastMoveSent);
-        if(wait<=0){
-          if(moveTimer){clearTimeout(moveTimer);moveTimer=0;}
-          pendingMove=null;
-          lastMoveSent=now;
-          send(ev);
-        }else{
-          pendingMove=ev;
-          if(!moveTimer)moveTimer=setTimeout(flushMove,wait);
-        }
-      }else{
-        if(moveTimer){clearTimeout(moveTimer);moveTimer=0;}
-        if(pendingMove&&phase>=2){send(pendingMove);pendingMove=null;}
-        if(phase===0)lastMoveSent=0;
-        send(ev);
-        if(phase>=2)pointer=null;
-      }
+      send({phase,...(LAB_STAMPS?{at:eventTime(e)}:{}),x:pt.x,y:pt.y});
+      if(phase>=2)pointer=null;
     });
   });
   // Native multi-touch forwarding (up to 5 simultaneous IDTC fingers on touchscreens).
@@ -600,8 +644,13 @@ async function startSession({resumeSaved=false}={}){
       if($('persistData'))$('persistData').disabled=true;
       if($('resetOverlay'))$('resetOverlay').disabled=true;
       const run=await runGuest(files,{backend,system,alternate,publicData,rounds:system?1:6,createOffscreen,resumeSaved,persistData,
-        benchTimeline:!!window.labTimeline,enforceFullVm,frameTrace},(d,input)=>{
+        benchTimeline:!!window.labTimeline,enforceFullVm,frameTrace,
+        directPresentFast:window.LAB_DIRECT_PRESENT_FAST,instantReenter:window.LAB_INSTANT_REENTER,
+        metalTiming:window.LAB_METAL_TIMING,batchFences:window.LAB_METAL_BATCH_FENCES,
+        fastShadow:window.LAB_METAL_FAST_SHADOW,tfBeforeInstall:window.LAB_TF_BEFORE_INSTALL,
+        opfsJitProfile:window.LAB_OPFS_JIT_PROFILE},(d,input)=>{
         const {type,value}=d;
+        if(type==='start'&&system)cacheControl=input;
         if(type==='vm'){canvas.dataset.vm=JSON.stringify(value);return;}
         if(type==='overlay-flushed'){if(pendingOverlayFlush)pendingOverlayFlush();return;}
         if(type==='overlay'){
@@ -646,6 +695,7 @@ async function startSession({resumeSaved=false}={}){
         }
         if(type==='ipa'){installer.update(value);return;}
         if(LAB_RECOVER&&type==='retry'){
+          cacheControl=null;
           reference=undefined;
           afterBoot=false;
           $('probe').textContent='';
@@ -753,6 +803,7 @@ async function startSession({resumeSaved=false}={}){
     mediaBridge.stopMic();
     mediaBridge.stopCamera();
     multiTouch.reset();
+    orderedInput.reset();
     gamepadBridge.releaseAll();
     setPhoneOrientation(ORIENT_PORTRAIT);
     installer.reset();
@@ -761,7 +812,7 @@ async function startSession({resumeSaved=false}={}){
     controls.forEach(b=>b.disabled=true);
     deviceButtons.forEach(b=>b.disabled=true);
     if($('persistData')&&overlayFeatureOn)$('persistData').disabled=false;
-    send=control=controller=pointer=null;
+    send=control=cacheControl=controller=pointer=null;
     $('stop').disabled=true;
     $('publicData').disabled=false;
     $('networkStatus').textContent=networkHint;

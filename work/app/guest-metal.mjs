@@ -243,9 +243,15 @@ export class MetalLink{
   _diffPages(table,gp,sa,p,end,pages,seen){
     const epoch=this.syncEpoch,stats=this.directStats,list=this._simdList;
     if(epoch&&seen?.[p]===epoch){
-      stats.simdDiffReused++;
+      // Reuse a run of already-proved whole pages without returning through
+      // the JS/Wasm dispatch loop once per page. Never cross an invalidation.
+      let n=1;
+      if(this.fastShadow){
+        while(n<32&&p+n<end&&seen[p+n]===epoch&&(!pages||pages[p+n])&&table[gp+n])n++;
+      }
+      stats.simdDiffReused+=n;
       this._dirtyPages=0;
-      return p+1;
+      return p+n;
     }
     let n=0,last=-1;
     for(;n<32&&p+n<end&&(!pages||pages[p+n])&&!(epoch&&seen?.[p+n]===epoch);n++){
@@ -462,13 +468,22 @@ export class MetalLink{
       const sp=at>>>12,ep=(at+n-1)>>>12;
       if(n>16777216&&!this._allPfnsCached(id,sp,ep))return false;
     }
+    const timing=this.controller?.metalTiming,before=timing?performance.now():0;
     let gen=this._checkEvict();
     for(const [at,n] of spans){
-      if(!await this._ensurePfns(id,at>>>12,(at+n-1)>>>12)){
+      const first=at>>>12,last=(at+n-1)>>>12;
+      // _ensurePfns is async even when every PFN is cached. Avoid yielding
+      // for each hot span. Keep both the batch and per-upload eviction checks.
+      if(this.fastShadow&&this._allPfnsCached(id,first,last)){
+        if(timing)timing.cachedPfnSpans=(timing.cachedPfnSpans||0)+1;
+        continue;
+      }
+      if(!await this._ensurePfns(id,first,last)){
         this._checkEvict();
         return false;
       }
     }
+    if(timing)timing.shadowPfnMs=(timing.shadowPfnMs||0)+performance.now()-before;
     gen=Atomics.load(this.evictGen,0);
     if(gen!==this.lastEvictGen){
       this._checkEvict();
@@ -512,6 +527,14 @@ export class MetalLink{
                   first=p;
                   next=this._diffPages(table,gp0,shArenaBase+c0,p,(start+len)>>>12,pages,b._shadowSeen);
                   dirty=this._dirtyPages;
+                  // _diffPages already checked every PFN and validity bit
+                  // in this whole-page run. Skip a second per-page walk.
+                  if(this.fastShadow&&!dirty&&next>p+1){
+                    skippedBytes+=(next-p)*page;
+                    flushRun();
+                    p=next-1;
+                    continue;
+                  }
                 }
                 same=!(dirty>>>(p-first)&1);
               }else if(simdDiff&&((rBase|c0|clen)&3)===0){

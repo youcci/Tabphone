@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {tuneKernel,stockBudget} from './jit-tuning.mjs';
+import * as jitModules from './modules.mjs';
 import {beginModules,shared as moduleState,moduleStats,notifyBootSettled,setDirectRamTarget,isTouchActive,isAnimActive} from './modules.mjs';
 import {exitReason,queueStats} from './diagnostics.mjs';
 import {check} from './validate.mjs';
@@ -75,7 +76,59 @@ function until(re,cmd){
     if(text)output(new Uint8Array());
   });
 }
-async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData,benchTimeline,enforceFullVm,frameTrace}){
+// The optional JIT export fans out to the compiler shards. One unavailable
+// cache must never prevent another from draining or fail a session save.
+function flushOpfsCaches({notifyOpfsFlush},shaders,pipelines){
+  try{notifyOpfsFlush?.()?.catch?.(()=>{});}catch{}
+  for(const cache of [shaders,pipelines]){
+    try{cache?.flush(Infinity);}catch{}
+  }
+}
+
+// A JSPI yield resumes the same Wasm stack. The pinned SDK's in-place
+// snapshot with hold("continue") parks tasks and resumes them on fresh stacks
+// without copying guest RAM, dropping caches, or replacing the running VM.
+function armInstantReentry(current,enabled,idle,report){
+  if(!enabled||typeof current.kernel?.holdForCommit!=='function'||typeof current.snapshot!=='function')return;
+  const contacts=new Set();
+  let finished=false,running,quietUntil=0;
+  function attempt(){
+    if(finished)return;
+    if(contacts.size||performance.now()<quietUntil||!idle()){
+      timer=setTimeout(attempt,500);
+      return;
+    }
+    finished=true;
+    const start=performance.now();
+    running=(async()=>{
+      try{
+        await current.snapshot({inPlace:true,dropCaches:false,commit(){},hold:()=>'continue'});
+        report('resumed',performance.now()-start);
+      }catch(err){
+        // The SDK refuses a busy device or an unparkable task and runs on.
+        report('skipped',performance.now()-start,err?.message);
+      }
+    })();
+  }
+  // V8 has no tier-up completion event. Give the background compiler a
+  // head start and wait out any gesture, including a stationary finger.
+  let timer=setTimeout(attempt,3000);
+  return {
+    input({phase,finger=-1,swipe,wheel,batch}){
+      if(finished)return;
+      if(phase===0||phase===1)contacts.add(finger);
+      else if(phase>=2)contacts.delete(finger);
+      if(phase!==undefined||swipe||wheel||batch)quietUntil=performance.now()+1500;
+    },
+    stop(){
+      finished=true;
+      clearTimeout(timer);
+      return running;
+    },
+  };
+}
+async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData,benchTimeline,enforceFullVm,frameTrace,
+  directPresentFast,instantReenter,metalTiming,batchFences,fastShadow,tfBeforeInstall,opfsJitProfile}){
   const liveTimeline=!!(LAB_TIMELINE&&benchTimeline!==false);
   const traceFrame=system&&frameTrace?frameWriter(frameTrace):null;
   const online=system&&backend==='unkernel'&&publicData===true;
@@ -144,6 +197,11 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       emit('gpu',s);
     }
   });
+  const directPresent=Number(directPresentFast??(typeof LAB_DIRECT_PRESENT_FAST!=='undefined'&&LAB_DIRECT_PRESENT_FAST))===1;
+  const reenter=Number(instantReenter??(typeof LAB_INSTANT_REENTER!=='undefined'&&LAB_INSTANT_REENTER))===1;
+  gpu.batchFences=Number(batchFences??(typeof LAB_METAL_BATCH_FENCES!=='undefined'&&LAB_METAL_BATCH_FENCES))===1;
+  gpu.link.fastShadow=Number(fastShadow??(typeof LAB_METAL_FAST_SHADOW!=='undefined'&&LAB_METAL_FAST_SHADOW))===1;
+  if(system&&Number(metalTiming??(typeof LAB_METAL_TIMING!=='undefined'&&LAB_METAL_TIMING))===1)gpu.metalTiming={};
   if(uk&&typeof LAB_DIRECT_RAM!=='undefined'&&LAB_DIRECT_RAM){
     gpu.link.enableDirectRam(true);
     setDirectRamTarget(gpu.link);
@@ -203,6 +261,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       asyncTouchMinBytes:typeof LAB_ASYNC_JIT_TOUCH_MIN!=='undefined'?LAB_ASYNC_JIT_TOUCH_MIN:0,
       jitWorkers:hostProfile.jitWorkers,
       opfsJit,
+      opfsJitProfile:Number(opfsJitProfile??(typeof LAB_OPFS_JIT_PROFILE!=='undefined'&&LAB_OPFS_JIT_PROFILE))===1,
+      tfBeforeInstall:Number(tfBeforeInstall??(typeof LAB_TF_BEFORE_INSTALL!=='undefined'&&LAB_TF_BEFORE_INSTALL))===1,
       engineDigest:opfsJit&&binaries.kernel?hashBytes(binaries.kernel):'',
       jitBootThreshold:typeof LAB_JIT_BOOT_THRESH!=='undefined'?LAB_JIT_BOOT_THRESH:0,
       jitUiThreshold:typeof LAB_JIT_UI_THRESH!=='undefined'?LAB_JIT_UI_THRESH:0,
@@ -297,7 +357,11 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   }
   if((LAB_TELEMETRY||traceFrame)&&system){
     gpu.profile={receivedBytes:0,sentBytes:0,reusedBytes:0,runMs:0,commandMs:0,submissions:0,encodeMs:0,uploadMs:0,waitMs:0,writebackMs:0};
+    if(gpu.metalTiming)gpu.profile.metalTiming=gpu.metalTiming;
     if(traceFrame)traceMetal(gpu,traceFrame);
+  }
+  if(gpu.metalTiming&&!LAB_TELEMETRY){
+    setInterval(()=>console.log('LABMETAL '+JSON.stringify(gpu.metalTiming)),2000);
   }
   if(LAB_TELEMETRY&&system){
     if(liveTimeline)traceTransfers(gpu.link);
@@ -331,7 +395,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   const extra=system?stage(28,'kwbox',binaries.kwbox):stage(28,'foundation',binaries.foundation);
   const linux=uk?null:read(image);
   let touchClock=null;
-  let vm,open,phase='running',saved,push;
+  let vm,open,phase='running',saved,push,reentry;
   function verifyVm(restored=false){
     const cpus=vm.stats().cpus,ramMiB=vm.memoryMiB;
     const {requestedCpus,requestedRamMiB,hostCores,adaptive}=hostProfile;
@@ -355,11 +419,22 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       if(current===vm&&!(phase==='saving'&&res.kind==='stopped'))fail('Kernel exited '+JSON.stringify(res));
     });
   }
-  function attach(current){
+  function attach(current,instant=false){
     connect(traceFrame?tracedPanel(current,traceFrame):current,gpu,emit,input=>{
+      gpu.display.directPresentFast=directPresent;
+      gpu.display.metalTiming=gpu.metalTiming;
       if(traceFrame&&!gpu.profile.scanout)gpu.profile.scanout=observeScanout(gpu.display,traceFrame);
       push=input;
       phase='running';
+      if(instant)reentry=armInstantReentry(current,reenter,()=>{
+        const activity=moduleState?.touchActive;
+        return vm===current&&phase==='running'&&push.idle()&&!isTouchActive()&&
+          !(activity?.length>1&&Atomics.load(activity,1))&&!installer.busy&&!bridgeBusy&&
+          !gpu.link.active&&!gpu.link.answer&&!gpu.displayWaits.size;
+      },(result,ms,reason)=>{
+        reentry=null;
+        emit('tty','[Instant Boot] Re-entry '+result+' in '+ms.toFixed(1)+' ms'+(reason?' ('+reason+')':'')+'\n');
+      });
     },touchClock).catch(err=>{
       if(current===vm&&phase!=='saving'&&phase!=='saved')fail(err);
     });
@@ -458,6 +533,11 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       return;
     }
     if(data.type!=='input')return;
+    if(data.flushOpfs){
+      flushOpfsCaches(jitModules,shaderCache,pipelineCache);
+      return;
+    }
+    if(!push&&phase==='running')return;
     if(data.hud!==undefined){
       setHudEnabled(data.hud);
       return;
@@ -644,7 +724,9 @@ print('ok')`;
         try{
           if(installer.busy)throw Error('Wait for the app installer to finish');
           if(!push.idle())throw Error('Wait for the gesture to finish');
+          if(reentry){await reentry.stop();reentry=null;}
           saved=await checkpoint(vm,gpu,{dropCaches:persist});
+          flushOpfsCaches(jitModules,shaderCache,pipelineCache);
           if(persist){
             try{
               const res=await saveOpfsCheckpoint({
@@ -668,11 +750,16 @@ print('ok')`;
         closeCheckpointPool();
         emit('saved',{bytes:saved.memory.byteLength,persisted,opfsBytes,warning});
       }else{
-        traceFrame?.('input.receive',data.phase??-1,data.at?data.at-frameTrace.timeOrigin:0);
+        reentry?.input(data);
+        traceFrame?.('input.receive',data.phase??-1,data.at?data.at-frameTrace.timeOrigin:0,data.inputSeq);
+        if(gpu.inputStats&&data.inputSeq!==undefined)gpu.inputStats.inputSeq=data.inputSeq;
         push(data);
       }
     }
   }
+  // Accept lifecycle notifications during the cold boot too, before the
+  // panel socket is ready for input.
+  self.onmessage=e=>control(e).catch(fail);
   emit('start',backend);
   if(uk){
     if(LAB_KW_COUNTERS&&system)setInterval(()=>{
@@ -733,8 +820,7 @@ print('ok')`;
       },15000);
       emit('boot',backend);
       watch(vm);
-      self.onmessage=e=>control(e).catch(fail);
-      attach(vm);
+      attach(vm,true);
       return;
     }
 
@@ -917,7 +1003,6 @@ cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
       ' --guest-env CA_DISABLE_COMPRESSED_CG_IMAGES=1 /sbin/launchd; echo BOOTEXIT=$?';
     const msg=await until(/panel link on|BOOTEXIT=/,cmd);
     if(msg.includes('BOOTEXIT='))throw Error('launchd exited');
-    self.onmessage=e=>control(e).catch(fail);
     attach(vm);
     return;
   }

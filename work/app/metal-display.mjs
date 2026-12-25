@@ -1,6 +1,7 @@
-// kPresent names the IOSurface chosen by the framebuffer driver, not the
-// last render target written by any one app. Keep only the two most recent
-// complete, display-sized copies, independent of the guest's shared pages.
+import {compatibleViews} from './metal-view.mjs';
+
+// kPresent names the IOSurface chosen by the framebuffer driver. Every
+// staged picture must be independent of the guest by the time we acknowledge it.
 const offscreenShader=`
 struct Vertex { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @vertex fn vertex(@builtin(vertex_index) n: u32) -> Vertex {
@@ -53,6 +54,7 @@ export class MetalDisplay {
     this.pendingPresents=0;
     this.sequence=0;
     this.offscreen=null;
+    this.directPresentFast=typeof LAB_DIRECT_PRESENT_FAST!=='undefined'&&Number(LAB_DIRECT_PRESENT_FAST)===1;
     this.vsync=typeof LAB_VSYNC_PRESENT!=='undefined'&&LAB_VSYNC_PRESENT&&typeof requestAnimationFrame==='function';
     this.held=null;
   }
@@ -104,6 +106,7 @@ export class MetalDisplay {
   drawOffscreen(bind){
     const o=this.offscreen;
     if(!o)return;
+    const timing=this.metalTiming,start=timing?performance.now():0;
     const encoder=o.gpu.createCommandEncoder();
     const pass=encoder.beginRenderPass({colorAttachments:[{
       view:o.ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',
@@ -114,6 +117,10 @@ export class MetalDisplay {
     pass.draw(3);
     pass.end();
     o.gpu.queue.submit([encoder.finish()]);
+    if(timing){
+      timing.canvasSubmits=(timing.canvasSubmits||0)+1;
+      timing.canvasSubmitMs=(timing.canvasSubmitMs||0)+performance.now()-start;
+    }
   }
   showSoftware(frame){
     const o=this.offscreen;
@@ -134,19 +141,26 @@ export class MetalDisplay {
     this.drawOffscreen(o.swBind);
     return true;
   }
-  takeGpuTex(format){
+  bindGpuTex(tex,format){
     const o=this.offscreen;
-    const idx=this.gpuPool.findIndex(t=>t.format===format);
-    if(idx>=0)return this.gpuPool.splice(idx,1)[0];
-    const tex=o.gpu.createTexture({
-      size:[this.w,this.h],format,
-      usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
-    });
     const bind=o.gpu.createBindGroup({
       layout:o.pipeline.getBindGroupLayout(0),
       entries:[{binding:0,resource:tex.createView()},{binding:1,resource:o.sampler}]
     });
     return {tex,bind,format};
+  }
+  takeGpuTex(format,usage=0){
+    const o=this.offscreen;
+    const idx=this.gpuPool.findIndex(t=>t.format===format&&(!usage||t.tex.usage===usage));
+    if(idx>=0)return this.gpuPool.splice(idx,1)[0];
+    const tex=o.gpu.createTexture({
+      size:[this.w,this.h],format,
+      usage:usage||(GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING),
+      ...(usage?{viewFormats:compatibleViews(format)}:{})
+    });
+    const slot=this.bindGpuTex(tex,format);
+    if(usage)o.directSlots.set(tex,slot);
+    return slot;
   }
   releaseGpuTex(entry){
     if(!entry)return;
@@ -154,24 +168,59 @@ export class MetalDisplay {
     if(this.gpuPool.length<4)this.gpuPool.push(entry);
     else entry.tex.destroy();
   }
-  stageGpu(encoder,surface,info,stagedGpu){
+  stageGpu(encoder,surface,info,stagedGpu,objects){
     if(!this.offscreen||!info?.texture?.handle)return false;
     const {linear,width:w,height:h,allocation,buffer,texture}=info;
     const format=linear?.scanout;
     const copyCompat=texture.format===format||(format==='bgra8unorm'&&texture.format==='bgra8unorm-srgb');
     if(!format||w!==this.w||h!==this.h||!copyCompat)return false;
-    const slot=this.takeGpuTex(format);
-    encoder.copyTextureToTexture({texture:texture.handle},{texture:slot.tex},[w,h,1]);
-    stagedGpu.set(surface,{allocation,buffer,slot,w,h,format});
+    const tex=texture.handle;
+    if(tex.usage!==undefined&&!(tex.usage&GPUTextureUsage.COPY_SRC))return false;
+    const timing=this.metalTiming,start=timing?performance.now():0;
+    // flushAll already wrote the full linear image to the resident buffer.
+    // A sole, live owner can therefore give its texture to the display and
+    // reload from that buffer on its next read. Never rotate a view or borrow
+    // a guest texture across a delayed present, a resize or an event signal.
+    const direct=this.directPresentFast&&buffer?.gpuResident&&buffer.gpuResidentSurface===surface&&
+      allocation?.refs===1&&allocation.handle===tex&&objects?.get(allocation.ownerId)===texture&&
+      texture.linear===linear&&!texture.xr&&!texture.ycbcr&&
+      (format==='bgra8unorm'||format==='rgba16float')&&texture.format===format&&tex.format===format&&
+      tex.dimension==='2d'&&tex.width===w&&tex.height===h&&tex.depthOrArrayLayers===1&&
+      tex.sampleCount===1&&tex.mipLevelCount===1&&(tex.usage&GPUTextureUsage.TEXTURE_BINDING)&&
+      (tex.usage&GPUTextureUsage.COPY_DST)&&(tex.usage&GPUTextureUsage.RENDER_ATTACHMENT);
+    let exchange;
+    if(direct){
+      const slots=this.offscreen.directSlots??=new WeakMap();
+      exchange=slots.get(tex);
+      if(!exchange){exchange=this.bindGpuTex(tex,format);slots.set(tex,exchange);}
+    }
+    const slot=this.takeGpuTex(format,direct?tex.usage:0);
+    if(!exchange)encoder.copyTextureToTexture({texture:tex},{texture:slot.tex},[w,h,1]);
+    stagedGpu.set(surface,{allocation,buffer,slot,w,h,format,exchange});
+    if(timing){
+      timing.stageEncodeMs=(timing.stageEncodeMs||0)+performance.now()-start;
+      if(exchange)timing.directStages=(timing.directStages||0)+1;
+      else timing.copyStages=(timing.copyStages||0)+1;
+    }
     return true;
   }
   commitGpu(writes,stagedGpu){
     for(const surface of writes.keys()){
-      const prev=this.gpuFrames.get(surface);
-      if(prev){this.gpuFrames.delete(surface);this.releaseGpuTex(prev.slot);}
+      this.dropGpu(surface);
       this.frames.delete(surface);
       this.dropPending(surface);
-      if(stagedGpu.has(surface))this.gpuFrames.set(surface,stagedGpu.get(surface));
+      const frame=stagedGpu.get(surface);
+      if(!frame)continue;
+      if(frame.exchange){
+        // Only after queue.submit succeeds. Until here slot is the spare,
+        // so an aborted submission can return it without releasing guest data.
+        const texture=writes.get(surface).texture;
+        texture.handle=frame.allocation.handle=frame.slot.tex;
+        frame.allocation._linearSynced=null;
+        frame.slot=frame.exchange;
+        frame.exchange=null;
+      }
+      this.gpuFrames.set(surface,frame);
     }
     while(this.gpuFrames.size>3){
       const oldestKey=this.gpuFrames.keys().next().value;
@@ -179,6 +228,14 @@ export class MetalDisplay {
       this.gpuFrames.delete(oldestKey);
       this.releaseGpuTex(oldest.slot);
     }
+  }
+  // An IOSurface can switch from GPU staging to a mapped readback. An
+  // unpresented older texture must not win over the new pixels in present().
+  dropGpu(surface){
+    const prev=this.gpuFrames.get(surface);
+    if(!prev)return;
+    this.gpuFrames.delete(surface);
+    this.releaseGpuTex(prev.slot);
   }
   dropPending(surface){
     const prev=this.pending.get(surface);
@@ -197,6 +254,7 @@ export class MetalDisplay {
     const row=w*(format==='rgba16float'?8:4);
     const start=buffer.at+offset-address,len=stride*(h-1)+row;
     const entry={allocation,buffer,surface,w,h,stride,format,cancelled:false,pixels:null,ready:false};
+    this.dropGpu(surface);
     this.frames.delete(surface);
     this.dropPending(surface);
     const p=Promise.resolve(to.mapAsync(GPUMapMode.READ)).then(()=>{
@@ -242,6 +300,7 @@ export class MetalDisplay {
   }
   commit(writes,staged){
     for(const surface of writes.keys()){
+      this.dropGpu(surface);
       this.frames.delete(surface);
       this.dropPending(surface);
       if(staged.has(surface))this.frames.set(surface,staged.get(surface));

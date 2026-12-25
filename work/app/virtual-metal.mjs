@@ -88,7 +88,12 @@ export class VirtualMetal{
     return count;
   }
   flushDeferredTransients(){
-    for(const c of this.clients.values())c.commands.flushDeferredTransients();
+    // All clients submit to the same FIFO queue. A single completion covers
+    // every batch already waiting at this presentation boundary.
+    let fence;
+    for(const c of this.clients.values()){
+      fence=c.commands.flushDeferredTransients(this.batchFences?fence:undefined);
+    }
   }
   async flushResident(){
     for(const c of this.clients.values())await c.commands.flushResident();
@@ -393,6 +398,12 @@ export class VirtualMetal{
   async poll(link){
     if(await this.wakeDisplays(link))await this.resume(link);
   }
+  waitDisplay(slot,event,value,ms,fused){
+    const now=performance.now(),entry={event,value,until:now+ms,fused};
+    if(this.metalTiming)entry.start=now;
+    this.displayWaits.set(slot,entry);
+    this.frameTrace?.write('displayWait.add',slot,fused?.surface??0,ms,value,event.value);
+  }
   // Answer each wait whose event has come and, with expire, each one that ran
   // out of time. Returns true when a fused present signaled another event.
   async wakeDisplays(link,expire=true){
@@ -402,6 +413,14 @@ export class VirtualMetal{
       const ready=event.value>=value;
       if(!ready&&(!expire||performance.now()<until))continue;
       this.displayWaits.delete(slot);
+      const timing=this.metalTiming;
+      if(timing&&entry.start!==undefined){
+        const ms=performance.now()-entry.start;
+        timing.displayWaits=(timing.displayWaits||0)+1;
+        timing.displayWaitMs=(timing.displayWaitMs||0)+ms;
+        timing.maxDisplayWaitMs=Math.max(timing.maxDisplayWaitMs||0,ms);
+        if(!ready)timing.displayTimeouts=(timing.displayTimeouts||0)+1;
+      }
       this.frameTrace?.write('displayWait.complete',slot,fused?.surface??0,+ready,value,event.value);
       if(this.profile){
         if(!ready)this.profile.displayWaitTimeouts=(this.profile.displayWaitTimeouts||0)+1;
@@ -451,8 +470,7 @@ export class VirtualMetal{
       if(event.value>=value)return reply(0,[event.value]);
       const ms=wide(v,64);
       if(!ms)return reply(0xe00002d6,[event.value]);
-      this.displayWaits.set(slot,{event,value,until:performance.now()+ms});
-      this.frameTrace?.write('displayWait.add',slot,0,ms,value,event.value);
+      this.waitDisplay(slot,event,value,ms);
       return null;
     }
     if(value>event.value){
@@ -550,9 +568,7 @@ export class VirtualMetal{
           if(sigName&&!sigEv)return reply(invalid);
           if(waitEv&&waitEv.value<waitVal){
             if(timeoutMs>0){
-              this.displayWaits.set(slot,{event:waitEv,value:waitVal,until:performance.now()+timeoutMs,
-                fused:{surface,sigEv,sigVal}});
-              this.frameTrace?.write('displayWait.add',slot,surface,timeoutMs,waitVal,waitEv.value);
+              this.waitDisplay(slot,waitEv,waitVal,timeoutMs,{surface,sigEv,sigVal});
               return null;
             }
             const {resp,signaled}=await this._completeFusedPresent(link,surface,sigEv,sigVal,false);
