@@ -1,0 +1,77 @@
+.dockerignore
+  s_1548db84089204::t_0373488ec10d00 1,13-15
+Dockerfile
+  s_1548db84089204::t_1cd2846e72beb7 24,31
+docker/server.mjs
+  s_1548db84089204::t_2579036cb84665 3,85,167
+outputs/Tabphone-v25-results.json
+  s_f19d66773d6e33::t_59a82555864586 1-16782
+"outputs/Tabphone-v25/Open Tabphone Internet.command"
+  s_8e4cd616a384f4::t_dff3d320c546b6 1-5
+outputs/Tabphone-v25/README.md
+  s_8e4cd616a384f4::t_b5d74a90259a61 1-31
+outputs/Tabphone-v25/RELAY-LICENSES.txt
+  s_8e4cd616a384f4::t_6400079065bd84 1-45
+outputs/Tabphone-v25/browser/NOTICES.txt
+  s_8e4cd616a384f4::t_89b710ec282a8a 1-3563
+outputs/Tabphone-v25/browser/audio-worklet.js
+  s_8e4cd616a384f4::t_34dfc52f186723 1-79
+outputs/Tabphone-v25/browser/ckpt-worker.js
+  s_8e4cd616a384f4::t_852bc96bd6bb24 1-589
+outputs/Tabphone-v25/browser/index.html
+  s_8e4cd616a384f4::t_9c90031e69aed8 1-137
+outputs/Tabphone-v25/browser/io-worker.js
+  s_8e4cd616a384f4::t_785d094934b8a8 1-423
+outputs/Tabphone-v25/browser/jit-worker.js
+  s_8e4cd616a384f4::t_427d6df3913263 1-1701
+outputs/Tabphone-v25/browser/ui.js
+  s_8e4cd616a384f4::t_3caf95c3f13246 1-4463
+outputs/Tabphone-v25/browser/web-cpu-entry.js
+  s_8e4cd616a384f4::t_ef5ef6bac17bc6 1-1250
+outputs/Tabphone-v25/browser/worker.js
+  s_8e4cd616a384f4::t_16344705b2f6aa 1-57954
+outputs/Tabphone-v25/start.cjs
+  s_8e4cd616a384f4::t_c434eb65c28447 1-4948
+work/unkernel-lab/index.html
+  s_1548db84089204::t_bb877df9663430 83
+work/unkernel-lab/kw-rebuild.sh
+  s_1548db84089204::t_67fc22a34fcea1 149-152,239,274,280,520-535,551,557,593
+work/unkernel-lab/relay/README.md
+  s_8e4cd616a384f4::t_877c9c5003496e 1,10,31
+work/unkernel-lab/server.mjs
+  s_1548db84089204::t_58f15d6fa5069c 75,78,140,150,206
+work/unkernel-lab/visitor.mjs
+  s_1548db84089204::t_31da8406a15edf 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d915fd66b671c312eb5c3ec571a871d1e17e4b45",
+  "prompts": {},
+  "sessions": {
+    "s_1548db84089204": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a1fef13d-ac4f-468f-b381-2403bddf39a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_8e4cd616a384f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5b7a678-0c1a-4fd2-87a5-1db9e41b13ad",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_f19d66773d6e33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24a59c81-451e-4ca8-b1b2-c729c5aac654",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
