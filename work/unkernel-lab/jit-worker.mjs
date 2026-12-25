@@ -958,20 +958,24 @@ async function idleLoop() {
   if (graceMs > 0) await sleep(graceMs + shardId * 250);
   let scanAt = 0;
   let idleSince = 0;
+  let tierBurst = 0;
   while (ports.size) {
     try {
       if (busy()) {
         idleSince = 0;
+        tierBurst = 0;
         await sleep(IDLE_POLL_MS);
       } else {
         const now = performance.now();
         if (!idleSince) idleSince = now;
         if (quietMs > 0 && now - idleSince < quietMs) {
           await sleep(IDLE_POLL_MS);
-        } else if (tierQueue.length) {
+        } else if (tierQueue.length && (tierBurst < 4 || !packing || now < scanAt)) {
           await tierUp(tierQueue.pop());
+          tierBurst++;
           if (tierPaceMs > 0) await sleep(tierPaceMs);
         } else if (packing && now >= scanAt) {
+          tierBurst = 0;
           const entries = await nextPack();
           if (entries) {
             await buildPack(entries);
@@ -979,6 +983,9 @@ async function idleLoop() {
           } else {
             scanAt = performance.now() + Math.max(IDLE_POLL_MS, live.stableMs / 3);
           }
+        } else if (tierQueue.length) {
+          await tierUp(tierQueue.pop());
+          if (tierPaceMs > 0) await sleep(tierPaceMs);
         } else {
           await sleep(IDLE_POLL_MS);
         }

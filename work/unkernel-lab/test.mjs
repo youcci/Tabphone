@@ -3389,7 +3389,8 @@ test('Tabphone v26 engine-v26.wasm ABI/export parity, jit-emitter.wasm validity,
     buildSrc.includes("LAB_JIT_DEDUP:'1'")&&
     buildSrc.includes("LAB_FAST_DISPLAY_WAKE:'1'")&&
     buildSrc.includes("LAB_ASYNC_PIPELINE:'1'")&&
-    buildSrc.includes("LAB_VSYNC_PRESENT:'1'")&&
+    buildSrc.includes("LAB_VSYNC_PRESENT:'0'")&&
+    buildSrc.includes("LAB_LIVE_PACK_GRACE_MS:'2500'")&&
     buildSrc.includes("LAB_OFFVCPU_EMIT:'1'")&&
     buildSrc.includes("LAB_EVENT_YIELD:'0'")&&
     buildSrc.includes("LAB_RENDERBOX:'0'"),
