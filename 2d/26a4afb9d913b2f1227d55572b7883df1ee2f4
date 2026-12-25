@@ -1,0 +1,42 @@
+outputs/Tabphone-v26-report.md
+  h_f0c464c471478b 1-189
+outputs/Tabphone-v26-results.json
+  h_f0c464c471478b 1-4305
+"outputs/Tabphone-v26/Open Tabphone Internet.command"
+  h_f0c464c471478b 1-5
+outputs/Tabphone-v26/README.md
+  h_f0c464c471478b 1-31
+outputs/Tabphone-v26/RELAY-LICENSES.txt
+  h_f0c464c471478b 1-45
+outputs/Tabphone-v26/browser/NOTICES.txt
+  h_f0c464c471478b 1-3563
+outputs/Tabphone-v26/browser/audio-worklet.js
+  h_f0c464c471478b 1-79
+outputs/Tabphone-v26/browser/ckpt-worker.js
+  h_f0c464c471478b 1-589
+outputs/Tabphone-v26/browser/index.html
+  h_f0c464c471478b 1-137
+outputs/Tabphone-v26/browser/io-worker.js
+  h_f0c464c471478b 1-423
+outputs/Tabphone-v26/browser/jit-worker.js
+  h_f0c464c471478b 1-2253
+outputs/Tabphone-v26/browser/ui.js
+  h_f0c464c471478b 1-4557
+outputs/Tabphone-v26/browser/web-cpu-entry.js
+  h_f0c464c471478b 1-1352
+outputs/Tabphone-v26/browser/worker.js
+  h_f0c464c471478b 1-58667
+outputs/Tabphone-v26/start.cjs
+  h_f0c464c471478b 1-5057
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2d26a4afb9d913b2f1227d55572b7883df1ee2f4",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
