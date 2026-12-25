@@ -6,7 +6,7 @@ const stride=20, base=16*stride*4, slots=1<<18;
 export let shared;
 let counts, table, cpu, limit, total=0;
 let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
-let yieldView=null, cpu0YieldView=null, bgYieldView=null, touchTimer=null, animTimer=null, animActive=false, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null, pageHeatView=null;
+let yieldView=null, cpu0YieldView=null, bgYieldView=null, touchTimer=null, animTimer=null, animActive=false, fastAnimTimer=null, fastAnimActive=false, fastAnimStreak=0, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null, pageHeatView=null;
 let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, pageHeatThresh=0, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000, bgTouchYieldUs=20000;
 let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null, directRamMemory=null;
 const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
@@ -40,7 +40,7 @@ export function shardForKey(key,numShards){
 function syncYieldWord(){
   const activeTouch=isTouchActive();
   if(shared?.touchActive&&shared.touchActive.length>1){
-    Atomics.store(shared.touchActive,1,(bootSettled&&animActive)?1:0);
+    Atomics.store(shared.touchActive,1,(bootSettled&&fastAnimActive)?1:0);
   }
   if(yieldView){
     const target=activeTouch?touchYieldUs:(bootSettled&&animActive)?animYieldUs:20000;
@@ -71,9 +71,30 @@ export function isAnimActive(){
   return animActive;
 }
 export function notifyDisplayFrame(now=performance.now()){
-  if(!yieldView&&!cpu0YieldView)return;
   const dt=lastFrameAt?now-lastFrameAt:Infinity;
   lastFrameAt=now;
+  // Track true >=18 fps UI motion (dt <= 55 ms, >=2 consecutive frames) separately
+  // from 10 Hz Home Screen Clock icon ticks (dt ~ 100 ms) so background JIT
+  // packing/TurboFan promotion pauses cleanly during unlock/scroll animations
+  // without stalling on the idle Home Screen.
+  if(dt<=55){
+    if(++fastAnimStreak>=2){
+      if(!fastAnimActive){
+        fastAnimActive=true;
+        syncYieldWord();
+      }
+      if(fastAnimTimer)clearTimeout(fastAnimTimer);
+      fastAnimTimer=setTimeout(()=>{
+        fastAnimTimer=null;
+        fastAnimActive=false;
+        fastAnimStreak=0;
+        syncYieldWord();
+      },350);
+    }
+  }else{
+    fastAnimStreak=0;
+  }
+  if(!yieldView&&!cpu0YieldView)return;
   // Ignore 1 Hz idle Home Screen clock hand (dt ~ 1000 ms); activate only when
   // consecutive frames arrive faster than ~3.3 FPS (<= 300 ms apart).
   if(dt<=300){
@@ -359,7 +380,10 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   recordedCount=0;
   recordedKeys.clear();
   if(animTimer){clearTimeout(animTimer);animTimer=null;}
+  if(fastAnimTimer){clearTimeout(fastAnimTimer);fastAnimTimer=null;}
   animActive=false;
+  fastAnimActive=false;
+  fastAnimStreak=0;
   panelReady=false;
   lastFrameAt=0;
   jitBootThreshold=Number(opts.jitBootThreshold||0);

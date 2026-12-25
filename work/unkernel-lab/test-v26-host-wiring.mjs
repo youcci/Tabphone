@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
 import {REGION} from './jit-emitter.mjs';
-import {monitor,compileOrDefer,attachAsyncInstaller,moduleStats} from './modules.mjs';
+import {beginModules,shared,monitor,compileOrDefer,attachAsyncInstaller,moduleStats,notifyBootSettled,notifyDisplayFrame} from './modules.mjs';
 
 function makeRegionDescriptor(stamp, bodyLen = 300) {
   const bytes = new Uint8Array(48 + bodyLen);
@@ -98,4 +98,22 @@ test('jit-worker ringDoorbell wakes idle/busy UI CPUs via KW_IPI_KICK when event
 
   assert.equal(Atomics.load(jitReady, cpuId), 2);
   assert.equal(Atomics.load(ramI32, irqPendingByteOffset >>> 2), 1 << 27);
+});
+
+test('notifyDisplayFrame ignores 10Hz Home Clock ticks in touchActive[1] and pauses on >=18Hz UI motion', async () => {
+  beginModules(0, false, false, false, {});
+  notifyBootSettled();
+  assert.equal(shared.touchActive.length, 2);
+  // 10 Hz Clock icon ticks (100 ms apart) must NOT block background JIT work.
+  notifyDisplayFrame(1000);
+  notifyDisplayFrame(1100);
+  notifyDisplayFrame(1200);
+  assert.equal(Atomics.load(shared.touchActive, 1), 0);
+  // >= 18 Hz UI animation (>=2 frames <= 55 ms apart) MUST pause background JIT work.
+  notifyDisplayFrame(1216);
+  notifyDisplayFrame(1233);
+  assert.equal(Atomics.load(shared.touchActive, 1), 1);
+  // Hold expires cleanly after ~350 ms of quiet.
+  await new Promise((r) => setTimeout(r, 420));
+  assert.equal(Atomics.load(shared.touchActive, 1), 0);
 });

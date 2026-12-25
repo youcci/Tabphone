@@ -948,7 +948,7 @@ async function idleLoop() {
       if (busy()) {
         await sleep(IDLE_POLL_MS);
       } else if (tierQueue.length) {
-        await tierUp(tierQueue.shift());
+        await tierUp(tierQueue.pop());
       } else if (packing && performance.now() >= scanAt) {
         const entries = await nextPack();
         if (entries) await buildPack(entries);
