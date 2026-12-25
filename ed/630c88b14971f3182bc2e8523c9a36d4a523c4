@@ -1,0 +1,16 @@
+work/unkernel-lab/jit-worker.mjs
+  h_f0c464c471478b 750-751,896,905-908,910,917,1266
+work/unkernel-lab/modules.mjs
+  h_f0c464c471478b 42-44,377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed630c88b14971f3182bc2e8523c9a36d4a523c4",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
