@@ -433,7 +433,19 @@ export class JitHost {`);
         once('\t\tthis.#buf = undefined;\n\t}',
           `\t\tthis.#buf = undefined;
 \t\tattachAsyncInstaller((slot: number, gen: number, module: WebAssembly.Module, exportName = "f") => this.#installAsync(slot, gen, module, exportName),
-\t\t\t(entries: PackedEntry[], module: WebAssembly.Module) => this.#swapPackedAsync(entries, module));
+\t\t\t(entries: PackedEntry[], module: WebAssembly.Module) => this.#swapPackedAsync(entries, module),
+\t\t\t(slot: number, gen: number) => this.#failAsync(slot, gen));
+\t}
+\t/**
+\t * The compile a slot waits for failed. Stop waiting: kwemu interprets the block through the stub, or keeps
+\t * running the code it was growing, until it compiles into the slot again or frees it. #saved stays for that.
+\t */
+\t#failAsync(slot: number, gen: number): void {
+\t\tif (this.#asyncPending.get(slot)?.gen !== gen) return;
+\t\tthis.#asyncPending.delete(slot);
+\t\tthis.stats.failed++;
+\t\tthis.#warn("async compile into slot " + slot + " failed");
+\t\tthis.#publish();
 \t}
 \t#releaseSlotRec(slot: number): void {
 \t\tconst old = this.#slotRec.get(slot);

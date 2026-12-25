@@ -5,17 +5,18 @@ import {REGION,isRegion,stampOf} from './jit-emitter.mjs';
 const stride=20, base=16*stride*4, slots=1<<18;
 export let shared;
 let counts, table, cpu, limit, total=0;
-let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, recordedCount=0, bootSettled=false;
+let jitWorkers=[], asyncPorts=[], asyncInstaller=null, asyncInFlight=0, bootSettled=false;
 let yieldView=null, cpu0YieldView=null, bgYieldView=null, touchTimer=null, animTimer=null, animActive=false, fastAnimTimer=null, fastAnimActive=false, fastAnimStreak=0, panelReady=false, lastFrameAt=0, jitThreshView=null, jitUiThreshView=null, jitReadyView=null, pageHeatView=null;
 let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, pageHeatThresh=0, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000, bgTouchYieldUs=20000;
 let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null, directRamMemory=null;
-const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
+const cache=new Map(),peers=new Map(),recorded=new Map(),prewarmOrder=[]; // recorded: key -> times used
 // One buffer shared with the jit-workers. First these counters (a name ending in Ms or Ns holds
 // thousandths), then what runs in each UI CPU's table slots: [gen, slot, id], gen 0 = nothing compiled.
 // jit-worker hands out one id per exact byte string, because a fingerprint must never identify code.
-export const jitCounters=['livePacksBuilt','livePackRegions','livePackSwaps','livePackSkippedStale','livePackRepacks','turbofanPretiered','turbofanPretierMs','dedupHits','packProbeSoloNs','packProbePackedNs'];
-export const liveHeader=64, liveSlots=8192, liveCpus=12;
-let slotView=null, lastEntry=null, asyncSwapper=null;
+export const jitCounters=['livePacksBuilt','livePackRegions','livePackSwaps','livePackSkippedStale','livePackRepacks','turbofanPretiered','turbofanPretierMs','dedupHits','packProbeSoloNs','packProbePackedNs',
+  'opfsLoadedUnique','opfsUniqueHits','opfsBytesWritten','tfBeforeInstall','tfHeld','tfHeldCapped','tfHeldMs'];
+export const liveHeader=128, liveSlots=8192, liveCpus=12;
+let slotView=null, lastEntry=null, asyncSwapper=null, asyncFailer=null;
 const slotKeys=new Map();
 
 export function setDirectRamTarget(link){
@@ -232,16 +233,17 @@ function listenAsync(port,shard=0){
         const {key,bytes,module,exportName='f',id}=item;
         if(!(module instanceof WebAssembly.Module)||!(bytes instanceof Uint8Array)||bytes.length>limit)continue;
         if(cache.has(key))continue;
-        const entry={key,bytes,module,exportName,remote:true,id};
+        const entry={key,bytes,module,exportName,remote:true,id,opfs:!data.cluster};
         remember(key,entry);
         if(cpu===0&&!shared?.asyncJit)prewarmOrder.push(key);
-        counts[15]++;
+        counts[data.cluster?19:15]++;
       }
       if(cpu===0&&!shared?.asyncJit)for(const p of peers.values())dripPrewarm(p);
       return;
     }
     if(data.t==='compile-error'){
       asyncInFlight=Math.max(0,asyncInFlight-1);
+      asyncFailer?.(data.slot,data.gen);
       return;
     }
     if(data.t==='liveSuperSwap'){
@@ -284,14 +286,15 @@ function listenAsync(port,shard=0){
     }
     if(data.t==='compiled'){
       asyncInFlight=Math.max(0,asyncInFlight-1);
-      const {slot,gen,key,bytes,module,exportName='f',other,hot,cached,id}=data;
+      const {slot,gen,key,bytes,module,exportName='f',other,hot,cached,id,opfs}=data;
       if(!(module instanceof WebAssembly.Module))return;
       if(cached){
         counts[4]++;
         counts[9]++;
       }
+      if(opfs)counts[18]++;
       if(limit&&bytes instanceof Uint8Array&&bytes.length<=limit){
-        const entry={key,bytes,module,exportName,remote:!!cached,id};
+        const entry={key,bytes,module,exportName,remote:!!cached,id,opfs};
         remember(key,entry);
         // When asyncJit is active, jit-worker handles deduplication + off-CPU-0
         // selective UI-cluster broadcast so CPU 0 (WebGPU/display) is never
@@ -306,9 +309,10 @@ function listenAsync(port,shard=0){
   };
   port.onmessageerror=()=>{asyncInFlight=0;counts[10]++;};
 }
-export function attachAsyncInstaller(fn,swap=null){
+export function attachAsyncInstaller(fn,swap=null,fail=null){
   asyncInstaller=fn;
   asyncSwapper=swap;
+  asyncFailer=fail;
   // A new JitHost starts with empty slots and counts generations from 1 again.
   slotView?.fill(0);
   slotKeys.clear();
@@ -334,6 +338,13 @@ export function notifyBootSettled(){
   if(pageHeatThresh>=2)setPageHeatThreshold(pageHeatThresh);
   for(const w of jitWorkers){
     try{w.postMessage({t:'boot-settled'});}catch{}
+  }
+}
+// Write every region and profile entry still queued to OPFS now: at a checkpoint, or when the page may be
+// about to go away.
+export function notifyOpfsFlush(){
+  for(const w of jitWorkers){
+    try{w.postMessage({t:'flush'});}catch{}
   }
 }
 // Only the owning kernel worker and its dedicated CPU threads have these
@@ -377,8 +388,7 @@ export function monitor(state,id,port,aPort){
 }
 export function beginModules(limit,share=false,words=false,phased=false,opts={}){
   bootSettled=false;
-  recordedCount=0;
-  recordedKeys.clear();
+  recorded.clear();
   if(animTimer){clearTimeout(animTimer);animTimer=null;}
   if(fastAnimTimer){clearTimeout(fastAnimTimer);fastAnimTimer=null;}
   animActive=false;
@@ -403,15 +413,17 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   const asyncMinBytes=Number.isFinite(opts.asyncMinBytes)?opts.asyncMinBytes:2048;
   const asyncTouchMinBytes=Number.isFinite(opts.asyncTouchMinBytes)&&opts.asyncTouchMinBytes>0?opts.asyncTouchMinBytes:asyncMinBytes;
   const opfsJit=!!opts.opfsJit;
+  const opfsProfile=opfsJit&&!!opts.opfsJitProfile;
   const offvcpuEmit=!!(asyncJit&&opts.offvcpuEmit);
   const eventYield=!!opts.eventYield;
   const reqShards=Number(opts.jitWorkers||1);
   const numShards=reqShards>=4?4:reqShards>=2?2:1;
-  const live=asyncJit&&opts.live||null;
+  const {tfBeforeInstall=false,tfInstallCapMs=50,tfFreshCapMs=tfInstallCapMs}=opts;
+  const live=asyncJit&&opts.live?{...opts.live,tfBeforeInstall,tfInstallCapMs,tfFreshCapMs}:null;
   const emitterStamps=offvcpuEmit?new Int32Array(new SharedArrayBuffer(4*numShards)):null;
   const state={
     buffer:new SharedArrayBuffer(base+8*slots),
-    jitLive:live&&new SharedArrayBuffer(liveHeader+(live.pack==='0'?0:liveCpus*liveSlots*12)),
+    jitLive:live||opfsJit?new SharedArrayBuffer(liveHeader+(!live||live.pack==='0'?0:liveCpus*liveSlots*12)):null,
     limit,
     share:share&&!!limit,
     words,
@@ -421,6 +433,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
     asyncMinBytes,
     asyncTouchMinBytes,
     opfsJit,
+    opfsProfile,
     offvcpuEmit,
     emitterStamps,
     jitWorkers:(asyncJit||opfsJit)?numShards:0,
@@ -439,6 +452,8 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           numShards,
           port:port1,
           opfsJit,
+          opfsProfile,
+          cacheBytes:limit,
           superMerge:opts.superMerge!==false,
           proactiveCluster:opts.proactiveCluster!==false,
           offThreadWarm:opts.offThreadWarm!==false,
@@ -512,14 +527,15 @@ function fingerprint(bytes){
   }
   return {a,key:(BigInt(a>>>0)<<32n)|BigInt(b>>>4)<<4n};
 }
-function maybeRecord(key,bytes){
-  if(!shared?.opfsJit||!asyncPorts.length||recordedCount>=10240||recordedKeys.has(key))return;
-  if(bytes.length<64||bytes.length>65536)return;
-  const port=asyncPorts[shardForKey(key,asyncPorts.length)];
-  if(!port)return;
-  recordedKeys.add(key);
-  recordedCount++;
-  try{port.postMessage({t:'record',key,bytes,ui:cpu>=2&&cpu<=11});}catch{}
+// Tell the jit-worker that this CPU uses a region: once, or with the profile after 1, 2, 4, 8... uses, so that
+// hot code costs no message per use. It has the bytes of every region it sent, which then carry an id.
+function maybeRecord({key,bytes,id}){
+  if(!shared?.opfsJit||!asyncPorts.length||bytes.length<64||bytes.length>65536)return;
+  const n=(recorded.get(key)??0)+1;
+  if(n===1?recorded.size>=10240:!shared.opfsProfile)return;
+  recorded.set(key,n);
+  if(n&(n-1))return;
+  try{asyncPorts[shardForKey(key,asyncPorts.length)]?.postMessage({t:'record',key,uses:Math.ceil(n/2),...id?{id}:{bytes}});}catch{}
 }
 export function compile(bytes,owned=false){
   if(!counts)return new WebAssembly.Module(bytes);
@@ -535,8 +551,9 @@ export function compile(bytes,owned=false){
     if(old&&equal(old.bytes,bytes)){
       counts[4]++;
       if(old.remote)counts[9]++;
+      if(old.opfs)counts[18]++;
       cache.delete(key);cache.set(key,old);
-      maybeRecord(key,old.bytes);
+      maybeRecord(old);
       counts[5]+=Math.round((performance.now()-t)*1000);
       return old.module;
     }
@@ -554,7 +571,7 @@ export function compile(bytes,owned=false){
     remember(key,entry);
     if(other)for(const peer of peers.values())offer(peer,entry);
   }
-  if(duplicate||keptBytes.length>=6144)maybeRecord(key,keptBytes);
+  if(duplicate||keptBytes.length>=6144)maybeRecord({key,bytes:keptBytes});
   return module;
 }
 export function compileOrDefer(bytes,owned,slot,gen,flags=0){
@@ -572,8 +589,9 @@ export function compileOrDefer(bytes,owned,slot,gen,flags=0){
     if(old&&equal(old.bytes,bytes)){
       counts[4]++;
       if(old.remote)counts[9]++;
+      if(old.opfs)counts[18]++;
       cache.delete(key);cache.set(key,old);
-      maybeRecord(key,old.bytes);
+      maybeRecord(old);
       counts[5]+=Math.round((performance.now()-t)*1000);
       lastEntry=old;
       return old.exportName&&old.exportName!=='f'?{module:old.module,exportName:old.exportName}:old.module;
@@ -591,7 +609,7 @@ export function compileOrDefer(bytes,owned,slot,gen,flags=0){
     counts[13]++;
     asyncInFlight++;
     const hot=duplicate||keptBytes.length>=(region?1200:6144);
-    targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other},[keptBytes.buffer]);
+    targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other,keep:!!(flags&2)},[keptBytes.buffer]);
     noteSlot(slot,0);
     return null;
   }
@@ -611,7 +629,7 @@ export function compileOrDefer(bytes,owned,slot,gen,flags=0){
     remember(key,entry);
     if(other)for(const peer of peers.values())offer(peer,entry);
   }
-  if(duplicate||keptBytes.length>=6144)maybeRecord(key,keptBytes);
+  if(duplicate||keptBytes.length>=6144)maybeRecord({key,bytes:keptBytes});
   lastEntry={key};
   return module;
 }
@@ -626,7 +644,7 @@ export function moduleStats(cpus){
     return [name,n];
   }));
   if(shared.asyncJit||shared.opfsJit){
-    for(const [name,idx] of [['asyncQueued',13],['asyncInstalled',14],['prewarmed',15],['superBatches',16],['superMerged',17]]){
+    for(const [name,idx] of [['asyncQueued',13],['asyncInstalled',14],['prewarmed',15],['opfsDeliveries',15],['superBatches',16],['superMerged',17],['opfsHits',18],['clusterShared',19]]){
       let n=0;
       for(let id=0;id<cpus;id++)n+=Atomics.load(rows,id*stride+idx);
       out[name]=n;

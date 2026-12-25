@@ -32,6 +32,14 @@ const UNIFIED_TYPE_SECTION = new Uint8Array([
 //   valtype=i32(0x7f), mut=1(0x01), i32.const 0(0x41 0x00), end(0x0b)
 const CANONICAL_GLOBAL_ENTRY = new Uint8Array([0x7f, 0x01, 0x41, 0x00, 0x0b]);
 
+const BRANCH_HINTS = 'metadata.code.branch_hint';
+
+// f64.const 2; 32 x f64.sqrt; drop. Liftoff runs this dead chain, TurboFan drops it. So the time of a
+// zero-cpu call tells which of them compiled a function, whatever the number of its locals: at 12 locals
+// or fewer, Liftoff would otherwise return almost as fast (promoted in jit-worker.mjs).
+export const PROBE_CHAIN = new Array(32).fill(0x9f);
+const TIER_PROBE = [0x44, 0, 0, 0, 0, 0, 0, 0, 0x40, ...PROBE_CHAIN, 0x1a];
+
 function readUleb(buf, pos, end) {
   let val = 0;
   let shift = 0;
@@ -130,6 +138,7 @@ export function parseJitModule(bytes) {
   let funcTypes = null;
   let hasGlobal = false;
   let codeBodies = null; // array of Uint8Array (body payload excluding its leading bodySize uleb)
+  let hintSec = null;
 
   while (pos < end) {
     const secId = bytes[pos++];
@@ -232,15 +241,53 @@ export function parseJitModule(bytes) {
         p = bsz.pos + bsz.val;
       }
       if (p !== secEnd) return null;
+    } else if (secId === 0) {
+      // Custom sections hold no code, so none of them stops a merge. Only branch hints are kept.
+      const len = readUleb(bytes, secStart, secEnd);
+      if (!len || len.pos + len.val > secEnd) return null;
+      const name = String.fromCharCode(...bytes.subarray(len.pos, len.pos + Math.min(len.val, 64)));
+      if (name === BRANCH_HINTS) hintSec = bytes.subarray(len.pos + len.val, secEnd);
     } else {
-      // Reject unexpected sections (table/memory/elem/data/start/custom).
+      // Reject unexpected sections (table/memory/elem/data/start).
       return null;
     }
     pos = secEnd;
   }
 
   if (!typeSec || !importSec || !funcTypes || !codeBodies || funcTypes[0] !== 0) return null;
-  return { importSec, funcTypes, hasGlobal, codeBodies };
+  return { importSec, funcTypes, hasGlobal, codeBodies, hints: hintSec && readHints(hintSec, codeBodies) };
+}
+
+/**
+ * Branch hints: for each function a list of [offset of the `if` or `br_if` in its body, value]. They only
+ * advise the optimizer, so a damaged section means null, never a module that cannot be merged.
+ */
+function readHints(buf, bodies) {
+  const end = buf.byteLength;
+  const hints = bodies.map(() => []);
+  let pos = 0;
+  const next = () => {
+    const n = readUleb(buf, pos, end);
+    pos = n ? n.pos : end + 1; // past the end: refused below
+    return n ? n.val : -1;
+  };
+  let lastFunc = -1;
+  for (let funcs = next(); funcs > 0; funcs--) {
+    const f = next();
+    if (f <= lastFunc || f >= bodies.length) return null;
+    lastFunc = f;
+    let lastAt = -1;
+    for (let n = next(); n > 0; n--) {
+      const at = next();
+      const size = next();
+      const value = buf[pos++];
+      const op = bodies[f][at];
+      if (at <= lastAt || size !== 1 || !(value <= 1) || (op !== 0x04 && op !== 0x0d)) return null;
+      lastAt = at;
+      hints[f].push([at, value]);
+    }
+  }
+  return pos === end ? hints : null;
 }
 
 /** Position after a function body's local declarations, or -1. */
@@ -289,8 +336,10 @@ function zeroCpuGuard(body) {
  * function. V8 charges a return with the code size before it: from the front, a
  * zero-cpu call pays about 130 of the 13M tier-up budget, from the end the whole
  * function, so 12,000 calls reach TurboFan instead of about 100,000.
+ *
+ * `hints` ([offset, value] pairs) follow their branches: the offsets are updated in place.
  */
-function relocateBody(body, funcDelta, globalDelta, guard = null) {
+function relocateBody(body, funcDelta, globalDelta, guard = null, hints = []) {
   if (funcDelta === 0 && globalDelta === 0 && !guard) return body;
   const end = body.byteLength;
   let pos = skipLocals(body);
@@ -337,7 +386,7 @@ function relocateBody(body, funcDelta, globalDelta, guard = null) {
           const label = readUleb(body, pos, end);
           if (!label) return null;
           // The guard's block would capture a branch to the function, and still validate.
-          if (guard && label.val === depth) return relocateBody(body, funcDelta, globalDelta);
+          if (guard && label.val === depth) return relocateBody(body, funcDelta, globalDelta, null, hints);
           pos = label.pos;
         }
         break;
@@ -503,7 +552,7 @@ function relocateBody(body, funcDelta, globalDelta, guard = null) {
   }
 
   if (guard) {
-    const tail = [0x0f, 0x0b]; // return; end of the guard's block
+    const tail = [0x0f, 0x0b, ...TIER_PROBE]; // return; end of the guard's block
     for (const callee of guard.calls) {
       tail.push(0x42, 0, 0x42, 0, 0x42, 0, 0x42, 0, 0x10);
       writeUleb(tail, callee + funcDelta);
@@ -528,6 +577,12 @@ function relocateBody(body, funcDelta, globalDelta, guard = null) {
     src = p.end;
   }
   if (src < end) out.set(body.subarray(src, end), dst);
+  for (const hint of hints) {
+    let at = hint[0];
+    for (const p of patches) if (p.end <= hint[0]) at += p.bytes.length - (p.end - p.start);
+    // The guard's `if` became the `br_if` of its block. Both are taken for cpu = 0.
+    hint[0] = guard && hint[0] === guard.start + 3 ? guard.start + 5 : at;
+  }
   return out;
 }
 
@@ -539,8 +594,10 @@ function relocateBody(body, funcDelta, globalDelta, guard = null) {
  *           skipped: number[] } or null if fewer than 2 modules could be merged.
  *
  * `tailGuard` prepares the code for off-thread tier-up (see relocateBody). It also
- * accepts a single module, exported as "f", and adds `zeroSafe` to each `merged`
- * item: f(0, 0, 0, 0) provably does nothing but return.
+ * accepts a single module, exported as "f", and adds to each `merged` item
+ * `zeroSafe`: f(0, 0, 0, 0) provably does nothing but return, `tiers`: how many functions
+ * that call runs, all with the moved guard, or 0 if it cannot promote them, and `size`: the
+ * bytes of the smallest function, which is the last one V8 finds worth optimizing.
  */
 export function mergeWasmModules(rawList, tailGuard = false) {
   const steps = mergeSteps(rawList, tailGuard);
@@ -579,6 +636,7 @@ export function* mergeSteps(rawList, tailGuard = false) {
   const exportEntries = []; // { name, funcIdx }
   const bodiesOut = [];
   const merged = [];
+  const hintsOut = []; // { funcIdx, hints }
   let totalGlobals = 0;
 
   for (const { index, p } of parsed) {
@@ -596,7 +654,7 @@ export function* mergeSteps(rawList, tailGuard = false) {
       relocBodies = new Array(p.codeBodies.length);
       let ok = true;
       for (let b = 0; b < p.codeBodies.length; b++) {
-        const rb = relocateBody(p.codeBodies[b], funcBase, p.hasGlobal ? globalBase : 0, zeroSafe ? guards[b] : null);
+        const rb = relocateBody(p.codeBodies[b], funcBase, p.hasGlobal ? globalBase : 0, zeroSafe ? guards[b] : null, p.hints?.[b]);
         if (!rb) {
           ok = false;
           break;
@@ -611,7 +669,10 @@ export function* mergeSteps(rawList, tailGuard = false) {
 
     const exportName = rawList.length === 1 ? 'f' : 'f' + merged.length;
     exportEntries.push({ name: exportName, funcIdx: funcBase });
-    merged.push(tailGuard ? { index, exportName, zeroSafe } : { index, exportName });
+    const tiers = zeroSafe && !relocBodies.some(zeroCpuGuard) ? 1 + guards[0].calls.length : 0;
+    const size = Math.min(...relocBodies.map((b) => b.byteLength));
+    merged.push(tailGuard ? { index, exportName, zeroSafe, tiers, size } : { index, exportName });
+    p.hints?.forEach((hints, f) => { if (hints.length) hintsOut.push({ funcIdx: funcBase + f, hints }); });
     for (let f = 0; f < p.funcTypes.length; f++) funcTypesOut.push(p.funcTypes[f]);
     for (let b = 0; b < relocBodies.length; b++) bodiesOut.push(relocBodies[b]);
     if (p.hasGlobal) totalGlobals++;
@@ -656,7 +717,25 @@ export function* mergeSteps(rawList, tailGuard = false) {
   const exportHdr = [0x07];
   writeUleb(exportHdr, exportPayload.length);
 
-  // 6. Code section
+  // 6. Branch hints (optional), which must come before the code they describe
+  const hintSection = [];
+  if (hintsOut.length) {
+    const payload = [BRANCH_HINTS.length, ...Array.from(BRANCH_HINTS, (c) => c.charCodeAt(0))];
+    writeUleb(payload, hintsOut.length);
+    for (const { funcIdx, hints } of hintsOut) {
+      writeUleb(payload, funcIdx);
+      writeUleb(payload, hints.length);
+      for (const [at, value] of hints) {
+        writeUleb(payload, at);
+        payload.push(1, value);
+      }
+    }
+    hintSection.push(0x00);
+    writeUleb(hintSection, payload.length);
+    for (const b of payload) hintSection.push(b);
+  }
+
+  // 7. Code section
   const codeCountBytes = [];
   writeUleb(codeCountBytes, bodiesOut.length);
   let codePayloadLen = codeCountBytes.length;
@@ -674,6 +753,7 @@ export function* mergeSteps(rawList, tailGuard = false) {
     funcHdr.length + funcPayload.length +
     (globalHdr ? globalHdr.length + globalCountBytes.length + totalGlobals * CANONICAL_GLOBAL_ENTRY.byteLength : 0) +
     exportHdr.length + exportPayload.length +
+    hintSection.length +
     codeHdr.length + codePayloadLen;
 
   const out = new Uint8Array(totalSize);
@@ -693,6 +773,7 @@ export function* mergeSteps(rawList, tailGuard = false) {
   }
   put(exportHdr);
   put(exportPayload);
+  put(hintSection);
   put(codeHdr);
   put(codeCountBytes);
 
