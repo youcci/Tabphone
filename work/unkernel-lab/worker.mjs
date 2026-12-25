@@ -148,14 +148,18 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     gpu.astcDecoder=astcDecoder(binaries.astc);
     gpu.gpuAstcDecoder=gpuAstcDecoder(gpu.gpu);
     prewarmYCbCr(gpu.gpu,gpu);
-    const [vcaps,sCache,pCache,bManifest]=await Promise.all([
+    const [vcaps,sCache,pCache,bRes]=await Promise.all([
       videoCapsPromise,
       typeof LAB_OPFS_SHADERS!=='undefined'&&LAB_OPFS_SHADERS
         ?openOpfsShaderCache({compilerBytes:binaries.compiler}).catch(()=>null):Promise.resolve(null),
       typeof LAB_OPFS_PIPELINES!=='undefined'&&LAB_OPFS_PIPELINES
         ?openOpfsPipelineCache({gpu:gpu.gpu,compilerBytes:binaries.compiler}).catch(()=>null):Promise.resolve(null),
       LAB_IO_POOL&&typeof LAB_BOOT_MANIFEST!=='undefined'&&LAB_BOOT_MANIFEST&&!resumeSaved
-        ?openOpfsBootManifest({stamp}).catch(()=>null):Promise.resolve(null),
+        ?openOpfsBootManifest({stamp}).then(async m=>{
+          if(!m)return null;
+          const pre=await m.preloadBlocks(disks).catch(()=>null);
+          return {m,pre};
+        }).catch(()=>null):Promise.resolve(null),
     ]);
     if(vcaps?.supported){
       vcaps.p010=!!(vcaps.hevc10&&gpu.gpu?.features?.has?.('texture-formats-tier1'));
@@ -165,13 +169,10 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     if(shaderCache)setShaderCache(gpu.compiler,shaderCache);
     pipelineCache=pCache;
     if(pipelineCache)setPipelineCache(gpu.gpu,pipelineCache);
-    bootManifest=bManifest;
-    if(bootManifest&&!resumeSaved){
-      const pre=await bootManifest.preloadBlocks(disks).catch(()=>null);
-      if(pre?.loaded>0){
-        bootBlobPreloaded=pre.loaded;
-        emit('tty',`[BootCache] Preloaded ${pre.loaded} rootfs boot blocks (${Math.round((pre.bytes||0)/1024)} KiB LZ4) in ${pre.ms} ms\n`);
-      }
+    bootManifest=bRes?.m||null;
+    if(bRes?.pre?.loaded>0){
+      bootBlobPreloaded=bRes.pre.loaded;
+      emit('tty',`[BootCache] Preloaded ${bRes.pre.loaded} rootfs boot blocks (${Math.round((bRes.pre.bytes||0)/1024)} KiB LZ4) in ${bRes.pre.ms} ms\n`);
     }
   }
   if(system&&LAB_ROWS)gpu.collectPadding=collectPadding;
@@ -209,6 +210,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       cpu0IdleYieldUs:typeof LAB_CPU0_IDLE_YIELD_US!=='undefined'?LAB_CPU0_IDLE_YIELD_US:4000,
       bgTouchYieldUs:typeof LAB_BG_YIELD_US!=='undefined'?LAB_BG_YIELD_US:20000,
       offThreadWarm:typeof LAB_OFFTHREAD_WARM!=='undefined'?LAB_OFFTHREAD_WARM:true,
+      bootSuperWaitMs:typeof LAB_BOOT_SUPER_MS!=='undefined'?LAB_BOOT_SUPER_MS:2,
       postSuperWaitMs:typeof LAB_POST_SUPER_MS!=='undefined'?LAB_POST_SUPER_MS:0,
       maxConcurrentHiPost:typeof LAB_POST_HI_CONC!=='undefined'?LAB_POST_HI_CONC:8,
       loTouchPause:typeof LAB_LO_TOUCH_PAUSE!=='undefined'&&LAB_LO_TOUCH_PAUSE,

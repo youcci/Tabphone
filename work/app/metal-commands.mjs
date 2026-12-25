@@ -230,14 +230,16 @@ export class MetalCommands{
   getRenderUniformSlab(index,size){
     if(index<24){
       let buf=this._persistSlabs[index];
-      if(buf&&buf._persistSize===size){
+      if(buf&&buf._persistSize>=size){
         const p=this.memory.device?.profile;
         if(p)p.recycledUniforms=(p.recycledUniforms||0)+1;
         return {buffer:buf,persistent:true};
       }
       if(buf)buf.destroy();
-      buf=this.gpu.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-      buf._persistSize=size;
+      let cap=65536;
+      while(cap<size)cap*=2;
+      buf=this.gpu.createBuffer({size:cap,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+      buf._persistSize=cap;
       this._persistSlabs[index]=buf;
       return {buffer:buf,persistent:true};
     }
@@ -255,7 +257,7 @@ export class MetalCommands{
     }
     const bytes=width*height*bpp;
     if(bytes<=32*1024*1024){
-      while((this._persistFb.size>=12||this._persistFbBytes+bytes>96*1024*1024)&&this._persistFb.size){
+      while((this._persistFb.size>=16||this._persistFbBytes+bytes>128*1024*1024)&&this._persistFb.size){
         const [oldKey,old]=this._persistFb.entries().next().value;
         this._persistFb.delete(oldKey);
         this._persistFbBytes-=old.bytes;
@@ -291,7 +293,7 @@ export class MetalCommands{
       return {tex:hit.tex,persistent:true};
     }
     if(bytes<=16*1024*1024){
-      while((this._persistSample.size>=256||this._persistSampleBytes+bytes>128*1024*1024)&&this._persistSample.size){
+      while((this._persistSample.size>=384||this._persistSampleBytes+bytes>160*1024*1024)&&this._persistSample.size){
         const [oldKey,old]=this._persistSample.entries().next().value;
         this._persistSample.delete(oldKey);
         this._persistSampleBytes-=old.bytes;

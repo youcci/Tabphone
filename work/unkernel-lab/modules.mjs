@@ -365,6 +365,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           superMerge:opts.superMerge!==false,
           proactiveCluster:opts.proactiveCluster!==false,
           offThreadWarm:opts.offThreadWarm!==false,
+          bootSuperWaitMs:Number.isFinite(opts.bootSuperWaitMs)?opts.bootSuperWaitMs:2,
           postSuperWaitMs:Number.isFinite(opts.postSuperWaitMs)?opts.postSuperWaitMs:0,
           maxConcurrentHiPost:Number.isFinite(opts.maxConcurrentHiPost)?opts.maxConcurrentHiPost:8,
           loTouchPause:!!opts.loTouchPause,

@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v24">/);
-  assert.match(html,/<span id="appVersion" class="ver">v24<\/span>/);
-  assert.match(visitorPage(template,true,'v24'),/<title>Tabphone v24 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v25">/);
+  assert.match(html,/<span id="appVersion" class="ver">v25<\/span>/);
+  assert.match(visitorPage(template,true,'v25'),/<title>Tabphone v25 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -3017,10 +3017,10 @@ test('Tabphone v18 badge, keep_live adapter, UI OPFS JIT shard, and off-thread b
   const {readFileSync}=await import('node:fs');
   const {visitorPage}=await import('./visitor.mjs');
   const html=readFileSync('index.html','utf8');
-  assert.ok(html.includes('<span id="appVersion" class="ver">v24</span>'),'lab index.html shows v24 badge');
-  const standalone=visitorPage(html,true,'v24');
-  assert.ok(standalone.includes('<span id="appVersion" class="ver">v24</span>'),'visitor relay page shows v24 badge');
-  assert.ok(standalone.includes('<title>Tabphone v24 · Internet</title>'),'visitor relay title shows v24');
+  assert.ok(html.includes('<span id="appVersion" class="ver">v25</span>'),'lab index.html shows v25 badge');
+  const standalone=visitorPage(html,true,'v25');
+  assert.ok(standalone.includes('<span id="appVersion" class="ver">v25</span>'),'visitor relay page shows v25 badge');
+  assert.ok(standalone.includes('<title>Tabphone v25 · Internet</title>'),'visitor relay title shows v25');
   const adapterSrc=readFileSync('adapter.mjs','utf8');
   assert.ok(adapterSrc.includes('!(flags & 2)'),'adapter.mjs honors compile_keep_live flags bit 1');
   const jitWorkerSrc=readFileSync('jit-worker.mjs','utf8');
@@ -3084,7 +3084,7 @@ test('Tabphone v21 engine-v21.wasm maintains exact 80-import ABI parity, exports
   assert.ok(jwSrc.includes('touchActiveView'),'jit-worker.mjs defers OPFS writes while touchActive');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v21'")||buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v21'")||buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'"))&&
     buildSrc.includes("LAB_MODULE_KIB:'16384'"),
     'relay/build.mjs locks release defaults',
   );
@@ -3186,8 +3186,8 @@ test('Tabphone v22 engine-v22.wasm maintains exact 80-import ABI parity, exports
   assert.ok(jwSrc.includes('const MAX_MEM_CACHE = 24576;'),'jit-worker.mjs uses 24576-entry cache');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'"))&&
-    (buildSrc.includes("LAB_VERSION:'v22'")||buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'"))&&
+    (buildSrc.includes("LAB_VERSION:'v22'")||buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'")||buildSrc.includes("LAB_VERSION:'v25'"))&&
     buildSrc.includes("LAB_RENDERBOX:'0'")&&
     buildSrc.includes("LAB_POST_SUPER_MS:'0'")&&
     buildSrc.includes("LAB_ASYNC_JIT_MIN:'512'"),
@@ -3249,23 +3249,23 @@ test('Tabphone v23 engine-v23.wasm ABI/export parity, Metal drawPipeline fast-pa
   // Default triangle-list / no cull / no depth returns pipe.pipeline directly with zero allocations
   assert.equal(drawPipeline(rA,3),pipeA.pipeline);
 
-  // 4. v23/v24 release defaults and version badge
+  // 4. v23/v24/v25 release defaults and version badge
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'"))&&
-    (buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'"))&&
+    (buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'")||buildSrc.includes("LAB_VERSION:'v25'"))&&
     buildSrc.includes("LAB_JIT_WORKERS:'0'")&&
     buildSrc.includes("LAB_LO_TOUCH_PAUSE:'0'")&&
     buildSrc.includes("LAB_SUPER_BACKPRESSURE:'0'")&&
     buildSrc.includes("LAB_RENDERBOX:'0'")&&
-    buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'"),
+    (buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'")||buildSrc.includes("LAB_PAGE_HEAT_THRESH:'2048'")),
     'relay/build.mjs locks verified release defaults',
   );
-  assert.ok(readFileSync('index.html','utf8').includes('class="ver">v24<'),'index.html displays v24 badge');
-  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v24'"),'visitor.mjs defaults to v24 badge');
+  assert.ok(readFileSync('index.html','utf8').includes('class="ver">v25<'),'index.html displays v25 badge');
+  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v25'"),'visitor.mjs defaults to v25 badge');
 });
 
-test('Tabphone v24 engine-v24.wasm ABI/export parity, live-gated boot-settled, sticky wasm32 Liftoff warmup, 256-entry sample pool, and v24 release defaults',async()=>{
+test('Tabphone v24 engine-v24.wasm ABI/export parity, live-gated boot-settled, sticky wasm32 Liftoff warmup, and zero-alloc metal-render',async()=>{
   const {readFileSync,existsSync}=await import('node:fs');
 
   // 1. engine-v24.wasm exact 80-import ABI parity & 20-export parity vs engine-v23.wasm
@@ -3295,23 +3295,62 @@ test('Tabphone v24 engine-v24.wasm ABI/export parity, live-gated boot-settled, s
   assert.ok(jwSrc.includes('let warmPrefer64 = false;'),'jit-worker defaults to wasm32 Liftoff warmup');
   assert.ok(jwSrc.includes('warmPrefer64 = alt;'),'jit-worker sticky-switches on wasm64');
 
-  // 4. Metal persistent sample pool raised to 256 entries / 128 MiB and zero-alloc key/vertex loop
+  // 4. Metal persistent sample pool >= 256 entries and zero-alloc key/vertex loop
   const mcSrc=readFileSync('../app/metal-commands.mjs','utf8');
-  assert.ok(mcSrc.includes('_persistSampleCap=256')||mcSrc.includes('256'),'metal-commands sample pool expanded to 256 entries');
+  assert.ok(mcSrc.includes('_persistSample.size>=256')||mcSrc.includes('_persistSample.size>=384'),'metal-commands sample pool expanded to >=256 entries');
   const mrSrc=readFileSync('../app/metal-render.mjs','utf8');
   assert.ok(!mrSrc.includes("[t.format,t.width,t.height].join('/')"),'metal-render avoids per-draw join array allocation');
   assert.ok(!mrSrc.includes('pipe.bindings.map('),'metal-render avoids per-draw bindings.map closure allocation');
+});
 
-  // 5. v24 release defaults locked in relay/build.mjs + Docker/badge parity
+test('Tabphone v25 engine-v25.wasm ABI/export parity, zero bloat, boot preload overlap, bootSuperWaitMs, hardened Metal slabs/pools, and v25 release defaults',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+
+  // 1. engine-v25.wasm exact 80-import ABI parity, 20-export parity, and zero bloat vs engine-v24.wasm
+  if(existsSync('engine-v25.wasm')&&existsSync('engine-v24.wasm')){
+    const b24=readFileSync('engine-v24.wasm');
+    const b25=readFileSync('engine-v25.wasm');
+    assert.ok(b25.byteLength<=b24.byteLength,'engine-v25.wasm has zero bloat vs engine-v24.wasm');
+    const m24=await WebAssembly.compile(b24);
+    const m25=await WebAssembly.compile(b25);
+    const i24=WebAssembly.Module.imports(m24).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+    const i25=WebAssembly.Module.imports(m25).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+    assert.equal(i25.length,80,'exact 80-import ABI count');
+    assert.deepEqual(i25,i24,'exact 80-import ABI parity with engine-v24.wasm');
+    const e24=WebAssembly.Module.exports(m24).map(x=>`${x.name}:${x.kind}`).sort();
+    const e25=WebAssembly.Module.exports(m25).map(x=>`${x.name}:${x.kind}`).sort();
+    assert.deepEqual(e25,e24,'exact 20-export parity with engine-v24.wasm');
+  }
+
+  // 2. worker.mjs overlaps bootManifest.preloadBlocks with shader/pipeline/video init and passes bootSuperWaitMs
+  const workerSrc=readFileSync('worker.mjs','utf8');
+  assert.ok(workerSrc.includes('m.preloadBlocks(disks)'),'worker.mjs overlaps OPFS boot-block preload');
+  assert.ok(workerSrc.includes('bootSuperWaitMs:typeof LAB_BOOT_SUPER_MS'),'worker.mjs passes bootSuperWaitMs');
+
+  // 3. jit-worker.mjs applies bootSuperWaitMs strictly pre-bootSettled (0 ms post-boot)
+  const jwSrc=readFileSync('jit-worker.mjs','utf8');
+  assert.ok(jwSrc.includes('let bootSuperWaitMs = SUPER_BATCH_WAIT_MS;'),'jit-worker tracks bootSuperWaitMs');
+  assert.ok(jwSrc.includes('const hiWaitMs = bootSettled ? postSuperWaitMs : bootSuperWaitMs;'),'bootSuperWaitMs applies strictly pre-bootSettled');
+
+  // 4. Metal hardened uniform slab (never shrinks/destroys) + expanded 16 FB (128 MiB) & 384 sample (160 MiB) pools
+  const mcSrc=readFileSync('../app/metal-commands.mjs','utf8');
+  assert.ok(mcSrc.includes('buf&&buf._persistSize>=size'),'getRenderUniformSlab reuses pow2 slab without shrinking');
+  assert.ok(mcSrc.includes('this._persistFb.size>=16||this._persistFbBytes+bytes>128*1024*1024'),'FB pool expanded to 16 entries / 128 MiB');
+  assert.ok(mcSrc.includes('this._persistSample.size>=384||this._persistSampleBytes+bytes>160*1024*1024'),'sample pool expanded to 384 entries / 160 MiB');
+
+  // 5. v25 release defaults locked in relay/build.mjs + Docker/badge parity
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    buildSrc.includes("LAB_ENGINE:'v24'")&&
-    buildSrc.includes("LAB_VERSION:'v24'")&&
-    buildSrc.includes("LAB_RENDERBOX:'0'")&&
+    buildSrc.includes("LAB_ENGINE:'v25'")&&
+    buildSrc.includes("LAB_VERSION:'v25'")&&
+    buildSrc.includes("LAB_BOOT_SUPER_MS:'4'")&&
+    buildSrc.includes("LAB_POST_SUPER_MS:'0'")&&
     buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'")&&
+    buildSrc.includes("LAB_RENDERBOX:'0'")&&
     buildSrc.includes("LAB_SKIP_ASYNC_WARM:'0'"),
-    'relay/build.mjs locks verified Tabphone v24 defaults',
+    'relay/build.mjs locks verified Tabphone v25 defaults',
   );
-  assert.ok(readFileSync('../../Dockerfile','utf8').includes('outputs/Tabphone-v24/browser'),'Dockerfile ships Tabphone-v24');
-  assert.ok(readFileSync('../../docker/server.mjs','utf8').includes("release:'Tabphone-v24'"),'docker/server.mjs reports Tabphone-v24');
+  assert.ok(readFileSync('../../Dockerfile','utf8').includes('outputs/Tabphone-v25/browser'),'Dockerfile ships Tabphone-v25');
+  assert.ok(readFileSync('../../.dockerignore','utf8').includes('!outputs/Tabphone-v25/browser/**'),'.dockerignore targets Tabphone-v25');
+  assert.ok(readFileSync('../../docker/server.mjs','utf8').includes("release:'Tabphone-v25'"),'docker/server.mjs reports Tabphone-v25');
 });

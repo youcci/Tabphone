@@ -93,6 +93,7 @@ let shardCount = 1;
 let superMergeEnabled = true;
 let proactiveCluster = false;
 let offThreadWarm = true;
+let bootSuperWaitMs = SUPER_BATCH_WAIT_MS;
 let postSuperWaitMs = 0;
 let maxConcurrentHiPost = MAX_CONCURRENT_HI;
 let loTouchPause = false;
@@ -565,9 +566,10 @@ function pumpQueues(flushSmall = false) {
     }
     return;
   }
-  const hiWaitMs = bootSettled ? postSuperWaitMs : SUPER_BATCH_WAIT_MS;
+  const hiWaitMs = bootSettled ? postSuperWaitMs : bootSuperWaitMs;
+  const loWaitMs = bootSettled ? SUPER_BATCH_WAIT_MS : bootSuperWaitMs;
   while (hiQueue.length && activeHi < hiCap) {
-    // During boot (2 ms), when postSuperWaitMs > 0, or when superBackpressure is
+    // During boot (bootSuperWaitMs), when postSuperWaitMs > 0, or when superBackpressure is
     // enabled and a compile is already in flight (activeHi >= 1), coalesce bursts
     // into a single fused super-module instead of contending on WasmCodeManager.
     const bpWait = bootSettled && superBackpressure && activeHi >= 1 ? Math.max(1, hiWaitMs) : hiWaitMs;
@@ -580,8 +582,8 @@ function pumpQueues(flushSmall = false) {
     else startSuperBatch(batch, true);
   }
   while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
-    if (!flushSmall && loQueue.length < SUPER_BATCH_FLUSH_NOW) {
-      scheduleBatchFlush(SUPER_BATCH_WAIT_MS);
+    if (loWaitMs > 0 && !flushSmall && loQueue.length < SUPER_BATCH_FLUSH_NOW) {
+      scheduleBatchFlush(loWaitMs);
       break;
     }
     const batch = takeBatch(loQueue);
@@ -592,7 +594,7 @@ function pumpQueues(flushSmall = false) {
     loResumeTimer = setTimeout(() => { loResumeTimer = null; pumpQueues(true); }, 120);
   }
   if ((hiQueue.length || (loQueue.length && loCap > 0)) && !superBatchTimer) {
-    scheduleBatchFlush(hiQueue.length ? Math.max(1, hiWaitMs) : SUPER_BATCH_WAIT_MS);
+    scheduleBatchFlush(hiQueue.length ? Math.max(1, hiWaitMs) : Math.max(1, loWaitMs));
   }
 }
 
@@ -855,6 +857,9 @@ self.onmessage = ({ data }) => {
     if (typeof data.superMerge === 'boolean') superMergeEnabled = data.superMerge;
     if (typeof data.proactiveCluster === 'boolean') proactiveCluster = data.proactiveCluster;
     if (typeof data.offThreadWarm === 'boolean') offThreadWarm = data.offThreadWarm;
+    if (Number.isFinite(data.bootSuperWaitMs) && data.bootSuperWaitMs >= 0) {
+      bootSuperWaitMs = Math.min(20, Math.floor(data.bootSuperWaitMs));
+    }
     if (Number.isFinite(data.postSuperWaitMs) && data.postSuperWaitMs >= 0) {
       postSuperWaitMs = Math.min(20, Math.floor(data.postSuperWaitMs));
     }

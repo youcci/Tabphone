@@ -2969,3 +2969,48 @@ test('Tabphone v22 supports 64-bit extended-range formats 552 (BGRA10_XR) and 55
     globalThis.GPUTextureUsage=savedTex;
   }
 });
+
+test('Tabphone v25 persistent uniform slab never shrinks/destroys & sample pool holds 384 textures',async()=>{
+  const {MetalCommands}=await import('./metal-commands.mjs');
+  const savedBuf=globalThis.GPUBufferUsage;
+  const savedTex=globalThis.GPUTextureUsage;
+  globalThis.GPUBufferUsage={COPY_SRC:4,COPY_DST:8,UNIFORM:64,STORAGE:128};
+  globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16};
+  try{
+    let createdBufs=0,destroyedBufs=0,createdTexs=0,destroyedTexs=0;
+    const profile={};
+    const gpu={
+      createBuffer:({size})=>{createdBufs++;return {size,destroy(){destroyedBufs++;}};},
+      createTexture:({size,format})=>{createdTexs++;return {size,format,destroy(){destroyedTexs++;}};},
+    };
+    const cmd=new MetalCommands(gpu,{device:{profile}},()=>{});
+    // Slab rounds up to >= 65536 and NEVER shrinks/destroys when smaller sizes are requested
+    const a=cmd.getRenderUniformSlab(0,4096);
+    assert.equal(a.buffer._persistSize,65536);
+    const b=cmd.getRenderUniformSlab(0,16384);
+    assert.equal(a.buffer,b.buffer,'smaller or <= capacity reuses identical GPUBuffer handle');
+    assert.equal(destroyedBufs,0);
+    const c=cmd.getRenderUniformSlab(0,524288);
+    assert.equal(c.buffer._persistSize,524288);
+    assert.equal(destroyedBufs,1,'grows cleanly when exceeding capacity');
+    const d=cmd.getRenderUniformSlab(0,4096);
+    assert.equal(c.buffer,d.buffer,'never shrinks back down from 512 KiB slab');
+    assert.equal(destroyedBufs,1);
+    assert.equal(profile.recycledUniforms,2);
+    // Persistent sample texture pool retains > 256 (up to 384) entries without evicting
+    const scratch=[];
+    for(let i=0;i<300;i++){
+      cmd.getRenderSampleTex(`tex-${i}`,'bgra8unorm',32,32,1,1,4096,scratch);
+    }
+    assert.equal(scratch.length,0,'300 sample textures fit inside v25 384-entry persistent pool');
+    const hit0=cmd.getRenderSampleTex('tex-0','bgra8unorm',32,32,1,1,4096,scratch);
+    assert.equal(hit0.persistent,true);
+    assert.equal(profile.recycledSampleTex,1);
+    cmd.disposeTransients();
+    assert.equal(destroyedBufs,2);
+    assert.equal(destroyedTexs,300);
+  }finally{
+    globalThis.GPUBufferUsage=savedBuf;
+    globalThis.GPUTextureUsage=savedTex;
+  }
+});
