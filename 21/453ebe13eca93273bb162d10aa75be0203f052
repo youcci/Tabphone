@@ -1,0 +1,18 @@
+work/unkernel-lab/jit-worker.mjs
+  h_f0c464c471478b 951
+work/unkernel-lab/modules.mjs
+  h_f0c464c471478b 9,43,76-97,383,385-386
+work/unkernel-lab/test-v26-host-wiring.mjs
+  h_f0c464c471478b 6,102-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "21453ebe13eca93273bb162d10aa75be0203f052",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
