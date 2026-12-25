@@ -1,0 +1,44 @@
+work/app/guest-metal.mjs
+  s_58556780c0eaba::t_7b6c4ffb696e60 246-252,254,474-481,486
+  s_58556780c0eaba::t_54f2549a617898 471,530-537
+work/app/metal-display.mjs
+  s_58556780c0eaba::t_684d0a8f52cfd9 209,232-239,257,303
+  s_58556780c0eaba::t_4268751fd4b406 1-4,57,109,120-123,144,152-164,171,177-204,212-223
+work/app/virtual-metal.mjs
+  s_58556780c0eaba::t_ce67ff8966eb4b 401-406,416-423,473,571
+  s_58556780c0eaba::t_2a980367251f5c 91-96
+work/unkernel-lab/test-v27-input-display.mjs
+  s_58556780c0eaba::t_4986be312edbe7 141-156,224-233,235,252-257,259-260
+  s_58556780c0eaba::t_d52298e2fc1c3a 1-45,47-140,157-223,234,236-251,258,261-293
+  s_58556780c0eaba::t_3015996a8616e8 294-308,310-421,450-477,479-480,484-580
+  s_58556780c0eaba::t_8d682d77b02a9e 46
+  s_58556780c0eaba::t_28ef804bf57e01 309,422-449
+  s_58556780c0eaba::t_0886c8f8bea58b 478,481-483
+work/unkernel-lab/worker.mjs
+  s_58556780c0eaba::t_8d682d77b02a9e 92,131,264-265,434-437
+  s_58556780c0eaba::t_0886c8f8bea58b 363-365
+  s_58556780c0eaba::t_7c43efba47aeb1 3,79-91,93-130,200-204,360,398,422,424-425,429-433,536-540,727,729,753-755,760-762,823
+work/unkernel-lab/ui.mjs
+  s_58556780c0eaba::t_8ac295406ffb5c 110,363-424,426,429-431,437,440,451-452,647-649
+  s_58556780c0eaba::t_c1ddca5a1d1d5d 28,428,653,698,815
+  s_58556780c0eaba::t_8d682d77b02a9e 106,425,427,650-651,806
+work/app/metal-commands.mjs
+  s_58556780c0eaba::t_0886c8f8bea58b 1276,1281-1290
+  s_58556780c0eaba::t_2601b65d5b4316 131,133,138-145,147-148,153,569,675,1124,1127-1130,1152,1193-1200,1205-1212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c0cc4eb2702a02e676e57a923a7fffe7f263a92",
+  "prompts": {},
+  "sessions": {
+    "s_58556780c0eaba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aed0-1433-7073-8d04-973b46395255",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
