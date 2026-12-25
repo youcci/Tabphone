@@ -217,7 +217,8 @@ async function main() {
   const origin = await startOrigin(pkgDir, options.frameTrace);
   let browser, sampler = null;
   try {
-    browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true, timeout: 140000 });
+    const extraArgs = (process.env.LAB_CHROMIUM_ARGS || '').trim().split(/\s+/).filter(Boolean);
+    browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true, timeout: 140000, ...(extraArgs.length ? { args: extraArgs } : {}) });
     const page = await browser.newPage({ viewport: { width: 1290, height: 908 } });
     const files = ['rootfs.img', 'data.img'].map(f => resolve('../inputs', f));
 
@@ -558,15 +559,20 @@ async function main() {
       const began = performance.now();
       try {
         let elapsed;
+        let lastX = from;
         while ((elapsed = performance.now() - began) < duration) {
           const progress = 1 - Math.abs(1 - 2 * (elapsed % period) / period);
-          await moveX(from - travel * progress);
+          lastX = from - travel * progress;
+          await moveX(lastX);
           await page.waitForTimeout(4);
         }
-        // Ease back outside the measured interval. A large final jump plus
-        // immediate release can fling Page 1 into Today View on slower guests.
-        await page.mouse.move(box.x + box.width * from, yDrag, { steps: 8 });
-        await page.waitForTimeout(300);
+        // Ease back slowly outside the measured interval with zero release velocity
+        // so Page 1 is never flung into Today View on fast or slow guests.
+        for (let i = 1; i <= 12; i++) {
+          await moveX(lastX + (from - lastX) * (i / 12));
+          await page.waitForTimeout(25);
+        }
+        await page.waitForTimeout(350);
       } finally {
         await page.mouse.up();
         if (sampler) await sampler.stop();
@@ -578,17 +584,32 @@ async function main() {
       return {start, startScreen, endScreen, telemetry: diffMetrics(before, after)};
     }
 
+    async function switchHomeScreen(target, fromX, toX) {
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        if (await homeScreen(page) === target) return;
+        const ySw = box.y + box.height * (attempt % 2 === 1 ? 0.78 : 0.50);
+        await page.mouse.move(box.x + box.width * fromX, ySw);
+        await page.mouse.down();
+        for (let i = 1; i <= 10; i++) {
+          const f = i / 10;
+          await page.mouse.move(box.x + box.width * (fromX + (toX - fromX) * f), ySw);
+          await page.waitForTimeout(16);
+        }
+        await page.mouse.up();
+        await page.waitForTimeout(1600);
+        if (await homeScreen(page) === target) return;
+      }
+    }
+
     const pan = await homeDrag('homeIntraPan', 'page1', 0.74, 0.30, 5400, options.intraPeriodMs);
     // Same leftwards, 9 s triangle wave as v25, discarding 500 ms at each end.
     const page1 = await homeDrag('homePage1Drag', 'page1', 0.86, 0.61, 9000, 1800);
-    await dragScreen(page, [0.15, 0.50], [0.85, 0.50]);
-    await page.waitForTimeout(1400);
+    await switchHomeScreen('today', 0.12, 0.90);
     const today = await homeDrag('homeTodayDrag', 'today', 0.86, 0.61, 9000, 1800);
 
     if (options.probeHomeX) {
       // Diagnostic screenshots deliberately happen outside all FPS windows.
-      await dragScreen(page, [0.85, 0.50], [0.15, 0.50]);
-      await page.waitForTimeout(1400);
+      await switchHomeScreen('page1', 0.88, 0.12);
       await requireScreen('page1', 'home-probe-start');
       await moveX(0.86);
       await page.mouse.down();

@@ -150,7 +150,9 @@ if test "${KW_V25:-0}" = 1 || test "${KW_V26:-0}" = 1; then
   for file in kw-fold.py kw-fold-test.zig kw-cohere.py kw-cohere.inc kw-cohere-test.zig kw-cache.py kw-cache-test.zig kw-near-test.zig kw-remap-test.zig kw-v3-isa.py kw-v3-pauth.zig kw-v3-isa-test.zig kw-v3-linux.py kw-v4-fp16.py kw-v4-fp16-test.zig kw-v4-chain.py kw-v4-chain-test.zig kw-v4-linux.py kw-v5-opt.py kw-v5-opt-test.zig kw-v5-linux.py kw-v6-opt.py kw-v6-opt-test.zig kw-v6-linux.py kw-v7-opt.py kw-v7-opt-test.zig kw-v7-linux.py kw-v8-opt.py kw-v8-opt-test.zig kw-v8-linux.py kw-v9-opt.py kw-v9-opt-test.zig kw-v9-linux.py kw-v10-opt.py kw-v10-opt-test.zig kw-v10-linux.py kw-v11-opt.py kw-v11-opt-test.zig kw-v11-linux.py kw-v12-opt.py kw-v12-opt-test.zig kw-v12-linux.py kw-v13-opt.py kw-v13-opt-test.zig kw-v13-linux.py kw-v14-opt.py kw-v14-opt-test.zig kw-v14-linux.py kw-v15-opt.py kw-v15-opt-test.zig kw-v15-linux.py kw-v16-opt.py kw-v16-opt-test.zig kw-v16-linux.py kw-v17-opt.py kw-v17-opt-test.zig kw-v17-linux.py kw-v18-opt.py kw-v18-opt-test.zig kw-v18-linux.py kw-v19-opt.py kw-v19-opt-test.zig kw-v19-linux.py kw-v20-opt.py kw-v20-opt-test.zig kw-v20-linux.py kw-v21-opt.py kw-v21-opt-test.zig kw-v21-linux.py kw-v22-opt.py kw-v22-opt-test.zig kw-v22-linux.py kw-v23-opt.py kw-v23-opt-test.zig kw-v23-linux.py kw-v24-opt.py kw-v24-opt-test.zig kw-v24-linux.py kw-v25-opt.py kw-v25-opt-test.zig kw-v25-linux.py; do docker cp "$file" "$container:/build/$file"; done
   variants='v25'
   if test "${KW_V26:-0}" = 1; then
-    for file in kw-v26-opt.py kw-v26-opt-test.zig; do docker cp "$file" "$container:/build/$file"; done
+    for file in kw-v26-opt.py kw-v26-opt-test.zig kw-v26-baseline.py kw-v26-baseline-test.zig kw-v26-linux.py kw-v26-emitter.py jit-emitter.zig; do
+      if test -f "$file"; then docker cp "$file" "$container:/build/$file"; fi
+    done
     variants='v26'
     if test "${KW_V25:-0}" = 1; then variants='v25 v26'; fi
   fi
@@ -193,7 +195,7 @@ if test "${KW_SCHED:-0}" = 1; then
   if test "${KW_NEAR:-0}" = 1; then variants="$variants near-sched";fi
   if test "${KW_REASONS:-0}" = 1; then variants="$variants reasons";fi
 fi
-docker exec -e DEBIAN_FRONTEND=noninteractive -e KW_V26_SHADOW_GROW -e KW_V26_SHARED_RECIPES -e KW_V26_FLAT_OPT \
+docker exec -e DEBIAN_FRONTEND=noninteractive -e KW_V26_SHADOW_GROW -e KW_V26_SHARED_RECIPES -e KW_V26_FLAT_OPT -e KW_V26_SUPEROPS -e KW_V26_EMITTER \
   -e KW_VARIANTS="$variants" -e KW_TEST_JOBS="${KW_TEST_JOBS:-2}" -i "$container" bash -seu <<'BUILD'
 set -o pipefail
 if [[ ! -x /build/vendor/toolchain/zig/zig || ! -x /build/vendor/toolchain/node/bin/node || ! -x /build/vendor/toolchain/bin/wasm-ld ]]; then
@@ -243,7 +245,10 @@ if [[ " $KW_VARIANTS " == *' v22 '* ]]; then python3 kw-v22-opt.py /v22; fi
 if [[ " $KW_VARIANTS " == *' v23 '* ]]; then python3 kw-v23-opt.py /v23; fi
 if [[ " $KW_VARIANTS " == *' v24 '* ]]; then python3 kw-v24-opt.py /v24; fi
 if [[ " $KW_VARIANTS " == *' v25 '* ]]; then python3 kw-v25-opt.py /v25; fi
-if [[ " $KW_VARIANTS " == *' v26 '* ]]; then python3 kw-v26-opt.py /v26; fi
+if [[ " $KW_VARIANTS " == *' v26 '* ]]; then
+  python3 kw-v26-opt.py /v26 && python3 kw-v26-baseline.py /v26
+  if [[ -f /build/kw-v26-emitter.py && "${KW_V26_EMITTER:-1}" != 0 ]]; then python3 kw-v26-emitter.py /v26; fi
+fi
 if [[ " $KW_VARIANTS " == *' slim '* ]]; then python3 kw-slim.py /slim; fi
 if [[ " $KW_VARIANTS " == *' stack '* ]]; then python3 kw-stack.py /stack; fi
 if [[ " $KW_VARIANTS " == *' near '* ]]; then python3 kw-near.py /near; fi
@@ -529,19 +534,22 @@ p.write_text(s.replace(m, m + "\t\tpython3 /build/kw-v24-linux.py \"$ksrc\"\n"))
   fi
   if [[ "$name" == v26 ]]; then zig test kw-v26-opt-test.zig; fi
   if [[ "$name" == v25 || "$name" == v26 ]]; then
+    linux_patch=/build/kw-v25-linux.py
+    if [[ "$name" == v26 && -f /build/kw-v26-linux.py ]]; then linux_patch=/build/kw-v26-linux.py; fi
     if [[ -e "$KSRC/.git" ]] && git -C "$KSRC" rev-parse -q --verify kw-arm64-user >/dev/null 2>&1; then
       git -C "$KSRC" checkout -q -- .
       git -C "$KSRC" clean -qfd
-      python3 /build/kw-v25-linux.py "$KSRC"
+      python3 "$linux_patch" "$KSRC"
     else
       python3 -c '
 from pathlib import Path
+import sys
 p = Path("kernel/build.sh")
 s = p.read_text()
 m = "\t\tgit -C \"$ksrc\" checkout -q -b kw-arm64-user\n"
 assert s.count(m) == 1
-p.write_text(s.replace(m, m + "\t\tpython3 /build/kw-v25-linux.py \"$ksrc\"\n"))
-'
+p.write_text(s.replace(m, m + f"\t\tpython3 {sys.argv[1]} \"$ksrc\"\n"))
+' "$linux_patch"
     fi
   fi
   # The instruction-only variants keep the kernel ABI and the CPU object size.
@@ -550,12 +558,22 @@ p.write_text(s.replace(m, m + "\t\tpython3 /build/kw-v25-linux.py \"$ksrc\"\n"))
   KWEMU_SMP="$prefix/lib/libkwemu.a" bash kernel/build.sh smp
   cp /build/vendor/build/kernel-smp/vmlinux32.wasm "/build/$name.wasm"
   sha256sum "/build/$name.wasm"
+  if [[ "$name" == v26 && -f "$prefix/bin/jit-emitter.wasm" ]]; then
+    /build/vendor/toolchain/binaryen/bin/wasm-opt --enable-memory64 --enable-bulk-memory --enable-sign-ext \
+      --enable-nontrapping-float-to-int --enable-mutable-globals --enable-threads --enable-simd \
+      --memory64-lowering --table64-lowering -O2 "$prefix/bin/jit-emitter.wasm" -o /build/jit-emitter.wasm
+    sha256sum /build/jit-emitter.wasm
+  fi
 done
 BUILD
 for name in $variants; do
   file=engine-$name.wasm
   docker cp "$container:/build/$name.wasm" "$file"
   shasum -a 256 "$file"|cut -d' ' -f1 >"$file.sha256"
+  if [[ "$name" == v26 ]] && docker exec "$container" test -f /build/jit-emitter.wasm; then
+    docker cp "$container:/build/jit-emitter.wasm" jit-emitter.wasm
+    shasum -a 256 jit-emitter.wasm|cut -d' ' -f1 >jit-emitter.wasm.sha256
+  fi
   if [[ "${KW_HARNESS:-0}" == 1 && ( "$name" == base || "$name" == runs || "$name" == span || "$name" == slide || "$name" == xlate || "$name" == base262 || "$name" == heat || "$name" == fold || "$name" == stack || "$name" == near || "$name" == remap || "$name" == spare || "$name" == guard || "$name" == v18 || "$name" == v19 || "$name" == v20 || "$name" == v21 || "$name" == v22 || "$name" == v23 || "$name" == v24 || "$name" == v25 || "$name" == v26 ) ]]; then
     directory="tmp/harness-$name"
     mkdir -p "$directory"
