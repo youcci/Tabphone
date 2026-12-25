@@ -1,0 +1,29 @@
+work/unkernel-lab/server.mjs
+  s_a45ab88b3e48b9::t_9c52f1a598842a 75,78,140
+work/unkernel-lab/kw-rebuild.sh
+  s_ef4fdf586a1d1a::t_724b4656def10c 153-155,198,248-251,537-538,542,546,551-552,561-566,573-576
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "189f93787ecebaf2ef52ce98bc9f3d6d9845da19",
+  "prompts": {},
+  "sessions": {
+    "s_a45ab88b3e48b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e6ac603f-89d0-484a-b0cb-25ff15aec18c",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_ef4fdf586a1d1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ebf092-ecce-44f6-bacd-d313a8bf4a27",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
