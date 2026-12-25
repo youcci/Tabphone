@@ -225,7 +225,12 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       superBackpressure:typeof LAB_SUPER_BACKPRESSURE!=='undefined'&&LAB_SUPER_BACKPRESSURE,
       live:typeof LAB_LIVE_SUPERPACK!=='undefined'?{
         pack:LAB_LIVE_SUPERPACK,packN:LAB_LIVE_SUPERPACK_N,stableMs:LAB_LIVE_SUPERPACK_STABLE_MS,
-        pretier:LAB_TURBOFAN_PRETIER,calls:LAB_TURBOFAN_CALLS,budgetMs:LAB_TURBOFAN_BUDGET_MS,dedup:LAB_JIT_DEDUP,
+        postBootGraceMs:typeof LAB_LIVE_PACK_GRACE_MS!=='undefined'?LAB_LIVE_PACK_GRACE_MS:0,
+        quietMs:typeof LAB_LIVE_PACK_QUIET_MS!=='undefined'?LAB_LIVE_PACK_QUIET_MS:0,
+        packPaceMs:typeof LAB_LIVE_PACK_PACE_MS!=='undefined'?LAB_LIVE_PACK_PACE_MS:0,
+        pretier:LAB_TURBOFAN_PRETIER,calls:LAB_TURBOFAN_CALLS,budgetMs:LAB_TURBOFAN_BUDGET_MS,
+        tierPaceMs:typeof LAB_TURBOFAN_PACE_MS!=='undefined'?LAB_TURBOFAN_PACE_MS:0,
+        dedup:LAB_JIT_DEDUP,
       }:null,
     });
   }

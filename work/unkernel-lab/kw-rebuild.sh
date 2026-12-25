@@ -195,7 +195,7 @@ if test "${KW_SCHED:-0}" = 1; then
   if test "${KW_NEAR:-0}" = 1; then variants="$variants near-sched";fi
   if test "${KW_REASONS:-0}" = 1; then variants="$variants reasons";fi
 fi
-docker exec -e DEBIAN_FRONTEND=noninteractive -e KW_V26_SHADOW_GROW -e KW_V26_SHARED_RECIPES -e KW_V26_FLAT_OPT -e KW_V26_SUPEROPS -e KW_V26_EMITTER \
+docker exec -e DEBIAN_FRONTEND=noninteractive -e KW_V26_SHADOW_GROW="${KW_V26_SHADOW_GROW:-0}" -e KW_V26_SHARED_RECIPES="${KW_V26_SHARED_RECIPES:-0}" -e KW_V26_FLAT_OPT="${KW_V26_FLAT_OPT:-1}" -e KW_V26_SUPEROPS="${KW_V26_SUPEROPS:-0}" -e KW_V26_EMITTER="${KW_V26_EMITTER:-1}" \
   -e KW_VARIANTS="$variants" -e KW_TEST_JOBS="${KW_TEST_JOBS:-2}" -i "$container" bash -seu <<'BUILD'
 set -o pipefail
 if [[ ! -x /build/vendor/toolchain/zig/zig || ! -x /build/vendor/toolchain/node/bin/node || ! -x /build/vendor/toolchain/bin/wasm-ld ]]; then

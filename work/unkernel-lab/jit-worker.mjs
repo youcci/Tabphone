@@ -215,6 +215,7 @@ function rememberCompiled(key, entry) {
   entry.key = key;
   entry.id = ++lastId * 4 + shardId; // at most 4 shards, so no two of them share an id
   entry.solo = entry.exportName === 'f'; // alone in its module, so worth packing
+  entry.postBoot = bootSettled;
   entry.promise.then(() => { entry.ready = true; }, () => {});
   byId.set(entry.id, entry);
   compiled.set(key, entry);
@@ -452,6 +453,7 @@ function startCompileJob(job) {
     exportName = entry.exportName || 'f';
     cached = true;
     entry.bmask = (entry.bmask || 0) | (1 << cpuId);
+    if (bootSettled && isHi) entry.postBoot = true;
     enqueuePersist(key, entry.bytes, isHi);
   } else {
     const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -917,8 +919,15 @@ async function buildPack(entries) {
     while (busy()) await sleep(IDLE_POLL_MS);
     const fn = inst.exports[m.exportName];
     fn(0n, 0n, 0n, 0n); // Liftoff compiles a function at its first call
-    // Promote before the swap: the solo code it replaces may be in TurboFan already.
-    await (live.pretier ? tierUp(fn) : turn());
+    // Promote post-boot/re-used UI regions to TurboFan without burning V8's
+    // compiler pool on dead boot-only init code.
+    const wantTier = live.pretier && (entries[m.index]?.postBoot || live.pretierBoot);
+    if (wantTier) {
+      await tierUp(fn);
+      if (live.tierPaceMs > 0) await sleep(live.tierPaceMs);
+    } else {
+      await turn();
+    }
   }
   while (busy()) await sleep(IDLE_POLL_MS);
 
@@ -942,19 +951,37 @@ async function buildPack(entries) {
 
 async function idleLoop() {
   const packing = !!slotView && packingPays();
+  const graceMs = Math.max(0, Number(live?.postBootGraceMs || 0));
+  const quietMs = Math.max(0, Number(live?.quietMs || 0));
+  const tierPaceMs = Math.max(0, Number(live?.tierPaceMs || 0));
+  const packPaceMs = Math.max(0, Number(live?.packPaceMs || 0));
+  if (graceMs > 0) await sleep(graceMs + shardId * 250);
   let scanAt = 0;
+  let idleSince = 0;
   while (ports.size) {
     try {
       if (busy()) {
+        idleSince = 0;
         await sleep(IDLE_POLL_MS);
-      } else if (tierQueue.length) {
-        await tierUp(tierQueue.pop());
-      } else if (packing && performance.now() >= scanAt) {
-        const entries = await nextPack();
-        if (entries) await buildPack(entries);
-        else scanAt = performance.now() + Math.max(IDLE_POLL_MS, live.stableMs / 3);
       } else {
-        await sleep(IDLE_POLL_MS);
+        const now = performance.now();
+        if (!idleSince) idleSince = now;
+        if (quietMs > 0 && now - idleSince < quietMs) {
+          await sleep(IDLE_POLL_MS);
+        } else if (tierQueue.length) {
+          await tierUp(tierQueue.pop());
+          if (tierPaceMs > 0) await sleep(tierPaceMs);
+        } else if (packing && now >= scanAt) {
+          const entries = await nextPack();
+          if (entries) {
+            await buildPack(entries);
+            if (packPaceMs > 0) await sleep(packPaceMs);
+          } else {
+            scanAt = performance.now() + Math.max(IDLE_POLL_MS, live.stableMs / 3);
+          }
+        } else {
+          await sleep(IDLE_POLL_MS);
+        }
       }
     } catch (e) {
       console.log(`[jit-worker s${shardId}] idle work failed: ${e?.message ?? e}`);
@@ -1200,6 +1227,7 @@ function handlePortMessage(cpuId, port, data) {
   if (existing && bytesEqual(existing.bytes, bytes)) {
     const exportName = existing.exportName || 'f';
     existing.bmask = (existing.bmask || 0) | (1 << cpuId);
+    if (bootSettled && isHi) existing.postBoot = true;
     if (live?.dedup && !existing.ready) count('dedupHits');
     enqueuePersist(key, existing.bytes, isHi);
     existing.promise.then(
