@@ -228,6 +228,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
         postBootGraceMs:typeof LAB_LIVE_PACK_GRACE_MS!=='undefined'?LAB_LIVE_PACK_GRACE_MS:0,
         quietMs:typeof LAB_LIVE_PACK_QUIET_MS!=='undefined'?LAB_LIVE_PACK_QUIET_MS:0,
         packPaceMs:typeof LAB_LIVE_PACK_PACE_MS!=='undefined'?LAB_LIVE_PACK_PACE_MS:0,
+        packPostBootOnly:typeof LAB_LIVE_PACK_POSTBOOT_ONLY!=='undefined'&&LAB_LIVE_PACK_POSTBOOT_ONLY,
         pretier:LAB_TURBOFAN_PRETIER,calls:LAB_TURBOFAN_CALLS,budgetMs:LAB_TURBOFAN_BUDGET_MS,
         tierPaceMs:typeof LAB_TURBOFAN_PACE_MS!=='undefined'?LAB_TURBOFAN_PACE_MS:0,
         dedup:LAB_JIT_DEDUP,

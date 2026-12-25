@@ -886,7 +886,7 @@ async function nextPack() {
   for (const cluster of UI_CLUSTERS) {
     const ready = [];
     for (const [entry, at] of where) {
-      if (!entry.solo || !at.some((p) => p.stable && cluster.includes(p.cpuId))) continue;
+      if (!entry.solo || (live.packPostBootOnly && !entry.postBoot) || !at.some((p) => p.stable && cluster.includes(p.cpuId))) continue;
       if (ready.push(entry) === size) return ready;
     }
   }

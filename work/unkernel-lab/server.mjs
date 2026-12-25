@@ -219,6 +219,7 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
         LAB_LIVE_PACK_GRACE_MS:String(Number(process.env.LAB_LIVE_PACK_GRACE_MS??0)),
         LAB_LIVE_PACK_QUIET_MS:String(Number(process.env.LAB_LIVE_PACK_QUIET_MS??0)),
         LAB_LIVE_PACK_PACE_MS:String(Number(process.env.LAB_LIVE_PACK_PACE_MS??0)),
+        LAB_LIVE_PACK_POSTBOOT_ONLY:String(process.env.LAB_LIVE_PACK_POSTBOOT_ONLY==='1'),
         LAB_TURBOFAN_PRETIER:String(process.env.LAB_TURBOFAN_PRETIER!=='0'),
         LAB_TURBOFAN_CALLS:String(Number(process.env.LAB_TURBOFAN_CALLS??12000)),
         LAB_TURBOFAN_BUDGET_MS:String(Number(process.env.LAB_TURBOFAN_BUDGET_MS??4)),
