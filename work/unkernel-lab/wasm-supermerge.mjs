@@ -243,50 +243,102 @@ export function parseJitModule(bytes) {
   return { importSec, funcTypes, hasGlobal, codeBodies };
 }
 
+/** Position after a function body's local declarations, or -1. */
+function skipLocals(body) {
+  const end = body.byteLength;
+  const groups = readUleb(body, 0, end);
+  if (!groups) return -1;
+  let pos = groups.pos;
+  for (let i = 0; i < groups.val; i++) {
+    pos = skipUleb(body, pos, end, 32);
+    if (pos < 0 || pos >= end) return -1;
+    pos++; // valtype byte
+  }
+  return pos;
+}
+
+/**
+ * kwemu opens every function with `if (cpu == 0) return 0`; a v2 entry first calls
+ * its clusters with zeros. Returns where that guard lies and which functions it
+ * calls, or null if the body opens in any other way.
+ */
+function zeroCpuGuard(body) {
+  const start = skipLocals(body);
+  if (start < 0) return null;
+  let pos = start;
+  const take = (...want) => want.every((b) => body[pos++] === b);
+  if (!take(0x20, 0x01, 0x50, 0x04, 0x40)) return null; // local.get 1; i64.eqz; if
+  const calls = [];
+  while (body[pos + 2] === 0x42) {
+    if (!take(0x42, 0, 0x42, 0, 0x42, 0, 0x42, 0, 0x10)) return null; // f(0, 0, 0, 0)
+    const callee = readUleb(body, pos, body.byteLength);
+    if (!callee) return null;
+    calls.push(callee.val);
+    pos = callee.pos;
+    if (!take(0x1a)) return null; // drop
+  }
+  return take(0x42, 0, 0x0f, 0x0b) ? { start, end: pos, calls } : null; // i64.const 0; return; end
+}
+
 /**
  * Relocate call (0x10), return_call (0x12), global.get (0x23), global.set (0x24)
  * inside one Wasm function body. Returns a Uint8Array with relocated body bytes,
  * or null if any unrecognized opcode is encountered.
+ *
+ * With `guard` (from zeroCpuGuard) the early return also moves to the end of the
+ * function. V8 charges a return with the code size before it: from the front, a
+ * zero-cpu call pays about 130 of the 13M tier-up budget, from the end the whole
+ * function, so 12,000 calls reach TurboFan instead of about 100,000.
  */
-function relocateBody(body, funcDelta, globalDelta) {
-  if (funcDelta === 0 && globalDelta === 0) return body;
+function relocateBody(body, funcDelta, globalDelta, guard = null) {
+  if (funcDelta === 0 && globalDelta === 0 && !guard) return body;
   const end = body.byteLength;
-  // Skip local declarations first.
-  const lGroups = readUleb(body, 0, end);
-  if (!lGroups) return null;
-  let pos = lGroups.pos;
-  for (let i = 0; i < lGroups.val; i++) {
-    pos = skipUleb(body, pos, end, 32);
-    if (pos < 0 || pos >= end) return null;
-    pos++; // valtype byte
-  }
+  let pos = skipLocals(body);
+  if (pos < 0) return null;
 
-  const patches = []; // { start, end, newVal }
+  const patches = []; // { start, end, bytes }
+  const relocate = (start, stop, index) => {
+    const bytes = [];
+    writeUleb(bytes, index);
+    patches.push({ start, end: stop, bytes });
+  };
+  let depth = 0; // open blocks; a label this large names the function itself
+  if (guard) {
+    // block; local.get 1; i64.eqz; br_if 0
+    patches.push({ start: guard.start, end: guard.end, bytes: [0x02, 0x40, 0x20, 0x01, 0x50, 0x0d, 0x00] });
+    pos = guard.end;
+  }
   while (pos < end) {
     const op = body[pos++];
     switch (op) {
       // 0-immediate control/parametric/drop/select/numeric/sign-ext
-      case 0x00: case 0x01: case 0x05: case 0x0b: case 0x0f:
+      case 0x00: case 0x01: case 0x05: case 0x0f:
       case 0x1a: case 0x1b:
+        break;
+      case 0x0b:
+        depth--;
         break;
       // Block / loop / if: blocktype
       case 0x02: case 0x03: case 0x04:
+        depth++;
         pos = skipBlockType(body, pos, end);
         if (pos < 0) return null;
         break;
-      // br / br_if: uleb label
-      case 0x0c: case 0x0d:
-        pos = skipUleb(body, pos, end, 32);
-        if (pos < 0) return null;
-        break;
-      // br_table: vec(uleb) + default uleb
-      case 0x0e: {
-        const cnt = readUleb(body, pos, end);
-        if (!cnt) return null;
-        pos = cnt.pos;
-        for (let i = 0; i <= cnt.val; i++) {
-          pos = skipUleb(body, pos, end, 32);
-          if (pos < 0) return null;
+      // br / br_if: uleb label; br_table: vec(uleb) + default uleb
+      case 0x0c: case 0x0d: case 0x0e: {
+        let labels = 1;
+        if (op === 0x0e) {
+          const cnt = readUleb(body, pos, end);
+          if (!cnt) return null;
+          labels = cnt.val + 1;
+          pos = cnt.pos;
+        }
+        for (let i = 0; i < labels; i++) {
+          const label = readUleb(body, pos, end);
+          if (!label) return null;
+          // The guard's block would capture a branch to the function, and still validate.
+          if (guard && label.val === depth) return relocateBody(body, funcDelta, globalDelta);
+          pos = label.pos;
         }
         break;
       }
@@ -296,7 +348,7 @@ function relocateBody(body, funcDelta, globalDelta) {
         const idx = readUleb(body, pos, end);
         if (!idx) return null;
         pos = idx.pos;
-        if (funcDelta !== 0) patches.push({ start, end: pos, newVal: idx.val + funcDelta });
+        if (funcDelta !== 0) relocate(start, pos, idx.val + funcDelta);
         break;
       }
       // call_indirect / return_call_indirect: typeidx uleb + tableidx uleb (unchanged!)
@@ -325,7 +377,7 @@ function relocateBody(body, funcDelta, globalDelta) {
         const idx = readUleb(body, pos, end);
         if (!idx) return null;
         pos = idx.pos;
-        if (globalDelta !== 0) patches.push({ start, end: pos, newVal: idx.val + globalDelta });
+        if (globalDelta !== 0) relocate(start, pos, idx.val + globalDelta);
         break;
       }
       // memory loads & stores (0x28 .. 0x3e): memarg
@@ -450,21 +502,29 @@ function relocateBody(body, funcDelta, globalDelta) {
     }
   }
 
+  if (guard) {
+    const tail = [0x0f, 0x0b]; // return; end of the guard's block
+    for (const callee of guard.calls) {
+      tail.push(0x42, 0, 0x42, 0, 0x42, 0, 0x42, 0, 0x10);
+      writeUleb(tail, callee + funcDelta);
+      tail.push(0x1a);
+    }
+    tail.push(0x42, 0, 0x0b);
+    patches.push({ start: end - 1, end, bytes: tail });
+  }
   if (!patches.length) return body;
   let totalLen = end;
-  for (const p of patches) totalLen += ulebSize(p.newVal) - (p.end - p.start);
+  for (const p of patches) totalLen += p.bytes.length - (p.end - p.start);
   const out = new Uint8Array(totalLen);
   let src = 0;
   let dst = 0;
-  const tmp = [];
   for (const p of patches) {
     if (p.start > src) {
       out.set(body.subarray(src, p.start), dst);
       dst += p.start - src;
     }
-    tmp.length = 0;
-    writeUleb(tmp, p.newVal);
-    for (let i = 0; i < tmp.length; i++) out[dst++] = tmp[i];
+    out.set(p.bytes, dst);
+    dst += p.bytes.length;
     src = p.end;
   }
   if (src < end) out.set(body.subarray(src, end), dst);
@@ -477,9 +537,22 @@ function relocateBody(body, funcDelta, globalDelta) {
  *
  * Returns { bytes: Uint8Array, merged: Array<{ index: number, exportName: string }>,
  *           skipped: number[] } or null if fewer than 2 modules could be merged.
+ *
+ * `tailGuard` prepares the code for off-thread tier-up (see relocateBody). It also
+ * accepts a single module, exported as "f", and adds `zeroSafe` to each `merged`
+ * item: f(0, 0, 0, 0) provably does nothing but return.
  */
-export function mergeWasmModules(rawList) {
-  if (!Array.isArray(rawList) || rawList.length < 2) return null;
+export function mergeWasmModules(rawList, tailGuard = false) {
+  const steps = mergeSteps(rawList, tailGuard);
+  let step;
+  do step = steps.next(); while (!step.done);
+  return step.value;
+}
+
+/** mergeWasmModules, one region per step, for a caller that must let other work in between. */
+export function* mergeSteps(rawList, tailGuard = false) {
+  if (!Array.isArray(rawList) || rawList.length < (tailGuard ? 1 : 2)) return null;
+  const least = Math.min(2, rawList.length);
 
   let refImport = null;
   const parsed = [];
@@ -500,7 +573,7 @@ export function mergeWasmModules(rawList) {
     parsed.push({ index: i, p });
   }
 
-  if (parsed.length < 2) return null;
+  if (parsed.length < least) return null;
 
   const funcTypesOut = [];
   const exportEntries = []; // { name, funcIdx }
@@ -511,7 +584,9 @@ export function mergeWasmModules(rawList) {
   for (const { index, p } of parsed) {
     const funcBase = funcTypesOut.length;
     const globalBase = totalGlobals;
-    const needsReloc = funcBase > 0 || (p.hasGlobal && globalBase > 0);
+    const guards = tailGuard ? p.codeBodies.map(zeroCpuGuard) : [];
+    const zeroSafe = !!guards[0] && guards[0].calls.every((k) => k > 0 && p.funcTypes[k] === 0 && guards[k]?.calls.length === 0);
+    const needsReloc = zeroSafe || funcBase > 0 || (p.hasGlobal && globalBase > 0);
 
     // Relocate bodies before committing this module so any failure skips cleanly.
     let relocBodies;
@@ -521,7 +596,7 @@ export function mergeWasmModules(rawList) {
       relocBodies = new Array(p.codeBodies.length);
       let ok = true;
       for (let b = 0; b < p.codeBodies.length; b++) {
-        const rb = relocateBody(p.codeBodies[b], funcBase, p.hasGlobal ? globalBase : 0);
+        const rb = relocateBody(p.codeBodies[b], funcBase, p.hasGlobal ? globalBase : 0, zeroSafe ? guards[b] : null);
         if (!rb) {
           ok = false;
           break;
@@ -534,15 +609,16 @@ export function mergeWasmModules(rawList) {
       }
     }
 
-    const exportName = 'f' + merged.length;
+    const exportName = rawList.length === 1 ? 'f' : 'f' + merged.length;
     exportEntries.push({ name: exportName, funcIdx: funcBase });
-    merged.push({ index, exportName });
+    merged.push(tailGuard ? { index, exportName, zeroSafe } : { index, exportName });
     for (let f = 0; f < p.funcTypes.length; f++) funcTypesOut.push(p.funcTypes[f]);
     for (let b = 0; b < relocBodies.length; b++) bodiesOut.push(relocBodies[b]);
     if (p.hasGlobal) totalGlobals++;
+    yield;
   }
 
-  if (merged.length < 2) return null;
+  if (merged.length < least) return null;
 
   // Assemble sections:
   // 1. Header (8 B) + Type section (18 B)

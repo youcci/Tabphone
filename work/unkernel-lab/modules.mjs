@@ -9,6 +9,13 @@ let yieldView=null, cpu0YieldView=null, bgYieldView=null, touchTimer=null, animT
 let jitBootThreshold=0, jitUiThreshold=0, jitIdleThreshold=0, jitUiAtPanel=false, jitWakeEnabled=false, pageHeatThresh=0, touchYieldUs=6000, animYieldUs=6000, cpu0TouchYieldUs=1000, cpu0IdleYieldUs=4000, bgTouchYieldUs=20000;
 let directRamTarget=null, directRamBuffer=null, directRamEvictGen=null, directRamMemory=null;
 const cache=new Map(),peers=new Map(),recordedKeys=new Set(),prewarmOrder=[];
+// One buffer shared with the jit-workers. First these counters (a name ending in Ms or Ns holds
+// thousandths), then what runs in each UI CPU's table slots: [gen, slot, id], gen 0 = nothing compiled.
+// jit-worker hands out one id per exact byte string, because a fingerprint must never identify code.
+export const jitCounters=['livePacksBuilt','livePackRegions','livePackSwaps','livePackSkippedStale','livePackRepacks','turbofanPretiered','turbofanPretierMs','dedupHits','packProbeSoloNs','packProbePackedNs'];
+export const liveHeader=64, liveSlots=8192, liveCpus=12;
+let slotView=null, lastEntry=null, asyncSwapper=null;
+const slotKeys=new Map();
 
 export function setDirectRamTarget(link){
   directRamTarget=link||null;
@@ -197,10 +204,10 @@ function listenAsync(port,shard=0){
     if(!data)return;
     if(data.t==='prewarm-batch'&&Array.isArray(data.items)){
       for(const item of data.items){
-        const {key,bytes,module,exportName='f'}=item;
+        const {key,bytes,module,exportName='f',id}=item;
         if(!(module instanceof WebAssembly.Module)||!(bytes instanceof Uint8Array)||bytes.length>limit)continue;
         if(cache.has(key))continue;
-        const entry={key,bytes,module,exportName,remote:true};
+        const entry={key,bytes,module,exportName,remote:true,id};
         remember(key,entry);
         if(cpu===0&&!shared?.asyncJit)prewarmOrder.push(key);
         counts[15]++;
@@ -212,6 +219,20 @@ function listenAsync(port,shard=0){
       asyncInFlight=Math.max(0,asyncInFlight-1);
       return;
     }
+    if(data.t==='liveSuperSwap'){
+      const {module,items,regions}=data;
+      if(!(module instanceof WebAssembly.Module))return;
+      const swapped=asyncSwapper?asyncSwapper(items,module):0;
+      // The next install of the same bytes takes the pack too. Key and bytes stay as they were.
+      for(const {key,id,exportName} of regions){
+        const old=cache.get(key);
+        if(old&&old.id===id){old.module=module;old.exportName=exportName;}
+      }
+      const live=new Int32Array(shared.jitLive,0,jitCounters.length);
+      Atomics.add(live,jitCounters.indexOf('livePackSwaps'),swapped);
+      Atomics.add(live,jitCounters.indexOf('livePackSkippedStale'),items.length-swapped);
+      return;
+    }
     if(data.t==='compiled-super'){
       const {module,items}=data;
       if(!(module instanceof WebAssembly.Module)||!Array.isArray(items))return;
@@ -219,32 +240,33 @@ function listenAsync(port,shard=0){
       counts[16]++;
       counts[17]+=items.length;
       for(const item of items){
-        const {slot,gen,key,bytes,exportName='f',other,cached}=item;
+        const {slot,gen,key,bytes,exportName='f',other,cached,id}=item;
         if(cached){
           counts[4]++;
           counts[9]++;
         }
         if(limit&&bytes instanceof Uint8Array&&bytes.length<=limit){
-          const entry={key,bytes,module,exportName,remote:!!cached};
+          const entry={key,bytes,module,exportName,remote:!!cached,id};
           remember(key,entry);
           if(other&&!shared?.asyncJit)for(const p of peers.values())offer(p,entry);
         }
         if(asyncInstaller&&asyncInstaller(slot,gen,module,exportName)){
           counts[14]++;
+          noteSlot(slot,gen,item);
         }
       }
       return;
     }
     if(data.t==='compiled'){
       asyncInFlight=Math.max(0,asyncInFlight-1);
-      const {slot,gen,key,bytes,module,exportName='f',other,hot,cached}=data;
+      const {slot,gen,key,bytes,module,exportName='f',other,hot,cached,id}=data;
       if(!(module instanceof WebAssembly.Module))return;
       if(cached){
         counts[4]++;
         counts[9]++;
       }
       if(limit&&bytes instanceof Uint8Array&&bytes.length<=limit){
-        const entry={key,bytes,module,exportName,remote:!!cached};
+        const entry={key,bytes,module,exportName,remote:!!cached,id};
         remember(key,entry);
         // When asyncJit is active, jit-worker handles deduplication + off-CPU-0
         // selective UI-cluster broadcast so CPU 0 (WebGPU/display) is never
@@ -253,13 +275,31 @@ function listenAsync(port,shard=0){
       }
       if(asyncInstaller&&asyncInstaller(slot,gen,module,exportName)){
         counts[14]++;
+        noteSlot(slot,gen,data);
       }
     }
   };
   port.onmessageerror=()=>{asyncInFlight=0;counts[10]++;};
 }
-export function attachAsyncInstaller(fn){
+export function attachAsyncInstaller(fn,swap=null){
   asyncInstaller=fn;
+  asyncSwapper=swap;
+  // A new JitHost starts with empty slots and counts generations from 1 again.
+  slotView?.fill(0);
+  slotKeys.clear();
+}
+// Publish what a table slot runs now. Without an entry: what compileOrDefer last returned. The
+// generation goes last, so a reader never pairs a new generation with old code.
+export function noteSlot(slot,gen,entry=lastEntry){
+  if(!slotView)return;
+  if(gen)slotKeys.set(slot,entry.key);else slotKeys.delete(slot);
+  const i=(slot&(liveSlots-1))*3;
+  slotView[i+1]=slot;
+  slotView[i+2]=gen&&entry.id||0;
+  Atomics.store(slotView,i,gen);
+}
+export function slotKey(slot){
+  return slotKeys.get(slot);
 }
 export function notifyBootSettled(){
   bootSettled=true;
@@ -303,6 +343,8 @@ export function monitor(state,id,port,aPort){
   limit=state.limit;
   counts=new Uint32Array(state.buffer,stride*4*id,stride);
   table=new BigUint64Array(state.buffer,base);
+  slotKeys.clear();
+  slotView=state.jitLive?.byteLength>liveHeader&&id>=2&&id<liveCpus?new Int32Array(state.jitLive,liveHeader+id*liveSlots*12,liveSlots*3):null;
   if(port)listen(0,port);
   asyncPorts=[];
   const list=Array.isArray(aPort)?aPort:aPort?[aPort]:[];
@@ -335,8 +377,10 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   const opfsJit=!!opts.opfsJit;
   const reqShards=Number(opts.jitWorkers||1);
   const numShards=reqShards>=4?4:reqShards>=2?2:1;
+  const live=asyncJit&&opts.live||null;
   const state={
     buffer:new SharedArrayBuffer(base+8*slots),
+    jitLive:live&&new SharedArrayBuffer(liveHeader+(live.pack==='0'?0:liveCpus*liveSlots*12)),
     limit,
     share:share&&!!limit,
     words,
@@ -370,6 +414,8 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           maxConcurrentHiPost:Number.isFinite(opts.maxConcurrentHiPost)?opts.maxConcurrentHiPost:8,
           loTouchPause:!!opts.loTouchPause,
           superBackpressure:!!opts.superBackpressure,
+          live,
+          jitLive:state.jitLive,
           touchActive:touchActive.buffer,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
           maxBytes:opts.opfsJitMaxBytes||Math.min(Math.max(limit||0,24*1024*1024),32*1024*1024),
@@ -492,6 +538,7 @@ export function compileOrDefer(bytes,owned,slot,gen){
       cache.delete(key);cache.set(key,old);
       maybeRecord(key,old.bytes);
       counts[5]+=Math.round((performance.now()-t)*1000);
+      lastEntry=old;
       return old.exportName&&old.exportName!=='f'?{module:old.module,exportName:old.exportName}:old.module;
     }
   }
@@ -505,6 +552,7 @@ export function compileOrDefer(bytes,owned,slot,gen){
     asyncInFlight++;
     const hot=duplicate||keptBytes.length>=6144;
     targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other},[keptBytes.buffer]);
+    noteSlot(slot,0);
     return null;
   }
   const start=performance.now();
@@ -517,6 +565,7 @@ export function compileOrDefer(bytes,owned,slot,gen){
     if(other)for(const peer of peers.values())offer(peer,entry);
   }
   if(duplicate||keptBytes.length>=6144)maybeRecord(key,keptBytes);
+  lastEntry={key};
   return module;
 }
 export function moduleStats(cpus){
@@ -535,6 +584,10 @@ export function moduleStats(cpus){
       for(let id=0;id<cpus;id++)n+=Atomics.load(rows,id*stride+idx);
       out[name]=n;
     }
+  }
+  if(shared.jitLive){
+    const live=new Int32Array(shared.jitLive,0,jitCounters.length);
+    jitCounters.forEach((name,i)=>{const n=Atomics.load(live,i);out[name]=/[MN]s$/.test(name)?n/1000:n;});
   }
   return out;
 }

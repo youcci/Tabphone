@@ -221,6 +221,10 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       maxConcurrentHiPost:typeof LAB_POST_HI_CONC!=='undefined'?LAB_POST_HI_CONC:8,
       loTouchPause:typeof LAB_LO_TOUCH_PAUSE!=='undefined'&&LAB_LO_TOUCH_PAUSE,
       superBackpressure:typeof LAB_SUPER_BACKPRESSURE!=='undefined'&&LAB_SUPER_BACKPRESSURE,
+      live:typeof LAB_LIVE_SUPERPACK!=='undefined'?{
+        pack:LAB_LIVE_SUPERPACK,packN:LAB_LIVE_SUPERPACK_N,stableMs:LAB_LIVE_SUPERPACK_STABLE_MS,
+        pretier:LAB_TURBOFAN_PRETIER,calls:LAB_TURBOFAN_CALLS,budgetMs:LAB_TURBOFAN_BUDGET_MS,dedup:LAB_JIT_DEDUP,
+      }:null,
     });
   }
   let bootSettledNotified=false,bootManifestSaved=false,bootBlocksSaved=false,bootBlocksInFlight=false,idleQuietTicks=0,lastSeqSeen=0,lastTickAt=performance.now(),recentFps=60;

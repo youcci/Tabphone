@@ -7,7 +7,8 @@
 // and stores hot UI + boot Wasm modules in OPFS via lz4.wasm.
 
 import { initLz4Wasm, lz4Compress, lz4Decompress } from './lz4.mjs';
-import { mergeWasmModules } from './wasm-supermerge.mjs';
+import { mergeSteps, mergeWasmModules } from './wasm-supermerge.mjs';
+import { jitCounters, liveCpus, liveHeader, liveSlots } from './modules.mjs';
 
 const DIR_NAME = 'tabphone-v10-jit-cache';
 const FORMAT_VERSION = 2;
@@ -100,6 +101,16 @@ let loTouchPause = false;
 let superBackpressure = false;
 let superBatchTimer = null;
 let loResumeTimer = null;
+let live = null; // v26 options: { pack: '0' | '1' | 'auto', packN, stableMs, pretier, calls, budgetMs, dedup }
+let counters = null; // Int32Array indexed by jitCounters
+let slotView = null; // Int32Array [gen, slot, id] per table slot of each UI CPU, written by the vCPUs
+const queued = new Map(); // key -> queued job that later identical requests join
+const byId = new Map(); // entry id -> entry in `compiled`
+let lastId = 0;
+
+function count(name, n = 1) {
+  if (counters) Atomics.add(counters, jitCounters.indexOf(name), n);
+}
 
 // Tiny 1-page (64 KiB) shared dummy memory + 1-slot dummy table matching the
 // exact import signature emitted by jitcore.zig (mem32 shared max 65536).
@@ -131,20 +142,27 @@ function ensureWarmEnv(use64 = true) {
   return { env: { memory: warmMem64, table: warmTable64 } };
 }
 
-function prewarmModuleOffThread(module, exportNames) {
-  if (!offThreadWarm || !exportNames || !exportNames.length) return;
-  let inst = null;
+function warmInstance(module) {
   try {
-    inst = new WebAssembly.Instance(module, ensureWarmEnv(warmPrefer64));
+    return new WebAssembly.Instance(module, ensureWarmEnv(warmPrefer64));
   } catch {
     try {
       const alt = !warmPrefer64;
-      inst = new WebAssembly.Instance(module, ensureWarmEnv(alt));
+      const inst = new WebAssembly.Instance(module, ensureWarmEnv(alt));
       warmPrefer64 = alt;
+      return inst;
     } catch {
-      warmFail++;
-      return;
+      return null;
     }
+  }
+}
+
+function prewarmModuleOffThread(module, exportNames) {
+  if (!offThreadWarm || !exportNames || !exportNames.length) return null;
+  const inst = warmInstance(module);
+  if (!inst) {
+    warmFail++;
+    return null;
   }
   try {
     for (let i = 0; i < exportNames.length; i++) {
@@ -155,6 +173,7 @@ function prewarmModuleOffThread(module, exportNames) {
   } catch {
     warmFail++;
   }
+  return inst;
 }
 let opfsHandle = null;
 let opfsWritePos = 0;
@@ -178,16 +197,19 @@ let settleTimer = null;
 let uiUnflushed = 0;
 let bootUnflushed = 0;
 
+function dropCompiled(key) {
+  byId.delete(compiled.get(key)?.id);
+  compiled.delete(key);
+}
+
 function rememberCompiled(key, entry) {
-  if (compiled.has(key)) {
-    compiled.delete(key);
-    compiled.set(key, entry);
-    return;
-  }
-  while (compiled.size >= MAX_MEM_CACHE) {
-    const oldest = compiled.keys().next().value;
-    compiled.delete(oldest);
-  }
+  dropCompiled(key);
+  while (compiled.size >= MAX_MEM_CACHE) dropCompiled(compiled.keys().next().value);
+  entry.key = key;
+  entry.id = ++lastId * 4 + shardId; // at most 4 shards, so no two of them share an id
+  entry.solo = entry.exportName === 'f'; // alone in its module, so worth packing
+  entry.promise.then(() => { entry.ready = true; }, () => {});
+  byId.set(entry.id, entry);
   compiled.set(key, entry);
 }
 
@@ -336,7 +358,7 @@ function broadcastToCluster(cpuId, key, entry, module, exportName = 'f') {
       clusterPending.set(sib, q);
     }
     if (q.length < MAX_CLUSTER_QUEUE) {
-      q.push({ key, bytes: entry.bytes, module, exportName });
+      q.push({ key, bytes: entry.bytes, module, exportName, id: entry.id });
       queued = true;
     }
   }
@@ -374,6 +396,7 @@ function startCompileJob(job) {
   let promise;
   let cached = false;
   let exportName = 'f';
+  let tiered = null;
   if (entry && bytesEqual(entry.bytes, bytes)) {
     promise = entry.promise;
     exportName = entry.exportName || 'f';
@@ -382,7 +405,8 @@ function startCompileJob(job) {
     enqueuePersist(key, entry.bytes, isHi);
   } else {
     const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    promise = WebAssembly.compile(copy);
+    if (pretierable(isHi)) tiered = mergeWasmModules([copy], true);
+    promise = tiered ? WebAssembly.compile(tiered.bytes).catch(() => WebAssembly.compile(copy)) : WebAssembly.compile(copy);
     entry = { bytes: copy, promise, exportName: 'f', bmask: 1 << cpuId };
     rememberCompiled(key, entry);
     if (hot || isHi) enqueuePersist(key, copy, isHi);
@@ -393,9 +417,9 @@ function startCompileJob(job) {
     (module) => {
       if (isHi) activeHi = Math.max(0, activeHi - 1);
       else activeLo = Math.max(0, activeLo - 1);
-      if (!cached) prewarmModuleOffThread(module, [exportName]);
+      if (!cached) queueTier(prewarmModuleOffThread(module, [exportName]), tiered);
       try {
-        port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached });
+        port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached, id: entry.id });
       } catch {}
       wakeUiCpu(cpuId, isHi);
       if (isHi && (proactiveCluster || other || cached)) broadcastToCluster(cpuId, key, entry, module, exportName);
@@ -444,7 +468,7 @@ function startSuperBatch(jobs, isHi) {
     return;
   }
 
-  const res = mergeWasmModules(unique.map((u) => u.copy));
+  const res = mergeWasmModules(unique.map((u) => u.copy), pretierable(isHi));
   if (!res) {
     for (const u of unique) for (const job of u.jobs) startCompileJob(job);
     return;
@@ -476,7 +500,7 @@ function startSuperBatch(jobs, isHi) {
     (module) => {
       if (isHi) activeHi = Math.max(0, activeHi - 1);
       else activeLo = Math.max(0, activeLo - 1);
-      prewarmModuleOffThread(module, mergedMeta.map((m) => m.exportName));
+      queueTier(prewarmModuleOffThread(module, mergedMeta.map((m) => m.exportName)), res);
 
       // Deliver one batched 'compiled-super' message per requesting CPU so each
       // vCPU instantiates the super-module ONCE instead of N times.
@@ -499,6 +523,7 @@ function startSuperBatch(jobs, isHi) {
             other: !!job.other,
             hot: !!job.hot,
             cached: ji > 0,
+            id: entry.id,
           });
         }
       }
@@ -522,7 +547,7 @@ function startSuperBatch(jobs, isHi) {
       else activeLo = Math.max(0, activeLo - 1);
       // Fallback: retry each item individually if a super-module ever fails compile.
       for (const { u } of mergedMeta) {
-        compiled.delete(u.key);
+        dropCompiled(u.key);
         for (const job of u.jobs) startCompileJob(job);
       }
       pumpQueues();
@@ -530,13 +555,23 @@ function startSuperBatch(jobs, isHi) {
   );
 }
 
+/**
+ * The next queued job, followed by the requests that joined it. While they wait they count as one, so
+ * sibling CPUs that run the same code do not cut a batch into small super-modules.
+ */
+function dequeue(queue) {
+  const job = queue.shift();
+  if (queued.get(job.key) === job) queued.delete(job.key);
+  return [job, ...(job.waiters ?? [])];
+}
+
 function takeBatch(queue) {
   const out = [];
   let bytes = 0;
-  while (queue.length && out.length < SUPER_BATCH_MAX) {
+  for (let n = 0; queue.length && n < SUPER_BATCH_MAX; n++) {
     const nextBytes = queue[0].bytes?.byteLength || 0;
     if (out.length > 0 && bytes + nextBytes > SUPER_BATCH_BYTES) break;
-    out.push(queue.shift());
+    out.push(...dequeue(queue));
     bytes += nextBytes;
   }
   return out;
@@ -556,10 +591,10 @@ function pumpQueues(flushSmall = false) {
   const loCap = bootSettled ? (loTouchPause && touchBusy ? 0 : MAX_CONCURRENT_LO_POST) : MAX_CONCURRENT_LO_BOOT;
   if (!superMergeEnabled) {
     while (hiQueue.length && activeHi < hiCap) {
-      startCompileJob(hiQueue.shift());
+      for (const job of dequeue(hiQueue)) startCompileJob(job);
     }
     while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
-      startCompileJob(loQueue.shift());
+      for (const job of dequeue(loQueue)) startCompileJob(job);
     }
     if (loTouchPause && touchBusy && loQueue.length && !loResumeTimer) {
       loResumeTimer = setTimeout(() => { loResumeTimer = null; pumpQueues(true); }, 120);
@@ -596,6 +631,261 @@ function pumpQueues(flushSmall = false) {
   if ((hiQueue.length || (loQueue.length && loCap > 0)) && !superBatchTimer) {
     scheduleBatchFlush(hiQueue.length ? Math.max(1, hiWaitMs) : Math.max(1, loWaitMs));
   }
+}
+
+// ---- v26 idle-time work ----
+// Post-boot, UI CPUs only, and only while no touch and no compile is active: first promote fresh code to
+// TurboFan, then move regions that have stayed in place into shared super-modules. A solo module starts on
+// its own page, so regions one per module all enter at the same page offset and evict each other from the
+// instruction caches. One task runs at a time, in steps well under a millisecond, so a compile request
+// never queues behind it.
+
+const UI_CPUS = UI_CLUSTERS.flat();
+const IDLE_POLL_MS = 50;
+const MAX_TIER_QUEUE = 512;
+const PROBE_REGIONS = 32;
+const PACK_MIN_GAIN = 1.15; // LAB_LIVE_SUPERPACK=auto packs from this visit speed-up on
+const tierQueue = []; // exports of fresh UI code
+const packs = new Set(); // { entries } of each live super-pack
+const turnChannel = new MessageChannel();
+let idleTimer = null;
+let driver = null;
+let seenGen = null; // per slotView slot: the generation the last scan saw,
+let seenAt = null; // and when it first saw it
+
+const sec = (id, ...payload) => [id, payload.length, ...payload];
+const WASM_HEAD = [0, 97, 115, 109, 1, 0, 0, 0];
+const REGION_TYPE = [0x60, 4, 0x7e, 0x7e, 0x7e, 0x7e, 1, 0x7e]; // (x, cpu, irqp, jl) -> i64
+const ENV_TABLE = [3, 101, 110, 118, 5, 116, 97, 98, 108, 101, 1, 0x70, 0, 0];
+const DRIVE_BODY = [1, 1, 0x7f, // local i
+  0x03, 0x40, 0x20, 2, 0x21, 3, // do { i = n;
+  0x03, 0x40, 0x42, 0, 0x42, 0, 0x42, 0, 0x42, 0, //   do
+  0x20, 3, 0x41, 1, 0x6b, 0x22, 3, 0x20, 1, 0x6a, 0x11, 0, 0, 0x1a, //     table[first + --i](0, 0, 0, 0);
+  0x20, 3, 0x0d, 0, 0x0b, //   while (i);
+  0x20, 0, 0x41, 1, 0x6b, 0x22, 0, 0x0d, 0, 0x0b, 0x0b]; // } while (--rounds);
+// d(rounds, first, n). A JS loop costs twice as much per call and blurs the tier change with its own wrapper.
+const DRIVER = Uint8Array.of(...WASM_HEAD, ...sec(1, 2, ...REGION_TYPE, 0x60, 3, 0x7f, 0x7f, 0x7f, 0),
+  ...sec(2, 1, ...ENV_TABLE), ...sec(3, 1, 1), ...sec(7, 1, 1, 100, 0, 0), ...sec(10, 1, DRIVE_BODY.length, ...DRIVE_BODY));
+
+/** The smallest region in kwemu's format. A different n keeps V8 from sharing one compiled module. */
+function probeRegion(n) {
+  const body = [0, 0x20, 1, 0x50, 0x04, 0x40, 0x42, 0, 0x0f, 0x0b, 0x42, 0x80 | (n & 127), n >> 7, 0x0b];
+  return Uint8Array.of(...WASM_HEAD, ...sec(1, 1, ...REGION_TYPE),
+    ...sec(2, 2, 3, 101, 110, 118, 6, 109, 101, 109, 111, 114, 121, 2, 3, 0, 0x80, 0x80, 4, ...ENV_TABLE),
+    ...sec(3, 1, 0), ...sec(7, 1, 1, 102, 0, 0), ...sec(10, 1, body.length, ...body));
+}
+
+function newDriver(size) {
+  const table = new WebAssembly.Table({ initial: size, element: 'anyfunc' });
+  return { table, drive: new WebAssembly.Instance(new WebAssembly.Module(DRIVER), { env: { table } }).exports.d };
+}
+
+function busy() {
+  return activeHi + activeLo + hiQueue.length + loQueue.length > 0 ||
+    !!(touchActiveView && Atomics.load(touchActiveView, 0) !== 0);
+}
+
+const sleep = (ms) => new Promise((resolve) => { idleTimer = setTimeout(resolve, ms); });
+
+/** Resolves once the event loop has handled the messages already waiting. */
+const turn = () => new Promise((resolve) => {
+  turnChannel.port1.onmessage = resolve;
+  turnChannel.port2.postMessage(null);
+});
+
+/** UI code compiled post-boot gets the tail guard, which lets idle-time calls promote it. */
+function pretierable(isHi) {
+  return !!live?.pretier && bootSettled && isHi;
+}
+
+function queueTier(inst, res) {
+  if (!inst || !res) return;
+  for (const m of res.merged) if (m.zeroSafe && tierQueue.length < MAX_TIER_QUEUE) tierQueue.push(inst.exports[m.exportName]);
+}
+
+/**
+ * Call a function with cpu = 0, which only returns, until V8 has replaced its Liftoff code with TurboFan
+ * code, or live.calls or live.budgetMs is spent. V8 compiles on another thread. Waiting for each result
+ * keeps that to one job per shard, so a touch never starts with a queue of them still running.
+ */
+async function tierUp(fn) {
+  driver ??= newDriver(1);
+  driver.table.set(0, fn);
+  let calls = 0;
+  let liftoff = 0; // ns per call, best burst so far
+  let wait = 4;
+  // Time is counted at the best speed seen: a burst the system interrupted must not use up the budget.
+  const spent = (part) => calls >= live.calls * part || calls * liftoff >= live.budgetMs * 1e6 * part;
+  while (!spent(1)) {
+    while (busy()) await sleep(IDLE_POLL_MS);
+    const start = performance.now();
+    let n = 0;
+    let ms = 0;
+    do {
+      driver.drive(128, 0, 1);
+      n += 128;
+      ms = performance.now() - start;
+    } while (ms < 0.1 && n < 1024);
+    calls += n;
+    count('turbofanPretierMs', Math.round(ms * 1000));
+    const ns = (ms * 1e6) / n;
+    // Liftoff zeroes some 80 locals before the guard (60 ns or more), TurboFan code just returns. A burst
+    // the system interrupted looks slow too, so compare only with the best of the first half.
+    if (ns < 20 || (spent(0.5) && ns * 8 < liftoff)) {
+      if (liftoff) count('turbofanPretiered'); // else the guest's own calls had promoted it
+      break;
+    }
+    liftoff = liftoff ? Math.min(liftoff, ns) : ns;
+    // The first half of the calls makes V8 compile, the second half looks for its result.
+    if (!spent(0.5)) {
+      await turn();
+    } else {
+      await sleep(wait);
+      wait = Math.min(wait * 2, 32);
+    }
+  }
+  driver.table.set(0, null);
+}
+
+/** LAB_LIVE_SUPERPACK=auto: time visits to the same regions, one per module and 16 per module. */
+function probePacking() {
+  const visitor = (per) => {
+    const { table, drive } = newDriver(PROBE_REGIONS);
+    for (let i = 0; i < PROBE_REGIONS; i += per) {
+      const raw = Array.from({ length: per }, (_, j) => probeRegion(per * PROBE_REGIONS + i + j));
+      const { bytes, merged } = mergeWasmModules(raw, true);
+      const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), ensureWarmEnv(false));
+      merged.forEach((m, j) => table.set(i + j, exports[m.exportName]));
+    }
+    drive(1, 0, PROBE_REGIONS);
+    return () => {
+      const start = performance.now();
+      drive(128, 0, PROBE_REGIONS);
+      return (performance.now() - start) * 1e6 / (128 * PROBE_REGIONS);
+    };
+  };
+  const solo = visitor(1);
+  const packed = visitor(16);
+  let soloNs = Infinity;
+  let packedNs = Infinity;
+  for (let i = 0; i < 8; i++) {
+    soloNs = Math.min(soloNs, solo());
+    packedNs = Math.min(packedNs, packed());
+  }
+  count('packProbeSoloNs', Math.round(soloNs * 1000));
+  count('packProbePackedNs', Math.round(packedNs * 1000));
+}
+
+function packingPays() {
+  if (live.pack !== 'auto') return true;
+  const read = (name) => Atomics.load(counters, jitCounters.indexOf(name));
+  return read('packProbeSoloNs') > read('packProbePackedNs') * PACK_MIN_GAIN;
+}
+
+/** Where this shard's regions run now: entry -> [{ cpuId, slot, gen, stable }]. */
+async function scanSlots() {
+  const now = performance.now();
+  const where = new Map();
+  for (const cpuId of UI_CPUS) {
+    if (!ports.has(cpuId)) continue;
+    await turn();
+    for (let i = cpuId * liveSlots, end = i + liveSlots; i < end; i++) {
+      const gen = Atomics.load(slotView, i * 3);
+      if (gen !== seenGen[i]) {
+        seenGen[i] = gen;
+        seenAt[i] = now;
+      }
+      const entry = gen && byId.get(slotView[i * 3 + 2]);
+      if (!entry) continue;
+      if (!where.has(entry)) where.set(entry, []);
+      where.get(entry).push({ cpuId, slot: slotView[i * 3 + 1], gen, stable: now - seenAt[i] >= live.stableMs });
+    }
+  }
+  return where;
+}
+
+/** The next packN solo regions that one UI cluster has kept in place for stableMs, or null. */
+async function nextPack() {
+  const where = await scanSlots();
+  for (const pack of packs) {
+    const alive = pack.entries.filter((e) => where.has(e)).length;
+    if (alive * 2 >= pack.entries.length) continue;
+    packs.delete(pack);
+    for (const e of pack.entries) e.solo = true;
+    if (alive) count('livePackRepacks');
+  }
+  const size = live.packN >= 32 ? 32 : 16;
+  for (const cluster of UI_CLUSTERS) {
+    const ready = [];
+    for (const [entry, at] of where) {
+      if (!entry.solo || !at.some((p) => p.stable && cluster.includes(p.cpuId))) continue;
+      if (ready.push(entry) === size) return ready;
+    }
+  }
+  return null;
+}
+
+async function buildPack(entries) {
+  for (const e of entries) e.solo = false; // packed below, or not mergeable: either way not offered again
+  const steps = mergeSteps(entries.map((e) => e.bytes), true);
+  let step;
+  while (!(step = steps.next()).done) await turn();
+  if (!step.value) return;
+  const { bytes, merged } = step.value;
+  const module = await WebAssembly.compile(bytes);
+  const inst = warmInstance(module);
+  if (!inst) return;
+  for (const m of merged) {
+    if (!m.zeroSafe) continue;
+    const fn = inst.exports[m.exportName];
+    fn(0n, 0n, 0n, 0n); // Liftoff compiles a function at its first call
+    // Promote before the swap: the solo code it replaces may be in TurboFan already.
+    await (live.pretier ? tierUp(fn) : turn());
+  }
+  while (busy()) await sleep(IDLE_POLL_MS);
+
+  const pack = { entries: merged.map((m) => entries[m.index]) };
+  const promise = Promise.resolve(module);
+  merged.forEach((m, i) => Object.assign(pack.entries[i], { promise, exportName: m.exportName }));
+  packs.add(pack);
+  count('livePacksBuilt');
+  count('livePackRegions', merged.length);
+  const where = await scanSlots();
+  for (const cpuId of UI_CPUS) {
+    const port = ports.get(cpuId);
+    const held = pack.entries.filter((e) => e.bmask & (1 << cpuId)); // regions this CPU was ever sent
+    if (!port || !held.length) continue;
+    const items = held.flatMap((e) => (where.get(e) ?? []).filter((p) => p.cpuId === cpuId)
+      .map((p) => ({ slot: p.slot, gen: p.gen, key: e.key, exportName: e.exportName })));
+    port.postMessage({ t: 'liveSuperSwap', module, items, regions: held.map((e) => ({ key: e.key, id: e.id, exportName: e.exportName })) });
+  }
+}
+
+async function idleLoop() {
+  const packing = !!slotView && packingPays();
+  let scanAt = 0;
+  while (ports.size) {
+    try {
+      if (busy()) {
+        await sleep(IDLE_POLL_MS);
+      } else if (tierQueue.length) {
+        await tierUp(tierQueue.shift());
+      } else if (packing && performance.now() >= scanAt) {
+        const entries = await nextPack();
+        if (entries) await buildPack(entries);
+        else scanAt = performance.now() + Math.max(IDLE_POLL_MS, live.stableMs / 3);
+      } else {
+        await sleep(IDLE_POLL_MS);
+      }
+    } catch (e) {
+      console.log(`[jit-worker s${shardId}] idle work failed: ${e?.message ?? e}`);
+      await sleep(IDLE_POLL_MS);
+    }
+  }
+}
+
+function startIdleWork() {
+  if (live?.pretier || slotView) void idleLoop();
 }
 
 function readOpfsRecords(handle, maxBytes, maxEntries, seenSet, secondarySet) {
@@ -777,7 +1067,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
       for (const r of ok) {
         if (prewarmedItems.length < MAX_MEM_CACHE) prewarmedItems.push(r);
       }
-      const msgItems = ok.map(({ key, bytes, module, exportName }) => ({ key, bytes, module, exportName }));
+      const msgItems = ok.map(({ key, bytes, module, exportName, entry }) => ({ key, bytes, module, exportName, id: entry.id }));
       for (const [cid, p] of ports) {
         try {
           p.postMessage({ t: 'prewarm-batch', items: msgItems });
@@ -802,7 +1092,7 @@ function dripPrewarmToCpu(cpuId, port) {
       const r = prewarmedItems[idx++];
       if (r.entry.bmask & bit) continue;
       r.entry.bmask |= bit;
-      batch.push({ key: r.key, bytes: r.bytes, module: r.module, exportName: r.exportName || 'f' });
+      batch.push({ key: r.key, bytes: r.bytes, module: r.module, exportName: r.exportName || 'f', id: r.entry.id });
     }
     if (batch.length) {
       try { port.postMessage({ t: 'prewarm-batch', items: batch }); } catch { return; }
@@ -826,13 +1116,14 @@ function handlePortMessage(cpuId, port, data) {
   if (existing && bytesEqual(existing.bytes, bytes)) {
     const exportName = existing.exportName || 'f';
     existing.bmask = (existing.bmask || 0) | (1 << cpuId);
+    if (live?.dedup && !existing.ready) count('dedupHits');
     enqueuePersist(key, existing.bytes, isHi);
     existing.promise.then(
       (module) => {
         try {
           const xfer = (bytes instanceof Uint8Array && bytes.buffer instanceof ArrayBuffer && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength)
             ? [bytes.buffer] : undefined;
-          port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached: true }, xfer);
+          port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached: true, id: existing.id }, xfer);
         } catch {}
         wakeUiCpu(cpuId, isHi);
         if (isHi) broadcastToCluster(cpuId, key, existing, module, exportName);
@@ -844,6 +1135,19 @@ function handlePortMessage(cpuId, port, data) {
     return;
   }
   const job = { cpuId, port, slot, gen, key, bytes, hot, other, isHi };
+  if (live?.dedup) {
+    const twin = queued.get(key);
+    if (twin && bytesEqual(twin.bytes, bytes)) {
+      count('dedupHits');
+      // A UI request must not wait in the background lane. It goes ahead, and the twin finds its compile.
+      if (twin.isHi || !isHi) {
+        twin.waiters.push(job);
+        return;
+      }
+    }
+    job.waiters = [];
+    queued.set(key, job);
+  }
   if (isHi) hiQueue.push(job);
   else loQueue.push(job);
   pumpQueues();
@@ -871,6 +1175,18 @@ self.onmessage = ({ data }) => {
     if (data.touchActive instanceof SharedArrayBuffer) {
       touchActiveView = new Int32Array(data.touchActive, 0, 1);
     }
+    live = data.live || null;
+    if (live && data.jitLive) {
+      counters = new Int32Array(data.jitLive, 0, jitCounters.length);
+      if (data.jitLive.byteLength > liveHeader) {
+        slotView = new Int32Array(data.jitLive, liveHeader);
+        seenGen = new Int32Array(liveCpus * liveSlots);
+        seenAt = new Float64Array(liveCpus * liveSlots);
+        if (live.pack === 'auto' && shardId === 0) {
+          try { probePacking(); } catch { /* No result means no packing. Compiling must go on. */ }
+        }
+      }
+    }
     if (data.port) {
       ports.set(0, data.port);
       data.port.onmessage = (ev) => handlePortMessage(0, data.port, ev.data);
@@ -880,6 +1196,7 @@ self.onmessage = ({ data }) => {
       settleTimer = setTimeout(() => {
         settleTimer = null;
         bootSettled = true;
+        startIdleWork();
         if (writeQueue.length && !writeTimer) writeTimer = setTimeout(drainPersist, 200);
       }, FALLBACK_SETTLE_MS);
     }
@@ -891,6 +1208,7 @@ self.onmessage = ({ data }) => {
       bootSettled = true;
       if (offThreadWarm) console.log(`[jit-worker s${shardId}] off-thread Liftoff prewarm: ok=${warmOk} fail=${warmFail} mode=${warmPrefer64 ? 'wasm64' : 'wasm32'} super=${superBatches}/${superMerged}`);
       if (writeQueue.length && !writeTimer) writeTimer = setTimeout(drainPersist, 250);
+      startIdleWork();
     }
     return;
   }
@@ -910,6 +1228,7 @@ self.onmessage = ({ data }) => {
     if (superBatchTimer) { clearTimeout(superBatchTimer); superBatchTimer = null; }
     if (loResumeTimer) { clearTimeout(loResumeTimer); loResumeTimer = null; }
     if (writeTimer) { clearTimeout(writeTimer); writeTimer = null; }
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
     if (clusterFlushTimer) { clearTimeout(clusterFlushTimer); clusterFlushTimer = null; }
     for (let i = 0; i < pendingWakeTimers.length; i++) {
       if (pendingWakeTimers[i]) { clearTimeout(pendingWakeTimers[i]); pendingWakeTimers[i] = null; }

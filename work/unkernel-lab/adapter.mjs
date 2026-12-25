@@ -422,9 +422,15 @@ export const adapter={name:'lab-worker',setup(build){
           'if (st.retained >= this.#nudgeAt && (!isTouchActive() || st.retained >= (this.#limit >> 1))) this.#nudge();');
         once('\t#saved = new Map<number, unknown>();',
           '\t#saved = new Map<number, unknown>();\n\t#asyncGen = new Map<number, number>();\n\t#asyncPending = new Map<number, { gen: number; flags: number }>();\n\t#liveInst = new WeakMap<WebAssembly.Module, { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module }>();\n\t#slotRec = new Map<number, { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module }>();');
+        once('export class JitHost {',
+          `/** A region of a super-module, and the slot and compile it was planned for. */
+interface PackedEntry { slot: number; gen: number; key: bigint; exportName: string }
+
+export class JitHost {`);
         once('\t\tthis.#buf = undefined;\n\t}',
           `\t\tthis.#buf = undefined;
-\t\tattachAsyncInstaller((slot: number, gen: number, module: WebAssembly.Module, exportName = "f") => this.#installAsync(slot, gen, module, exportName));
+\t\tattachAsyncInstaller((slot: number, gen: number, module: WebAssembly.Module, exportName = "f") => this.#installAsync(slot, gen, module, exportName),
+\t\t\t(entries: PackedEntry[], module: WebAssembly.Module) => this.#swapPackedAsync(entries, module));
 \t}
 \t#releaseSlotRec(slot: number): void {
 \t\tconst old = this.#slotRec.get(slot);
@@ -468,6 +474,35 @@ export const adapter={name:'lab-worker',setup(build){
 \t\t\tif (rec && rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
 \t\t\treturn false;
 \t\t}
+\t}
+\t/**
+\t * Point live slots at the same code inside a super-module; returns how many moved. A slot that was
+\t * freed, overwritten or is being recompiled since the pack was planned keeps what it has.
+\t */
+\t#swapPackedAsync(entries: PackedEntry[], module: WebAssembly.Module): number {
+\t\tconst table = this.#table;
+\t\tif (!table || !this.stats.enabled) return 0;
+\t\tlet rec: { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module } | undefined;
+\t\tlet swapped = 0;
+\t\ttry {
+\t\t\tfor (const { slot, gen, key, exportName } of entries) {
+\t\t\t\tconst old = this.#slotRec.get(slot);
+\t\t\t\tif (!old || this.#asyncGen.get(slot) !== gen || slotKey(slot) !== key || this.#asyncPending.has(slot)) continue;
+\t\t\t\trec ??= this.#acquireInst(module, this.#opts.memory(), table as unknown as WebAssembly.Table);
+\t\t\t\tconst f = rec.inst.exports[exportName];
+\t\t\t\tif (typeof f !== "function" || old === rec) continue;
+\t\t\t\ttable.set(this.#big ? BigInt(slot) : slot, f);
+\t\t\t\trec.refs++;
+\t\t\t\tthis.#releaseSlotRec(slot);
+\t\t\t\tthis.#slotRec.set(slot, rec);
+\t\t\t\tswapped++;
+\t\t\t}
+\t\t} catch {
+\t\t\t// Out of memory: the slots not reached keep the code they have.
+\t\t}
+\t\tif (rec?.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
+\t\tthis.#publish();
+\t\treturn swapped;
 \t}`);
         once(`\t\t\tconst view = new Uint8Array(mem.buffer, p, n);
 \t\t\tconst module = new WebAssembly.Module(mem.buffer instanceof ArrayBuffer ? view : view.slice());
@@ -528,12 +563,14 @@ export const adapter={name:'lab-worker',setup(build){
 \t\t\tthis.#releaseSlotRec(slot);
 \t\t\tthis.#slotRec.set(slot, rec);
 \t\t\ttable.set(idx, f);
+\t\t\tnoteSlot(slot, gen);
 \t\t\tif (!this.#saved.has(slot)) this.#saved.set(slot, prev);`);
         once(`\t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, orig);
 \t\t\tthis.#saved.delete(slot);
 \t\t\tthis.#freed();`,
           `\t\t\tthis.#asyncGen.set(slot, (this.#asyncGen.get(slot) ?? 0) + 1);
 \t\t\tthis.#asyncPending.delete(slot);
+\t\t\tnoteSlot(slot, 0);
 \t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, orig);
 \t\t\tthis.#saved.delete(slot);
 \t\t\tthis.#releaseSlotRec(slot);`);
@@ -547,6 +584,6 @@ export const adapter={name:'lab-worker',setup(build){
     }else{
       once('const init = e.data;','const init = e.data; monitor(init.modules, init.cpu, init.jitPort, init.jitAsyncPorts ?? init.jitAsyncPort);');
     }
-    return {contents:'import {monitor,compile,compileOrDefer,attachAsyncInstaller,initWorker,isTouchActive} from "../../../modules.mjs";\n'+contents,loader:'ts'};
+    return {contents:'import {monitor,compile,compileOrDefer,attachAsyncInstaller,noteSlot,slotKey,initWorker,isTouchActive} from "../../../modules.mjs";\n'+contents,loader:'ts'};
   });
 }};
