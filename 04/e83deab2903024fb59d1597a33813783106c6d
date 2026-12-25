@@ -1,0 +1,30 @@
+work/unkernel-lab/kw-v27-codegen-test.zig
+  s_b50a31fde166ca::t_1d07ac6b8e4f50 1-12,21-27,31-42,49-207,209-228,307-339
+  s_b50a31fde166ca::t_4afe3414b93560 13-20,28-30,43-48,208,229-306
+work/unkernel-lab/kw-v27-codegen.py
+  s_b50a31fde166ca::t_82ed689aa4aa3e 36-54,69,71,92
+  s_b50a31fde166ca::t_01622c3dbe60aa 667
+  s_b50a31fde166ca::t_8d48cfc6920208 615-616
+  s_b50a31fde166ca::t_c564ac3da6afde 679
+  s_b50a31fde166ca::t_d001c1208dbbec 1-13,20-29,61,76,112-118,120-293,295,297,299-301,303-306,308-438,440-444,447-449,453-488
+  s_b50a31fde166ca::t_5bb1d89450daf5 294,296,298,302,307,439,445-446,450-452,528-530,535,537,627,631
+  s_b50a31fde166ca::t_89728a75206992 489-501,504-527,531-534,536,538-614,617-626,628-630,632-666,668-678,680-717
+  s_b50a31fde166ca::t_9735ddf4e10976 14-19,30-35,55-60,62-68,70,72-75,77-91,93-111,119
+  s_b50a31fde166ca::t_3aaaccb8c14827 502-503
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "04e83deab2903024fb59d1597a33813783106c6d",
+  "prompts": {},
+  "sessions": {
+    "s_b50a31fde166ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aed0-166a-7011-93a3-600235bd5a09",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
