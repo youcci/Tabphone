@@ -4,8 +4,8 @@
 // reader creates event objects. No file contents, keys or JIT payloads.
 function schema() {
   return {
-    'input.receive': ['phase', 'sourceMs'],
-    'input.write': ['phase', 'durationMs'],
+    'input.receive': ['phase', 'sourceMs', 'inputSeq'],
+    'input.write': ['phase', 'durationMs', 'inputSeq'],
     'guest.submit': ['client', 'queue', 'commandSeq', 'bytes'],
     'displayWait.add': ['slot', 'surface', 'timeoutMs', 'requested', 'actual'],
     'displayWait.complete': ['slot', 'surface', 'outcome', 'requested', 'actual'],
@@ -20,6 +20,11 @@ function schema() {
     'jit.ready': ['cpu', 'slot', 'gen', 'batchSize'],
     'jit.receive': ['cpu', 'slot', 'gen', 'batchSize'],
     'jit.install': ['cpu', 'slot', 'gen', 'batchSize', 'installed'],
+    'input.coalesce': ['phase', 'inputSeq', 'replacedBy'],
+    'input.dispatch': ['phase', 'inputSeq'],
+    'input.guest': ['phase', 'inputSeq'],
+    'jit.compile_start': ['cpu', 'slot', 'gen', 'batchSize'],
+    'jit.tf_ready': ['cpu', 'slot', 'gen'],
   };
 }
 
@@ -35,7 +40,18 @@ export function frameWriter({buffer, timeOrigin, kinds}) {
   const words = new Uint32Array(buffer), values = new Float64Array(buffer), wide = new BigUint64Array(buffer);
   const capacity = buffer.byteLength / 64 - 1;
   const offset = performance.timeOrigin - timeOrigin;
-  return function write(kind, a=0, b=0, c=0, d=0, e=0, f=0) {
+  const pending = [];
+  let current;
+  function write(kind, a=0, b=0, c=0, d=0, e=0, f=0) {
+    if (kinds[kind] === undefined) throw Error('Unknown frame trace event ' + kind);
+    if (kind === 'input.receive' && a >= 0 && a <= 3) {
+      c = Atomics.add(words, 1, 1) + 1;
+      // The panel may thin a move burst while a write is in flight. Keep a
+      // bounded, local match queue. Never put coordinates in the trace.
+      if (pending.length === 256) pending.shift();
+      pending.push({phase:a, inputSeq:c, point:current});
+      current = undefined;
+    }
     const seq = Atomics.add(words, 0, 1) + 1;
     const i = 8 * (1 + (seq - 1) % capacity);
     Atomics.store(words, 2*i, 0);
@@ -54,7 +70,24 @@ export function frameWriter({buffer, timeOrigin, kinds}) {
     }
     values[i+7] = f;
     Atomics.store(words, 2*i, seq);
+    return kind === 'input.receive' ? c : seq;
   };
+  write.capture = ({phase, x, y}) => {
+    current = phase >= 0 && Number.isFinite(x) && Number.isFinite(y)
+      ? [Math.fround(x), Math.fround(y)] : undefined;
+  };
+  write.dispatch = (phase, x, y) => {
+    const at = pending.findIndex(e => e.phase === phase &&
+      (!e.point || (e.point[0] === x && e.point[1] === y)));
+    if (at < 0) return 0; // e.g. an internally generated toolbar swipe
+    const inputSeq = pending[at].inputSeq;
+    for (const e of pending.splice(0, at + 1)) {
+      if (e.phase === 1 && e.inputSeq !== inputSeq) write('input.coalesce', 1, e.inputSeq, inputSeq);
+    }
+    write('input.dispatch', phase, inputSeq);
+    return inputSeq;
+  };
+  return write;
 }
 
 export function frameSnapshot({buffer, timeOrigin}) {
@@ -77,12 +110,32 @@ export function frameSnapshot({buffer, timeOrigin}) {
     if (Atomics.load(words, 2*i) === seq) events.push(event);
   }
   events.sort((a,b) => a.atMs - b.atMs || a.seq - b.seq);
+  // Temporal watermarks, not proof that the app rendered that input. A
+  // frame in flight when the next input arrives retains its submit ID.
+  let delivered = 0, submitted = 0;
+  const swaps = new Map();
+  for (const event of events) {
+    if (event.kind === 'input.guest') delivered = event.inputSeq;
+    if (event.kind === 'guest.submit') event.inputSeq = submitted = delivered;
+    if (event.kind === 'gpu.submit' || event.kind === 'scanout.present' || event.kind === 'scanout.hardware')
+      event.inputSeq = submitted;
+    if (event.kind === 'scanout.hardware') swaps.set(event.swap, submitted);
+  }
+  for (const event of events) if (event.kind === 'frame.receive') event.inputSeq = swaps.get(event.swap) ?? 0;
   return {timeOrigin, capacity, total, dropped: total - events.length, events};
 }
 
 // Observe only the panel connection passed to session.connect. Do not wrap
 // other VM sockets, change the stream, or retain any packet data.
 export function tracedPanel(vm, write) {
+  // Capture before the existing worker onmessage handler invokes input.receive.
+  // A restored session gets another connection on the same worker.
+  if (write.capture && !write.listening && typeof self !== 'undefined') {
+    self.addEventListener('message', ({data}) => {
+      if (data?.type === 'input') write.capture(data);
+    }, {capture:true});
+    write.listening = true;
+  }
   async function connect(port) {
     const {readable, writable} = await vm.connect(port);
     const writer = writable.getWriter();
@@ -91,9 +144,13 @@ export function tracedPanel(vm, write) {
       const offset = bytes.length - 20;
       if (bytes[offset+2] === 0x4e) return writer.write(bytes); // IDNP panel setup
       const phase = bytes[offset+2] === 0x54 ? bytes[offset+8] : -1;
+      const view = phase >= 0 && new DataView(bytes.buffer, bytes.byteOffset + offset, 20);
+      const inputSeq = view && write.dispatch?.(phase, view.getFloat32(12,true), view.getFloat32(16,true));
       const start = performance.now();
       await writer.write(bytes);
-      write('input.write', phase, performance.now() - start);
+      write('input.write', phase, performance.now() - start, inputSeq || 0);
+      // Last observable guest boundary: accepted by vsock, no HID ack on IDTC.
+      if (inputSeq) write('input.guest', phase, inputSeq);
     }
     return {readable, writable: {getWriter: () => ({write: send})}};
   }
@@ -189,6 +246,53 @@ export function compilerTraceListener() {
   return `
 {
   let write;
+  // These names belong to the unminified compiler bundle. Instrument only
+  // traced origins. A cache hit, a queued request and a ready module do
+  // not in themselves indicate compilation or TurboFan promotion.
+  const warm = new WeakMap(), destinations = new WeakMap();
+  if (typeof startCompileJob === 'function' && typeof startSuperBatch === 'function' &&
+      typeof rememberCompiled === 'function') {
+    let active;
+    const solo = startCompileJob, batch = startSuperBatch, remember = rememberCompiled;
+    function during(jobs, fn, args) {
+      const previous = active;
+      active = jobs;
+      try { return fn(...args); } finally { active = previous; }
+    }
+    startCompileJob = (...args) => during([args[0]], solo, args);
+    startSuperBatch = (...args) => during(args[0], batch, args);
+    // The compile promise has just been created. Per-key attribution
+    // excludes cached jobs and includes same-batch waiters.
+    rememberCompiled = (key, entry) => {
+      if (active && write) for (const j of active) {
+        if (j.key === key) write('jit.compile_start', j.cpuId, j.slot, j.gen, active.length);
+      }
+      return remember(key, entry);
+    };
+  }
+  if (typeof prewarmModuleOffThread === 'function' && typeof tierUp === 'function' &&
+      typeof count === 'function') {
+    const prewarm = prewarmModuleOffThread, promote = tierUp, increment = count;
+    let promoting;
+    prewarmModuleOffThread = (module, names) => {
+      const instance = prewarm(module, names);
+      if (instance) warm.set(module, instance.exports);
+      return instance;
+    };
+    // Only the compiler's positive tier detection counts. Exhausting the
+    // pacing budget or finishing a Liftoff warm call is insufficient.
+    tierUp = async fn => {
+      promoting = fn;
+      try { return await promote(fn); } finally { promoting = undefined; }
+    };
+    count = (name, ...args) => {
+      if (write && name === 'turbofanPretiered') {
+        for (const [cpu,slot,gen] of destinations.get(promoting) ?? [])
+          write('jit.tf_ready', cpu, slot, gen);
+      }
+      return increment(name, ...args);
+    };
+  }
   self.addEventListener('message', ({data}) => {
     const {port, cpu=0} = data;
     if (!port || (data.t !== 'init' && data.t !== 'attach')) return;
@@ -199,6 +303,15 @@ export function compilerTraceListener() {
     port.postMessage = function(reply, transfer) {
       if (write && (reply.t === 'compiled' || reply.t === 'compiled-super')) {
         const first = reply.items ? reply.items[0] : reply;
+        const functions = warm.get(reply.module);
+        for (const item of reply.items ?? [reply]) {
+          if (item.tfReady === true) write('jit.tf_ready', cpu, item.slot, item.gen);
+          const fn = functions?.[item.exportName ?? 'f'];
+          if (fn && !item.cached) {
+            if (!destinations.has(fn)) destinations.set(fn, []);
+            destinations.get(fn).push([cpu, item.slot, item.gen]);
+          }
+        }
         write('jit.ready', cpu, first.slot, first.gen, reply.items ? reply.items.length : 1);
       }
       return send.call(this, reply, transfer);
