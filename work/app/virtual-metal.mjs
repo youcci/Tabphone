@@ -387,6 +387,7 @@ export class VirtualMetal{
       const ready=event.value>=value;
       if(!ready&&performance.now()<until)continue;
       this.displayWaits.delete(slot);
+      this.frameTrace?.write('displayWait.complete',slot,fused?.surface??0,+ready,value,event.value);
       if(fused&&this.display){
         const {resp,signaled}=await this._completeFusedPresent(link,fused.surface,fused.sigEv,fused.sigVal,ready);
         if(signaled)signaledAny=true;
@@ -432,6 +433,7 @@ export class VirtualMetal{
       const ms=wide(v,64);
       if(!ms)return reply(0xe00002d6,[event.value]);
       this.displayWaits.set(slot,{event,value,until:performance.now()+ms});
+      this.frameTrace?.write('displayWait.add',slot,0,ms,value,event.value);
       return null;
     }
     if(value>event.value){
@@ -531,6 +533,7 @@ export class VirtualMetal{
             if(timeoutMs>0){
               this.displayWaits.set(slot,{event:waitEv,value:waitVal,until:performance.now()+timeoutMs,
                 fused:{surface,sigEv,sigVal}});
+              this.frameTrace?.write('displayWait.add',slot,surface,timeoutMs,waitVal,waitEv.value);
               return null;
             }
             const {resp,signaled}=await this._completeFusedPresent(link,surface,sigEv,sigVal,false);
@@ -825,6 +828,7 @@ class Client{
       if(this.pendingBytes+size>32<<20||q.pending.length+batch.length>=256)throw Error('pending queue limit');
       if(body.buffer===chunk.buffer&&body.length!==chunk.length)body=body.slice();
       batch.push({body,seq,id:wide(v,24),cursor:40});
+      this.device.frameTrace?.write('guest.submit',this.id,q.id,seq,body.length);
     }
     await this.write(q.submit+64,new Uint8Array(new BigUint64Array([BigInt(at)]).buffer));
     q.pending.push(...batch);
@@ -850,7 +854,7 @@ class Client{
         }else{
           status=5;this.log('Rejected Metal buffer ('+e.message+')');
         }
-      }
+      }finally{this.device.frameTrace?.command(this.id,seq);}
       if(!item.scheduled){
         const scheduled=new Uint8Array(24),v=view(scheduled);
         put(v,0,1029);put(v,4,24);word(v,8,seq);word(v,16,id);

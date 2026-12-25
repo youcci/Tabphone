@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {tuneKernel,stockBudget} from './jit-tuning.mjs';
-import {beginModules,moduleStats,notifyBootSettled,setDirectRamTarget,isTouchActive,isAnimActive} from './modules.mjs';
+import {beginModules,shared as moduleState,moduleStats,notifyBootSettled,setDirectRamTarget,isTouchActive,isAnimActive} from './modules.mjs';
 import {exitReason,queueStats} from './diagnostics.mjs';
 import {check} from './validate.mjs';
 import {Readbacks} from './readbacks.mjs';
@@ -9,7 +9,9 @@ import {gpuAstcDecoder} from './astc-gpu.mjs';
 import {collectPadding} from './rows.mjs';
 import {waitForReply,traceTransfers} from './mailbox.mjs';
 import {checkpoint} from './checkpoint.mjs';
-import {selectHostProfile,selectOpfsBudgetMiB} from './host-scaling.mjs';
+import {checkGuestVm,selectHostProfile,selectOpfsBudgetMiB} from './host-scaling.mjs';
+import {frameWriter,tracedPanel,traceMetal,traceMainJit} from './frame-trace.mjs';
+import {observeScanout} from './scanout.mjs';
 import {saveOpfsCheckpoint,loadOpfsCheckpoint,closeCheckpointPool} from './opfs-checkpoint.mjs';
 import {loadOpfsOverlay,createOpfsOverlayTracker} from './opfs-overlay.mjs';
 import {openOpfsShaderCache,hashBytes} from './opfs-shader-cache.mjs';
@@ -73,8 +75,9 @@ function until(re,cmd){
     if(text)output(new Uint8Array());
   });
 }
-async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData,benchTimeline}){
+async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData,benchTimeline,enforceFullVm,frameTrace}){
   const liveTimeline=!!(LAB_TIMELINE&&benchTimeline!==false);
+  const traceFrame=system&&frameTrace?frameWriter(frameTrace):null;
   const online=system&&backend==='unkernel'&&publicData===true;
   const [image,root,data]=files;
   if(!['unkernel','vetro'].includes(backend)||system&&backend!=='unkernel') throw Error('Unexpected backend');
@@ -84,12 +87,14 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   }
   const stamp={rootSize:root.size,rootMtime:root.lastModified||0,dataSize:data.size,dataMtime:data.lastModified||0};
   const hostProfile=selectHostProfile(globalThis,{
-    adaptive:system&&typeof LAB_ADAPTIVE_HOST!=='undefined'&&LAB_ADAPTIVE_HOST,
+    adaptive:typeof LAB_ADAPTIVE_HOST!=='undefined'&&LAB_ADAPTIVE_HOST,
+    enforceFullVm:enforceFullVm===true||(typeof LAB_ENFORCE_FULL_VM!=='undefined'&&LAB_ENFORCE_FULL_VM),
     configuredCpus:LAB_CPUS,
     configuredMemoryMiB:LAB_SYSTEM_MIB,
-    ioWorkers:typeof LAB_ADAPTIVE_HOST!=='undefined'&&LAB_ADAPTIVE_HOST?0:(typeof LAB_IO_WORKERS!=='undefined'?LAB_IO_WORKERS:4),
-    jitWorkers:typeof LAB_JIT_WORKERS!=='undefined'&&LAB_JIT_WORKERS>0?LAB_JIT_WORKERS:(typeof LAB_ADAPTIVE_HOST!=='undefined'&&LAB_ADAPTIVE_HOST?0:1),
+    jitWorkers:typeof LAB_JIT_WORKERS!=='undefined'?LAB_JIT_WORKERS:0,
   });
+  if(typeof LAB_IO_WORKERS!=='undefined'&&LAB_IO_WORKERS>0)
+    hostProfile.ioWorkers=Math.min(hostProfile.ioWorkers,LAB_IO_WORKERS);
   const opfsCacheMiB=system&&LAB_IO_POOL&&typeof LAB_OPFS_CACHE!=='undefined'&&LAB_OPFS_CACHE
     ?await selectOpfsBudgetMiB(globalThis,hostProfile.ioWorkers,hostProfile.opfsQuotaFactor):0;
   systemLog=system||trace;
@@ -126,7 +131,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     else if(LAB_READ_AHEAD)readAhead(disks,io);
   }
   const uk=backend==='unkernel',mem=system?hostProfile.memoryMiB:2048;
-  let activeCpus=system?hostProfile.cpus:1,activeMemMiB=mem,activeOnline=online;
+  let activeCpus=system?hostProfile.cpus:1,activeMemMiB=mem,activeOnline=online,guestVm;
   let live=false;
   const videoCapsPromise=system&&typeof LAB_WEBCODECS_VIDEO!=='undefined'&&LAB_WEBCODECS_VIDEO
     ?probeWebCodecsSupport().catch(()=>null):Promise.resolve(null);
@@ -189,7 +194,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   const asyncJit=system&&typeof LAB_ASYNC_JIT!=='undefined'&&LAB_ASYNC_JIT;
   const opfsJit=system&&typeof LAB_OPFS_JIT!=='undefined'&&LAB_OPFS_JIT;
   if((LAB_TELEMETRY||LAB_MODULE_KIB||asyncJit||opfsJit)&&system){
-    beginModules(LAB_MODULE_KIB*1024,LAB_SHARE,LAB_WORDS,LAB_PHASE,{
+    const begin=traceFrame&&asyncJit?(...args)=>traceMainJit(beginModules,args,()=>moduleState,frameTrace,traceFrame):beginModules;
+    begin(LAB_MODULE_KIB*1024,LAB_SHARE,LAB_WORDS,LAB_PHASE,{
       asyncJit,
       superMerge:typeof LAB_SUPER_MERGE!=='undefined'?LAB_SUPER_MERGE:true,
       proactiveCluster:typeof LAB_PROACTIVE_CLUSTER!=='undefined'?LAB_PROACTIVE_CLUSTER:true,
@@ -277,14 +283,17 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       if(overlayFlushTick>=2)void overlayTracker.flush(false,128);
     },20000);
   }
-  if(LAB_TELEMETRY&&system){
+  if((LAB_TELEMETRY||traceFrame)&&system){
     gpu.profile={receivedBytes:0,sentBytes:0,reusedBytes:0,runMs:0,commandMs:0,submissions:0,encodeMs:0,uploadMs:0,waitMs:0,writebackMs:0};
+    if(traceFrame)traceMetal(gpu,traceFrame);
+  }
+  if(LAB_TELEMETRY&&system){
     if(liveTimeline)traceTransfers(gpu.link);
     gpu.profile.astc=gpu.gpu.features.has('texture-compression-astc');
     const t=performance.now();
     setInterval(()=>{
       maybeSettleCaches();
-      console.log('LABMETRICS '+JSON.stringify({ms:performance.now()-t,io,jit:moduleStats(activeCpus),
+      console.log('LABMETRICS '+JSON.stringify({ms:performance.now()-t,vm:guestVm,io,jit:moduleStats(activeCpus),
         gpu:gpu.profile,frames:gpu.display?.sequence,relay:queueStats(gpu),input:gpu.inputStats,
         ...(gpu.link.directEnabled?{direct:gpu.link.directStats}:{}),
         ...(bootManifest?{manifest:bootManifest.stats()}:{}),
@@ -311,6 +320,19 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   const linux=uk?null:read(image);
   let touchClock=null;
   let vm,open,phase='running',saved,push;
+  function verifyVm(restored=false){
+    const cpus=vm.stats().cpus,ramMiB=vm.memoryMiB;
+    const {requestedCpus,requestedRamMiB,hostCores,adaptive}=hostProfile;
+    const ioWorkers=LAB_IO_POOL?hostProfile.ioWorkers:0,jitWorkers=moduleState?.jitWorkers??0;
+    guestVm={cpus,ramMiB,requestedCpus,requestedRamMiB,hostCores,adaptive,ioWorkers,jitWorkers,restored};
+    if(system)emit('vm',guestVm);
+    checkGuestVm(guestVm,system&&!adaptive);
+    const fallback=system&&!restored&&hostProfile.memoryFallbackMiB.includes(ramMiB);
+    if(cpus!==activeCpus||(ramMiB!==activeMemMiB&&!fallback))
+      throw Error(`VM requested ${activeCpus} vCPUs / ${activeMemMiB} MiB, got ${cpus} vCPUs / ${ramMiB} MiB`);
+    activeMemMiB=ramMiB;
+    if(system)emit('tty',`[Host] ${cpus} vCPUs (${hostCores} host cores), ${ramMiB} MiB RAM, requested ${requestedCpus} vCPUs / ${requestedRamMiB} MiB, ${ioWorkers} I/O workers, ${jitWorkers} JIT workers${opfsCacheMiB?`, ${opfsCacheMiB*ioWorkers} MiB OPFS disk cache`:''}\n`);
+  }
   // Only the original website's opt-in compatibility mode includes the
   // bundle adapter. The private relay always uses the plain installer.
   const adapt=online&&!LAB_RELAY;
@@ -322,7 +344,11 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     });
   }
   function attach(current){
-    connect(current,gpu,emit,input=>{push=input;phase='running';},touchClock).catch(err=>{
+    connect(traceFrame?tracedPanel(current,traceFrame):current,gpu,emit,input=>{
+      if(traceFrame&&!gpu.profile.scanout)gpu.profile.scanout=observeScanout(gpu.display,traceFrame);
+      push=input;
+      phase='running';
+    },touchClock).catch(err=>{
       if(current===vm&&phase!=='saving'&&phase!=='saved')fail(err);
     });
   }
@@ -594,6 +620,7 @@ print('ok')`;
       phase='restoring';
       touchClock=null;
       vm=await open(saved);
+      verifyVm(true);
       saved=null;
       watch(vm);
       attach(vm);
@@ -628,7 +655,10 @@ print('ok')`;
         vm=push=null;
         closeCheckpointPool();
         emit('saved',{bytes:saved.memory.byteLength,persisted,opfsBytes,warning});
-      }else push(data);
+      }else{
+        traceFrame?.('input.receive',data.phase??-1,data.at?data.at-frameTrace.timeOrigin:0);
+        push(data);
+      }
     }
   }
   emit('start',backend);
@@ -650,6 +680,7 @@ print('ok')`;
       const loaded=await loadOpfsCheckpoint({disks,gpu,stamp});
       activeCpus=loaded.cpus;
       activeMemMiB=loaded.memoryMiB;
+      checkGuestVm({cpus:activeCpus,ramMiB:activeMemMiB},!hostProfile.adaptive);
       activeOnline=loaded.online;
       const devices=[
         block(disks,2,data.size,loaded.diskStates[0]),
@@ -676,6 +707,7 @@ print('ok')`;
         cmdline:'console=hvc0 root=/dev/wdb ro rootfstype=ext4 init=/bin/sh random.trust_cpu=on zram.num_devices=3',
         onOutput:output});
       vm=await open(loaded.snapshot);
+      verifyVm(true);
       live=true;
       if(LAB_GPU_RESIDENT)gpu.fastGpuSubmit=true;
       emit('tty',`[Snapshot] Restored saved browser session in ${((performance.now()-tResume)/1000).toFixed(2)} s (${activeCpus} vCPUs, ${activeMemMiB} MiB RAM)\n`);
@@ -720,11 +752,7 @@ print('ok')`;
       cmdline:'console=hvc0 root=/dev/wdb ro rootfstype=ext4 init=/bin/sh random.trust_cpu=on zram.num_devices=3',
       onOutput:output});
     vm=await open();
-    activeCpus=vm.stats().cpus;
-    activeMemMiB=vm.memoryMiB;
-    const allowedMem=new Set([mem,...(system?hostProfile.memoryFallbackMiB:[])]);
-    if(activeCpus!==(system?hostProfile.cpus:1)||!allowedMem.has(activeMemMiB))throw Error('CPU or memory configuration mismatch');
-    if(system)emit('tty',`[Host] ${activeCpus} vCPUs (${hostProfile.hostCores} host cores), ${activeMemMiB} MiB RAM, ${hostProfile.ioWorkers} I/O workers${opfsCacheMiB?`, ${opfsCacheMiB*hostProfile.ioWorkers} MiB OPFS disk cache`:''}\n`);
+    verifyVm();
     watch(vm);
     if(LAB_PROFILE&&system){
       setTimeout(()=>vm&&phase==='running'&&snapshot(vm).catch(fail),12000);

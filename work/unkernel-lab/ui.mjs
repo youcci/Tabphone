@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {eventTime} from './touch-clock.mjs';
+import {createFrameTrace,frameSnapshot,frameWriter} from './frame-trace.mjs';
 import {Diagnostics} from './diagnostics.mjs';
 import {Display} from '../app/display.mjs';
 import {runGuest,summary,platformIssue} from './client.mjs';
@@ -120,7 +121,7 @@ function resetLog(){
   $('snapshot').textContent='Save & pause';
   diagnostics=new Diagnostics();tail=$('log').textContent='';
   $('saveLog').disabled=true;
-  for(const key of ['liveGlass','gpuError','frames','power','error'])delete canvas.dataset[key];
+  for(const key of ['liveGlass','gpuError','frames','power','error','vm'])delete canvas.dataset[key];
 }
 const log=s=>{
   diagnostics.append(s);
@@ -539,6 +540,11 @@ async function startSession({resumeSaved=false}={}){
   let reference,afterBoot=false,frames=0;
   showTable(results);
   try{
+    const enforceFullVm=window.LAB_ENFORCE_FULL_VM==='1'||window.LAB_ADAPTIVE_HOST==='0';
+    const frameTrace=system&&window.LAB_FRAME_TRACE==='1'?createFrameTrace():null;
+    const traceFrame=frameTrace&&frameWriter(frameTrace);
+    if(frameTrace)window.__tabphoneFrameTrace=()=>frameSnapshot(frameTrace);
+    else delete window.__tabphoneFrameTrace;
     const useOffscreen=!!(system&&typeof LAB_GPU_RESIDENT!=='undefined'&&LAB_GPU_RESIDENT&&
       !window.labTimeline&&typeof canvas.transferControlToOffscreen==='function');
     if(system){
@@ -593,8 +599,10 @@ async function startSession({resumeSaved=false}={}){
       const persistData=!!(overlayFeatureOn&&$('persistData')?.checked);
       if($('persistData'))$('persistData').disabled=true;
       if($('resetOverlay'))$('resetOverlay').disabled=true;
-      const run=await runGuest(files,{backend,system,alternate,publicData,rounds:system?1:6,createOffscreen,resumeSaved,persistData,benchTimeline:!!window.labTimeline},(d,input)=>{
+      const run=await runGuest(files,{backend,system,alternate,publicData,rounds:system?1:6,createOffscreen,resumeSaved,persistData,
+        benchTimeline:!!window.labTimeline,enforceFullVm,frameTrace},(d,input)=>{
         const {type,value}=d;
+        if(type==='vm'){canvas.dataset.vm=JSON.stringify(value);return;}
         if(type==='overlay-flushed'){if(pendingOverlayFlush)pendingOverlayFlush();return;}
         if(type==='overlay'){
           if($('overlayStatus'))$('overlayStatus').textContent=`Saved data: ${((value.storedBytes||0)/1048576).toFixed(1)} MiB (${value.pages} pages)`;
@@ -713,6 +721,7 @@ async function startSession({resumeSaved=false}={}){
             status(value?'Display awake':'Display asleep · press Power');
         }
         if(type==='frame'){
+          traceFrame?.('frame.receive',d.surface,d.swap,+!!d.directGpu);
           if(!displayVisible){
             displayVisible=true;
             $('empty').hidden=true;

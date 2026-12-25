@@ -4,23 +4,23 @@
 // OPFS cache budget to the visitor's actual desktop hardware (4-core laptops
 // through 16+ core workstations, x86_64 or ARM64, Windows/Linux/macOS).
 
-export function selectHostProfile(env = globalThis, opts = {}) {
-  const configuredCpus = Number(opts.configuredCpus || 16);
-  const configuredMemoryMiB = Number(opts.configuredMemoryMiB || 3840);
-  const adaptive = opts.adaptive !== false;
+const fullCpus = 16, fullRamMiB = 3840;
 
-  if (!adaptive) {
-    return {
-      adaptive: false,
-      hostCores: Number(env?.navigator?.hardwareConcurrency || configuredCpus),
-      cpus: configuredCpus,
-      ioWorkers: Number(opts.ioWorkers || 2),
-      jitWorkers: Number(opts.jitWorkers || 1),
-      memoryMiB: configuredMemoryMiB,
-      memoryFallbackMiB: [],
-      opfsQuotaFactor: 1,
-    };
-  }
+export function fullVmRequired(env) {
+  return env?.LAB_ENFORCE_FULL_VM === '1' || env?.LAB_ADAPTIVE_HOST === '0';
+}
+
+export function checkGuestVm({cpus, ramMiB} = {}, enforceFullVm = false) {
+  if (!Number.isInteger(cpus) || !Number.isInteger(ramMiB) || cpus < 1 || ramMiB < 1)
+    throw Error(`Missing actual VM stats (cpus=${cpus}, ramMiB=${ramMiB})`);
+  if (enforceFullVm && (cpus < fullCpus || ramMiB < fullRamMiB))
+    throw Error(`Full VM requires at least ${fullCpus} vCPUs / ${fullRamMiB} MiB, got ${cpus} vCPUs / ${ramMiB} MiB`);
+}
+
+export function selectHostProfile(env = globalThis, opts = {}) {
+  const configuredCpus = Number(opts.configuredCpus || fullCpus);
+  const configuredMemoryMiB = Number(opts.configuredMemoryMiB || fullRamMiB);
+  const adaptive = !(opts.adaptive === false || opts.enforceFullVm || fullVmRequired(env));
 
   const rawCores = Number(env?.navigator?.hardwareConcurrency);
   const hostCores = Number.isFinite(rawCores) && rawCores >= 1 ? Math.floor(rawCores) : 8;
@@ -36,6 +36,7 @@ export function selectHostProfile(env = globalThis, opts = {}) {
   else if (hostCores <= 14) cpus = 12;
   else cpus = Math.min(configuredCpus, 16);
   cpus = Math.max(4, Math.min(configuredCpus, cpus));
+  if (!adaptive) cpus = Math.max(fullCpus, configuredCpus);
 
   // Scale FileReaderSync worker count to host cores: 2 on <=6-core laptops to
   // avoid oversubscription, 4 on 8+-core desktops to drain parallel boot bursts.
@@ -50,11 +51,14 @@ export function selectHostProfile(env = globalThis, opts = {}) {
 
   // Respect deviceMemory hints (Chromium caps at 8 GiB) and supply a safe
   // fallback ladder so lower-RAM hosts still boot cleanly.
-  const memoryMiB = deviceMemoryGiB <= 4 ? Math.min(configuredMemoryMiB, 2560) : configuredMemoryMiB;
-  const memoryFallbackMiB = [3072, 2560, 2048].filter(m => m < memoryMiB);
+  const memoryMiB = !adaptive ? Math.max(fullRamMiB, configuredMemoryMiB) :
+    deviceMemoryGiB <= 4 ? Math.min(configuredMemoryMiB, 2560) : configuredMemoryMiB;
+  const memoryFallbackMiB = adaptive ? [3072, 2560, 2048].filter(m => m < memoryMiB) : [];
 
   return {
-    adaptive: true,
+    adaptive,
+    requestedCpus: configuredCpus,
+    requestedRamMiB: configuredMemoryMiB,
     hostCores,
     deviceMemoryGiB,
     cpus,

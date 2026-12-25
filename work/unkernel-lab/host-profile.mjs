@@ -7,7 +7,6 @@ function classify(frame){
   if(frame.url?.startsWith('wasm:')){
     if(/^wasm-function\[\d+\]$/.test(n))return 'WASM dynamic';
     if(n==='user_mode_loop'||n==='kw_run')return process.env.LAB_CDP_SPLIT_LOOP==='1'?n:'WASM execution loop';
-    if(n==='kw_secondary_entry')return 'WASM secondary entry';
     if(n.startsWith('js-to-wasm:'))return 'WASM boundary';
     if(/^(?:\.L)?(?:emu|a64)\./.test(n))return n.replace(/^\.L/,'').split('(')[0].slice(0,82);
     if(process.env.LAB_CDP_KERNEL_NAMES==='1'&&n)return 'kernel:'+n.slice(0,64);
@@ -19,19 +18,40 @@ function classify(frame){
   return 'JS and browser';
 }
 
+// Chrome reports self hits, often on an unnamed helper below the idle loop.
+// The secondary entry also wraps *active* guest work. Stop at an execution
+// boundary before walking any farther up to that entry.
+function secondaryIdle(node,parents){
+  const wasm=node.callFrame.url?.startsWith('wasm:');
+  let unnamed=false;
+  for(let p=node;p;p=parents.get(p.id)){
+    const n=p.callFrame.functionName||'';
+    if(/memory\.atomic\.wait32|^(?:cpu_startup_entry|do_idle|arch_cpu_idle)$/.test(n))return true;
+    // An unnamed Wasm helper below an explicit wait is idle. The same
+    // function name below the secondary entry alone can be generated code.
+    if(n.startsWith('wasm-function['))unnamed=true;
+    if(n==='kw_secondary_entry'||n==='kw_secondary_resume')return p===node||(wasm&&!unnamed);
+    if(/^(?:user_mode_loop|kw_run|(?:\.L)?(?:emu|a64)\.|kw_host_jit_compile)/.test(n))return false;
+    if(p.id===undefined)break;
+  }
+  return false;
+}
+
 export function compress(samples){
   const reasons=new Map();
   let hit=0,ms=0;
   for(const p of samples){
     ms+=Math.round((p.endTime-p.startTime)/1000);
+    const parents=new Map();
+    for(const node of p.nodes)for(const child of node.children??[])parents.set(child,node);
     for(const node of p.nodes){
       if(!node.hitCount)continue;
-      const key=classify(node.callFrame);
+      const key=secondaryIdle(node,parents)?'WASM secondary idle':classify(node.callFrame);
       hit+=node.hitCount;
       reasons.set(key,(reasons.get(key)||0)+node.hitCount);
     }
   }
-  return {workers:samples.length,ms,hits:hit,samples:total(samples.map(p=>p.samples.length)),
+  return {workers:samples.length,ms,hits:hit,samples:total(samples.map(p=>p.samples?.length??0)),
     leaves:Object.fromEntries([...reasons].sort((a,b)=>b[1]-a[1]))};
 }
 
@@ -59,14 +79,18 @@ export async function workerSampler(browser,origin,expected,record){
     }finally{clearTimeout(timer);waits.delete(seq);}
   }
   async function prepare(){
-    const workers=(await c.send('Target.getTargets')).targetInfos.filter(t=>
-      t.type==='worker'&&(t.url===origin+'worker.js'||t.url===origin+'web-cpu-entry.js'));
-    if(workers.length!==expected)throw Error('CPU worker count '+workers.length+' differs from '+expected);
-    sessions=await Promise.all(workers.map(async t=>{
+    const targets=(await c.send('Target.getTargets')).targetInfos.filter(t=>t.type==='worker');
+    const main=targets.filter(t=>t.url===origin+'worker.js');
+    const secondary=targets.filter(t=>t.url===origin+'web-cpu-entry.js');
+    const jit=process.env.LAB_CDP_JIT==='0'?[]:targets.filter(t=>t.url===origin+'jit-worker.js');
+    if(main.length!==1||secondary.length!==expected-1)
+      throw Error('Expected 1 main and '+(expected-1)+' secondary CPU workers, got '+main.length+' and '+secondary.length);
+    sessions=await Promise.all([...main,...secondary,...jit].map(async t=>{
       const {sessionId:s}=await c.send('Target.attachToTarget',{targetId:t.targetId,flatten:false});
       await send(s,'enable');
       await send(s,'setSamplingInterval',{interval:1500});
-      return {s,main:t.url===origin+'worker.js'};
+      const cpu=/^unkernel-cpu(\d+)$/.exec(t.title);
+      return {s,cpu:cpu?Number(cpu[1]):undefined};
     }));
   }
   return {
@@ -79,9 +103,13 @@ export async function workerSampler(browser,origin,expected,record){
     async stop(){
       if(!active)return;
       const samples=await Promise.all(sessions.map(async({s})=>(await send(s,'stop')).profile));
-      const first=samples.find((_,i)=>sessions[i].main);
-      const others=samples.filter(p=>p!==first);
-      record({label:active,intervalUs:1500,main:compress([first]),secondary:compress(others),all:compress(samples)});
+      // Session order stays constant across windows. JIT workers are separate
+      // from the CPU-only 'all' used by hostReport.
+      const cpus=samples.slice(0,expected),others=cpus.slice(1),jit=samples.slice(expected);
+      const perWorker=(p,index)=>({index,...compress([p])});
+      record({label:active,intervalUs:1500,main:compress([cpus[0]]),secondary:compress(others),
+        secondaryWorkers:others.map((p,i)=>({...perWorker(p,i),cpu:sessions[i+1].cpu})),all:compress(cpus),
+        ...(jit.length?{jitWorkers:jit.map(perWorker)}:{})});
       active=null;
     },
     async close(){
