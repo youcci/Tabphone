@@ -263,6 +263,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       opfsJit,
       opfsJitProfile:Number(opfsJitProfile??(typeof LAB_OPFS_JIT_PROFILE!=='undefined'&&LAB_OPFS_JIT_PROFILE))===1,
       tfBeforeInstall:Number(tfBeforeInstall??(typeof LAB_TF_BEFORE_INSTALL!=='undefined'&&LAB_TF_BEFORE_INSTALL))===1,
+      tfInstallCapMs:typeof LAB_TF_INSTALL_CAP_MS!=='undefined'?LAB_TF_INSTALL_CAP_MS:undefined,
+      tfFreshCapMs:typeof LAB_TF_FRESH_CAP_MS!=='undefined'?LAB_TF_FRESH_CAP_MS:undefined,
       engineDigest:opfsJit&&binaries.kernel?hashBytes(binaries.kernel):'',
       jitBootThreshold:typeof LAB_JIT_BOOT_THRESH!=='undefined'?LAB_JIT_BOOT_THRESH:0,
       jitUiThreshold:typeof LAB_JIT_UI_THRESH!=='undefined'?LAB_JIT_UI_THRESH:0,
