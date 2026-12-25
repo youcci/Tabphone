@@ -10,11 +10,13 @@ export function fullVmRequired(env) {
   return env?.LAB_ENFORCE_FULL_VM === '1' || env?.LAB_ADAPTIVE_HOST === '0';
 }
 
-export function checkGuestVm({cpus, ramMiB} = {}, enforceFullVm = false) {
+export function checkGuestVm({cpus, ramMiB, requestedCpus, requestedRamMiB} = {}, enforceFullVm = false) {
+  if (enforceFullVm)
+    console.info(`[Host] requested ${requestedCpus ?? fullCpus} vCPUs / ${requestedRamMiB ?? fullRamMiB} MiB, actual ${cpus} vCPUs / ${ramMiB} MiB`);
   if (!Number.isInteger(cpus) || !Number.isInteger(ramMiB) || cpus < 1 || ramMiB < 1)
     throw Error(`Missing actual VM stats (cpus=${cpus}, ramMiB=${ramMiB})`);
-  if (enforceFullVm && (cpus < fullCpus || ramMiB < fullRamMiB))
-    throw Error(`Full VM requires at least ${fullCpus} vCPUs / ${fullRamMiB} MiB, got ${cpus} vCPUs / ${ramMiB} MiB`);
+  if (enforceFullVm && (cpus !== fullCpus || ramMiB !== fullRamMiB))
+    throw Error(`Full VM requires exactly ${fullCpus} vCPUs / ${fullRamMiB} MiB, got ${cpus} vCPUs / ${ramMiB} MiB`);
 }
 
 export function selectHostProfile(env = globalThis, opts = {}) {
@@ -36,7 +38,7 @@ export function selectHostProfile(env = globalThis, opts = {}) {
   else if (hostCores <= 14) cpus = 12;
   else cpus = Math.min(configuredCpus, 16);
   cpus = Math.max(4, Math.min(configuredCpus, cpus));
-  if (!adaptive) cpus = Math.max(fullCpus, configuredCpus);
+  if (!adaptive) cpus = fullCpus;
 
   // Scale FileReaderSync worker count to host cores: 2 on <=6-core laptops to
   // avoid oversubscription, 4 on 8+-core desktops to drain parallel boot bursts.
@@ -51,7 +53,7 @@ export function selectHostProfile(env = globalThis, opts = {}) {
 
   // Respect deviceMemory hints (Chromium caps at 8 GiB) and supply a safe
   // fallback ladder so lower-RAM hosts still boot cleanly.
-  const memoryMiB = !adaptive ? Math.max(fullRamMiB, configuredMemoryMiB) :
+  const memoryMiB = !adaptive ? fullRamMiB :
     deviceMemoryGiB <= 4 ? Math.min(configuredMemoryMiB, 2560) : configuredMemoryMiB;
   const memoryFallbackMiB = adaptive ? [3072, 2560, 2048].filter(m => m < memoryMiB) : [];
 
