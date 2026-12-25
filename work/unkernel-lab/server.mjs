@@ -148,7 +148,7 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
     if(clockDivisor===1)html=html.replace('value="boot">Experimental system boot','value="boot" selected>System boot · normal clock');
   }
   if(clockDivisor!==1)html=html.replace('value="boot">Experimental system boot','value="boot" selected>System boot · ⅛ speed clock');
-  const version=process.env.LAB_VERSION||'v25';
+  const version=process.env.LAB_VERSION||'v26';
   if(standalone)html=visitorPage(html,relay,version);
   else{
     html=html.replace(/<span id="appVersion" class="ver">[^<]*<\/span>/,`<span id="appVersion" class="ver">${version}</span>`);

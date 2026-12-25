@@ -12,16 +12,16 @@ import subprocess
 import sys
 
 
-def flag(name):
-    value = os.environ.get('KW_V26_' + name, '1')
+def flag(name, default='1'):
+    value = os.environ.get('KW_V26_' + name, default)
     if value not in ('0', '1'):
         raise ValueError(f'KW_V26_{name} must be 0 or 1')
     return value == '1'
 
 
-shadow = flag('SHADOW_GROW')
-recipes = flag('SHARED_RECIPES')
-flat = flag('FLAT_OPT')
+shadow = flag('SHADOW_GROW', '0')
+recipes = flag('SHARED_RECIPES', '0')
+flat = flag('FLAT_OPT', '1')
 target = Path(sys.argv[1]).resolve()
 # Always start with shipped v25 growth. Its experimental no-free variant
 # omits the very members which a shadow must retain.

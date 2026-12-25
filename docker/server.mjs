@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Production HTTP + Wisp v1 WebSocket relay server for Docker / Coolify deployments.
-// Serves the prebuilt Tabphone v25 browser assets with mandatory COOP/COEP headers
+// Serves the prebuilt Tabphone v26 browser assets with mandatory COOP/COEP headers
 // for SharedArrayBuffer + Wasm threads, plus optional dual-stack IPv4/IPv6 relay.
 import {createServer} from 'node:http';
 import {timingSafeEqual,createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {WebSocketServer,WebSocket} from 'ws';
-import {assets} from '../work/unkernel-lab/relay/host.mjs';
+import {assets,optionalAssets} from '../work/unkernel-lab/relay/host.mjs';
 import {relaySession} from '../work/unkernel-lab/relay/outbound.mjs';
 
 const PORT=Number(process.env.PORT||3000);
@@ -24,6 +24,10 @@ const prefix=ACCESS_TOKEN?`/${ACCESS_TOKEN}/`:'/';
 const files=new Map();
 for(const name of assets){
   files.set(name,readFileSync(join(ASSETS_DIR,name)));
+}
+for(const name of optionalAssets){
+  const p=join(ASSETS_DIR,name);
+  if(existsSync(p))files.set(name,readFileSync(p));
 }
 
 function sha256Buf(s){
@@ -82,7 +86,7 @@ const server=createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
     res.end(JSON.stringify({
       ok:true,
-      release:'Tabphone-v25',
+      release:'Tabphone-v26',
       relay:ENABLE_RELAY,
       clients:wss.clients.size,
       maxClients:MAX_CLIENTS,
@@ -164,7 +168,7 @@ server.on('upgrade',(req,socket,head)=>{
 server.listen(PORT,HOST,()=>{
   const authMode=AUTH_PASSWORD&&ACCESS_TOKEN?'Basic Auth + Access Token':
     AUTH_PASSWORD?'HTTP Basic Auth':ACCESS_TOKEN?'Access Token URL':'NONE (protect via Coolify Basic Auth or set AUTH_PASSWORD / ACCESS_TOKEN!)';
-  console.log(`Tabphone v25 Docker server listening on http://${HOST}:${PORT}${prefix}`);
+  console.log(`Tabphone v26 Docker server listening on http://${HOST}:${PORT}${prefix}`);
   console.log(`  Relay: ${ENABLE_RELAY?`enabled (max ${MAX_CLIENTS} clients, dual-stack IPv4+IPv6)`:'disabled (offline-only)'}`);
   console.log(`  Auth:  ${authMode}`);
   if(ENABLE_RELAY&&!AUTH_PASSWORD&&!ACCESS_TOKEN){

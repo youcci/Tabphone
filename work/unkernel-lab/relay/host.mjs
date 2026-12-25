@@ -2,7 +2,7 @@
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {randomBytes} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {attachRelay} from './outbound.mjs';
 import {secondaryTraceListener,compilerTraceListener} from '../frame-trace.mjs';
@@ -13,9 +13,14 @@ import {fullVmRequired} from '../host-scaling.mjs';
 export const assets=['index.html','ui.js','worker.js','web-cpu-entry.js','io-worker.js',
   'ckpt-worker.js','jit-worker.js','audio-worklet.js','ikernel-system',
   'unkernel-system','kwbox','probe','astc','lz4','kit','record','compiler','NOTICES.txt'];
+export const optionalAssets=['jit-emitter'];
 
 export async function privateSite(dir,opts){
   const files=new Map(assets.map(name=>[name,readFileSync(join(dir,name))]));
+  for(const name of optionalAssets){
+    const p=join(dir,name);
+    if(existsSync(p))files.set(name,readFileSync(p));
+  }
   return listen(files,opts,true);
 }
 

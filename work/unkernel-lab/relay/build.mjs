@@ -4,7 +4,7 @@ import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {homedir} from 'node:os';
-import {assets} from './host.mjs';
+import {assets,optionalAssets} from './host.mjs';
 
 if(process.argv.length!==3)throw Error('Usage: node relay/build.mjs <new folder>');
 // Use the accelerated system configuration. Do not inherit lab diagnostics
@@ -17,12 +17,17 @@ Object.assign(process.env,{
   LAB_WORDS:'1', LAB_TIMELINE:'1', LAB_BATCH:'1', LAB_CPUS:'16',
   LAB_JIT_BUDGET:'262144', LAB_SCANOUT:'1', LAB_RECOVER:'1', LAB_STAMPS:'1',
   LAB_CATCHUP:'1', LAB_FOREGROUND:'1', LAB_FORK_SAFE:'1', LAB_YCBCR:'1', LAB_PANEL_MS:'45000',
-  LAB_ENGINE:'v25', LAB_IKERNEL_V15:'1', LAB_VERSION:'v25', LAB_ROWS:'1', LAB_COMPLETIONS:'1',
+  LAB_ENGINE:'v26', LAB_IKERNEL_V15:'1', LAB_VERSION:'v26', LAB_ROWS:'1', LAB_COMPLETIONS:'1',
   LAB_DIRECT_RAM:'1', LAB_WEBCODECS_VIDEO:'1', LAB_BOOT_MANIFEST:'1',
   LAB_ADAPTIVE_IO:'1', LAB_IO_POOL:'1', LAB_IO_WORKERS:'4',
   LAB_GPU_RESIDENT:'1', LAB_ADAPTIVE_HOST:'1', LAB_OPFS_CKPT:'1', LAB_OPFS_OVERLAY:'1',
   LAB_ASYNC_JIT:'1', LAB_SUPER_MERGE:'1', LAB_PROACTIVE_CLUSTER:'0',
   LAB_OFFTHREAD_WARM:'1', LAB_BOOT_SUPER_MS:'4', LAB_POST_SUPER_MS:'0', LAB_POST_HI_CONC:'8', LAB_SKIP_ASYNC_WARM:'0',
+  LAB_LIVE_SUPERPACK:'1', LAB_LIVE_SUPERPACK_N:'16', LAB_LIVE_SUPERPACK_STABLE_MS:'750',
+  LAB_TURBOFAN_PRETIER:'1', LAB_TURBOFAN_CALLS:'12000', LAB_TURBOFAN_BUDGET_MS:'4',
+  LAB_JIT_DEDUP:'1',
+  LAB_FAST_DISPLAY_WAKE:'1', LAB_ASYNC_PIPELINE:'1', LAB_VSYNC_PRESENT:'1',
+  LAB_EVENT_YIELD:'0', LAB_OFFVCPU_EMIT:'1',
   LAB_ASYNC_JIT_MIN:'512', LAB_ASYNC_JIT_TOUCH_MIN:'512', LAB_JIT_WORKERS:'0',
   LAB_LO_TOUCH_PAUSE:'0', LAB_SUPER_BACKPRESSURE:'0',
   LAB_OPFS_SHADERS:'1', LAB_OPFS_PIPELINES:'1', LAB_OPFS_JIT:'1',
@@ -47,7 +52,7 @@ mkdirSync(dir);
 // In the exported copies only, redact their build roots at the same byte
 // length so every source location still points to a valid diagnostic string.
 function exportBytes(name,data){
-  if(!['compiler','astc','ikernel-system','lz4'].includes(name))return data;
+  if(!['compiler','astc','ikernel-system','lz4','jit-emitter'].includes(name))return data;
   const copy=Buffer.from(data);
   for(const [root,tail] of [[fileURLToPath(new URL('../../',import.meta.url)),'Vetro/crates/'],
     [fileURLToPath(new URL('../../',import.meta.url)),'metal-bridge/'],
@@ -66,6 +71,10 @@ for(const name of assets){
   const data=files.get(name);
   if(!data)throw Error('Missing asset '+name);
   writeFileSync(join(dir,name),exportBytes(name,data));
+}
+for(const name of optionalAssets){
+  const data=files.get(name);
+  if(data)writeFileSync(join(dir,name),exportBytes(name,data));
 }
 await build({
   entryPoints:[fileURLToPath(new URL('./launch.mjs',import.meta.url))],
