@@ -747,7 +747,8 @@ function newDriver(size) {
 
 function busy() {
   return activeHi + activeLo + hiQueue.length + loQueue.length > 0 ||
-    !!(touchActiveView && Atomics.load(touchActiveView, 0) !== 0);
+    !!(touchActiveView && (Atomics.load(touchActiveView, 0) !== 0 ||
+      (touchActiveView.length > 1 && Atomics.load(touchActiveView, 1) !== 0)));
 }
 
 const sleep = (ms) => new Promise((resolve) => { idleTimer = setTimeout(resolve, ms); });
@@ -892,6 +893,7 @@ async function nextPack() {
 
 async function buildPack(entries) {
   for (const e of entries) e.solo = false; // packed below, or not mergeable: either way not offered again
+  while (busy()) await sleep(IDLE_POLL_MS);
   let wasmList;
   try {
     wasmList = entries.map((e) => toWasm(e.bytes));
@@ -900,14 +902,19 @@ async function buildPack(entries) {
   }
   const steps = mergeSteps(wasmList, true);
   let step;
-  while (!(step = steps.next()).done) await turn();
+  while (!(step = steps.next()).done) {
+    if (busy()) await sleep(IDLE_POLL_MS);
+    else await turn();
+  }
   if (!step.value) return;
+  while (busy()) await sleep(IDLE_POLL_MS);
   const { bytes, merged } = step.value;
   const module = await WebAssembly.compile(bytes);
   const inst = warmInstance(module);
   if (!inst) return;
   for (const m of merged) {
     if (!m.zeroSafe) continue;
+    while (busy()) await sleep(IDLE_POLL_MS);
     const fn = inst.exports[m.exportName];
     fn(0n, 0n, 0n, 0n); // Liftoff compiles a function at its first call
     // Promote before the swap: the solo code it replaces may be in TurboFan already.
@@ -1256,7 +1263,7 @@ self.onmessage = ({ data }) => {
     }
     if (offvcpuEmit) void ensureEmitter();
     if (data.touchActive instanceof SharedArrayBuffer) {
-      touchActiveView = new Int32Array(data.touchActive, 0, 1);
+      touchActiveView = new Int32Array(data.touchActive, 0, data.touchActive.byteLength >= 8 ? 2 : 1);
     }
     live = data.live || null;
     if (live && data.jitLive) {

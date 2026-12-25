@@ -39,6 +39,9 @@ export function shardForKey(key,numShards){
 }
 function syncYieldWord(){
   const activeTouch=isTouchActive();
+  if(shared?.touchActive&&shared.touchActive.length>1){
+    Atomics.store(shared.touchActive,1,(bootSettled&&animActive)?1:0);
+  }
   if(yieldView){
     const target=activeTouch?touchYieldUs:(bootSettled&&animActive)?animYieldUs:20000;
     Atomics.store(yieldView,0,target);
@@ -371,7 +374,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   cpu0IdleYieldUs=Math.min(20000,Math.max(500,Number(opts.cpu0IdleYieldUs||4000)));
   bgTouchYieldUs=Math.min(20000,Math.max(500,Number(opts.bgTouchYieldUs||20000)));
   const phase=phased?new Int32Array(new SharedArrayBuffer(4)):null;
-  const touchActive=new Int32Array(new SharedArrayBuffer(4));
+  const touchActive=new Int32Array(new SharedArrayBuffer(8));
   const asyncJit=!!opts.asyncJit;
   const asyncMinBytes=Number.isFinite(opts.asyncMinBytes)?opts.asyncMinBytes:2048;
   const asyncTouchMinBytes=Number.isFinite(opts.asyncTouchMinBytes)&&opts.asyncTouchMinBytes>0?opts.asyncTouchMinBytes:asyncMinBytes;
