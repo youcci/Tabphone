@@ -209,6 +209,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       jitIdleThreshold:typeof LAB_JIT_IDLE_THRESH!=='undefined'?LAB_JIT_IDLE_THRESH:0,
       jitUiAtPanel:typeof LAB_JIT_UI_AT_PANEL!=='undefined'&&LAB_JIT_UI_AT_PANEL,
       jitWake:typeof LAB_JIT_WAKE!=='undefined'&&LAB_JIT_WAKE,
+      eventYield:typeof LAB_EVENT_YIELD!=='undefined'&&LAB_EVENT_YIELD,
+      offvcpuEmit:typeof LAB_OFFVCPU_EMIT!=='undefined'&&LAB_OFFVCPU_EMIT,
       pageHeatThresh:typeof LAB_PAGE_HEAT_THRESH!=='undefined'?LAB_PAGE_HEAT_THRESH:0,
       touchYieldUs:typeof LAB_TOUCH_YIELD_US!=='undefined'?LAB_TOUCH_YIELD_US:6000,
       animYieldUs:typeof LAB_ANIM_YIELD_US!=='undefined'?LAB_ANIM_YIELD_US:0,

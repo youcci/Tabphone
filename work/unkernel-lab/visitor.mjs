@@ -38,6 +38,7 @@ export function visitorPage(input,relay=false,version='v25'){
 export function visitorAssets(paths,customKernel){
   const keys=['ikernel-system','kwbox','probe','astc','kit','record','compiler',
     ...(paths.lz4?['lz4']:[]),
+    ...(paths['jit-emitter']?['jit-emitter']:[]),
     customKernel?'unkernel-system':'unkernel'];
   return Object.fromEntries(keys.map(key=>{
     if(!paths[key])throw Error('Missing system asset '+key);

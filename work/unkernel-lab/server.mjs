@@ -120,6 +120,7 @@ export const paths={
   ...(engine==='stock'?{}:{'unkernel-system':'engine-'+engine+'.wasm'}),
   astc:'astc/target/wasm32-unknown-unknown/release/tabphone_astc.wasm',
   lz4:'lz4.wasm',
+  ...(existsSync(base+'jit-emitter.wasm')&&process.env.LAB_OFFVCPU_EMIT==='1'?{'jit-emitter':'jit-emitter.wasm'}:{}),
   vetro:'../Vetro/target/wasm32-unknown-unknown/release/vetro_wasm.wasm',
   kit:directRam?'device-v8.tar':completions&&rows?'device-both.tar':completions?'device-completions.tar':rows?'device-rows.tar':'../virtual-metal/build/device.tar', record:'../virtual-metal/device.igdv',
   compiler:(mercury?'tmp/mercury':'../metal-bridge')+'/target/wasm32-unknown-unknown/release/tabphone_metal.wasm'
@@ -224,6 +225,8 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
         LAB_JIT_IDLE_THRESH:String(Number(process.env.LAB_JIT_IDLE_THRESH??0)),
         LAB_JIT_UI_AT_PANEL:String(process.env.LAB_JIT_UI_AT_PANEL==='1'),
         LAB_JIT_WAKE:String(process.env.LAB_JIT_WAKE==='1'),
+        LAB_EVENT_YIELD:String(process.env.LAB_EVENT_YIELD==='1'),
+        LAB_OFFVCPU_EMIT:String(process.env.LAB_OFFVCPU_EMIT==='1'),
         LAB_PAGE_HEAT_THRESH:String(Number(process.env.LAB_PAGE_HEAT_THRESH??0)),
         LAB_TOUCH_YIELD_US:String(Number(process.env.LAB_TOUCH_YIELD_US??6000)),
         LAB_ANIM_YIELD_US:String(Number(process.env.LAB_ANIM_YIELD_US??0)),

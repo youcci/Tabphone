@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {REGION,isRegion,stampOf} from './jit-emitter.mjs';
 // One statistics row per CPU, plus a bounded fingerprint table shared by
 // the workers. Fingerprints measure opportunities, never identify code.
 const stride=20, base=16*stride*4, slots=1<<18;
@@ -362,7 +363,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   jitUiThreshold=Number(opts.jitUiThreshold||0);
   jitIdleThreshold=Number(opts.jitIdleThreshold||0);
   jitUiAtPanel=!!opts.jitUiAtPanel;
-  jitWakeEnabled=!!opts.jitWake;
+  jitWakeEnabled=!!(opts.jitWake||opts.eventYield);
   pageHeatThresh=Number(opts.pageHeatThresh||0);
   touchYieldUs=Math.min(20000,Math.max(1000,Number(opts.touchYieldUs||6000)));
   animYieldUs=opts.animYieldUs>0?Math.min(20000,Math.max(1000,Number(opts.animYieldUs))):touchYieldUs;
@@ -375,9 +376,12 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   const asyncMinBytes=Number.isFinite(opts.asyncMinBytes)?opts.asyncMinBytes:2048;
   const asyncTouchMinBytes=Number.isFinite(opts.asyncTouchMinBytes)&&opts.asyncTouchMinBytes>0?opts.asyncTouchMinBytes:asyncMinBytes;
   const opfsJit=!!opts.opfsJit;
+  const offvcpuEmit=!!(asyncJit&&opts.offvcpuEmit);
+  const eventYield=!!opts.eventYield;
   const reqShards=Number(opts.jitWorkers||1);
   const numShards=reqShards>=4?4:reqShards>=2?2:1;
   const live=asyncJit&&opts.live||null;
+  const emitterStamps=offvcpuEmit?new Int32Array(new SharedArrayBuffer(4*numShards)):null;
   const state={
     buffer:new SharedArrayBuffer(base+8*slots),
     jitLive:live&&new SharedArrayBuffer(liveHeader+(live.pack==='0'?0:liveCpus*liveSlots*12)),
@@ -390,6 +394,8 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
     asyncMinBytes,
     asyncTouchMinBytes,
     opfsJit,
+    offvcpuEmit,
+    emitterStamps,
     jitWorkers:(asyncJit||opfsJit)?numShards:0,
   };
   const aPorts=[];
@@ -416,6 +422,9 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           superBackpressure:!!opts.superBackpressure,
           live,
           jitLive:state.jitLive,
+          eventYield,
+          offvcpuEmit,
+          emitterStamps:emitterStamps?emitterStamps.buffer:null,
           touchActive:touchActive.buffer,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
           maxBytes:opts.opfsJitMaxBytes||Math.min(Math.max(limit||0,24*1024*1024),32*1024*1024),
@@ -521,8 +530,9 @@ export function compile(bytes,owned=false){
   if(duplicate||keptBytes.length>=6144)maybeRecord(key,keptBytes);
   return module;
 }
-export function compileOrDefer(bytes,owned,slot,gen){
-  if(!counts)return new WebAssembly.Module(bytes);
+export function compileOrDefer(bytes,owned,slot,gen,flags=0){
+  const region=!!(flags&REGION)||isRegion(bytes);
+  if(!counts)return region?false:new WebAssembly.Module(bytes);
   const t=performance.now();
   const {a,key}=fingerprint(bytes);
   const prev=Atomics.exchange(table,a&(slots-1),key|BigInt(cpu));
@@ -542,19 +552,29 @@ export function compileOrDefer(bytes,owned,slot,gen){
       return old.exportName&&old.exportName!=='f'?{module:old.module,exportName:old.exportName}:old.module;
     }
   }
-  const keep=shared.words&&owned&&bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
-  const keptBytes=keep?bytes:bytes.slice();
-  const targetPort=asyncPorts.length?asyncPorts[shardForKey(key,asyncPorts.length)]:null;
-  const minBytes=isTouchActive()?shared.asyncTouchMinBytes:shared.asyncMinBytes;
-  if(shared.asyncJit&&targetPort&&asyncInstaller&&bytes.length>=minBytes&&asyncInFlight<128){
+  const shard=asyncPorts.length?shardForKey(key,asyncPorts.length):0;
+  const targetPort=asyncPorts.length?asyncPorts[shard]:null;
+  const rawMinBytes=isTouchActive()?shared.asyncTouchMinBytes:shared.asyncMinBytes;
+  const minBytes=region?Math.max(64,Math.floor(rawMinBytes/5)):rawMinBytes;
+  const emitterReady=!region||(shared.emitterStamps&&bytes.length>=8&&(Atomics.load(shared.emitterStamps,shard)>>>0)===stampOf(bytes));
+  if(shared.asyncJit&&targetPort&&asyncInstaller&&emitterReady&&bytes.length>=minBytes&&asyncInFlight<128){
+    const keep=shared.words&&owned&&bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
+    const keptBytes=keep?bytes:bytes.slice();
     counts[5]+=Math.round((performance.now()-t)*1000);
     counts[13]++;
     asyncInFlight++;
-    const hot=duplicate||keptBytes.length>=6144;
+    const hot=duplicate||keptBytes.length>=(region?1200:6144);
     targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other},[keptBytes.buffer]);
     noteSlot(slot,0);
     return null;
   }
+  if(region){
+    counts[0]--;counts[1]-=bytes.length;
+    counts[5]+=Math.round((performance.now()-t)*1000);
+    return false;
+  }
+  const keep=shared.words&&owned&&bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
+  const keptBytes=keep?bytes:bytes.slice();
   const start=performance.now();
   counts[5]+=Math.round((start-t)*1000);
   const module=new WebAssembly.Module(keptBytes);

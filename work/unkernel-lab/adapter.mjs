@@ -64,7 +64,7 @@ export const adapter={name:'lab-worker',setup(build){
   const ioPool=process.env.LAB_IO_POOL==='1';
   const touchSched=process.env.LAB_TOUCH_SCHED==='1';
   const directRam=process.env.LAB_DIRECT_RAM==='1';
-  const dynJit=Number(process.env.LAB_JIT_BOOT_THRESH||0)>0||Number(process.env.LAB_JIT_UI_THRESH||0)>0||Number(process.env.LAB_PAGE_HEAT_THRESH||0)>0||process.env.LAB_JIT_WAKE==='1';
+  const dynJit=Number(process.env.LAB_JIT_BOOT_THRESH||0)>0||Number(process.env.LAB_JIT_UI_THRESH||0)>0||Number(process.env.LAB_PAGE_HEAT_THRESH||0)>0||process.env.LAB_JIT_WAKE==='1'||process.env.LAB_EVENT_YIELD==='1';
   const schedEngine=['sched','near-sched','reasons'].includes(process.env.LAB_ENGINE);
   if(schedEngine||ioPool||touchSched||directRam||dynJit){
     build.onLoad({filter:/\/vendor\/js\/core\/kernel\.ts$/},({path})=>{
@@ -413,6 +413,9 @@ export const adapter={name:'lab-worker',setup(build){
       // The pinned browser SDK normally reads this opt-in only in Node.
       // Select its existing per-block WASM function layout in both workers.
       once('hostEnv("KW_JIT_V2") === "1"', 'this.#tail && LAB_JIT_V2');
+      if(process.env.LAB_ASYNC_JIT==='1'&&process.env.LAB_OFFVCPU_EMIT==='1'){
+        once('(this.#wideMul ? CAP_WIDE_MUL : 0);', '(this.#wideMul ? CAP_WIDE_MUL : 0) | 2048;');
+      }
       if(process.env.LAB_PHASE==='1'){
         once('return this.#cost();','return phaseCost(this.#cost());');
         contents='import {phaseCost} from "../../../modules.mjs";\n'+contents;
@@ -520,9 +523,12 @@ export class JitHost {`);
 \t\t\telse this.#saved.set(slot, prev);`,
           `\t\t\tconst view = new Uint8Array(mem.buffer, p, n);
 \t\t\tconst gen = (this.#asyncGen.get(slot) ?? 0) + 1;
-\t\t\tthis.#asyncGen.set(slot, gen);
 \t\t\tconst idx = this.#big ? BigInt(slot) : slot;
-\t\t\tconst compiledRes = compileOrDefer(mem.buffer instanceof ArrayBuffer ? view : view.slice(), !(mem.buffer instanceof ArrayBuffer), slot, gen);
+\t\t\tconst compiledRes = compileOrDefer(mem.buffer instanceof ArrayBuffer ? view : view.slice(), !(mem.buffer instanceof ArrayBuffer), slot, gen, flags);
+\t\t\tif (compiledRes === false) {
+\t\t\t\treturn -1;
+\t\t\t}
+\t\t\tthis.#asyncGen.set(slot, gen);
 \t\t\tif (compiledRes === null) {
 \t\t\t\t// flags bit 1 (compile_keep_live): in-place exit_grow preserves 0..old_n-1
 \t\t\t\t// in exact slot order; keep the existing compiled function live in table[slot]

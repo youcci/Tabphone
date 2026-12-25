@@ -9,6 +9,7 @@
 import { initLz4Wasm, lz4Compress, lz4Decompress } from './lz4.mjs';
 import { mergeSteps, mergeWasmModules } from './wasm-supermerge.mjs';
 import { jitCounters, liveCpus, liveHeader, liveSlots } from './modules.mjs';
+import { createEmitter, isRegion } from './jit-emitter.mjs';
 
 const DIR_NAME = 'tabphone-v10-jit-cache';
 const FORMAT_VERSION = 2;
@@ -99,6 +100,12 @@ let postSuperWaitMs = 0;
 let maxConcurrentHiPost = MAX_CONCURRENT_HI;
 let loTouchPause = false;
 let superBackpressure = false;
+let eventYield = false;
+let offvcpuEmit = false;
+let emitter = null;
+let emitterLoadPromise = null;
+let emitterStamps = null;
+let jitRam = null;
 let superBatchTimer = null;
 let loResumeTimer = null;
 let live = null; // v26 options: { pack: '0' | '1' | 'auto', packN, stableMs, pretier, calls, budgetMs, dedup }
@@ -367,6 +374,49 @@ function broadcastToCluster(cpuId, key, entry, module, exportName = 'f') {
   }
 }
 
+function ensureEmitter() {
+  if (emitter) return Promise.resolve(emitter);
+  if (!offvcpuEmit) return Promise.resolve(null);
+  if (!emitterLoadPromise) {
+    emitterLoadPromise = (async () => {
+      if (typeof fetch !== 'function' || typeof WebAssembly?.compile !== 'function') return null;
+      try {
+        const res = await fetch(new URL('./jit-emitter', import.meta.url));
+        if (!res.ok) return null;
+        const mod = await WebAssembly.compile(await res.arrayBuffer());
+        emitter = createEmitter(mod);
+        if (emitterStamps && shardId >= 0 && shardId < emitterStamps.length) {
+          Atomics.store(emitterStamps, shardId, emitter.stamp | 0);
+        }
+        return emitter;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return emitterLoadPromise;
+}
+
+function toWasm(bytes) {
+  if (!isRegion(bytes)) return bytes;
+  if (!emitter) throw Error('Off-vCPU emitter not ready');
+  return emitter.toModule(bytes);
+}
+
+function ringDoorbell(cpuId) {
+  if (!jitReady) return;
+  if (eventYield) {
+    Atomics.or(jitReady, cpuId, 2);
+    const word = Atomics.load(jitReady, 16 + cpuId) >>> 2;
+    if (word && jitRam) {
+      Atomics.or(jitRam, word, 1 << 27);
+      Atomics.notify(jitRam, word);
+    }
+  } else {
+    Atomics.store(jitReady, cpuId, 1);
+  }
+}
+
 function wakeUiCpu(cpuId, isHi) {
   if (!jitReady || !bootSettled || !isHi || cpuId < 0 || cpuId >= 32) return;
   const now = performance.now();
@@ -377,14 +427,14 @@ function wakeUiCpu(cpuId, isHi) {
       pendingWakeTimers[cpuId] = null;
     }
     lastWake[cpuId] = now;
-    Atomics.store(jitReady, cpuId, 1);
+    ringDoorbell(cpuId);
   } else if (!pendingWakeTimers[cpuId]) {
     const delay = Math.max(1, Math.ceil(2.0 - elapsed));
     pendingWakeTimers[cpuId] = setTimeout(() => {
       pendingWakeTimers[cpuId] = null;
       if (jitReady && bootSettled) {
         lastWake[cpuId] = performance.now();
-        Atomics.store(jitReady, cpuId, 1);
+        ringDoorbell(cpuId);
       }
     }, delay);
   }
@@ -405,8 +455,16 @@ function startCompileJob(job) {
     enqueuePersist(key, entry.bytes, isHi);
   } else {
     const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    if (pretierable(isHi)) tiered = mergeWasmModules([copy], true);
-    promise = tiered ? WebAssembly.compile(tiered.bytes).catch(() => WebAssembly.compile(copy)) : WebAssembly.compile(copy);
+    let modBytes;
+    try {
+      modBytes = toWasm(copy);
+    } catch {
+      try { port.postMessage({ t: 'compile-error', slot, gen, key }); } catch {}
+      pumpQueues();
+      return;
+    }
+    if (pretierable(isHi)) tiered = mergeWasmModules([modBytes], true);
+    promise = tiered ? WebAssembly.compile(tiered.bytes).catch(() => WebAssembly.compile(modBytes)) : WebAssembly.compile(modBytes);
     entry = { bytes: copy, promise, exportName: 'f', bmask: 1 << cpuId };
     rememberCompiled(key, entry);
     if (hot || isHi) enqueuePersist(key, copy, isHi);
@@ -468,7 +526,14 @@ function startSuperBatch(jobs, isHi) {
     return;
   }
 
-  const res = mergeWasmModules(unique.map((u) => u.copy), pretierable(isHi));
+  let wasmList;
+  try {
+    wasmList = unique.map((u) => toWasm(u.copy));
+  } catch {
+    for (const u of unique) for (const job of u.jobs) startCompileJob(job);
+    return;
+  }
+  const res = mergeWasmModules(wasmList, pretierable(isHi));
   if (!res) {
     for (const u of unique) for (const job of u.jobs) startCompileJob(job);
     return;
@@ -827,7 +892,13 @@ async function nextPack() {
 
 async function buildPack(entries) {
   for (const e of entries) e.solo = false; // packed below, or not mergeable: either way not offered again
-  const steps = mergeSteps(entries.map((e) => e.bytes), true);
+  let wasmList;
+  try {
+    wasmList = entries.map((e) => toWasm(e.bytes));
+  } catch {
+    return;
+  }
+  const steps = mergeSteps(wasmList, true);
   let step;
   while (!(step = steps.next()).done) await turn();
   if (!step.value) return;
@@ -858,6 +929,7 @@ async function buildPack(entries) {
     const items = held.flatMap((e) => (where.get(e) ?? []).filter((p) => p.cpuId === cpuId)
       .map((p) => ({ slot: p.slot, gen: p.gen, key: e.key, exportName: e.exportName })));
     port.postMessage({ t: 'liveSuperSwap', module, items, regions: held.map((e) => ({ key: e.key, id: e.id, exportName: e.exportName })) });
+    if (items.length) wakeUiCpu(cpuId, true);
   }
 }
 
@@ -1013,11 +1085,16 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
   // deliver directly to CPU 0 and every attached secondary CPU off CPU 0.
   const cpu0 = ports.get(0);
   if (!cpu0 || !prewarmRecords.length) return;
+  if (offvcpuEmit) await ensureEmitter();
   for (let i = 0; i < prewarmRecords.length; i += PREWARM_BATCH) {
     const slice = prewarmRecords.slice(i, i + PREWARM_BATCH);
     const ok = [];
-    const mergedRes = superMergeEnabled && slice.length >= 2
-      ? mergeWasmModules(slice.map((item) => item.bytes))
+    let sliceWasm = null;
+    if (superMergeEnabled && slice.length >= 2) {
+      try { sliceWasm = slice.map((item) => toWasm(item.bytes)); } catch { sliceWasm = null; }
+    }
+    const mergedRes = sliceWasm
+      ? mergeWasmModules(sliceWasm)
       : null;
     if (mergedRes) {
       try {
@@ -1034,7 +1111,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
           const fallback = await Promise.all(mergedRes.skipped.map(async (idx) => {
             const item = slice[idx];
             try {
-              const module = await WebAssembly.compile(item.bytes);
+              const module = await WebAssembly.compile(toWasm(item.bytes));
               prewarmModuleOffThread(module, ['f']);
               const entry = { bytes: item.bytes, promise: Promise.resolve(module), exportName: 'f', bmask: 0 };
               rememberCompiled(item.key, entry);
@@ -1052,7 +1129,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes) {
     if (!ok.length) {
       const results = await Promise.all(slice.map(async (item) => {
         try {
-          const module = await WebAssembly.compile(item.bytes);
+          const module = await WebAssembly.compile(toWasm(item.bytes));
           prewarmModuleOffThread(module, ['f']);
           const entry = { bytes: item.bytes, promise: Promise.resolve(module), exportName: 'f', bmask: 0 };
           rememberCompiled(item.key, entry);
@@ -1172,6 +1249,12 @@ self.onmessage = ({ data }) => {
     }
     if (typeof data.loTouchPause === 'boolean') loTouchPause = data.loTouchPause;
     if (typeof data.superBackpressure === 'boolean') superBackpressure = data.superBackpressure;
+    if (typeof data.eventYield === 'boolean') eventYield = data.eventYield;
+    if (typeof data.offvcpuEmit === 'boolean') offvcpuEmit = data.offvcpuEmit;
+    if (data.emitterStamps instanceof SharedArrayBuffer) {
+      emitterStamps = new Int32Array(data.emitterStamps);
+    }
+    if (offvcpuEmit) void ensureEmitter();
     if (data.touchActive instanceof SharedArrayBuffer) {
       touchActiveView = new Int32Array(data.touchActive, 0, 1);
     }
@@ -1214,6 +1297,7 @@ self.onmessage = ({ data }) => {
   }
   if (data.t === 'attach-ready' && data.buffer instanceof SharedArrayBuffer && Number.isFinite(data.byteOffset)) {
     jitReady = new Int32Array(data.buffer, data.byteOffset, 32);
+    jitRam = new Int32Array(data.buffer);
     return;
   }
   if (data.t === 'attach' && data.port) {
