@@ -143,6 +143,19 @@ pub fn Integration(comptime mach: type, comptime tier: type, comptime kwemu: typ
             try t.expectEqual(mach.EV_SYSCALL, m.run(1000));
             try t.expectEqual(want, m.regs.x[0]);
         }
+        /// Four blocks that share a set of the block table: number k sets x0
+        /// to k + 1.
+        fn sharing(m: *Machine) ![4]u64 {
+            var pcs: [4]u64 = undefined;
+            for (&pcs, 0..) |*pc, k| {
+                pc.* = (0x100000 ^ (k << 2)) + k * 0x20000;
+                try t.expectEqual(kwemu.blockSet(pcs[0]), kwemu.blockSet(pc.*));
+                var words: [8]u32 = @splat(nop);
+                words[k..][0..2].* = .{ movz(0, k + 1), svc };
+                m.code(pc.* & ~@as(u64, 4095), &words);
+            }
+            return pcs;
+        }
         /// A store into code, and the flush of its page.
         fn patch(m: *Machine, pc: u64, word: u32) void {
             std.mem.writeInt(u32, m.at(pc)[0..4], word, .little);
@@ -359,6 +372,22 @@ pub fn Integration(comptime mach: type, comptime tier: type, comptime kwemu: typ
                 try t.expectEqual(no_stub, st.last_stub);
                 try check(&m);
             }
+        }
+
+        test "a64 jit v27: a block that waits for its code keeps its place in the block table" {
+            if (!policy.safe_grow) return error.SkipZigTest;
+            var m = try init(base, &.{});
+            defer done(&m);
+            const pcs = try sharing(&m);
+            const x = try hot(&m, pcs[0]);
+            Host.mode = .later;
+            try runAt(&m, pcs[0], 1);
+            for (0..30) |k| try runAt(&m, pcs[1 + k % 3], 2 + k % 3);
+            try t.expectEqual(pcs[0], x.pc);
+            try Host.install(0);
+            jc.poll(m.cpu);
+            try t.expect(jc.slotOf(x) != 0);
+            try runAt(&m, pcs[0], 1);
         }
 
         test "a64 jit v27: growth along a hot exit that cannot upgrade the module in place" {
@@ -961,14 +990,7 @@ pub fn Integration(comptime mach: type, comptime tier: type, comptime kwemu: typ
             if (!policy.slide) return error.SkipZigTest;
             var m = try init(base, &.{});
             defer done(&m);
-            var pcs: [4]u64 = undefined;
-            for (&pcs, 0..) |*pc, k| {
-                pc.* = (0x100000 ^ (k << 2)) + k * 0x20000;
-                try t.expectEqual(kwemu.blockSet(pcs[0]), kwemu.blockSet(pc.*));
-                var words: [8]u32 = @splat(nop);
-                words[k..][0..2].* = .{ movz(0, k + 1), svc };
-                m.code(pc.* & ~@as(u64, 4095), &words);
-            }
+            const pcs = try sharing(&m);
             var ops: [4]u32 = undefined;
             for (0..200) |round| {
                 for (pcs, &ops, 0..) |pc, *op, k| {
