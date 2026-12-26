@@ -1248,13 +1248,16 @@ function readProfile() {
   }
 }
 
-/** Stored regions in the order to prepare them: UI ones first, most used first, each slice from a single cluster. */
+/** Stored regions in the order to prepare them: post-boot UI log first, then UI CPUs, most used first, each slice from a single cluster. */
 function prewarmSlices(loaded) {
   const slices = [];
   const lanes = [...UI_CLUSTERS.map(() => []), []];
-  const isUi = ({ rec }) => (rec.mask & UI_MASK) !== 0;
-  for (const item of [...loaded.filter(isUi).sort((a, b) => b.rec.uses - a.rec.uses), ...loaded.filter((l) => !isUi(l))]) {
-    const cluster = UI_CLUSTERS.findIndex((cpus) => cpus.some((id) => item.rec.mask & (1 << id)));
+  const rank = ({ rec }) => (rec.log === uiLog ? 2 : (rec.mask & UI_MASK) !== 0 ? 1 : 0);
+  const ordered = [...loaded].sort((a, b) => rank(b) - rank(a) || b.rec.uses - a.rec.uses);
+  for (const item of ordered) {
+    const cluster = (item.rec.mask & UI_MASK) !== 0
+      ? UI_CLUSTERS.findIndex((cpus) => cpus.some((id) => item.rec.mask & (1 << id)))
+      : -1;
     const lane = lanes.at(cluster); // the last one is for background CPUs
     if (!lane.length) slices.push(lane);
     if (lane.push(item) === PREWARM_BATCH) lanes[lanes.indexOf(lane)] = [];
@@ -1358,20 +1361,31 @@ async function initOpfsPrewarm(engineDigest, maxBytes, withProfile) {
   // Compile saved hot modules asynchronously in fused super-module batches (32x fewer
   // WebAssembly.compile() calls & V8 WasmCodeManager locks on warm repeat boot!) and
   // deliver directly to CPU 0 and every attached secondary CPU off CPU 0.
+  // Cap eager TurboFan pre-promotion to the hottest 512 UI regions per shard (2,048 total
+  // across 4 shards, prioritizing post-boot uiLog) so warm OPFS sessions never burn 15s of
+  // TurboFan compilation promoting one-time boot code during interactive UI gestures.
+  const MAX_STORED_TIER = 512;
+  let storedTiered = 0;
+  const hasUiLog = loaded.some(({ rec }) => rec.log === uiLog);
   const slices = prewarmSlices(loaded);
   for (const { rec } of loaded) rec.uses >>= 1; // code that is not used any more loses its place over time
   for (const slice of slices) {
     const ui = (slice[0].rec.mask & UI_MASK) !== 0;
-    const entries = await compileStored(slice.filter(({ rec }) => !compiled.has(rec.key)), pretierable(false) || (ui && !!live?.pretier));
+    const wantTier = ui && !!live?.pretier && storedTiered < MAX_STORED_TIER && (!hasUiLog || slice[0].rec.log === uiLog);
+    const entries = await compileStored(slice.filter(({ rec }) => !compiled.has(rec.key)), pretierable(false) || wantTier);
     count('opfsLoadedUnique', entries.length);
     const fns = [];
     for (const [module, list] of Map.groupBy(entries, (entry) => entry.module)) {
       const inst = prewarmModuleOffThread(module, list.map((entry) => entry.exportName));
-      if (inst && ui && live?.pretier) fns.push(...list.map((entry) => regionFn(inst, entry)));
+      if (inst && wantTier) {
+        const take = list.slice(0, Math.max(0, MAX_STORED_TIER - storedTiered));
+        storedTiered += take.length;
+        fns.push(...take.map((entry) => regionFn(inst, entry)));
+      }
     }
     prewarmedItems.push(...entries);
     for (const [cpuId, port] of ports) sendStored(cpuId, port, entries);
-    storedTiering = storedTiering.then(() => tierStored(fns)).catch(() => {});
+    if (fns.length) storedTiering = storedTiering.then(() => tierStored(fns)).catch(() => {});
     // Yield briefly between batches so urgent live async compiles get immediate priority.
     await sleep(0);
   }
