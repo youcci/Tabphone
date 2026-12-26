@@ -1,0 +1,16 @@
+.dockerignore
+  h_f0c464c471478b 8-9
+Dockerfile
+  h_f0c464c471478b 10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1cc2cdb32e29f0f8764f9ee4ec12608f426a7f11",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
