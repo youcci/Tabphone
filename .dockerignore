@@ -5,6 +5,8 @@
 !docker/server.mjs
 !work/
 !work/unkernel-lab/
+!work/unkernel-lab/frame-trace.mjs
+!work/unkernel-lab/host-scaling.mjs
 !work/unkernel-lab/relay/
 !work/unkernel-lab/relay/package.json
 !work/unkernel-lab/relay/host.mjs

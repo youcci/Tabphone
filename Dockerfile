@@ -7,6 +7,8 @@ WORKDIR /build
 COPY work/unkernel-lab/relay/package.json ./package.json
 RUN npm install --omit=dev --no-audit --no-fund && npm install --no-save --no-audit --no-fund esbuild
 
+COPY work/unkernel-lab/frame-trace.mjs ./work/unkernel-lab/frame-trace.mjs
+COPY work/unkernel-lab/host-scaling.mjs ./work/unkernel-lab/host-scaling.mjs
 COPY work/unkernel-lab/relay/host.mjs ./work/unkernel-lab/relay/host.mjs
 COPY work/unkernel-lab/relay/outbound.mjs ./work/unkernel-lab/relay/outbound.mjs
 COPY docker/server.mjs ./docker/server.mjs
