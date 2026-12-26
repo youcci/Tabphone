@@ -1,0 +1,16 @@
+work/unkernel-lab/kw-rebuild.sh
+  h_f0c464c471478b 149,151-153,157,159-170,210-215,269-290,325,327,331,333,575-580,582-583,606,609-611,619-625,627,633,669-671,676-683
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "612f2d0a67cd3761b792dfe5f7f88957f4942b8b",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
