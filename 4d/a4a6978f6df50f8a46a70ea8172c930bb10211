@@ -1,0 +1,19 @@
+work/unkernel-lab/kw-rebuild.sh
+  s_3904b752d5c92d::t_b6cea4445c92ff 212-213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4da4a6978f6df50f8a46a70ea8172c930bb10211",
+  "prompts": {},
+  "sessions": {
+    "s_3904b752d5c92d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3b3fe89a-0543-49d9-8bb4-8bf277aa03fe",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
