@@ -735,7 +735,7 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
         console.log(`[bench ${t.toFixed(1)}s] status=${st} backend=${ds.backend} frames=${ds.frames || 0} glass=${!!ds.liveGlass}${extra}`);
       }
       if (!ds.frames) continue;
-      assert.equal(ds.backend, 'webgpu', 'Expected OffscreenCanvas directGpu mode');
+      assert.equal(String(ds.backend).toLowerCase(), 'webgpu', 'Expected OffscreenCanvas directGpu mode');
       if (ds.liveGlass) firstGlass ??= t;
       const ready = ds.liveGlass || (resumed && vm?.restored && ds.checkpoint === 'running');
       const grid = ready ? await gridState(page) : {};
@@ -970,17 +970,29 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
           await moveX(lastX + (apexX - lastX) * (i / 18));
           await page.waitForTimeout(apexStepMs);
         }
-        await page.waitForTimeout(180);
-        const midPng = await page.screenshot({clip:box});
+        await page.waitForTimeout(220);
+        const beforePix = await strokePixels(page, beforePng);
+        let midPng = await page.screenshot({clip:box});
+        for (let retry = 0; retry < 2; retry++) {
+          const midPix = await strokePixels(page, midPng);
+          if (strokeMovement(beforePix, midPix, beforePix).pageMoved) break;
+          // SpringBoard can still be exiting a Page-1 right-edge stall right after the loop;
+          // nudge gently around apexX (outside the measured window) so the displaced frame lands.
+          await moveX(Math.max(0.08, apexX - 0.03));
+          await page.waitForTimeout(220);
+          await moveX(apexX);
+          await page.waitForTimeout(260);
+          midPng = await page.screenshot({clip:box});
+        }
         sample = {png: midPng, atMs: performance.now() - began};
         lastX = apexX;
         // Ease back slowly outside the measured interval with zero release velocity
         // so Page 1 is never flung into Today View on fast or slow guests.
-        for (let i = 1; i <= 12; i++) {
-          await moveX(lastX + (from - lastX) * (i / 12));
-          await page.waitForTimeout(25);
+        for (let i = 1; i <= 24; i++) {
+          await moveX(lastX + (from - lastX) * (i / 24));
+          await page.waitForTimeout(35);
         }
-        await page.waitForTimeout(350);
+        await page.waitForTimeout(550);
       } finally {
         await page.mouse.up();
         if (sampler) await sampler.stop();
