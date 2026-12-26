@@ -713,6 +713,10 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
       const t = (Date.now() - start) / 1000;
       const ds = await page.evaluate(() => ({ ...document.querySelector('#screen').dataset }));
       const st = await page.innerText('#status');
+      if (st === 'Run failed') {
+        const logTail = await page.textContent('#log').catch(() => '');
+        console.error('[bench] Run failed log tail:\n' + logTail.slice(-2500));
+      }
       assert.notEqual(st, 'Run failed', ds.error || 'Run failed');
       // Re-read after a recovery boot, which can choose another RAM fallback.
       const current = ds.vm ? JSON.parse(ds.vm) : latestMetrics?.vm || await page.evaluate(() => window.__legacyVm);
