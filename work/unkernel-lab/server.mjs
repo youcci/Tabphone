@@ -120,7 +120,7 @@ export const paths={
   ...(engine==='stock'?{}:{'unkernel-system':'engine-'+engine+'.wasm'}),
   astc:'astc/target/wasm32-unknown-unknown/release/tabphone_astc.wasm',
   lz4:'lz4.wasm',
-  ...(existsSync(base+'jit-emitter.wasm')&&process.env.LAB_OFFVCPU_EMIT==='1'?{'jit-emitter':'jit-emitter.wasm'}:{}),
+  ...(process.env.LAB_OFFVCPU_EMIT==='1'?(existsSync(base+'jit-emitter-'+engine+'.wasm')?{'jit-emitter':'jit-emitter-'+engine+'.wasm'}:existsSync(base+'jit-emitter.wasm')?{'jit-emitter':'jit-emitter.wasm'}:{}):{}),
   vetro:'../Vetro/target/wasm32-unknown-unknown/release/vetro_wasm.wasm',
   kit:directRam?'device-v8.tar':completions&&rows?'device-both.tar':completions?'device-completions.tar':rows?'device-rows.tar':'../virtual-metal/build/device.tar', record:'../virtual-metal/device.igdv',
   compiler:(mercury?'tmp/mercury':'../metal-bridge')+'/target/wasm32-unknown-unknown/release/tabphone_metal.wasm'
