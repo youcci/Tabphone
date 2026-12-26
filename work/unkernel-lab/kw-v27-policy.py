@@ -4,8 +4,9 @@
   KW_V27_...=0|1 python3 kw-v27-policy.py <kwemu tree>
 
 Run from a directory with the lab patches, on a tree patched by kw-v26-opt.py
-(and kw-v26-baseline.py), before kw-v26-emitter.py, whose stamp covers every
-source file. With all flags 0 the generated engine code is v26's.
+(and kw-v26-baseline.py, and kw-v27-leaf.py if that is used), before
+kw-v26-emitter.py, whose stamp covers every source file; before or after
+kw-v27-codegen.py. With all flags 0 the generated engine code is v26's.
 
 KW_V27_SAFE_GROW=1       nothing ever enters a stub. A region belongs to its
     members only once its code is in the table: until then a grown region's
@@ -191,7 +192,7 @@ fn Stub(comptime id: u32) type {
      '''        keep.jx.st = s + loss;
         if (policy.visits) keep.jx.hits -= (keep.jx.hits >> 4) & ~@as(u32, 7);
 '''),
-    ('''fn heatOf(cpu: *Cpu, b: *const Block) u32 {
+    ('''/// Block-table replacement (kwemu lookupSlow): of a set's two ways, the one
 ''',
      '''/// kwemu lookupSlow, v27: a new block is about to take block-table entry
 /// `own`. It goes to the next set instead (lookupSlow looks in both) if the
@@ -227,11 +228,14 @@ fn isHeld(b: *const Block) bool {
     return policy.safe_grow and b.jx.st == never and b.jx.hits == held.hits;
 }
 
-fn heatOf(cpu: *Cpu, b: *const Block) u32 {
+/// Block-table replacement (kwemu lookupSlow): of a set's two ways, the one
 '''),
-    ('''    if (s == never) return 0;
+    ('''    if (b.pc == std.math.maxInt(u64)) return 0;
+    const s = b.jx.st;
 ''',
-     '''    if (s == never) return if (isHeld(b)) std.math.maxInt(u32) else 0;
+     '''    if (b.pc == std.math.maxInt(u64)) return 0;
+    if (isHeld(b)) return std.math.maxInt(u32);
+    const s = b.jx.st;
 '''),
     ('''    for (&st.members[i]) |*m| {
         if (m.* == 0) continue;
@@ -431,14 +435,12 @@ noinline fn admissible(cpu: *Cpu, b: *const Block) bool {
      '''        if (st.owner[i] == 0 or st.page[i] != b.pc >> 12) continue;
         if (policy.safe_grow and st.installs.has(i)) continue;
 '''),
-    ('''        noinline fn compile(cpu: *Cpu, b: *Block) bool {
-''',
-     '''        noinline fn compile(cpu: *Cpu, b: *Block, early: bool) bool {
-'''),
     ('''            gatherRegion(cpu, b, &rg);
             install(cpu, &rg, b.pc >> 12, null);
 ''',
      '''            gatherRegion(cpu, b, &rg);
+            // Selective admission: b has not counted to the end.
+            const early = policy.admit and b.jx.st > b.ninsn;
             if (policy.visits and (policy.density or early) and sparse(cpu, &rg)) {
                 // Judged again later, when its callers may be compiled. Half
                 // the count stays: old entries fade, and the block keeps its
@@ -623,12 +625,11 @@ noinline fn admissible(cpu: *Cpu, b: *const Block) bool {
                 if (policy.admit) {
                     const at = admitAt(st);
                     if (s >= at and s - b.ninsn < at and admissible(cpu, b)) {
-                        if (compile(cpu, b, true)) return .again;
+                        if (compile(cpu, b)) return .again;
                         return if (b.jx.st >= compiled) .compiled else .interp;
                     }
                 }
 '''),
-    ('if (compile(cpu, b)) return .again;', 'if (compile(cpu, b, false)) return .again;'),
     ('''                freeSlot(cpu, i, .grow);
                 st.grows += 1;
 ''',
@@ -683,16 +684,12 @@ void kw_set_admit(struct kw_cpu *cpu, uint32_t insns);
 # The block cache keeps v26's text unless the ring is on.
 seen = '''        const heat: u32 = if (jc.enabled and b.pc == pc and b.host == host and b.jx.st < jc.compiled) b.jx.st else jc.never;
 '''
-heat = '''        if (jc.enabled and heat != jc.never) b.jx.st = heat;
-'''
 cache = []
 if flags['density'] or flags['admit']:
     cache += [
         (seen, seen + '        const seen: u32 = if (jc.enabled) b.jx.hits else 0;\n'),
-        (heat, '''        if (jc.enabled and heat != jc.never) b.jx = .{ .st = heat, .hits = seen };
-'''),
+        (' b.jx.st = heat;\n', ' b.jx = .{ .st = heat, .hits = seen };\n'),
     ]
-    heat = cache[-1][1]
 if flags['slide']:
     cache += [
         ('''    ops: [nops]Slot,
@@ -786,7 +783,7 @@ if flags['slide']:
          '''        // A block may be in the next set instead (jitcore.zig, `spill`).
         for (0..4) |k| {
             const b = &self.priv.blocks[(set ^ (k & 2)) + (k & 1)];
-            if (b.pc == pc and b.tgen == gen) return b;
+            if (b.pc == pc and b.tgen == self.execGen(pc)) return b;
             // execHost checked'''),
         ('''        const way: usize = if (self.priv.blocks[set].pc == pc) 0 else if (self.priv.blocks[set + 1].pc == pc) 1 else blk: {
 ''',
@@ -805,7 +802,12 @@ if flags['slide']:
         const b = &self.priv.blocks[at];
         const record = self.reserveDecode(D.max_slots);
 '''),
-        (heat, heat + '''        self.priv.ops[record] = .{ .lo = at | (if (jc.enabled) @as(u64, b.jx.st) << 32 else 0), .hi = self.priv.ops_used };
+        ('''        self.markCode(host & ~page_mask, b.mask);
+        return b;
+''',
+         '''        self.priv.ops[record] = .{ .lo = at | (if (jc.enabled) @as(u64, b.jx.st) << 32 else 0), .hi = self.priv.ops_used };
+        self.markCode(host & ~page_mask, b.mask);
+        return b;
 '''),
     ]
 edit('src/emu/kwemu.zig', cache)

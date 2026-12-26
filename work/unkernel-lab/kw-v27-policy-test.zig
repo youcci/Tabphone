@@ -124,6 +124,11 @@ pub fn Integration(comptime mach: type, comptime tier: type, comptime kwemu: typ
             jc.clearGlobalCompiled();
             Host.mode = .now;
         }
+        /// kw-v27-leaf.py puts code of another page into the block that goes on
+        /// there: not in tests about two blocks.
+        fn leaves(on: bool) void {
+            if (@hasDecl(tier, "leaf_test")) tier.leaf_test = if (on) tier.leaf_max else 0;
+        }
         fn at(m: *Machine, pc: u64) !*Block {
             return m.cpu.lookupIn(tier.Blocks, pc);
         }
@@ -358,6 +363,8 @@ pub fn Integration(comptime mach: type, comptime tier: type, comptime kwemu: typ
 
         test "a64 jit v27: growth along a hot exit that cannot upgrade the module in place" {
             if (!policy.safe_grow) return error.SkipZigTest;
+            leaves(false);
+            defer leaves(true);
             // Below `base`: in the grown region every block has another number.
             const far = base - 0x8000;
             const Both = struct {
@@ -612,6 +619,8 @@ pub fn Integration(comptime mach: type, comptime tier: type, comptime kwemu: typ
         }
 
         test "a64 jit v27: a short block is compiled when compiled code comes before or after it" {
+            leaves(false);
+            defer leaves(true);
             for ([_]bool{ true, false }) |before| {
                 var m = try init(base, &.{});
                 defer done(&m);
@@ -910,32 +919,41 @@ pub fn Integration(comptime mach: type, comptime tier: type, comptime kwemu: typ
 
         test "a64 jit v27: IC IVAU and stores through an alias reach blocks that moved" {
             if (!policy.slide) return error.SkipZigTest;
-            var m = try init(base, &numbered(512, 2));
-            defer done(&m);
-            shrink(&m, 600);
-            const code = base + 0x10000;
-            const alias = base + 0x20000;
-            const pa = m.frame();
-            m.map(code, pa, 2 | 4 | 8);
-            m.map(alias, pa, 2 | 4);
-            @memcpy(m.bytes(pa)[0..8], std.mem.sliceAsBytes(&[_]u32{ movz(0, 0), svc }));
-            const writer = base + 0x30000;
-            // str w5, [x6]; dc cvau, x7; dsb ish; ic ivau, x7; dsb ish; isb; svc
-            m.code(writer, &.{ 0xb90000c5, 0xd50b7b27, 0xd5033b9f, 0xd50b7527, 0xd5033b9f, 0xd5033fdf, svc });
-            m.code(writer + 4096, &.{ 0xb90000c5, svc });
-            m.regs.x[7] = code;
-            const x = try at(&m, code);
-            for (1..512) |k| {
-                try runAt(&m, base + 8 * k, k + 1); // laps go by
-                try runAt(&m, code, (k - 1) / 5);
-                try t.expect(x.op != kwemu.op_gone);
-                if (k % 5 != 0) continue;
-                m.regs.x[5] = movz(0, k / 5);
-                m.regs.x[6] = if (k % 2 == 0) alias else code;
-                // This CPU sees its own stores without the IC IVAU.
-                m.regs.pc = writer + @as(u64, if (k % 3 == 0) 4096 else 0);
-                try t.expectEqual(mach.EV_SYSCALL, m.run(100));
-                try runAt(&m, code, k / 5);
+            // The code that changes is entered by the kernel, or called from
+            // another page (kw-v27-leaf.py: it is a part of the caller's block,
+            // unless it is at the start of its page).
+            for ([_]bool{ false, true }) |called| {
+                var m = try init(base, &numbered(512, 2));
+                defer done(&m);
+                shrink(&m, 600);
+                const code = base + 0x10010;
+                const alias = base + 0x20010;
+                const pa = m.frame();
+                m.map(code - 16, pa, 2 | 4 | 8);
+                m.map(alias - 16, pa, 2 | 4);
+                const ret: u32 = 0xd65f03c0;
+                @memcpy(m.bytes(pa)[16..24], std.mem.sliceAsBytes(&[_]u32{ movz(0, 0), if (called) ret else svc }));
+                const writer = base + 0x30000;
+                // str w5, [x6]; dc cvau, x7; dsb ish; ic ivau, x7; dsb ish; isb; svc
+                m.code(writer, &.{ 0xb90000c5, 0xd50b7b27, 0xd5033b9f, 0xd50b7527, 0xd5033b9f, 0xd5033fdf, svc });
+                m.code(writer + 4096, &.{ 0xb90000c5, svc });
+                m.regs.x[7] = code;
+                const caller = base + 0x40000;
+                m.code(caller, &.{ b(caller, code) | 1 << 31, svc }); // bl
+                const entry: u64 = if (called) caller else code;
+                const x = try at(&m, entry);
+                for (1..512) |k| {
+                    try runAt(&m, base + 8 * k, k + 1); // laps go by
+                    try runAt(&m, entry, (k - 1) / 5);
+                    try t.expect(x.op != kwemu.op_gone);
+                    if (k % 5 != 0) continue;
+                    m.regs.x[5] = movz(0, k / 5);
+                    m.regs.x[6] = if (k % 2 == 0) alias else code;
+                    // This CPU sees its own stores without the IC IVAU.
+                    m.regs.pc = writer + @as(u64, if (k % 3 == 0) 4096 else 0);
+                    try t.expectEqual(mach.EV_SYSCALL, m.run(100));
+                    try runAt(&m, entry, k / 5);
+                }
             }
         }
 
