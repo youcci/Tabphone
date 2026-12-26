@@ -962,14 +962,15 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
           await moveX(lastX);
           await page.waitForTimeout(4);
         }
-        // Push to stroke apex outside the measured window to verify real page displacement
-        // without adding any screenshot readback jitter inside the measured window.
+        // Push to stroke apex outside the measured window at normal outward speed (~period/2)
+        // to verify real page displacement without adding screenshot readback jitter inside the window.
         const apexX = from - travel;
-        for (let i = 1; i <= 10; i++) {
-          await moveX(lastX + (apexX - lastX) * (i / 10));
-          await page.waitForTimeout(20);
+        const apexStepMs = Math.max(20, Math.round(Math.min(900, period / 2) / 18));
+        for (let i = 1; i <= 18; i++) {
+          await moveX(lastX + (apexX - lastX) * (i / 18));
+          await page.waitForTimeout(apexStepMs);
         }
-        await page.waitForTimeout(80);
+        await page.waitForTimeout(180);
         const midPng = await page.screenshot({clip:box});
         sample = {png: midPng, atMs: performance.now() - began};
         lastX = apexX;
