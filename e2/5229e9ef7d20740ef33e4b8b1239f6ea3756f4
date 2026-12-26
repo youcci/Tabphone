@@ -1,0 +1,20 @@
+work/unkernel-lab/modules.mjs
+  h_f0c464c471478b 145-160
+work/unkernel-lab/server.mjs
+  h_f0c464c471478b 176
+work/unkernel-lab/test-v27-input-display.mjs
+  h_f0c464c471478b 307-319
+work/unkernel-lab/worker.mjs
+  h_f0c464c471478b 88-93,105-109,437-449
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e25229e9ef7d20740ef33e4b8b1239f6ea3756f4",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
