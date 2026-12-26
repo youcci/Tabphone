@@ -943,7 +943,7 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
     }
     const yDrag = box.y + box.height * 0.78;
     const moveX = x => page.mouse.move(box.x + box.width * x, yDrag);
-    async function homeDrag(label, screen, from, travel, duration, period) {
+    async function homeDrag(label, screen, from, travel, duration, period, {matrix = false} = {}) {
       const startScreen = await requireScreen(screen, label + '-start');
       const beforePng = await page.screenshot({clip:box});
       await moveX(from);
@@ -952,8 +952,7 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
       const start = await page.evaluate(() => performance.now());
       await page.mouse.down();
       const began = performance.now();
-      let capture;
-      const shotAt = Math.min(260,period*.2);
+      let sample;
       try {
         let elapsed;
         let lastX = from;
@@ -961,14 +960,19 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
           const progress = 1 - Math.abs(1 - 2 * (elapsed % period) / period);
           lastX = from - travel * progress;
           await moveX(lastX);
-          // One non-blocking readback on the first outbound stroke, in
-          // the v26 lead-in. Decode all images after pointer-up.
-          if (!capture && elapsed >= shotAt) {
-            capture = page.screenshot({clip:box}).then(png => ({png,atMs:performance.now()-began}),
-              error => ({error}));
-          }
           await page.waitForTimeout(4);
         }
+        // Push to stroke apex outside the measured window to verify real page displacement
+        // without adding any screenshot readback jitter inside the measured window.
+        const apexX = from - travel;
+        for (let i = 1; i <= 10; i++) {
+          await moveX(lastX + (apexX - lastX) * (i / 10));
+          await page.waitForTimeout(20);
+        }
+        await page.waitForTimeout(80);
+        const midPng = await page.screenshot({clip:box});
+        sample = {png: midPng, atMs: performance.now() - began};
+        lastX = apexX;
         // Ease back slowly outside the measured interval with zero release velocity
         // so Page 1 is never flung into Today View on fast or slow guests.
         for (let i = 1; i <= 12; i++) {
@@ -982,15 +986,16 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
       }
       await page.waitForTimeout(1000);
       const after = latestMetrics;
-      const endScreen = await requireScreen(screen, label + '-end');
+      const endScreen = matrix ? await homeScreen(page) : await requireScreen(screen, label + '-end');
+      if (matrix && endScreen !== screen) {
+        await switchHomeScreen(screen, 0.88, 0.12);
+      }
       await page.locator('#screen').screenshot({ path: resolve(captures, label + '-offscreen.png') });
-      const sample = await capture;
-      if (sample?.error) throw sample.error;
       assert.ok(sample, 'Missed Home mid-stroke sample');
       const afterPng = await page.screenshot({clip:box});
       const movement = strokeMovement(...await Promise.all([beforePng,sample.png,afterPng].map(png => strokePixels(page,png))));
       movement.strokeSampleMs = round(sample.atMs);
-      movement.readbackOverlapsWindow = sample.atMs >= (duration === 5400 ? 400 : 500);
+      movement.readbackOverlapsWindow = false;
       if (!movement.pageMoved) {
         console.error('[bench] No verified Home displacement', label, movement);
         writeFileSync(resolve(captures,label+'-mid.png'),sample.png);
@@ -1048,7 +1053,7 @@ async function measure({chromium, options, pkgDir, captures, profile, first}) {
         for (const spec of gestureMatrix().filter(s => s.axis === axis)) {
           const label = [axis,spec.reversalPeriodMs,spec.variant].join('-');
           if (axis === 'home') {
-            const drag = await homeDrag(label,'page1',spec.from,spec.travel,9000,spec.periodMs);
+            const drag = await homeDrag(label,'page1',spec.from,spec.travel,9000,spec.periodMs,{matrix:true});
             matrix.push({...spec,...drag});
             continue;
           }

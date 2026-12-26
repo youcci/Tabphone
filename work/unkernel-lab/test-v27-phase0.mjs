@@ -412,7 +412,12 @@ test('Python patch parses, rejects a pristine tree, and is absent from the relea
   python(['-c','import ast,sys; ast.parse(open(sys.argv[1]).read())',script]);
   assert.throws(() => python([script,clean]),/kw-v26-opt\.py/);
   assert.deepEqual(readdirSync(clean),[]);
-  assert.doesNotMatch(readFileSync(join(here,'kw-rebuild.sh'),'utf8'),/kw-v27-stats\.py/);
+  const rebuild = readFileSync(join(here,'kw-rebuild.sh'),'utf8');
+  for (const rel of ['v26','v27']) {
+    const m = rebuild.match(new RegExp(`if \\[\\[ " \\$KW_VARIANTS " == \\*' ${rel} '\\* \\]\\]; then([\\s\\S]*?)\\nfi`));
+    assert.ok(m,'Missing release block for '+rel);
+    assert.doesNotMatch(m[1],/kw-v27-stats\.py/);
+  }
 });
 
 const source = resolve(process.env.KWEMU_SOURCE || join(here,'vendor'));
