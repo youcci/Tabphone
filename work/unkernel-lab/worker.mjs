@@ -85,11 +85,12 @@ function flushOpfsCaches({notifyOpfsFlush},shaders,pipelines){
   }
 }
 
-// A JSPI yield resumes the same Wasm stack. The pinned SDK's in-place
-// snapshot with hold("continue") parks tasks and resumes them on fresh stacks
-// without copying guest RAM, dropping caches, or replacing the running VM.
-function armInstantReentry(current,enabled,idle,report){
-  if(!enabled||typeof current.kernel?.holdForCommit!=='function'||typeof current.snapshot!=='function')return;
+// A JSPI yield resumes the same Wasm stack. On v27 kernels, prefer the zero-EINTR
+// bit-16 doorbell (TP_BELL_REENTER) so every task re-enters TurboFan user_mode_loop()
+// on its next kernel exit; otherwise fall back to the pinned SDK's in-place park.
+function armInstantReentry(current,enabled,idle,report,ringDoorbell){
+  const canPark=typeof current.kernel?.holdForCommit==='function'&&typeof current.snapshot==='function';
+  if(!enabled||(!ringDoorbell&&!canPark))return;
   const contacts=new Set();
   let finished=false,running,quietUntil=0;
   function attempt(){
@@ -101,6 +102,11 @@ function armInstantReentry(current,enabled,idle,report){
     finished=true;
     const start=performance.now();
     running=(async()=>{
+      if(ringDoorbell?.()){
+        report('doorbell',performance.now()-start);
+        return;
+      }
+      if(!canPark){report('skipped',performance.now()-start,'no park');return;}
       try{
         await current.snapshot({inPlace:true,dropCaches:false,commit(){},hold:()=>'continue'});
         report('resumed',performance.now()-start);
@@ -428,15 +434,19 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       if(traceFrame&&!gpu.profile.scanout)gpu.profile.scanout=observeScanout(gpu.display,traceFrame);
       push=input;
       phase='running';
-      if(instant)reentry=armInstantReentry(current,reenter,()=>{
-        const activity=moduleState?.touchActive;
-        return vm===current&&phase==='running'&&push.idle()&&!isTouchActive()&&
-          !(activity?.length>1&&Atomics.load(activity,1))&&!installer.busy&&!bridgeBusy&&
-          !gpu.link.active&&!gpu.link.answer&&!gpu.displayWaits.size;
-      },(result,ms,reason)=>{
-        reentry=null;
-        emit('tty','[Instant Boot] Re-entry '+result+' in '+ms.toFixed(1)+' ms'+(reason?' ('+reason+')':'')+'\n');
-      });
+      if(instant){
+        const v27Bell=typeof LAB_ENGINE==='string'&&/^v27/.test(LAB_ENGINE)&&typeof jitModules.ringInstantReenter==='function'
+          ?()=>jitModules.ringInstantReenter():null;
+        reentry=armInstantReentry(current,reenter,()=>{
+          const activity=moduleState?.touchActive;
+          return vm===current&&phase==='running'&&push.idle()&&!isTouchActive()&&
+            !(activity?.length>1&&Atomics.load(activity,1))&&!installer.busy&&!bridgeBusy&&
+            !gpu.link.active&&!gpu.link.answer&&!gpu.displayWaits.size;
+        },(result,ms,reason)=>{
+          reentry=null;
+          emit('tty','[Instant Boot] Re-entry '+result+' in '+ms.toFixed(1)+' ms'+(reason?' ('+reason+')':'')+'\n');
+        },v27Bell);
+      }
     },touchClock).catch(err=>{
       if(current===vm&&phase!=='saving'&&phase!=='saved')fail(err);
     });

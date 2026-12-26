@@ -142,6 +142,22 @@ export function attachJitReadyWord(view){
     }
   }
 }
+// v27 Linux doorbell (TP_BELL_REENTER = bit 16): ask every task to leave and
+// re-enter user_mode_loop() on its next kernel exit so Instant Boot runs on
+// TurboFan-compiled kernel code with zero -EINTR and zero task parking.
+export function ringInstantReenter(){
+  if(!jitReadyView||jitReadyView.length<32)return false;
+  Atomics.or(jitReadyView,0,16);
+  const word=Atomics.load(jitReadyView,16)>>>2;
+  if(word){
+    const ram=new Int32Array(jitReadyView.buffer);
+    if(word<ram.length){
+      Atomics.or(ram,word,1<<27);
+      Atomics.notify(ram,word);
+    }
+  }
+  return true;
+}
 export function notifyPanelReady(){
   panelReady=true;
   syncYieldWord();

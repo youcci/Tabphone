@@ -173,6 +173,7 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
     const bundle=await build({absWorkingDir:base,entryPoints:[file],bundle:true,format:'esm',loader:{'.py':'text'},
       define:{
         LAB_RELAY:String(relay),
+        LAB_ENGINE:JSON.stringify(engine),
         LAB_SMP_BUILD:String(engine!=='stock'),
         LAB_RECOVER:String(recovery),
         LAB_PHASE:String(phased),

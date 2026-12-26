@@ -304,6 +304,19 @@ test('a concurrent checkpoint waits for the in-place pulse to finish',async()=>{
   assert.equal(r.flushes[0],'checkpoint');
 });
 
+test('v27 kernel Instant Boot prefers the zero-EINTR bit-16 doorbell over in-place park',async()=>{
+  let bells=0;
+  const r=await restored({
+    LAB_INSTANT_REENTER:1,
+    LAB_ENGINE:'v27',
+    jitModules:{notifyOpfsFlush(){},ringInstantReenter(){bells++;return true;}},
+  });
+  r.advance(3000);
+  assert.equal(bells,1);
+  assert.deepEqual(r.pulses,[]);
+  assert.ok(r.events.some(e=>e.type==='tty'&&e.value.includes('Re-entry doorbell')));
+});
+
 globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16};
 globalThis.GPUBufferUsage={COPY_SRC:4,COPY_DST:8,INDEX:16,VERTEX:32,UNIFORM:64,STORAGE:128};
 globalThis.GPUMapMode={READ:1};
