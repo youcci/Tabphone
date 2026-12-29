@@ -1,0 +1,127 @@
+.dockerignore
+  s_59a6f1ab58596d::t_7654fd702a90cf 1,15-17
+Dockerfile
+  s_59a6f1ab58596d::t_ee3b871cf4a967 26,33
+docker/server.mjs
+  s_59a6f1ab58596d::t_7cc26acb0901b8 3,89,171
+work/unkernel-lab/bench-fps-v29.mjs
+  s_d77c016ef8e247::t_dbd4deddf81097 1-957
+work/unkernel-lab/build-ikernel-v29.sh
+  s_e072704bfbadfb::t_c82286f483f499 1-221
+work/unkernel-lab/engine-v29.wasm.sha256
+  s_e072704bfbadfb::t_7fcc58890e09de 1
+work/unkernel-lab/ikernel-0.3.1-v29.sha256
+  s_e072704bfbadfb::t_7de371fb7d63c4 1
+work/unkernel-lab/index.html
+  s_59a6f1ab58596d::t_f2712f13b922c8 83
+work/unkernel-lab/io-pool.mjs
+  s_545b3bfacb00b7::t_a893cfaaff5b53 27,34-41,197,200,207,210,219-243,256-277,305-307,355,366-367,397-398,407,427,577,581,594-596,598-599,602-609,611
+work/unkernel-lab/jit-emitter-v29.wasm.sha256
+  s_e072704bfbadfb::t_5b1cd52249cba0 1
+work/unkernel-lab/jit-worker.mjs
+  s_545b3bfacb00b7::t_401f3ac5f84ab9 11,42-47,97,115-118,126-127,235,256,339,347-375,381-385,393,406,554-556,592-601,606,621,623,627,633,641,680,691,702,709,726-728,740,758-759,783-791,796-797,802,825-826,833,851-852,866-868,912-922,924,945,948-949,957-960,975,977,989-1007,1019,1028,1040,1043,1288-1338,1341,1542,1558,1599-1600,1613,1621,1657-1658
+work/unkernel-lab/kw-rebuild.sh
+  s_e072704bfbadfb::t_14d7dfccb823bc 149,153,163,167,170-176,222-225,302-333,368,370,374,376,623-631,635,655-659,662-663,675,678,683,689,725-726,734
+work/unkernel-lab/kw-v27-codegen.py
+  s_a5d6ac174d3896::t_7cd4e90d1307c1 502-505,519
+work/unkernel-lab/kw-v27-stats.py
+  s_a5d6ac174d3896::t_536b9f3996049a 2,6-7,13-16,20-22,64-70,77-123,125-126,190,256-257,260-277,299
+work/unkernel-lab/kw-v29-dispatch-test.zig
+  s_545b3bfacb00b7::t_14da44cb826e3a 1-231
+work/unkernel-lab/kw-v29-dispatch.py
+  s_545b3bfacb00b7::t_0391f225012daa 1-780
+work/unkernel-lab/kw-v29-mem-test.zig
+  s_8e6b5a9a36403d::t_4b24cd580b8d4f 1-484
+work/unkernel-lab/kw-v29-mem.py
+  s_e072704bfbadfb::t_737889e76ba759 1-767
+work/unkernel-lab/kw-v29-objc-fp-test.zig
+  s_e072704bfbadfb::t_9cabf623dac084 1-530
+work/unkernel-lab/kw-v29-objc-fp.py
+  s_e072704bfbadfb::t_ec0840d7ba0313 1-1103
+work/unkernel-lab/modules.mjs
+  s_545b3bfacb00b7::t_eefc2e104e1e77 17-18,38-41,443-447,464,495-496,640
+work/unkernel-lab/relay/README.md
+  s_59a6f1ab58596d::t_6d93b38ed2fdd6 1,10,31
+work/unkernel-lab/relay/build.mjs
+  s_59a6f1ab58596d::t_c82d53b3044c37 20,22-23,30-31
+work/unkernel-lab/server.mjs
+  s_59a6f1ab58596d::t_9288d52299c639 60-61,81,84,121,147,157,204,207,239-243
+work/unkernel-lab/test-v29-host.mjs
+  s_545b3bfacb00b7::t_00ec22afab77ed 1-854
+work/unkernel-lab/test-v29-ikernel.cpp
+  s_8d67cd7a54c9f2::t_8b6c540a065cad 1-355
+work/unkernel-lab/test-v29-phase0.mjs
+  s_a5d6ac174d3896::t_b50403c077175e 1-395
+work/unkernel-lab/test.mjs
+  s_e072704bfbadfb::t_9796212c938974 575-577,3020-3023,3087,3189-3190,3255-3256,3264-3265,3344-3345,3383-3384,3424,3427-3428,3475,3481-3482,3484-3485,3487-3551
+work/unkernel-lab/v29-ikernel.py
+  s_e072704bfbadfb::t_afb3f7d0ba6b91 1-410
+work/unkernel-lab/visitor.mjs
+  s_59a6f1ab58596d::t_1558e3d8f88fd5 4
+work/unkernel-lab/worker.mjs
+  s_545b3bfacb00b7::t_e793f175b12abd 88-96,283-287,741,821,837,862
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c583f4ab3bc404e4d33481bc5e99cc7181ac354a",
+  "prompts": {},
+  "sessions": {
+    "s_545b3bfacb00b7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb72736b-427e-456b-9b41-85ae5622ec51",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_59a6f1ab58596d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c1ce-b930-7592-97fe-98668e5c9e42",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_8d67cd7a54c9f2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a37d6c9-89af-4e8b-bbe1-0efe8c126a9d",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_8e6b5a9a36403d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bf86-a9c2-7243-a0ce-097d581e1e3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_a5d6ac174d3896": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4be338a3-b554-49e5-bead-8abb802057fd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_d77c016ef8e247": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c17e-238d-7131-8d6b-254f77461ed0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_e072704bfbadfb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c125accd-f143-4bc5-87c2-d7fb2ad82365",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
