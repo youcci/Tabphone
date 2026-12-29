@@ -1,0 +1,32 @@
+work/unkernel-lab/test-v30-smp.mjs
+  s_c7772bdc25fda3::t_83194adc4ce6fb 1-204
+work/unkernel-lab/kw-v30-opt.py
+  s_c7772bdc25fda3::t_335d53c5375e6e 1-101,118-190,199-252,261-311,352
+  s_c7772bdc25fda3::t_1a743e00f074c1 102-110,112-117,197,320,328,344,366,377,431,472,476,479,489-583,585-586,588-592
+  s_c7772bdc25fda3::t_d65ccbd89d443e 364,379,440,477,594-596,598-622
+  s_c7772bdc25fda3::t_a6723931853ba2 253-260
+  s_c7772bdc25fda3::t_a68e06bcb610ee 111,191-196,198,312-319,321-327,329-343,345-351,353-363,365,367-376,378,380-430,432-439,441-471,473-475,478,480-488,584,587,593,597
+work/unkernel-lab/kw-v30-opt-test.zig
+  s_c7772bdc25fda3::t_a6723931853ba2 161,233
+  s_c7772bdc25fda3::t_9bd6ae458b9ba2 1-160,162-211
+  s_c7772bdc25fda3::t_d65ccbd89d443e 212-232,234-358,362-364,367-374
+  s_c7772bdc25fda3::t_cd332a912040f0 359-361,365-366
+work/unkernel-lab/kw-v30-linux.py
+  s_c7772bdc25fda3::t_fede85755501ab 1-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c775af12afb0d39e6795ffeda6a38e0ec9710b3",
+  "prompts": {},
+  "sessions": {
+    "s_c7772bdc25fda3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c399-4a21-73b0-bcc5-48a0b91dc4c6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
