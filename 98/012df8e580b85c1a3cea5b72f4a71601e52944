@@ -1,0 +1,26 @@
+work/unkernel-lab/kw-v29-mem-test.zig
+  s_545b3bfacb00b7::t_1bcae1f1a1c504 1-10,25-166,168-484
+  s_545b3bfacb00b7::t_a38b69a840dca7 11-24
+  s_545b3bfacb00b7::t_8649aa46ecdea9 167
+work/unkernel-lab/kw-v29-mem.py
+  s_545b3bfacb00b7::t_c896a13f729cf6 687-690
+  s_545b3bfacb00b7::t_1434cc431e61cf 743-760
+  s_545b3bfacb00b7::t_1bcae1f1a1c504 275,536-540,652,762
+  s_545b3bfacb00b7::t_aef1b837a7f56f 1-274,276-535,541-651,653-686,691-742,761,763-767
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98012df8e580b85c1a3cea5b72f4a71601e52944",
+  "prompts": {},
+  "sessions": {
+    "s_545b3bfacb00b7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb72736b-427e-456b-9b41-85ae5622ec51",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
