@@ -14,7 +14,8 @@ const cache=new Map(),peers=new Map(),recorded=new Map(),prewarmOrder=[]; // rec
 // thousandths), then what runs in each UI CPU's table slots: [gen, slot, id], gen 0 = nothing compiled.
 // jit-worker hands out one id per exact byte string, because a fingerprint must never identify code.
 export const jitCounters=['livePacksBuilt','livePackRegions','livePackSwaps','livePackSkippedStale','livePackRepacks','turbofanPretiered','turbofanPretierMs','dedupHits','packProbeSoloNs','packProbePackedNs',
-  'opfsLoadedUnique','opfsUniqueHits','opfsBytesWritten','tfBeforeInstall','tfHeld','tfHeldCapped','tfHeldMs'];
+  'opfsLoadedUnique','opfsUniqueHits','opfsBytesWritten','tfBeforeInstall','tfHeld','tfHeldCapped','tfHeldMs',
+  'tfActivePromoted','tfActiveMs','tfActivePreempted','fgPrioServed','bgDeferred','opfsWritesDeferred','opfsFlushCount'];
 export const liveHeader=128, liveSlots=8192, liveCpus=12;
 let slotView=null, lastEntry=null, asyncSwapper=null, asyncFailer=null;
 const slotKeys=new Map();
@@ -34,6 +35,10 @@ export function attachDirectRamSource(buffer,evictGenView,wasmMemory=null){
   }
 }
 
+// LAB_JIT_FG_PRIO: CPU 0 runs the display and the devices, 2..11 the UI. Daemons run on the others.
+export function foregroundCpu(id){
+  return id===0||id>=2&&id<=11;
+}
 export function shardForKey(key,numShards){
   if(numShards<=1)return 0;
   return Number((key>>4n)&BigInt(numShards-1));
@@ -435,7 +440,11 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   const reqShards=Number(opts.jitWorkers||1);
   const numShards=reqShards>=4?4:reqShards>=2?2:1;
   const {tfBeforeInstall=false,tfInstallCapMs=50,tfFreshCapMs=tfInstallCapMs}=opts;
-  const live=asyncJit&&opts.live?{...opts.live,tfBeforeInstall,tfInstallCapMs,tfFreshCapMs}:null;
+  const live=asyncJit&&opts.live?{...opts.live,tfBeforeInstall,tfInstallCapMs,tfFreshCapMs,
+    tfActiveTierup:!!opts.tfActiveTierup,
+    tfActiveBudgetMs:Number.isFinite(opts.tfActiveBudgetMs)?opts.tfActiveBudgetMs:3,
+    tfActivePaceMs:Number.isFinite(opts.tfActivePaceMs)?opts.tfActivePaceMs:8}:null;
+  const fgPrio=asyncJit&&!!opts.fgPrio;
   const emitterStamps=offvcpuEmit?new Int32Array(new SharedArrayBuffer(4*numShards)):null;
   const state={
     buffer:new SharedArrayBuffer(base+8*slots),
@@ -452,6 +461,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
     opfsProfile,
     offvcpuEmit,
     emitterStamps,
+    fgPrio,
     jitWorkers:(asyncJit||opfsJit)?numShards:0,
   };
   const aPorts=[];
@@ -482,6 +492,8 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           jitLive:state.jitLive,
           eventYield,
           offvcpuEmit,
+          fgPrio,
+          opfsFgDefer:opfsJit&&!!opts.opfsFgDefer,
           emitterStamps:emitterStamps?emitterStamps.buffer:null,
           touchActive:touchActive.buffer,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
@@ -625,7 +637,7 @@ export function compileOrDefer(bytes,owned,slot,gen,flags=0){
     counts[13]++;
     asyncInFlight++;
     const hot=duplicate||keptBytes.length>=(region?1200:6144);
-    targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other,keep:!!(flags&2)},[keptBytes.buffer]);
+    targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other,keep:!!(flags&2),...shared.fgPrio&&{fg:foregroundCpu(cpu)}},[keptBytes.buffer]);
     noteSlot(slot,0);
     return null;
   }

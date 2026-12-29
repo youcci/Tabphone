@@ -8,7 +8,7 @@
 
 import { initLz4Wasm, lz4Compress, lz4Decompress } from './lz4.mjs';
 import { PROBE_CHAIN, mergeSteps, mergeWasmModules } from './wasm-supermerge.mjs';
-import { jitCounters, liveCpus, liveHeader, liveSlots } from './modules.mjs';
+import { foregroundCpu, jitCounters, liveCpus, liveHeader, liveSlots } from './modules.mjs';
 import { createEmitter, isRegion } from './jit-emitter.mjs';
 
 const DIR_NAME = 'tabphone-v10-jit-cache';
@@ -39,6 +39,12 @@ const UI_OPFS_FLUSH_MIN = 16;
 const WRITE_DELAY_MS = 2500;
 const WRITE_BATCH = 128; // records per log and step while nothing else goes on,
 const WRITE_BATCH_BUSY = 16; // and during a touch or compiles, where a step must stay below a millisecond
+const DIRTY_MAX = 4 * 1024 * 1024; // LAB_OPFS_FG_DEFER: with this much unwritten,
+const DEFER_MAX_MS = 15000; // or nothing written for so long, a busy phone gets one write
+const DRIP_BYTES = 64 * 1024; // of this size
+const BG_WAIT_MS = 100; // LAB_JIT_FG_PRIO: how long running foreground compiles hold the background back
+const PREWARM_WAIT_MS = 8; // the same for each batch of stored regions, which the boot needs as well
+const COMPILE_TIMEOUT_MS = 5000; // compiles take milliseconds. One that takes this long will not end.
 const PROFILE_MAX = 1024;
 const UI_MASK = 0xffc; // CPUs 2..11
 
@@ -88,6 +94,7 @@ const clusterPending = new Map(); // cpuId -> Array<{key, bytes, module}>
 let clusterFlushTimer = null;
 
 // 2-lane priority compile queues: UI cluster (2..11) preempts background CPUs post-boot.
+// With LAB_JIT_FG_PRIO, CPU 0 is in the first lane too (job.fg).
 const hiQueue = [];
 const loQueue = [];
 let activeHi = 0;
@@ -105,6 +112,10 @@ let loTouchPause = false;
 let superBackpressure = false;
 let eventYield = false;
 let offvcpuEmit = false;
+let fgPrio = false;
+let heldAt = -1; // when a background request last had to wait for the foreground
+let opfsFgDefer = false;
+let deferSince = 0; // when writes started to wait for the phone to be quiet
 let emitter = null;
 let emitterLoadPromise = null;
 let emitterStamps = null;
@@ -112,7 +123,8 @@ let jitRam = null;
 let superBatchTimer = null;
 let loResumeTimer = null;
 let live = null; // { pack: '0' | '1' | 'auto', packN, stableMs, pretier, calls, budgetMs, dedup }, and from
-// LAB_TF_BEFORE_INSTALL { tfBeforeInstall, tfInstallCapMs, tfFreshCapMs }
+// LAB_TF_BEFORE_INSTALL { tfBeforeInstall, tfInstallCapMs, tfFreshCapMs }, and from LAB_TF_ACTIVE_TIERUP
+// { tfActiveTierup, tfActiveBudgetMs, tfActivePaceMs }
 let counters = null; // Int32Array indexed by jitCounters
 let slotView = null; // Int32Array [gen, slot, id] per table slot of each UI CPU, written by the vCPUs
 const queued = new Map(); // key -> queued job that later identical requests join
@@ -220,6 +232,7 @@ function rememberCompiled(key, entry) {
   entry.id = ++lastId * 4 + shardId; // at most 4 shards, so no two of them share an id
   entry.solo = entry.exportName === 'f'; // alone in its module, so worth packing
   entry.postBoot = bootSettled;
+  entry.uses = 0; // by UI CPUs after boot, counted for LAB_TF_ACTIVE_TIERUP
   entry.promise.then((module) => { entry.module = module; }, () => {});
   byId.set(entry.id, entry);
   compiled.set(key, entry);
@@ -240,6 +253,7 @@ function bytesEqual(a, b) {
 
 /** Note that a CPU used a region: save it, or add the CPU to the record there is. `bytes` may be missing for the latter. */
 function persist(key, bytes, cpuId, uses = 1) {
+  if (live?.tfActiveTierup) noteUse(key, cpuId, uses);
   if (!opfsOn) return;
   const bit = 1 << cpuId;
   let rec = saved.get(key);
@@ -322,6 +336,7 @@ function writeLog(log, max) {
 function syncLog(log) {
   log.unsynced = 0;
   log.handle.flush();
+  count('opfsFlushCount');
 }
 
 /** The timer is never pushed back, so that a long drag cannot keep new regions from being written. */
@@ -329,11 +344,45 @@ function scheduleWrite(ms = WRITE_DELAY_MS) {
   writeTimer ??= setTimeout(writeStep, ms);
 }
 
+/** How many records from the front of a queue make up one write of DRIP_BYTES at most, or a single record. */
+function dripSize(queue) {
+  let n = 0;
+  let bytes = 0;
+  while (n < Math.min(queue.length, WRITE_BATCH_BUSY)) {
+    bytes += RECORD_HDR + (queue[n].at < 0 ? queue[n].bytes.byteLength : 0);
+    if (n && bytes > DRIP_BYTES) break;
+    n++;
+  }
+  return n;
+}
+
+/** LAB_OPFS_FG_DEFER, for a busy phone: write nothing, unless what waits is too much or too old. */
+function deferWrites() {
+  const waiting = [...uiLog.queue, ...bootLog.queue];
+  if (!waiting.length && !profileDirty && !uiLog.unsynced && !bootLog.unsynced) return; // flushed meanwhile
+  const now = performance.now();
+  deferSince ||= now;
+  const dirty = waiting.reduce((n, rec) => n + (rec.at < 0 ? rec.bytes.byteLength : 4), 0);
+  if (waiting.length && (dirty >= DIRTY_MAX || now - deferSince >= DEFER_MAX_MS)) {
+    const log = uiLog.queue.length ? uiLog : bootLog;
+    writeLog(log, dripSize(log.queue));
+    deferSince = now;
+  } else {
+    count('opfsWritesDeferred');
+  }
+  scheduleWrite(500);
+}
+
 function writeStep() {
   writeTimer = null;
   if (!opfsOn) return;
   const calm = !busy();
   try {
+    if (opfsFgDefer && !calm) {
+      deferWrites();
+      return;
+    }
+    deferSince = 0;
     for (const log of [uiLog, bootLog]) writeLog(log, calm || settling ? WRITE_BATCH : WRITE_BATCH_BUSY);
     if (uiLog.queue.length + bootLog.queue.length) {
       scheduleWrite(calm || settling ? 20 : 500);
@@ -341,7 +390,7 @@ function writeStep() {
     }
     settling = false;
     if (calm) { // an fsync can take tens of milliseconds
-      for (const log of [uiLog, bootLog]) if (log.unsynced >= log.syncAt) syncLog(log);
+      for (const log of [uiLog, bootLog]) if (log.unsynced >= (opfsFgDefer ? 1 : log.syncAt)) syncLog(log);
       saveProfile();
     } else if (profileDirty) {
       scheduleWrite();
@@ -354,6 +403,7 @@ function writeStep() {
 /** Write out everything now, whatever else goes on: the page may be about to go away. */
 function flushWrites() {
   if (!opfsOn) return;
+  deferSince = 0;
   try {
     for (const log of [uiLog, bootLog]) while (log.queue.length) writeLog(log, WRITE_BATCH);
     saveProfile();
@@ -501,7 +551,9 @@ function sendCompiled(job, entry, cached) {
   const xfer = bytes !== entry.bytes && bytes.byteLength === bytes.buffer.byteLength ? [bytes.buffer] : [];
   try {
     port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached, id, opfs: !!entry.rec, tfReady: tfReady(entry) }, xfer);
-  } catch {}
+  } catch {
+    if (fgPrio) refuse([job]);
+  }
   wakeUiCpu(cpuId, isHi);
   if (isHi && (proactiveCluster || other || cached)) broadcastToCluster(cpuId, key, entry);
 }
@@ -537,13 +589,21 @@ async function compileAlone(raw, entry, guard) {
   return WebAssembly.compile(raw);
 }
 
-function compileEnded(isHi) {
-  if (isHi) activeHi = Math.max(0, activeHi - 1);
+/** With LAB_JIT_FG_PRIO a compile that never ends fails after a while, so that it gives back its place and its slots. */
+function inTime(compile) {
+  if (!fgPrio) return compile;
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(reject, COMPILE_TIMEOUT_MS, Error('Compile timed out')); });
+  return Promise.race([compile, late]).finally(() => clearTimeout(timer));
+}
+
+function compileEnded(fg) {
+  if (fg) activeHi = Math.max(0, activeHi - 1);
   else activeLo = Math.max(0, activeLo - 1);
 }
 
 function startCompileJob(job) {
-  const { cpuId, key, bytes, hot, isHi } = job;
+  const { cpuId, key, bytes, hot, isHi, fg } = job;
   const existing = compiled.get(key);
   if (existing && bytesEqual(existing.bytes, bytes)) {
     answerCached(job, existing);
@@ -558,19 +618,19 @@ function startCompileJob(job) {
     return;
   }
   const entry = { bytes: copy, exportName: 'f', bmask: 1 << cpuId };
-  entry.promise = compileAlone(raw, entry, pretierable(isHi));
+  entry.promise = inTime(compileAlone(raw, entry, pretierable(isHi)));
   rememberCompiled(key, entry);
-  if (isHi) activeHi++;
+  if (fg) activeHi++;
   else activeLo++;
   entry.promise.then(
     (module) => {
-      compileEnded(isHi);
+      compileEnded(fg);
       if (hot || isHi) persist(key, copy, cpuId);
       install([entry], prewarmModuleOffThread(module, ['f']), [job], () => sendCompiled(job, entry, false));
       pumpQueues();
     },
     () => {
-      compileEnded(isHi);
+      compileEnded(fg);
       if (compiled.get(key) === entry) dropCompiled(key); // the next request may try again
       refuse([job]);
       pumpQueues();
@@ -578,7 +638,7 @@ function startCompileJob(job) {
   );
 }
 
-function startSuperBatch(jobs, isHi) {
+function startSuperBatch(jobs, fg) {
   // Resolve already-cached jobs and deduplicate identical keys within the batch.
   const unique = []; // { key, copy, jobs: [job,...], hot, isHi }
   const byKey = new Map();
@@ -617,7 +677,7 @@ function startSuperBatch(jobs, isHi) {
     for (const u of unique) for (const job of u.jobs) startCompileJob(job);
     return;
   }
-  const res = mergeWasmModules(wasmList, pretierable(isHi));
+  const res = mergeWasmModules(wasmList, pretierable(jobs.some((job) => job.isHi)));
   if (!res) {
     for (const u of unique) for (const job of u.jobs) startCompileJob(job);
     return;
@@ -628,7 +688,7 @@ function startSuperBatch(jobs, isHi) {
     for (const job of unique[idx].jobs) startCompileJob(job);
   }
 
-  const promise = WebAssembly.compile(res.bytes);
+  const promise = inTime(WebAssembly.compile(res.bytes));
   const mergedMeta = [];
   for (const { index, exportName, tiers, size } of res.merged) {
     const u = unique[index];
@@ -639,14 +699,14 @@ function startSuperBatch(jobs, isHi) {
     mergedMeta.push({ u, entry, exportName });
   }
 
-  if (isHi) activeHi++;
+  if (fg) activeHi++;
   else activeLo++;
   superBatches++;
   superMerged += mergedMeta.length;
 
   promise.then(
     (module) => {
-      compileEnded(isHi);
+      compileEnded(fg);
       const jobs = [];
       for (const { u, entry, exportName } of mergedMeta) {
         u.jobs.forEach((job, i) => {
@@ -663,7 +723,9 @@ function startSuperBatch(jobs, isHi) {
             { slot, gen, key, bytes: entry.bytes, exportName, other: !!other, hot: !!hot, cached, id: entry.id, tfReady: tfReady(entry) }));
           try {
             list[0].port.postMessage({ t: 'compiled-super', module, items });
-          } catch {}
+          } catch {
+            if (fgPrio) refuse(list);
+          }
           wakeUiCpu(cpuId, list.some((job) => job.isHi));
         }
         // Proactive cluster push for UI entries so sibling UI CPUs reuse the
@@ -675,7 +737,7 @@ function startSuperBatch(jobs, isHi) {
       pumpQueues();
     },
     () => {
-      compileEnded(isHi);
+      compileEnded(fg);
       // Fallback: retry each item individually if a super-module ever fails compile.
       for (const { u } of mergedMeta) {
         dropCompiled(u.key);
@@ -693,6 +755,8 @@ function startSuperBatch(jobs, isHi) {
 function dequeue(queue) {
   const job = queue.shift();
   if (queued.get(job.key) === job) queued.delete(job.key);
+  if (fgPrio && queue === hiQueue && loQueue.length) count('fgPrioServed');
+  if (queue === loQueue && job.at <= heldAt) count('bgDeferred');
   return [job, ...(job.waiters ?? [])];
 }
 
@@ -716,15 +780,26 @@ function scheduleBatchFlush(waitMs = SUPER_BATCH_WAIT_MS) {
   }, waitMs);
 }
 
+/** LAB_JIT_FG_PRIO: whether the background has to wait, because the foreground still does. */
+function backgroundWaits() {
+  if (!fgPrio || !bootSettled || !loQueue.length || hiQueue.length + activeHi === 0) return false;
+  const now = performance.now();
+  if (now - loQueue[0].at >= BG_WAIT_MS) return false;
+  heldAt = now;
+  return true;
+}
+
 function pumpQueues(flushSmall = false) {
   const touchBusy = !!(bootSettled && touchActiveView && Atomics.load(touchActiveView, 0) !== 0);
   const hiCap = bootSettled ? maxConcurrentHiPost : MAX_CONCURRENT_HI;
   const loCap = bootSettled ? (loTouchPause && touchBusy ? 0 : MAX_CONCURRENT_LO_POST) : MAX_CONCURRENT_LO_BOOT;
+  // Each background batch then starts from the timer, so that every request which has arrived by that time overtakes it.
+  const oneByOne = fgPrio && bootSettled;
   if (!superMergeEnabled) {
     while (hiQueue.length && activeHi < hiCap) {
       for (const job of dequeue(hiQueue)) startCompileJob(job);
     }
-    while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
+    while (loQueue.length && hiQueue.length === 0 && !backgroundWaits() && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
       for (const job of dequeue(loQueue)) startCompileJob(job);
     }
     if (loTouchPause && touchBusy && loQueue.length && !loResumeTimer) {
@@ -747,14 +822,15 @@ function pumpQueues(flushSmall = false) {
     if (batch.length === 1) startCompileJob(batch[0]);
     else startSuperBatch(batch, true);
   }
-  while (loQueue.length && hiQueue.length === 0 && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
-    if (loWaitMs > 0 && !flushSmall && loQueue.length < SUPER_BATCH_FLUSH_NOW) {
+  while (loQueue.length && hiQueue.length === 0 && !backgroundWaits() && activeLo < loCap && (!bootSettled || activeHi < Math.min(4, hiCap))) {
+    if (loWaitMs > 0 && !flushSmall && (oneByOne || loQueue.length < SUPER_BATCH_FLUSH_NOW)) {
       scheduleBatchFlush(loWaitMs);
       break;
     }
     const batch = takeBatch(loQueue);
     if (batch.length === 1) startCompileJob(batch[0]);
     else startSuperBatch(batch, false);
+    if (oneByOne) break;
   }
   if (loTouchPause && touchBusy && loQueue.length && !loResumeTimer) {
     loResumeTimer = setTimeout(() => { loResumeTimer = null; pumpQueues(true); }, 120);
@@ -772,6 +848,8 @@ function pumpQueues(flushSmall = false) {
 // never queues behind it.
 // v27 promotes in two more places: UI regions stored in OPFS, from boot on and just as patiently (tierStored),
 // and with LAB_TF_BEFORE_INSTALL the ones a UI CPU waits for right now (install).
+// v29 adds LAB_TF_ACTIVE_TIERUP: a gesture of several seconds would keep the code that it runs in Liftoff until it
+// ends, so during one the hottest regions are promoted as well, in small slices (activeLoop).
 
 const UI_CPUS = UI_CLUSTERS.flat();
 const IDLE_POLL_MS = 50;
@@ -785,6 +863,9 @@ const PROBE_REGIONS = 32;
 const PACK_MIN_GAIN = 1.15; // LAB_LIVE_SUPERPACK=auto packs from this visit speed-up on
 const tierQueue = []; // functions of fresh UI code
 const entryOf = new WeakMap(); // function -> its region's { tiers, size, urgent, tiered, turbofan }, for tierUp
+const candidates = new Set(); // regions for activeLoop, the one used last at the end
+let activeEntry = null; // the one it promotes,
+let activeSpent = 0; // and the milliseconds of calls in its current slice
 const packs = new Set(); // { entries } of each live super-pack
 const turnChannel = new MessageChannel();
 const turns = []; // resolvers of the waiting turn() calls
@@ -828,10 +909,19 @@ function newDriver(size) {
   return { table, drive: new WebAssembly.Instance(new WebAssembly.Module(DRIVER), { env: { table } }).exports.d };
 }
 
+/** Whether a compile waits, runs, or is held back. */
+function compiling() {
+  return activeHi + activeLo + hiQueue.length + loQueue.length + holding > 0;
+}
+
+/** Whether there is a touch, or the display moves. */
+function gesture() {
+  return !!(touchActiveView && (Atomics.load(touchActiveView, 0) !== 0 ||
+    (touchActiveView.length > 1 && Atomics.load(touchActiveView, 1) !== 0)));
+}
+
 function busy() {
-  return activeHi + activeLo + hiQueue.length + loQueue.length + holding > 0 ||
-    !!(touchActiveView && (Atomics.load(touchActiveView, 0) !== 0 ||
-      (touchActiveView.length > 1 && Atomics.load(touchActiveView, 1) !== 0)));
+  return compiling() || gesture();
 }
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -852,11 +942,11 @@ function turn() {
 
 /** Whether new code gets the tail guard, which lets zero-cpu calls promote it. */
 function pretierable(isHi) {
-  return !!live && (live.tfBeforeInstall || (live.pretier && bootSettled && isHi));
+  return !!live && (live.tfBeforeInstall || ((live.pretier || live.tfActiveTierup) && bootSettled && isHi));
 }
 
-/** Milliseconds that n zero-cpu calls of a region take. */
-function timeCalls(fn, n) {
+/** Milliseconds that n zero-cpu calls of a region take. They are spent on the promotion of `target`. */
+function timeCalls(fn, n, target = fn) {
   driver ??= newDriver(1);
   driver.table.set(0, fn);
   const start = performance.now();
@@ -864,6 +954,10 @@ function timeCalls(fn, n) {
   const ms = performance.now() - start;
   driver.table.set(0, null);
   count('turbofanPretierMs', Math.round(ms * 1000));
+  if (entryOf.get(target) === activeEntry) {
+    activeSpent += ms;
+    count('tfActiveMs', Math.round(ms * 1000));
+  }
   return ms;
 }
 
@@ -878,8 +972,9 @@ async function promoted(fn, tiers) {
   const n = Math.ceil(TIER_BURST / tiers);
   for (let i = 0; i < TIER_CHECKS; i++) {
     // Half a chain of room, and an eighth for the call into each further function.
-    if (timeCalls(fn, n) * 8 >= timeCalls(yardstick, n) * (tiers + 3)) return false;
+    if (timeCalls(fn, n) * 8 >= timeCalls(yardstick, n, fn) * (tiers + 3)) return false;
     await turn();
+    if (entryOf.get(fn) === activeEntry) await activeSlice();
   }
   return true;
 }
@@ -889,6 +984,25 @@ function regionFn(inst, entry) {
   const fn = inst.exports[entry.exportName];
   entryOf.set(fn, entry);
   return fn;
+}
+
+/** Resolves once activeLoop may go on: no compile is wanted, and tfActiveBudgetMs of calls are followed by a pause. */
+async function activeSlice() {
+  for (let yielded = false; ports.size;) {
+    if (compiling()) {
+      if (!yielded) count('tfActivePreempted');
+      yielded = true;
+    } else if (activeSpent < live.tfActiveBudgetMs) {
+      return;
+    }
+    await sleep(live.tfActivePaceMs);
+    activeSpent = 0;
+  }
+}
+
+/** What a promotion that is not urgent waits for before each step. */
+function clearance(entry) {
+  return entry === activeEntry ? activeSlice() : quiet();
 }
 
 /**
@@ -902,7 +1016,7 @@ async function tierUp(fn) {
   const entry = entryOf.get(fn);
   const { tiers, size } = entry;
   const burn = async () => {
-    if (!entry.urgent) await quiet();
+    if (!entry.urgent) await clearance(entry);
     if (await promoted(fn, tiers)) return true; // the guest's own calls did it
     // V8 charges a call with the machine code before its return: live.calls is what 1 KiB of wasm needs. Even the
     // smallest region costs as much as one of 300 bytes, because of the probe chain.
@@ -911,7 +1025,7 @@ async function tierUp(fn) {
     let bursts = 1; // that check
     let best = Infinity; // time counts at the best speed seen: a burst the system interrupted must not use up the budget
     do {
-      if (!entry.urgent) await quiet();
+      if (!entry.urgent) await clearance(entry);
       best = Math.min(best, timeCalls(fn, n));
       bursts++;
       await turn();
@@ -923,9 +1037,10 @@ async function tierUp(fn) {
     const wait = Math.max(1, waited / 4);
     await sleep(wait);
     waited += wait;
-    if (!entry.urgent) await quiet();
+    if (!entry.urgent) await clearance(entry);
     done = await promoted(fn, tiers);
     if (done) count('turbofanPretiered');
+    if (done && entry === activeEntry && !entry.turbofan) count('tfActivePromoted');
   }
   entry.tiered = true; // no use in trying again
   entry.turbofan ||= done;
@@ -1170,8 +1285,60 @@ async function idleLoop() {
   }
 }
 
+/** For activeLoop: a UI CPU asked for a region after boot, or ran it from its own cache. */
+function noteUse(key, cpuId, uses) {
+  const entry = bootSettled && 1 << cpuId & UI_MASK && compiled.get(key);
+  if (!entry) return;
+  entry.uses += uses;
+  if (!entry.tiers || entry.tiered) return;
+  candidates.delete(entry);
+  candidates.add(entry);
+  if (candidates.size > MAX_TIER_QUEUE) candidates.delete(candidates.values().next().value);
+}
+
+/** Take the candidate with the most uses, on the most UI CPUs, for each byte that V8 has to compile. */
+function hottest() {
+  let best = null;
+  let most = 0;
+  for (const entry of candidates) {
+    if (entry.tiered || entry.tiering) {
+      candidates.delete(entry);
+      continue;
+    }
+    const cpus = UI_CPUS.filter((id) => entry.bmask & 1 << id).length;
+    const heat = entry.uses * cpus / (1024 + entry.bytes.byteLength);
+    if (heat >= most) [best, most] = [entry, heat];
+  }
+  candidates.delete(best);
+  return best;
+}
+
+/** LAB_TF_ACTIVE_TIERUP: promote one region at a time during a gesture. Installs never wait for it. */
+async function activeLoop() {
+  while (ports.size) {
+    if (!gesture() || !candidates.size) {
+      await sleep(IDLE_POLL_MS);
+      continue;
+    }
+    await activeSlice();
+    const entry = gesture() && hottest();
+    if (!entry) continue;
+    activeEntry = entry;
+    try {
+      const i = tierQueue.findIndex((fn) => entryOf.get(fn) === entry);
+      await tierUp(i < 0 ? regionFn(warmInstance(entry.module), entry) : tierQueue.splice(i, 1)[0]);
+    } catch {
+      entry.tiered = true; // It stays in Liftoff code.
+    }
+    activeEntry = null;
+    await sleep(live.tfActivePaceMs);
+    activeSpent = 0;
+  }
+}
+
 function startIdleWork() {
   if (live?.pretier || slotView) void idleLoop();
+  if (live?.tfActiveTierup) void activeLoop();
 }
 
 /** Read a log: [{ rec, bytes }]. It ends at the first damaged record. */
@@ -1372,7 +1539,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes, withProfile) {
   for (const slice of slices) {
     const ui = (slice[0].rec.mask & UI_MASK) !== 0;
     const wantTier = ui && !!live?.pretier && storedTiered < MAX_STORED_TIER && (!hasUiLog || slice[0].rec.log === uiLog);
-    const entries = await compileStored(slice.filter(({ rec }) => !compiled.has(rec.key)), pretierable(false) || wantTier);
+    const entries = await compileStored(slice.filter(({ rec }) => !compiled.has(rec.key)), pretierable(false) || wantTier || (ui && !!live?.tfActiveTierup));
     count('opfsLoadedUnique', entries.length);
     const fns = [];
     for (const [module, list] of Map.groupBy(entries, (entry) => entry.module)) {
@@ -1388,6 +1555,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes, withProfile) {
     if (fns.length) storedTiering = storedTiering.then(() => tierStored(fns)).catch(() => {});
     // Yield briefly between batches so urgent live async compiles get immediate priority.
     await sleep(0);
+    for (let i = 0; fgPrio && hiQueue.length + activeHi > 0 && i < PREWARM_WAIT_MS; i++) await sleep(1);
   }
 }
 
@@ -1428,7 +1596,8 @@ function handlePortMessage(cpuId, port, data) {
   if (data.t !== 'compile') return;
   const { slot, gen, key, bytes, hot, other, keep } = data;
   const isHi = cpuId >= 2 && cpuId <= 11;
-  const job = { cpuId, port, slot, gen, key, bytes, hot, other, keep, isHi };
+  const fg = fgPrio ? data.fg ?? foregroundCpu(cpuId) : isHi;
+  const job = { cpuId, port, slot, gen, key, bytes, hot, other, keep, isHi, fg, at: performance.now() };
   // Fast cache hit: resolve immediately without queueing behind slow compiles!
   const existing = compiled.get(key);
   if (existing && bytesEqual(existing.bytes, bytes)) {
@@ -1441,7 +1610,7 @@ function handlePortMessage(cpuId, port, data) {
     if (twin && bytesEqual(twin.bytes, bytes)) {
       count('dedupHits');
       // A UI request must not wait in the background lane. It goes ahead, and the twin finds its compile.
-      if (twin.isHi || !isHi) {
+      if (twin.fg || !fg) {
         twin.waiters.push(job);
         return;
       }
@@ -1449,7 +1618,7 @@ function handlePortMessage(cpuId, port, data) {
     job.waiters = [];
     queued.set(key, job);
   }
-  if (isHi) hiQueue.push(job);
+  if (fg) hiQueue.push(job);
   else loQueue.push(job);
   pumpQueues();
 }
@@ -1485,6 +1654,8 @@ self.onmessage = ({ data }) => {
     if (typeof data.superBackpressure === 'boolean') superBackpressure = data.superBackpressure;
     if (typeof data.eventYield === 'boolean') eventYield = data.eventYield;
     if (typeof data.offvcpuEmit === 'boolean') offvcpuEmit = data.offvcpuEmit;
+    fgPrio = !!data.fgPrio;
+    opfsFgDefer = !!data.opfsFgDefer;
     if (data.emitterStamps instanceof SharedArrayBuffer) {
       emitterStamps = new Int32Array(data.emitterStamps);
     }

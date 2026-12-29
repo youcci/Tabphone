@@ -1,26 +1,25 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Diagnostic-only v26stats. In a scratch copy of the pinned vendor + lab patches:
+"""Diagnostic-only v26stats or v27stats. In a scratch copy of the pinned vendor + lab patches:
 
   python3 kw-v26-opt.py ../v26stats
   python3 kw-v26-baseline.py ../v26stats
+  # For v27, also run kw-v27-{leaf,policy,codegen}.py in that order here.
+  # Set KW_V26_SUPEROPS=0 before baseline when using KW_V27_OBJC_FUSE=1.
   python3 kw-v26-emitter.py ../v26stats
   python3 kw-v27-stats.py ../v26stats
   cd ../v26stats
   zig build -Dkwemu-jit=true -Dkwemu-jit-threshold=262144 -Dkwemu-atomics=true -Dkwemu-stats=true
 
-Use this libkwemu.a for KWEMU_SMP with the usual v26 Linux patch. Lower and
-pair its own jit-emitter.wasm. Name the linked SMP kernel engine-v26stats.wasm
-and save its SHA-256 hex digest in engine-v26stats.wasm.sha256. With the
-other v26 lab flags unchanged, run
-  LAB_ENGINE=v26stats LAB_JIT_BUDGET=262144 LAB_TELEMETRY=1 node bench-fps-v27.mjs
-The benchmark reads the original kw_debug_stats ABI. The release build never runs this
-patch. Even in this tree the extra code is conditional on kwemu.stats_on.
+Use kw-rebuild.sh's matching stats variant, Linux patch and paired emitter.
+  LAB_ENGINE=v27stats LAB_JIT_BUDGET=262144 LAB_TELEMETRY=1 node bench-fps-v29.mjs
+The release build never runs this patch. Even in this tree the extra code
+is conditional on kwemu.stats_on.
 
 The SDK's 1269 words stay put. Keep upstream Ax (never, countdown, tails,
 handbacks), Ar (resets, dec_gone/changed/host, dec_evict) and Gx (progress).
-New words are hb[163..171] and op_hist[100..119], read by v26Stats in the
-benchmark. Rates use deltas of the aggregate retired count, never an average
-of per-CPU ratios. No PCs, raw instructions or extra host imports are needed.
+v26Stats keeps hb[163..171] and op_hist[100..119]. v27Stats adds hb[172..181]
+and 32 packed jitFp entries in op_hist[120..135] and hb[144..159]. Ax.lost_drop
+already counts progress lost on replacement after victim/spill selection.
 """
 import hashlib
 from pathlib import Path
@@ -62,15 +61,69 @@ def apply(tree):
     pub const indirect = 8;
     pub const returns = 9;
     pub const version = 10;
-    pub const never_passes = 11;''')
+    pub const never_passes = 11;
+    pub const b_far_calls = 12;
+    pub const objc_hits = 13; // send, retain, release
+    pub const objc_fallbacks = 16;
+    pub const v29_version = 19;
+    pub const fp_recent = 20;
+    pub const fp_hand = 21;''')
     # A stub *executed*, not a compile probe (cpu=0) or an unrelated
     # handback at op zero. A chain may have reached the stub.
     edit(tier, '                const ret = jc.enter(cpu, blk, x, jl);', '''                if (kwemu.stats_on) cpu.priv.jit.last_stub = std.math.maxInt(u32);
                 const ret = jc.enter(cpu, blk, x, jl);
                 if (kwemu.stats_on and cpu.priv.jit.last_stub != std.math.maxInt(u32))
                     cpu.priv.stats.jit.hb[jc.Cx.base + jc.Cx.stubs] += 1;''')
+    marker = '/// jitGeneric for the scalar FP and AdvSIMD arithmetic groups'
+    edit(op, marker, '''// Two free 16-word ranges between remainingHeat and Ar, and Gx and Cx.
+// One aligned word per slot: 22 signature bits and 31 count bits survive
+// the SDK's Number(u64) conversion exactly. No separate key/count reads.
+fn fpSlot(stats: *kwemu.Stats, i: usize) *u64 {
+    comptime {
+        std.debug.assert(tier.Ar.base >= 136 and kwemu.Gx.base + kwemu.Gx.end <= 144);
+        std.debug.assert(tierCx.base == 160 and tierCx.base + tierCx.fp_hand < kwemu.max_ops);
+    }
+    return if (i < 16) &stats.op_hist[120 + i] else &stats.jit.hb[144 + i - 16];
+}
+
+fn countJitFp(stats: *kwemu.Stats, inst: u32) void {
+    // Strip Rm for three-register SIMD and scalar FP binary operations.
+    // Keep that field on conversions, shifts and unary ops where it encodes
+    // the operation itself. Rd and Rn are always masked out.
+    const rm = inst & 0x9f20_0400 == 0x0e20_0400 or inst & 0x9f20_0c00 == 0x0e20_0000 or
+        inst & 0xdf20_0400 == 0x5e20_0400 or inst & 0xdf20_0c00 == 0x5e20_0000 or
+        inst & 0xff20_0c00 == 0x1e20_0800;
+    const mask: u32 = if (rm) 0xffe0_fc00 else 0xffff_fc00;
+    const key: u64 = (inst & mask) >> 10;
+    const recent = &stats.jit.hb[tierCx.base + tierCx.fp_recent];
+    const hand = &stats.jit.hb[tierCx.base + tierCx.fp_hand];
+    for (0..32) |i| {
+        const entry = fpSlot(stats, i);
+        if (entry.* != 0 and entry.* >> 31 != key) continue;
+        const count = entry.* & 0x7fff_ffff;
+        entry.* = (key << 31) | @min(count + 1, 0x7fff_ffff);
+        recent.* |= @as(u64, 1) << @intCast(i);
+        return;
+    }
+    // Second chance keeps hot entries while allowing new Settings opcodes
+    // to displace boot-only entries. Never inherit a victim's count.
+    while (true) {
+        const i: usize = @intCast(hand.*);
+        hand.* = (i + 1) & 31;
+        const bit_at = @as(u64, 1) << @intCast(i);
+        if (recent.* & bit_at == 0) {
+            fpSlot(stats, i).* = (key << 31) | 1;
+            recent.* |= bit_at;
+            return;
+        }
+        recent.* &= ~bit_at;
+    }
+}
+
+''' + marker)
     marker = '    if (g != .fp and g != .simd_arith) return jitGeneric(x, cpu, raw, pc);'
-    edit(op, marker, marker + '\n    if (kwemu.stats_on) cp.priv.stats.jit.hb[tierCx.base + tierCx.jit_fp] += 1;')
+    edit(op, marker, '''    if (kwemu.stats_on) countJitFp(&cp.priv.stats, inst);
+''' + marker + '\n    if (kwemu.stats_on) cp.priv.stats.jit.hb[tierCx.base + tierCx.jit_fp] += 1;')
     edit(jit, '''                e.handBack(k, pc);
                 e.close();
                 if (save_vpn)''', '''                if (kwemu.stats_on) e.statCx(Cx.tlb_handbacks);
@@ -134,6 +187,7 @@ test "a64 tier v27stats counts dynamic folded BL to RET, but not BR X30 or 25 in
 
 ''' + marker)
     edit(tier, '    g[Ax.core + 0] = j.compiles;', '''    cpu.priv.stats.jit.hb[jc.Cx.base + jc.Cx.version] = 2701;
+    cpu.priv.stats.jit.hb[jc.Cx.base + jc.Cx.v29_version] = 2901;
     g[Ax.core + 0] = j.compiles;''')
     # Both tiers use the same test. Bias by one page so a cleared target
     # cannot count a return even at a very low guest PC.
@@ -199,9 +253,28 @@ const tierCx = @import("../emu/jitcore.zig").Cx;''')
             }
 
 ''' + marker)
-    edit('src/a64/jit/branch.zig', 'pub fn emit(e: *Emit, o: Op, at: At) void {',
+    branch = 'src/a64/jit/branch.zig'
+    edit(branch, 'pub fn emit(e: *Emit, o: Op, at: At) void {',
          '''pub fn emit(e: *Emit, o: Op, at: At) void {
     if (kwemu.stats_on) e.statBranch(o, at.pc);''')
+    if '    b_far,' in files['src/a64/ops.zig']:
+        # A stale leaf hands the op back before writing x30. Count it once,
+        # in the interpreter, by placing the emitted increment after the guard.
+        marker = '            if (o.b != 0) checkLeaves(e, o, at);'
+        edit(branch, marker, marker + '''
+            if (kwemu.stats_on and (o.a & 31) == 30) e.statCx(jc.Cx.b_far_calls);''')
+        marker = '        .b_far => {'
+        edit(op, marker, marker + '''
+            if (kwemu.stats_on and (o[0].a & 31) == 30)
+                cpu.priv.stats.jit.hb[tierCx.base + tierCx.b_far_calls] += 1;''')
+    if 'const objc = @import("objc.zig");' in files[op]:
+        marker = '                    const done = objc.run(cpu, x, o, @min(left, tier.max_block - n));'
+        edit(op, marker, marker + '''
+                    if (kwemu.stats_on) {
+                        const which: usize = @intCast((w >> 13) & 3); // objc.Fast, nonzero
+                        const first: usize = if (done == 0) tierCx.objc_fallbacks else tierCx.objc_hits;
+                        cpu.priv.stats.jit.hb[tierCx.base + first + which - 1] += 1;
+                    }''')
     edit('src/a64/jit/emit.zig', '    branch.taken(e, o[k]);', '''    if (kwemu.stats_on) e.statBranch(o[k], pc_k);
     branch.taken(e, o[k]);''')
     edit(jit, '                const c_ops = I.ops(cpu, cb);', '''                const c_ops = I.ops(cpu, cb);
@@ -223,5 +296,5 @@ const tierCx = @import("../emu/jitcore.zig").Cx;''')
 
 if __name__ == '__main__':
     if len(sys.argv) != 2:
-        raise SystemExit('usage: python3 kw-v27-stats.py <patched v26 scratch tree>')
+        raise SystemExit('usage: python3 kw-v27-stats.py <patched v26/v27 scratch tree>')
     apply(Path(sys.argv[1]).resolve())

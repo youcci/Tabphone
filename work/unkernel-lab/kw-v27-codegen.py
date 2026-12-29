@@ -499,6 +499,10 @@ if precise:
             if (rg) |r| if (cpu.priv.jit.caps''')
     start = branch.index('/// Return true if member `t`')
     end = branch.index('/// Push ret_pc', start)
+    # Leaf inlining adds b_far to both the op enum and this predicate.
+    # Its upper a bits are independent ObjC/return tags, even on a plain B.
+    far_site = ('            .b_far => if ((o.a & 31) == 30) addSite(rg, &sites, link(o)),\n'
+                if '.b_far' in branch[start:end] else '')
     branch = branch[:start] + '''fn addSite(rg: *const Region, sites: *u32, pc: u64) void {
     if (rg.memberAt(pc)) |t| sites.* |= @as(u32, 1) << @intCast(t);
 }
@@ -512,7 +516,7 @@ pub fn returnSites(rg: *const Region) u32 {
         for (jit.ops(rg.cpu, b), 0..) |o, k| switch (o.h) {
             .bl, .blr => addSite(rg, &sites, b.end_pc),
             .bl_f => addSite(rg, &sites, link(o)),
-            .generic => if (gen.decode(o.aux())) |f| {
+''' + far_site + '''            .generic => if (gen.decode(o.aux())) |f| {
                 if (f.kind == .pauth_br and f.q) {
                     addSite(rg, &sites, b.pc +% (@as(u64, @intCast(k)) + 1) * 4);
                     addSite(rg, &sites, b.end_pc);

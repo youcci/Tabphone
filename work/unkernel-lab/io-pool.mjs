@@ -24,12 +24,21 @@ const PAGE = 4096;
 const SMALL = 16 * 1024;
 const BIG = 128 * 1024;
 const SMALL_LIMIT = 2048;
+const SPEC_QUEUE_MAX = 8; // a guest that reads faster than this no longer needs the oldest read-ahead
 
 export function createIoPool(disks, stats, options = {}) {
   const numWorkers = options.workers ?? 4;
   const adaptive = options.adaptive ?? true;
   const hybrid = options.hybrid ?? false;
   const hybridThresholdMs = options.hybridThresholdMs ?? 2.5;
+  // LAB_IO_DEMAND_FIRST: a read that the guest waits for never carries read-ahead, and never queues behind any. What
+  // the guest has not asked for starts only while this leaves a worker free.
+  // shortcut: with opfsCacheMiB each MiB belongs to one worker, and a read may have to wait for the read-ahead that
+  // this very worker is on. Pick read-ahead by its worker before that cache is turned on together with this.
+  const demandFirst = options.demandFirst ?? false;
+  const specLimit = demandFirst ? Math.max(1, numWorkers - 1) : 8;
+  const demandQueue = []; // jobs that wait for a slot
+  const specQueue = []; // read-ahead that waits for a worker: { id, ci, end, deferred }
   const opfsCacheMiB = options.opfsCacheMiB ?? 0;
   const bootManifest = options.bootManifest ?? null;
   const manifestQueue = bootManifest?.loadedChunks?.length ? [...bootManifest.loadedChunks] : [];
@@ -185,10 +194,40 @@ export function createIoPool(disks, stats, options = {}) {
     return -1;
   }
 
-  function dispatchSlot(id, offset, len, isSmall, baseIndex, count) {
+  function dispatchSlot(id, offset, len, isSmall, baseIndex, count, isSpec = false) {
     if (!workersStarted) startWorkers(null, -1);
     const slot = allocSlot();
-    if (slot < 0) return null;
+    if (slot < 0 && (!demandFirst || isSpec)) return null;
+    const job = {
+      slot,
+      id,
+      offset,
+      len,
+      isSmall,
+      isSpec,
+      baseIndex,
+      count,
+      startedAt: 0,
+      waiters: [],
+      keys: [],
+    };
+    for (let j = 0; j < count; j++) {
+      const k = isSmall ? -((baseIndex + j) * 4 + id + 1) : ((baseIndex + j) * 4 + id);
+      job.keys.push(k);
+      inflight.set(k, job);
+    }
+    if (demandFirst && !isSpec &&
+        (specQueue.length || manifestPos < manifestQueue.length || activeSlots.some((other) => other?.isSpec))) {
+      stats.ioDemandFirstHits = (stats.ioDemandFirstHits || 0) + 1;
+    }
+    if (slot < 0) demandQueue.push(job);
+    else issue(job, slot);
+    return job;
+  }
+
+  /** Hand a job to the workers. */
+  function issue(job, slot) {
+    const { id, offset, len } = job;
     const base = IO_SLOT_BASE + slot * IO_SLOT_STRIDE;
     const targetWorker = opfsCacheMiB > 0 && numWorkers > 1
       ? (Math.floor(offset / (1024 * 1024)) % numWorkers)
@@ -200,23 +239,8 @@ export function createIoPool(disks, stats, options = {}) {
     ctrl[base + 5] = 0;
     ctrl[base + 6] = targetWorker;
     ctrl[base + 7] = 0;
-    const job = {
-      slot,
-      id,
-      offset,
-      len,
-      isSmall,
-      baseIndex,
-      count,
-      startedAt: performance.now(),
-      waiters: [],
-      keys: [],
-    };
-    for (let j = 0; j < count; j++) {
-      const k = isSmall ? -((baseIndex + j) * 4 + id + 1) : ((baseIndex + j) * 4 + id);
-      job.keys.push(k);
-      inflight.set(k, job);
-    }
+    job.slot = slot;
+    job.startedAt = performance.now();
     activeSlots[slot] = job;
     activeCount++;
     stats.poolDispatched = (stats.poolDispatched || 0) + 1;
@@ -229,7 +253,28 @@ export function createIoPool(disks, stats, options = {}) {
       Atomics.add(ctrl, IO_CTRL_WORK, 1);
       Atomics.notify(ctrl, IO_CTRL_WORK, 1);
     }
-    return job;
+  }
+
+  /** Start waiting read-ahead, without the chunks that the guest has asked for in the meantime. */
+  function pumpSpec() {
+    const missing = (id, ci) => !disks.cache.has(ci * 4 + id) && !inflight.has(ci * 4 + id);
+    while (specQueue.length && !demandQueue.length && activeCount < specLimit) {
+      const { id, ci, end } = specQueue.shift();
+      let from = ci;
+      while (from < end && !missing(id, from)) from++;
+      let to = from;
+      while (to < end && missing(id, to)) to++;
+      if (from === to) {
+        stats.ioSpecDropped = (stats.ioSpecDropped || 0) + 1;
+        continue;
+      }
+      const off = from * BIG;
+      dispatchSlot(id, off, Math.min((to - from) * BIG, disks.files[id].size - off), false, from, to - from, true);
+    }
+    for (const ahead of specQueue) {
+      if (!ahead.deferred) stats.ioSpecDeferred = (stats.ioSpecDeferred || 0) + 1;
+      ahead.deferred = true;
+    }
   }
 
   function finishWaiter(w, status, quiet) {
@@ -257,7 +302,9 @@ export function createIoPool(disks, stats, options = {}) {
           const chunkIdx = Math.floor(p / w.unit);
           const part = w.chunks.get(chunkIdx);
           const co = p % w.unit;
-          const n = Math.min(w.unit - co, dst.length - i);
+          // Look for a page written since the request at every page. Without demandFirst only the first one of each
+          // chunk is looked up: the read then returns what the disk held before that write, which is as valid.
+          const n = Math.min(w.unit - co, dst.length - i, demandFirst && hasOverlay ? PAGE - p % PAGE : w.unit);
           dst.set(part.subarray(co, co + n), i);
           i += n;
           p += n;
@@ -305,7 +352,7 @@ export function createIoPool(disks, stats, options = {}) {
               bootManifest?.notePrefetched(1);
               stats.manifestPrefetched = (stats.manifestPrefetched || 0) + 1;
             }
-            if (j === 0 && !job.isManifestPrefetch) {
+            if (j === 0 && !job.isSpec) {
               disks.lastKey = cacheKey;
               disks.lastBlock = copy;
             }
@@ -316,7 +363,8 @@ export function createIoPool(disks, stats, options = {}) {
         if (job.isSmall) stats.smallReads = (stats.smallReads || 0) + 1;
         else {
           stats.bigReads = (stats.bigReads || 0) + 1;
-          if (job.count > 1) stats.prefetched = (stats.prefetched || 0) + job.count - 1;
+          const ahead = job.isSpec && !job.isManifestPrefetch ? job.count : job.count - 1;
+          if (ahead) stats.prefetched = (stats.prefetched || 0) + ahead;
         }
       }
 
@@ -346,6 +394,8 @@ export function createIoPool(disks, stats, options = {}) {
         if (waiter.remaining === 0) finishWaiter(waiter, 0, quiet);
       }
     }
+    for (let s; demandQueue.length && (s = allocSlot()) >= 0;) issue(demandQueue.shift(), s);
+    if (!closed) pumpSpec();
     if (!closed && manifestPos < manifestQueue.length) drainManifestPrefetch();
     return completed;
   }
@@ -354,7 +404,7 @@ export function createIoPool(disks, stats, options = {}) {
     if (closed || !workersStarted || manifestPos >= manifestQueue.length) return;
     // Always keep at least 24 of 32 slots free for live guest demand reads.
     let launched = 0;
-    while (manifestPos < manifestQueue.length && activeCount < 8 && launched < 4) {
+    while (manifestPos < manifestQueue.length && activeCount < specLimit && launched < 4) {
       const [id, ci] = manifestQueue[manifestPos++];
       const file = disks.files[id];
       if (!file) continue;
@@ -374,7 +424,7 @@ export function createIoPool(disks, stats, options = {}) {
         count++;
       }
       const len = Math.min(count * BIG, file.size - off);
-      const job = dispatchSlot(id, off, len, false, ci, count);
+      const job = dispatchSlot(id, off, len, false, ci, count, true);
       if (!job) {
         manifestPos -= count;
         break;
@@ -524,11 +574,11 @@ export function createIoPool(disks, stats, options = {}) {
         while (count < want && !disks.cache.has((ci + count) * 4 + id) && !inflight.has((ci + count) * 4 + id)) {
           count++;
         }
-        toDispatch.push({ ci, count, predicted, reqIndices: needed.slice(idxPos, idxPos + runNeeded) });
+        toDispatch.push({ ci, count, predicted, runNeeded, reqIndices: needed.slice(idxPos, idxPos + runNeeded) });
         idxPos += runNeeded;
       }
 
-      if (toDispatch.length > IO_SLOTS - activeCount) {
+      if (!demandFirst && toDispatch.length > IO_SLOTS - activeCount) {
         return syncRead(offset, views);
       }
 
@@ -541,13 +591,24 @@ export function createIoPool(disks, stats, options = {}) {
       for (const req of toDispatch) {
         const key = req.ci * 4 + id;
         bigNext.delete(key);
-        track(bigNext, key + 4 * req.count, Math.min(8, Math.max(2, req.predicted * 2)));
+        const next = Math.min(8, Math.max(2, req.predicted * 2));
+        track(bigNext, key + 4 * req.count, next);
+        const count = demandFirst ? req.runNeeded : req.count;
         const off = req.ci * BIG;
-        const len = Math.min(req.count * BIG, file.size - off);
-        const job = dispatchSlot(id, off, len, false, req.ci, req.count);
+        const len = Math.min(count * BIG, file.size - off);
+        const job = dispatchSlot(id, off, len, false, req.ci, count);
         if (!job) return syncRead(offset, views);
         job.waiters.push({ waiter, indices: req.reqIndices });
+        if (count < req.count) {
+          track(bigNext, key + 4 * count, next); // the stream may get there before its read-ahead does
+          specQueue.push({ id, ci: req.ci + count, end: req.ci + req.count, deferred: false });
+        }
       }
+      while (specQueue.length > SPEC_QUEUE_MAX) {
+        specQueue.shift();
+        stats.ioSpecDropped = (stats.ioSpecDropped || 0) + 1;
+      }
+      pumpSpec();
       return token;
     };
 

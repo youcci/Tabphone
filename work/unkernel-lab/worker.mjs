@@ -85,6 +85,15 @@ function flushOpfsCaches({notifyOpfsFlush},shaders,pipelines){
   }
 }
 
+// LAB_SNAPSHOT_ONECOPY: the kernel keeps the snapshot that it was started from for as long as it runs, and with it a
+// second copy of the guest's RAM. It only ever asks later whether there was one, so the object itself stays. An idle
+// checkpoint worker that unpacked this memory would hold on to it for another minute.
+function releaseSnapshot(snapshot){
+  if(typeof LAB_SNAPSHOT_ONECOPY==='undefined'||!LAB_SNAPSHOT_ONECOPY)return;
+  snapshot.memory=snapshot.input=snapshot.gpu=null;
+  closeCheckpointPool();
+}
+
 // A JSPI yield resumes the same Wasm stack. On v27 kernels, prefer the zero-EINTR
 // bit-16 doorbell (TP_BELL_REENTER) so every task re-enters TurboFan user_mode_loop()
 // on its next kernel exit; otherwise fall back to the pinned SDK's in-place park.
@@ -271,6 +280,11 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       tfBeforeInstall:Number(tfBeforeInstall??(typeof LAB_TF_BEFORE_INSTALL!=='undefined'&&LAB_TF_BEFORE_INSTALL))===1,
       tfInstallCapMs:typeof LAB_TF_INSTALL_CAP_MS!=='undefined'?LAB_TF_INSTALL_CAP_MS:undefined,
       tfFreshCapMs:typeof LAB_TF_FRESH_CAP_MS!=='undefined'?LAB_TF_FRESH_CAP_MS:undefined,
+      tfActiveTierup:typeof LAB_TF_ACTIVE_TIERUP!=='undefined'&&LAB_TF_ACTIVE_TIERUP,
+      tfActiveBudgetMs:typeof LAB_TF_ACTIVE_BUDGET_MS!=='undefined'?LAB_TF_ACTIVE_BUDGET_MS:undefined,
+      tfActivePaceMs:typeof LAB_TF_ACTIVE_PACE_MS!=='undefined'?LAB_TF_ACTIVE_PACE_MS:undefined,
+      fgPrio:typeof LAB_JIT_FG_PRIO!=='undefined'&&LAB_JIT_FG_PRIO,
+      opfsFgDefer:typeof LAB_OPFS_FG_DEFER!=='undefined'&&LAB_OPFS_FG_DEFER,
       engineDigest:opfsJit&&binaries.kernel?hashBytes(binaries.kernel):'',
       jitBootThreshold:typeof LAB_JIT_BOOT_THRESH!=='undefined'?LAB_JIT_BOOT_THRESH:0,
       jitUiThreshold:typeof LAB_JIT_UI_THRESH!=='undefined'?LAB_JIT_UI_THRESH:0,
@@ -724,6 +738,7 @@ print('ok')`;
       phase='restoring';
       touchClock=null;
       vm=await open(saved);
+      releaseSnapshot(saved);
       verifyVm(true);
       saved=null;
       watch(vm);
@@ -803,6 +818,7 @@ print('ok')`;
           workers:hostProfile.ioWorkers,
           adaptive:LAB_ADAPTIVE_IO,
           hybrid:typeof LAB_IO_HYBRID!=='undefined'&&LAB_IO_HYBRID,
+          demandFirst:typeof LAB_IO_DEMAND_FIRST!=='undefined'&&LAB_IO_DEMAND_FIRST,
           opfsCacheMiB,
           stamp,
         });
@@ -818,6 +834,7 @@ print('ok')`;
         cmdline:'console=hvc0 root=/dev/wdb ro rootfstype=ext4 init=/bin/sh random.trust_cpu=on zram.num_devices=3',
         onOutput:output});
       vm=await open(loaded.snapshot);
+      releaseSnapshot(loaded.snapshot);
       verifyVm(true);
       live=true;
       if(LAB_GPU_RESIDENT)gpu.fastGpuSubmit=true;
@@ -842,6 +859,7 @@ print('ok')`;
         workers:hostProfile.ioWorkers,
         adaptive:LAB_ADAPTIVE_IO,
         hybrid:typeof LAB_IO_HYBRID!=='undefined'&&LAB_IO_HYBRID,
+        demandFirst:typeof LAB_IO_DEMAND_FIRST!=='undefined'&&LAB_IO_DEMAND_FIRST,
         opfsCacheMiB,
         bootManifest,
         stamp,
