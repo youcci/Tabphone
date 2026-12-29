@@ -1,0 +1,29 @@
+work/unkernel-lab/test-v29-ikernel.cpp
+  s_79911379edd105::t_2eb5b9f1d4f382 1-293,312-355
+  s_79911379edd105::t_ab0f8489a43bf1 294-311
+work/unkernel-lab/build-ikernel-v29.sh
+  s_79911379edd105::t_e2c89b86111fb2 27,34,38,48,110-137,140,213
+  s_79911379edd105::t_e56619931b45cc 61,72,83-89
+  s_79911379edd105::t_2fc96d6d520d1f 1-26,28-33,35-37,39-47,49-60,62-71,73-82,90-109,138-139,141-212,214-221
+work/unkernel-lab/v29-ikernel.py
+  s_79911379edd105::t_5e5c8731477b36 25-195,200-209,219,223-257
+  s_79911379edd105::t_651c7b425b4348 258-410
+  s_79911379edd105::t_e56619931b45cc 196-199,210-218,220-222
+  s_79911379edd105::t_8b728e072adc7d 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82d0d41a4c16969d6ddaf7af1bd480b5531cf8c3",
+  "prompts": {},
+  "sessions": {
+    "s_79911379edd105": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c110-5920-7a00-aa75-6d5abf37cfa0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
