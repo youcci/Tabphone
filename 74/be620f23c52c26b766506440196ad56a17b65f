@@ -1,0 +1,37 @@
+work/unkernel-lab/build-ikernel-v28.sh
+  s_1249883333a3de::t_21aa77064c834b 1-172
+work/unkernel-lab/build-kit-v28.sh
+  s_1249883333a3de::t_57d11a35bda2f2 1-120
+work/unkernel-lab/device-v28.tar.sha256
+  s_1249883333a3de::t_9f1bbbacf75728 1
+work/unkernel-lab/test-v28-ikernel.cpp
+  s_c893ee55c07719::t_ea265c8f753eb6 1-315
+work/unkernel-lab/v28-ikernel.py
+  s_c893ee55c07719::t_ac7f76366c227a 1-3283
+work/unkernel-lab/v28-reims.py
+  s_1249883333a3de::t_205542b90edc82 1-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "74be620f23c52c26b766506440196ad56a17b65f",
+  "prompts": {},
+  "sessions": {
+    "s_1249883333a3de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bbf8b122-8ca8-4fba-962f-7c7f2b320ca1",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_c893ee55c07719": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de99bae7-e329-4082-9142-8b356279a97e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
