@@ -1,0 +1,55 @@
+outputs/Tabphone-v29-report.md
+  s_e072704bfbadfb::t_0ed90503560c62 1-117
+outputs/Tabphone-v29-results.json
+  s_e072704bfbadfb::t_8bcdf53f8fb26d 1-1437
+"outputs/Tabphone-v29/Open Tabphone Internet.command"
+  s_59a6f1ab58596d::t_d4692a766fe8e8 1-5
+outputs/Tabphone-v29/README.md
+  s_59a6f1ab58596d::t_7928c683fa7897 1-31
+outputs/Tabphone-v29/RELAY-LICENSES.txt
+  s_59a6f1ab58596d::t_ec94dc8631d207 1-45
+outputs/Tabphone-v29/browser/NOTICES.txt
+  s_59a6f1ab58596d::t_c43a17ef9a7078 1-3563
+outputs/Tabphone-v29/browser/audio-worklet.js
+  s_59a6f1ab58596d::t_d7f6d4da30f8be 1-79
+outputs/Tabphone-v29/browser/ckpt-worker.js
+  s_59a6f1ab58596d::t_b03f3f4713895d 1-589
+outputs/Tabphone-v29/browser/index.html
+  s_59a6f1ab58596d::t_bbe248c6824856 1-137
+outputs/Tabphone-v29/browser/io-worker.js
+  s_59a6f1ab58596d::t_8439cbb73740be 1-423
+outputs/Tabphone-v29/browser/jit-worker.js
+  s_59a6f1ab58596d::t_4c9cf0b550c2d5 1-2551
+outputs/Tabphone-v29/browser/ui.js
+  s_59a6f1ab58596d::t_9fd463488b786e 1-4646
+outputs/Tabphone-v29/browser/web-cpu-entry.js
+  s_59a6f1ab58596d::t_657157b0a6fe4a 1-1395
+outputs/Tabphone-v29/browser/worker.js
+  s_59a6f1ab58596d::t_5aa7bc81c46173 1-59165
+outputs/Tabphone-v29/start.cjs
+  s_59a6f1ab58596d::t_ff3679b607a91a 1-5138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3ba85a5149241c889f81094fc21651128538229",
+  "prompts": {},
+  "sessions": {
+    "s_59a6f1ab58596d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c1ce-b930-7592-97fe-98668e5c9e42",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_e072704bfbadfb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c125accd-f143-4bc5-87c2-d7fb2ad82365",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
