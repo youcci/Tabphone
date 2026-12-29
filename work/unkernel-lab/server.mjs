@@ -21,8 +21,10 @@ if(process.env.LAB_SCANOUT==='1'&&!timeline)throw Error('LAB_SCANOUT requires a 
 const rows=process.env.LAB_ROWS==='1';
 const completions=process.env.LAB_COMPLETIONS==='1';
 const directRam=process.env.LAB_DIRECT_RAM==='1';
+const kitV28=process.env.LAB_KIT_V28==='1';
 if(completions&&visitor)throw Error('LAB_COMPLETIONS needs its own lab relay');
 if(directRam&&(!rows||!completions))throw Error('LAB_DIRECT_RAM requires LAB_ROWS=1 and LAB_COMPLETIONS=1');
+if(kitV28&&!directRam)throw Error('LAB_KIT_V28 requires LAB_DIRECT_RAM=1');
 const mercury=process.env.LAB_MERCURY==='1';
 if(mercury&&visitor)throw Error('LAB_MERCURY requires the experimental lab site');
 import {slowClock} from './clock-test.mjs';
@@ -53,6 +55,8 @@ const ikernelV14=process.env.LAB_IKERNEL_V14==='1';
 if(ikernelV14&&!fast)throw Error('LAB_IKERNEL_V14 requires LAB_FAST=1');
 const ikernelV15=process.env.LAB_IKERNEL_V15==='1';
 if(ikernelV15&&!fast)throw Error('LAB_IKERNEL_V15 requires LAB_FAST=1');
+const ikernelV28=process.env.LAB_IKERNEL_V28==='1';
+if(ikernelV28&&!fast)throw Error('LAB_IKERNEL_V28 requires LAB_FAST=1');
 const rbIcons=process.env.LAB_RB_ICONS==='1';
 if(rbIcons&&(!foreground||process.env.LAB_SCALAR!=='1'||process.env.LAB_RB_AIR!=='1'||process.env.LAB_RENDERBOX!=='1'))
   throw Error('LAB_RB_ICONS needs the foreground scalar guest and the RenderBox compiler');
@@ -112,7 +116,7 @@ if(![1,8].includes(clockDivisor))throw Error('Unsupported LAB_CLOCK_DIVISOR');
 if(![3072,3840].includes(systemMiB))throw Error('Unsupported LAB_SYSTEM_MIB');
 export const paths={
   foundation:'foundation',ikernel:guestVersion==='workspace'?'ikernel':'ikernel-0.3.1',
-  ...(ikernelV15?{'ikernel-system':'ikernel-0.3.1-v15'}:ikernelV14?{'ikernel-system':'ikernel-0.3.1-v14'}:ikernelV13?{'ikernel-system':'ikernel-0.3.1-v13'}:ikernelV12?{'ikernel-system':'ikernel-0.3.1-v12'}:ikernelV8?{'ikernel-system':'ikernel-0.3.1-v8'}:ikernelV7?{'ikernel-system':'ikernel-0.3.1-v7'}:fast||profile?{'ikernel-system':(guestVersion==='workspace'?'ikernel':'ikernel-0.3.1')+
+  ...(ikernelV28?{'ikernel-system':'ikernel-0.3.1-v28'}:ikernelV15?{'ikernel-system':'ikernel-0.3.1-v15'}:ikernelV14?{'ikernel-system':'ikernel-0.3.1-v14'}:ikernelV13?{'ikernel-system':'ikernel-0.3.1-v13'}:ikernelV12?{'ikernel-system':'ikernel-0.3.1-v12'}:ikernelV8?{'ikernel-system':'ikernel-0.3.1-v8'}:ikernelV7?{'ikernel-system':'ikernel-0.3.1-v7'}:fast||profile?{'ikernel-system':(guestVersion==='workspace'?'ikernel':'ikernel-0.3.1')+
     (fast?'-fast':'')+(latency?'-latency':'')+(foreground?'-foreground':'')+(scalar?'-scalar':'')+
     (uiPrep?'-ui':'')+(half?'-half':'')+(mach?'-mach':'')+(rbIcons?'-icons':'')+(forkSafe?'-forksafe':'')+(profile?'-trace':'')+
     (bootMode==='steps'?'-steps':bootWaits?'-waits':'')}:{}),
@@ -122,7 +126,7 @@ export const paths={
   lz4:'lz4.wasm',
   ...(process.env.LAB_OFFVCPU_EMIT==='1'?(existsSync(base+'jit-emitter-'+engine+'.wasm')?{'jit-emitter':'jit-emitter-'+engine+'.wasm'}:existsSync(base+'jit-emitter.wasm')?{'jit-emitter':'jit-emitter.wasm'}:{}):{}),
   vetro:'../Vetro/target/wasm32-unknown-unknown/release/vetro_wasm.wasm',
-  kit:directRam?'device-v8.tar':completions&&rows?'device-both.tar':completions?'device-completions.tar':rows?'device-rows.tar':'../virtual-metal/build/device.tar', record:'../virtual-metal/device.igdv',
+  kit:kitV28?'device-v28.tar':directRam?'device-v8.tar':completions&&rows?'device-both.tar':completions?'device-completions.tar':rows?'device-rows.tar':'../virtual-metal/build/device.tar', record:'../virtual-metal/device.igdv',
   compiler:(mercury?'tmp/mercury':'../metal-bridge')+'/target/wasm32-unknown-unknown/release/tabphone_metal.wasm'
 };
 export const jitBudget=Number(process.env.LAB_JIT_BUDGET||131072);
@@ -148,7 +152,7 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
     if(clockDivisor===1)html=html.replace('value="boot">Experimental system boot','value="boot" selected>System boot · normal clock');
   }
   if(clockDivisor!==1)html=html.replace('value="boot">Experimental system boot','value="boot" selected>System boot · ⅛ speed clock');
-  const version=process.env.LAB_VERSION||'v27';
+  const version=process.env.LAB_VERSION||'v28';
   if(standalone)html=visitorPage(html,relay,version);
   else{
     html=html.replace(/<span id="appVersion" class="ver">[^<]*<\/span>/,`<span id="appVersion" class="ver">${version}</span>`);
