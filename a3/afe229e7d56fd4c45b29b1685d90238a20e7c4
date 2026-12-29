@@ -1,0 +1,39 @@
+work/unkernel-lab/kw-v27-stats.py
+  s_2b0db96715c3ef::t_11938852dfd6b8 2,6-7,13-16,20-22,64-70,77-80,82-85,87-88,90-92,95-97,100,105-114,116-123,125-126,190,256-257,260-277,299
+  s_2b0db96715c3ef::t_8c9889408bb715 81,86,89,98-99,115
+  s_2b0db96715c3ef::t_5aa9a6cb795e11 93-94
+  s_2b0db96715c3ef::t_4885b28e8ed707 101-104
+work/unkernel-lab/bench-fps-v29.mjs
+  s_2b0db96715c3ef::t_d80ec3dc84a259 661-767
+  s_2b0db96715c3ef::t_d698756cfd9e63 184-186,204-207,233,354,393-395,567,782-790
+  s_2b0db96715c3ef::t_4db1554dd4de90 1-152
+  s_2b0db96715c3ef::t_b59b500a60740b 292-353,355-392,396-463
+  s_2b0db96715c3ef::t_74c0f448841c32 153-183,187-203,208-232,234-291
+  s_2b0db96715c3ef::t_ce63794552e910 464-486
+  s_2b0db96715c3ef::t_27d20887f7e8bf 487-566,568-660
+  s_2b0db96715c3ef::t_cb8af07190b813 768-781,791-933
+work/unkernel-lab/kw-v27-codegen.py
+  s_2b0db96715c3ef::t_cd8b99be327cd1 502-505,519
+work/unkernel-lab/test-v29-phase0.mjs
+  s_2b0db96715c3ef::t_fd0cb49ee49aeb 173-213,252-268,270-286
+  s_2b0db96715c3ef::t_e2617f2d379cd9 7,15,214-251
+  s_2b0db96715c3ef::t_3374c163259d98 1-6,8-14,16-172
+  s_2b0db96715c3ef::t_f643a0627295ae 269
+  s_2b0db96715c3ef::t_2d459b9759cd0b 287-395
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3afe229e7d56fd4c45b29b1685d90238a20e7c4",
+  "prompts": {},
+  "sessions": {
+    "s_2b0db96715c3ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c110-5920-7a00-aa75-6d46be0634cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
