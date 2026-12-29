@@ -1,0 +1,63 @@
+outputs/Tabphone-v28-report.md
+  s_e072704bfbadfb::t_e1e1820925716e 1-97
+outputs/Tabphone-v28-results.json
+  s_86452508cc0005::t_18cd43abeb1a3e 1-3051
+"outputs/Tabphone-v28/Open Tabphone Internet.command"
+  s_c893ee55c07719::t_4c562d29f1640e 1-5
+outputs/Tabphone-v28/README.md
+  s_c893ee55c07719::t_cd59c5f607ad20 1-31
+outputs/Tabphone-v28/RELAY-LICENSES.txt
+  s_c893ee55c07719::t_bbf369dd5c0451 1-45
+outputs/Tabphone-v28/browser/NOTICES.txt
+  s_c893ee55c07719::t_06192dce1f7bbe 1-3563
+outputs/Tabphone-v28/browser/audio-worklet.js
+  s_c893ee55c07719::t_d212bb95b5baf6 1-79
+outputs/Tabphone-v28/browser/ckpt-worker.js
+  s_c893ee55c07719::t_84092ef307df20 1-589
+outputs/Tabphone-v28/browser/index.html
+  s_c893ee55c07719::t_fdeb9e288ee341 1-137
+outputs/Tabphone-v28/browser/io-worker.js
+  s_c893ee55c07719::t_15eb37b499e59a 1-423
+outputs/Tabphone-v28/browser/jit-worker.js
+  s_c893ee55c07719::t_e5bbba3103f6bd 1-2396
+outputs/Tabphone-v28/browser/ui.js
+  s_c893ee55c07719::t_d7a6fc36f3ee22 1-4646
+outputs/Tabphone-v28/browser/web-cpu-entry.js
+  s_c893ee55c07719::t_1e24580ee3c15d 1-1385
+outputs/Tabphone-v28/browser/worker.js
+  s_c893ee55c07719::t_6f82695f619057 1-59078
+outputs/Tabphone-v28/start.cjs
+  s_c893ee55c07719::t_e30efab054585b 1-5138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "efbd8b9e177b9895b5e599025ec0d9a43e571d35",
+  "prompts": {},
+  "sessions": {
+    "s_86452508cc0005": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bfce-d943-7e71-a111-c1aa77365252",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_c893ee55c07719": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de99bae7-e329-4082-9142-8b356279a97e",
+        "model": "unknown"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    },
+    "s_e072704bfbadfb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c125accd-f143-4bc5-87c2-d7fb2ad82365",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
