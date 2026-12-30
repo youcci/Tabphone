@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="148" viewBox="0 0 700 148" fill="none" role="img" aria-label="Tabphone v31 — ARM64 iOS user space in a browser tab">
+  <defs>
+    <linearGradient id="bgL" x1="24" y1="20" x2="120" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e6b56"/>
+      <stop offset="52%" stop-color="#164e3f"/>
+      <stop offset="100%" stop-color="#0d3229"/>
+    </linearGradient>
+    <linearGradient id="screenL" x1="58" y1="48" x2="96" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5cf2c2"/>
+      <stop offset="48%" stop-color="#22b58b"/>
+      <stop offset="100%" stop-color="#136a54"/>
+    </linearGradient>
+    <linearGradient id="glassL" x1="52" y1="42" x2="92" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="phoneScreenL">
+      <rect x="55" y="45" width="36" height="66" rx="7.2"/>
+    </clipPath>
+    <filter id="shadowL" x="8" y="10" width="132" height="136" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0d3229" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Brand Icon -->
+  <g filter="url(#shadowL)">
+    <rect x="20" y="18" width="108" height="108" rx="25" fill="url(#bgL)"/>
+    <rect x="21" y="19" width="106" height="106" rx="24" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
+    <!-- Browser tab window -->
+    <rect x="32.5" y="32.5" width="83" height="66" rx="12" fill="#0b2820" fill-opacity="0.48" stroke="#68e3bc" stroke-opacity="0.26" stroke-width="1.4"/>
+    <path d="M33.2 47.5H114.8" stroke="#68e3bc" stroke-opacity="0.22" stroke-width="1.4"/>
+    <circle cx="42.5" cy="40.2" r="2.4" fill="#68e3bc" fill-opacity="0.9"/>
+    <circle cx="50.5" cy="40.2" r="2.4" fill="#3fc49b" fill-opacity="0.65"/>
+    <circle cx="58.5" cy="40.2" r="2.4" fill="#2a9475" fill-opacity="0.5"/>
+    <rect x="66.5" y="36.2" width="39" height="8" rx="4" fill="#68e3bc" fill-opacity="0.16"/>
+    <!-- iPhone silhouette -->
+    <rect x="50" y="39.5" width="46" height="77" rx="11.5" fill="#0b1210" stroke="#9cf5d7" stroke-opacity="0.34" stroke-width="1.6"/>
+    <rect x="55" y="45" width="36" height="66" rx="7.2" fill="url(#screenL)"/>
+    <g clip-path="url(#phoneScreenL)">
+      <circle cx="86" cy="58" r="21" fill="#9efbe0" fill-opacity="0.24"/>
+      <circle cx="56" cy="102" r="25" fill="#083d30" fill-opacity="0.42"/>
+      <path d="M52 45H94L67 90H52V45Z" fill="url(#glassL)"/>
+    </g>
+    <rect x="66" y="49" width="14" height="4" rx="2" fill="#0b1210"/>
+    <rect x="59.5" y="61" width="27" height="12.5" rx="4" fill="#ffffff" fill-opacity="0.22" stroke="#ffffff" stroke-opacity="0.35" stroke-width="0.85"/>
+    <rect x="59.5" y="78" width="11.5" height="11.5" rx="3.2" fill="#ffffff" fill-opacity="0.24"/>
+    <rect x="75" y="78" width="11.5" height="11.5" rx="3.2" fill="#ffffff" fill-opacity="0.18"/>
+    <rect x="65" y="105.5" width="16" height="2.4" rx="1.2" fill="#ffffff" fill-opacity="0.9"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="154" y="84" fill="#17241f" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="60" font-weight="700" letter-spacing="-1.8">Tabphone</text>
+
+  <!-- Version Pill Badge -->
+  <rect x="434" y="51" width="58" height="29" rx="14.5" fill="#e4ece7" stroke="#c0d3c9" stroke-width="1.5"/>
+  <text x="463" y="70.5" text-anchor="middle" fill="#165543" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" letter-spacing="0.2">v31</text>
+
+  <!-- Tagline -->
+  <text x="156" y="114" fill="#4f635a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="1.2">ARM64 iOS USER SPACE IN A BROWSER TAB · WASM + WEBGPU</text>
+</svg>
