@@ -843,7 +843,7 @@ test('server.mjs knows engine v30 and its ikernel',async()=>{
     `const {paths}=await import(${JSON.stringify(at('./server.mjs').href)});console.log(JSON.stringify(paths));process.exit();`],
   {env:{PATH:process.env.PATH,LAB_GUEST_VERSION:'0.3.1',...vars},stdio:['ignore','pipe','pipe']}));
   for(const LAB_ENGINE of ['v30','v30dev','v30stats'])assert.equal(load({LAB_ENGINE,LAB_TELEMETRY:'1'})['unkernel-system'],`engine-${LAB_ENGINE}.wasm`);
-  assert.throws(()=>load({LAB_ENGINE:'v31'}));
+  assert.throws(()=>load({LAB_ENGINE:'v99'}));
   assert.throws(()=>load({LAB_ENGINE:'v30stats'}),/instrumented CPU engines require LAB_TELEMETRY=1/);
   assert.equal(load({LAB_FAST:'1',LAB_IKERNEL_V30:'1',LAB_IKERNEL_V29:'1',LAB_IKERNEL_V28:'1'})['ikernel-system'],'ikernel-0.3.1-v30');
   assert.equal(load({LAB_FAST:'1',LAB_IKERNEL_V29:'1'})['ikernel-system'],'ikernel-0.3.1-v29');

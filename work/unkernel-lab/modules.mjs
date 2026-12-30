@@ -16,9 +16,9 @@ const cache=new Map(),peers=new Map(),recorded=new Map(),prewarmOrder=[]; // rec
 // jit-worker hands out one id per exact byte string, because a fingerprint must never identify code.
 export const jitCounters=['livePacksBuilt','livePackRegions','livePackSwaps','livePackSkippedStale','livePackRepacks','turbofanPretiered','turbofanPretierMs','dedupHits','packProbeSoloNs','packProbePackedNs',
   'opfsLoadedUnique','opfsUniqueHits','opfsBytesWritten','tfBeforeInstall','tfHeld','tfHeldCapped','tfHeldMs',
-  'coloredModules','coloredDummiesTotal','colorSkipped','tfUiWaited','tfUiPromoted','tfUiCapped','tfUiWaitMs','bgBootDeferred',
+  'coloredModules','coloredDummiesTotal','colorSkipped','tfUiWaited','tfUiPromoted','tfUiCapped','tfUiWaitMs','bgBootDeferred','opfsMigrated',
   'tfActivePromoted','tfActiveMs','tfActivePreempted','fgPrioServed','bgDeferred','opfsWritesDeferred','opfsFlushCount'];
-export const liveHeader=128, liveSlots=8192, liveCpus=12;
+export const liveHeader=256, liveSlots=8192, liveCpus=12;
 let slotView=null, liveCounters=null, lastEntry=null, asyncSwapper=null, asyncFailer=null;
 const slotKeys=new Map();
 
@@ -461,6 +461,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   const asyncTouchMinBytes=Number.isFinite(opts.asyncTouchMinBytes)&&opts.asyncTouchMinBytes>0?opts.asyncTouchMinBytes:asyncMinBytes;
   const opfsJit=!!opts.opfsJit;
   const opfsProfile=opfsJit&&!!opts.opfsJitProfile;
+  const seedMigrate=opts.seedMigrate!==false;
   const offvcpuEmit=!!(asyncJit&&opts.offvcpuEmit);
   const eventYield=!!opts.eventYield;
   const reqShards=Number(opts.jitWorkers||1);
@@ -493,6 +494,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
     asyncTouchMinBytes,
     opfsJit,
     opfsProfile,
+    seedMigrate,
     offvcpuEmit,
     emitterStamps,
     fgPrio,
@@ -516,6 +518,7 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           port:port1,
           opfsJit,
           opfsProfile,
+          seedMigrate,
           cacheBytes:limit,
           superMerge:opts.superMerge!==false,
           proactiveCluster:opts.proactiveCluster!==false,

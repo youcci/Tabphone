@@ -113,6 +113,7 @@ let loTouchPause = false;
 let superBackpressure = false;
 let eventYield = false;
 let offvcpuEmit = false;
+let seedMigrate = true;
 let fgPrio = false;
 let heldAt = -1; // when a background request last had to wait for the foreground
 let opfsFgDefer = false;
@@ -1580,6 +1581,7 @@ async function compileStored(slice, guard) {
     }
   }
   await Promise.all(alone.map(async (i) => {
+    if (!raws[i]) return;
     const info = { exportName: 'f' };
     try {
       add(slice[i], await compileAlone(raws[i], slice[i].rec.key, slice[i].rec.mask, info, guard), info);
@@ -1609,35 +1611,122 @@ function closeOpfs() {
   uiLog.handle = bootLog.handle = profileHandle = null;
 }
 
+const isWasmMagic = (b) => b && b.byteLength >= 4 && b[0] === 0x00 && b[1] === 0x61 && b[2] === 0x73 && b[3] === 0x6d;
+const isDescMagic = (b) => b && b.byteLength >= 48 && b[0] === 0x4b && b[1] === 0x4a && b[2] === 0x52 && b[3] === 0x32;
+
+/** Check whether existing OPFS logs contain at least one valid record and all peeked records are KJR2 descriptors. */
+function peekLogsAreDescriptors(logs) {
+  let seen = 0;
+  for (const log of logs) {
+    const size = log.handle.getSize();
+    if (!size) continue;
+    if (size > log.maxBytes) return false;
+    const buf = new Uint8Array(size);
+    const got = log.handle.read(buf, { at: 0 });
+    const dv = new DataView(buf.buffer);
+    let pos = 0;
+    while (pos + RECORD_HDR <= got && seen < log.maxEntries) {
+      const [magic, , , rawLen, flags, compLen, mask] = Array.from({ length: 7 }, (_, i) => dv.getUint32(pos + i * 4, true));
+      const next = pos + RECORD_HDR + compLen;
+      if (magic !== RECORD_MAGIC || rawLen < 64 || rawLen > 65536 || next > got || !mask || mask > 0xffff) break;
+      const payload = buf.subarray(pos + RECORD_HDR, next);
+      let bytes;
+      try {
+        bytes = flags & FLAG_LZ4 ? lz4Decompress(payload, rawLen) : payload;
+      } catch {
+        break;
+      }
+      if (bytes.byteLength !== rawLen) break;
+      if (isWasmMagic(bytes) || !isDescMagic(bytes)) return false;
+      seen++;
+      pos = next;
+    }
+  }
+  return seen > 0;
+}
+
 async function initOpfsPrewarm(engineDigest, maxBytes, withProfile) {
   if (!engineDigest || !globalThis.navigator?.storage?.getDirectory) return;
   const share = (total, least) => Math.max(least, Math.ceil(total / shardCount));
   Object.assign(bootLog, { maxBytes: share(maxBytes || MAX_OPFS_BYTES, 512 * 1024), maxEntries: share(MAX_OPFS_ENTRIES, 256) });
   Object.assign(uiLog, { maxBytes: share(MAX_UI_OPFS_BYTES, 512 * 1024), maxEntries: share(MAX_UI_OPFS_ENTRIES, 256) });
   let loaded = [];
+  let migrated = false;
   try {
     const root = await navigator.storage.getDirectory();
     const [dir] = await Promise.all([root.getDirectoryHandle(DIR_NAME, { create: true }), ensureEmitter(), ensureLz4()]);
     // Without its emitter this session cannot use stored regions. Leave them to the next one.
     if (offvcpuEmit && !emitter) return;
-    identity = JSON.stringify({ version: FORMAT_VERSION, engineDigest, stamp: emitter?.stamp ?? 0, shard: shardId });
+    const kind = offvcpuEmit ? 'desc-v1' : 'wasm';
+    identity = JSON.stringify({ version: FORMAT_VERSION, engineDigest, stamp: emitter?.stamp ?? 0, shard: shardId, kind });
     const open = async (name) => (await dir.getFileHandle(name, { create: true })).createSyncAccessHandle();
     bootLog.handle = await open(`cache-s${shardId}.bin`);
     uiLog.handle = await open(`ui-cache-s${shardId}.bin`);
     if (withProfile) profileHandle = await open(`profile-s${shardId}.json`);
     const meta = await open(`meta-s${shardId}.json`);
     try {
-      if (readText(meta) === identity) {
+      const prevText = readText(meta);
+      if (prevText === identity) {
         // The UI log first, so that SpringBoard/Control Center/Settings/Maps/Safari blocks prewarm first.
         loaded = [...readLog(uiLog), ...readLog(bootLog)];
         if (withProfile) readProfile();
       } else {
-        for (const { handle } of [uiLog, bootLog]) {
-          handle.truncate(0);
-          handle.flush();
+        let oldMeta = null;
+        try { oldMeta = prevText ? JSON.parse(prevText) : null; } catch {}
+        // KJR2 descriptors carry engine-specific indirect table indices (Header.calls[0..5])
+        // and the emitter's source stamp (Header.stamp), so in-place descriptor migration is
+        // only sound when both engineDigest and emitter stamp match (e.g. metadata schema
+        // upgrades like adding `kind:'desc-v1'` or host/ikernel/Metal updates on the same
+        // engine build). When the engine or emitter changes (e.g. v30 -> v31), truncate cleanly
+        // so dead descriptors never pollute the 32 MiB OPFS cache.
+        const sameAbi = !!(
+          oldMeta &&
+          typeof oldMeta === 'object' &&
+          oldMeta.version === FORMAT_VERSION &&
+          oldMeta.shard === shardId &&
+          oldMeta.engineDigest === engineDigest &&
+          oldMeta.stamp === (emitter?.stamp ?? 0)
+        );
+        const canMigrate = !!(
+          seedMigrate &&
+          offvcpuEmit &&
+          sameAbi &&
+          (oldMeta.kind === 'desc-v1' || (!oldMeta.kind && peekLogsAreDescriptors([uiLog, bootLog])))
+        );
+        if (canMigrate) {
+          const candidates = [...readLog(uiLog), ...readLog(bootLog)].filter(({ rec, bytes }) => {
+            if (isWasmMagic(bytes)) {
+              saved.delete(rec.key);
+              return false;
+            }
+            return true;
+          });
+          let probeOk = false;
+          for (const { bytes } of candidates) {
+            try { toWasm(bytes); probeOk = true; break; } catch {}
+          }
+          if (probeOk) {
+            migrated = true;
+            loaded = candidates;
+            writeText(meta, identity);
+            meta.flush();
+          } else {
+            saved.clear();
+            for (const { handle } of [uiLog, bootLog]) {
+              handle.truncate(0);
+              handle.flush();
+            }
+            writeText(meta, identity);
+            meta.flush();
+          }
+        } else {
+          for (const { handle } of [uiLog, bootLog]) {
+            handle.truncate(0);
+            handle.flush();
+          }
+          writeText(meta, identity); // last, so that a reset which gets interrupted is done again
+          meta.flush();
         }
-        writeText(meta, identity); // last, so that a reset which gets interrupted is done again
-        meta.flush();
       }
     } finally {
       meta.close();
@@ -1665,6 +1754,7 @@ async function initOpfsPrewarm(engineDigest, maxBytes, withProfile) {
     const wantTier = ui && !!live?.pretier && storedTiered < MAX_STORED_TIER && (!hasUiLog || slice[0].rec.log === uiLog);
     const entries = await compileStored(slice.filter(({ rec }) => !compiled.has(rec.key)), pretierable(false) || wantTier || (ui && !!live?.tfActiveTierup));
     count('opfsLoadedUnique', entries.length);
+    if (migrated && entries.length) count('opfsMigrated', entries.length);
     const fns = [];
     for (const [module, list] of Map.groupBy(entries, (entry) => entry.module)) {
       const inst = prewarmModuleOffThread(module, list.map((entry) => entry.exportName));
@@ -1801,6 +1891,7 @@ self.onmessage = ({ data }) => {
     if (typeof data.superBackpressure === 'boolean') superBackpressure = data.superBackpressure;
     if (typeof data.eventYield === 'boolean') eventYield = data.eventYield;
     if (typeof data.offvcpuEmit === 'boolean') offvcpuEmit = data.offvcpuEmit;
+    seedMigrate = data.seedMigrate !== false;
     fgPrio = !!data.fgPrio;
     opfsFgDefer = !!data.opfsFgDefer;
     bgBootSkip = !!data.bgBootSkip;

@@ -61,6 +61,11 @@ const ikernelV29=process.env.LAB_IKERNEL_V29==='1';
 if(ikernelV29&&!fast)throw Error('LAB_IKERNEL_V29 requires LAB_FAST=1');
 const ikernelV30=process.env.LAB_IKERNEL_V30==='1';
 if(ikernelV30&&!fast)throw Error('LAB_IKERNEL_V30 requires LAB_FAST=1');
+const ikernelV31=process.env.LAB_IKERNEL_V31==='1';
+if(ikernelV31&&!fast)throw Error('LAB_IKERNEL_V31 requires LAB_FAST=1');
+const lean=Number(process.env.LAB_LEAN||0);
+if(![0,1,2].includes(lean))throw Error('Unsupported LAB_LEAN');
+const jetsam=process.env.LAB_JETSAM==='1';
 const rbIcons=process.env.LAB_RB_ICONS==='1';
 if(rbIcons&&(!foreground||process.env.LAB_SCALAR!=='1'||process.env.LAB_RB_AIR!=='1'||process.env.LAB_RENDERBOX!=='1'))
   throw Error('LAB_RB_ICONS needs the foreground scalar guest and the RenderBox compiler');
@@ -80,10 +85,10 @@ if(bootWaits&&(!foreground||process.env.LAB_SCALAR!=='1'||visitor||recovery||pro
   throw Error('Boot wait tracing requires one local foreground scalar session');
 if(engine==='reasons'&&(process.env.LAB_LEADERS!=='1'||recovery))
   throw Error('JIT diagnostics require leader samples and one continuous session');
-if(!['stock','base','wide','stats','linear','ring','compact','split','retain','moves','history','pairs','runs','span','slide','slidestats','xlate','xstats','broadcast','bstats','devices','base262','heat','fold','foldstats','cohere','coherestats','cache','cachestats','slim','slimstats','cache64','cache64stats','cache128','cache128stats','cache262','cache262stats','tier1','tier1stats','interp','interpstats','turbo','turbostats','v3isa','v3isastats','v3isadev','v3asid','v3asid4','v3asidstats','v3asiddev','v4fp16','v4chain','v4asid2','v4','v5','v5dev','v5stats','v6','v6dev','v6stats','v7','v7dev','v7stats','v8','v8dev','v8stats','v9','v9dev','v9stats','v10','v10dev','v10stats','v11','v11dev','v11stats','v12','v12dev','v12stats','v13','v13dev','v13stats','v14','v14dev','v14stats','v15','v15dev','v15stats','v16','v16dev','v16stats','v17','v17dev','v17stats','v18','v18dev','v18stats','v19','v19dev','v19stats','v20','v20dev','v20stats','v21','v21dev','v21stats','v22','v22dev','v22stats','v23','v23dev','v23stats','v24','v24dev','v24stats','v25','v25dev','v25stats','v26','v26dev','v26stats','v27','v27dev','v27stats','v29','v29dev','v29stats','v30','v30dev','v30stats','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine))throw Error('Unsupported CPU engine');
+if(!['stock','base','wide','stats','linear','ring','compact','split','retain','moves','history','pairs','runs','span','slide','slidestats','xlate','xstats','broadcast','bstats','devices','base262','heat','fold','foldstats','cohere','coherestats','cache','cachestats','slim','slimstats','cache64','cache64stats','cache128','cache128stats','cache262','cache262stats','tier1','tier1stats','interp','interpstats','turbo','turbostats','v3isa','v3isastats','v3isadev','v3asid','v3asid4','v3asidstats','v3asiddev','v4fp16','v4chain','v4asid2','v4','v5','v5dev','v5stats','v6','v6dev','v6stats','v7','v7dev','v7stats','v8','v8dev','v8stats','v9','v9dev','v9stats','v10','v10dev','v10stats','v11','v11dev','v11stats','v12','v12dev','v12stats','v13','v13dev','v13stats','v14','v14dev','v14stats','v15','v15dev','v15stats','v16','v16dev','v16stats','v17','v17dev','v17stats','v18','v18dev','v18stats','v19','v19dev','v19stats','v20','v20dev','v20stats','v21','v21dev','v21stats','v22','v22dev','v22stats','v23','v23dev','v23stats','v24','v24dev','v24stats','v25','v25dev','v25stats','v26','v26dev','v26stats','v27','v27dev','v27stats','v29','v29dev','v29stats','v30','v30dev','v30stats','v31','v31dev','v31stats','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine))throw Error('Unsupported CPU engine');
 if(['sched','near-sched','reasons'].includes(engine)&&(!timeline||visitor))
   throw Error('The scheduler trace requires a local lab timeline');
-const counters=['stats','pairs','slidestats','xstats','bstats','foldstats','coherestats','cachestats','slimstats','cache64stats','cache128stats','cache262stats','tier1stats','interpstats','turbostats','v3isastats','v3asidstats','v5stats','v6stats','v7stats','v8stats','v9stats','v10stats','v11stats','v12stats','v13stats','v14stats','v15stats','v16stats','v17stats','v18stats','v19stats','v20stats','v21stats','v22stats','v23stats','v24stats','v25stats','v26stats','v27stats','v29stats','v30stats'].includes(engine);
+const counters=['stats','pairs','slidestats','xstats','bstats','foldstats','coherestats','cachestats','slimstats','cache64stats','cache128stats','cache262stats','tier1stats','interpstats','turbostats','v3isastats','v3asidstats','v5stats','v6stats','v7stats','v8stats','v9stats','v10stats','v11stats','v12stats','v13stats','v14stats','v15stats','v16stats','v17stats','v18stats','v19stats','v20stats','v21stats','v22stats','v23stats','v24stats','v25stats','v26stats','v27stats','v29stats','v30stats','v31stats'].includes(engine);
 if(counters&&!telemetry)throw Error('The instrumented CPU engines require LAB_TELEMETRY=1');
 const scalar=process.env.LAB_SCALAR==='1';
 const uiPrep=process.env.LAB_UI_PREP==='1';
@@ -120,7 +125,7 @@ if(![1,8].includes(clockDivisor))throw Error('Unsupported LAB_CLOCK_DIVISOR');
 if(![3072,3840].includes(systemMiB))throw Error('Unsupported LAB_SYSTEM_MIB');
 export const paths={
   foundation:'foundation',ikernel:guestVersion==='workspace'?'ikernel':'ikernel-0.3.1',
-  ...(ikernelV30?{'ikernel-system':'ikernel-0.3.1-v30'}:ikernelV29?{'ikernel-system':'ikernel-0.3.1-v29'}:ikernelV28?{'ikernel-system':'ikernel-0.3.1-v28'}:ikernelV15?{'ikernel-system':'ikernel-0.3.1-v15'}:ikernelV14?{'ikernel-system':'ikernel-0.3.1-v14'}:ikernelV13?{'ikernel-system':'ikernel-0.3.1-v13'}:ikernelV12?{'ikernel-system':'ikernel-0.3.1-v12'}:ikernelV8?{'ikernel-system':'ikernel-0.3.1-v8'}:ikernelV7?{'ikernel-system':'ikernel-0.3.1-v7'}:fast||profile?{'ikernel-system':(guestVersion==='workspace'?'ikernel':'ikernel-0.3.1')+
+  ...(ikernelV31?{'ikernel-system':'ikernel-0.3.1-v31'}:ikernelV30?{'ikernel-system':'ikernel-0.3.1-v30'}:ikernelV29?{'ikernel-system':'ikernel-0.3.1-v29'}:ikernelV28?{'ikernel-system':'ikernel-0.3.1-v28'}:ikernelV15?{'ikernel-system':'ikernel-0.3.1-v15'}:ikernelV14?{'ikernel-system':'ikernel-0.3.1-v14'}:ikernelV13?{'ikernel-system':'ikernel-0.3.1-v13'}:ikernelV12?{'ikernel-system':'ikernel-0.3.1-v12'}:ikernelV8?{'ikernel-system':'ikernel-0.3.1-v8'}:ikernelV7?{'ikernel-system':'ikernel-0.3.1-v7'}:fast||profile?{'ikernel-system':(guestVersion==='workspace'?'ikernel':'ikernel-0.3.1')+
     (fast?'-fast':'')+(latency?'-latency':'')+(foreground?'-foreground':'')+(scalar?'-scalar':'')+
     (uiPrep?'-ui':'')+(half?'-half':'')+(mach?'-mach':'')+(rbIcons?'-icons':'')+(forkSafe?'-forksafe':'')+(profile?'-trace':'')+
     (bootMode==='steps'?'-steps':bootWaits?'-waits':'')}:{}),
@@ -146,7 +151,7 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
   if(phased&&(!fast||!telemetry||visitor||clockDivisor!==1||budget!==65536||engine!=='stock'))
     throw Error('LAB_PHASE needs the fast 65536 stock lab guest, telemetry and a normal clock');
   if(![16384,32768,65536,131072,262144].includes(budget))throw Error('Unsupported LAB_JIT_BUDGET');
-  const builtBudget=['tier1','tier1stats'].includes(engine)?32768:['cache128','cache128stats'].includes(engine)?131072:['base262','heat','fold','foldstats','cohere','coherestats','cache','cachestats','slim','slimstats','cache262','cache262stats','interp','interpstats','v3isa','v3isastats','v3isadev','v3asid','v3asid4','v3asidstats','v3asiddev','v4fp16','v4chain','v4asid2','v4','v5','v5dev','v5stats','v6','v6dev','v6stats','v7','v7dev','v7stats','v8','v8dev','v8stats','v9','v9dev','v9stats','v10','v10dev','v10stats','v11','v11dev','v11stats','v12','v12dev','v12stats','v13','v13dev','v13stats','v14','v14dev','v14stats','v15','v15dev','v15stats','v16','v16dev','v16stats','v17','v17dev','v17stats','v18','v18dev','v18stats','v19','v19dev','v19stats','v20','v20dev','v20stats','v21','v21dev','v21stats','v22','v22dev','v22stats','v23','v23dev','v23stats','v24','v24dev','v24stats','v25','v25dev','v25stats','v26','v26dev','v26stats','v27','v27dev','v27stats','v29','v29dev','v29stats','v30','v30dev','v30stats','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine)?262144:65536;
+  const builtBudget=['tier1','tier1stats'].includes(engine)?32768:['cache128','cache128stats'].includes(engine)?131072:['base262','heat','fold','foldstats','cohere','coherestats','cache','cachestats','slim','slimstats','cache262','cache262stats','interp','interpstats','v3isa','v3isastats','v3isadev','v3asid','v3asid4','v3asidstats','v3asiddev','v4fp16','v4chain','v4asid2','v4','v5','v5dev','v5stats','v6','v6dev','v6stats','v7','v7dev','v7stats','v8','v8dev','v8stats','v9','v9dev','v9stats','v10','v10dev','v10stats','v11','v11dev','v11stats','v12','v12dev','v12stats','v13','v13dev','v13stats','v14','v14dev','v14stats','v15','v15dev','v15stats','v16','v16dev','v16stats','v17','v17dev','v17stats','v18','v18dev','v18stats','v19','v19dev','v19stats','v20','v20dev','v20stats','v21','v21dev','v21stats','v22','v22dev','v22stats','v23','v23dev','v23stats','v24','v24dev','v24stats','v25','v25dev','v25stats','v26','v26dev','v26stats','v27','v27dev','v27stats','v29','v29dev','v29stats','v30','v30dev','v30stats','v31','v31dev','v31stats','stack','near','remap','spare','guard','sched','near-sched','reasons'].includes(engine)?262144:65536;
   if(engine!=='stock'&&budget!==builtBudget)throw Error('Local SMP build requires LAB_JIT_BUDGET='+builtBudget);
   const assets=new Map();
   let html=readFileSync(base+'index.html','utf8');
@@ -253,12 +258,18 @@ export async function bundle({budget=jitBudget,v2=process.env.LAB_JIT_V2==='1',r
         LAB_JIT_FG_PRIO:String(process.env.LAB_JIT_FG_PRIO==='1'),
         LAB_OPFS_FG_DEFER:String(process.env.LAB_OPFS_FG_DEFER==='1'),
         LAB_OPFS_JIT_PROFILE:String(process.env.LAB_OPFS_JIT_PROFILE==='1'),
+        LAB_JIT_SEED_MIGRATE:String(process.env.LAB_JIT_SEED_MIGRATE!=='0'),
         LAB_INPUT_COALESCE_MS:String(Number(process.env.LAB_INPUT_COALESCE_MS??8)),
         LAB_REVERSAL_FLUSH:String(process.env.LAB_REVERSAL_FLUSH!=='0'),
+        LAB_TOUCH_PHASE_STEER:String(process.env.LAB_TOUCH_PHASE_STEER==='1'),
         LAB_DIRECT_PRESENT_FAST:String(process.env.LAB_DIRECT_PRESENT_FAST==='1'),
         LAB_METAL_BATCH_FENCES:String(process.env.LAB_METAL_BATCH_FENCES==='1'),
         LAB_METAL_FAST_SHADOW:String(process.env.LAB_METAL_FAST_SHADOW==='1'),
+        LAB_METAL_OVERDRAW_CULL:String(process.env.LAB_METAL_OVERDRAW_CULL==='1'),
         LAB_METAL_TIMING:String(process.env.LAB_METAL_TIMING==='1'),
+        LAB_IKERNEL_V31:String(ikernelV31),
+        LAB_LEAN:String(lean),
+        LAB_JETSAM:String(jetsam),
         LAB_INSTANT_REENTER:String(process.env.LAB_INSTANT_REENTER==='1'),
         LAB_JIT_DEDUP:String(process.env.LAB_JIT_DEDUP!=='0'),
         LAB_ASYNC_JIT_MIN:String(Number(process.env.LAB_ASYNC_JIT_MIN??2048)),

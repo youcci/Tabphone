@@ -12,6 +12,177 @@ import {check,residency,u32,u64} from './metal-wire.mjs';
 // Immutable cached 1-element dynamic offset arrays for 256-byte aligned slab offsets.
 const DYN_OFFSETS=[];
 
+const NDC_CORNERS=[[-1,-1],[1,-1],[1,1],[-1,1]];
+const NDC_EPS=1e-5;
+const AREA_EPS=1e-6;
+
+function cross2d(a,b,c){
+  return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+}
+
+function pointInConvexPoly(poly,sign,p){
+  const n=poly.length;
+  for(let i=0;i<n;i++){
+    if(cross2d(poly[i],poly[(i+1)%n],p)*sign<-NDC_EPS)return false;
+  }
+  return true;
+}
+
+function samePoint2d(a,b){
+  return Math.abs(a[0]-b[0])<=NDC_EPS&&Math.abs(a[1]-b[1])<=NDC_EPS;
+}
+
+// Sound proof that clip-space vertices (primitive 3 = triangle-list with 3 or 6
+// verts, or primitive 4 = triangle-strip with 3 or 4 verts) cover the entire
+// NDC square [-1, 1] x [-1, 1] with no z/w clipping (0 <= cz <= cw, cw > 0).
+export function quadCoversTarget(clipVerts,primitive){
+  if(!Array.isArray(clipVerts))return false;
+  const n=clipVerts.length;
+  if(!((primitive===3&&(n===3||n===6))||(primitive===4&&(n===3||n===4))))return false;
+  const pts=new Array(n);
+  for(let i=0;i<n;i++){
+    const v=clipVerts[i];
+    if(!v||v.length<4)return false;
+    const [cx,cy,cz,cw]=v;
+    if(!Number.isFinite(cx)||!Number.isFinite(cy)||!Number.isFinite(cz)||!Number.isFinite(cw))return false;
+    if(cw<=0||cz<0||cz>cw)return false;
+    pts[i]=[cx/cw,cy/cw];
+  }
+  if(n===3){
+    const area=cross2d(pts[0],pts[1],pts[2]);
+    if(Math.abs(area)<=AREA_EPS)return false;
+    const sign=area>0?1:-1;
+    for(const corner of NDC_CORNERS)if(!pointInConvexPoly(pts,sign,corner))return false;
+    return true;
+  }
+  const t1=[pts[0],pts[1],pts[2]];
+  const t2=primitive===4?[pts[1],pts[2],pts[3]]:[pts[3],pts[4],pts[5]];
+  if(Math.abs(cross2d(t1[0],t1[1],t1[2]))<=AREA_EPS||Math.abs(cross2d(t2[0],t2[1],t2[2]))<=AREA_EPS)return false;
+  const sharedA=[],sharedB=[];
+  for(let i=0;i<3;i++){
+    for(let j=0;j<3;j++){
+      if(!sharedB.includes(j)&&samePoint2d(t1[i],t2[j])){
+        sharedA.push(i);sharedB.push(j);
+        break;
+      }
+    }
+  }
+  if(sharedA.length!==2)return false;
+  const o1Idx=3-sharedA[0]-sharedA[1];
+  const o2Idx=3-sharedB[0]-sharedB[1];
+  const poly=[t1[sharedA[0]],t1[o1Idx],t1[sharedA[1]],t2[o2Idx]];
+  const c0=cross2d(poly[0],poly[1],poly[2]);
+  if(Math.abs(c0)<=AREA_EPS)return false;
+  const sign=c0>0?1:-1;
+  for(let i=1;i<4;i++){
+    if(cross2d(poly[i],poly[(i+1)%4],poly[(i+2)%4])*sign<=AREA_EPS)return false;
+  }
+  for(const corner of NDC_CORNERS)if(!pointInConvexPoly(poly,sign,corner))return false;
+  return true;
+}
+
+function proveFullScreenDraw(render,pipe,primitive,start,count,instances,index,indirect){
+  if(!pipe?.opaqueCover||!pipe.linearPos)return false;
+  if(indirect||index||instances!==1||render.cullMode!=='none')return false;
+  if(!((primitive===3&&(count===3||count===6))||(primitive===4&&(count===3||count===4))))return false;
+  const readSync=render.cmd?.readSync||render.cmd?._readSync;
+  if(typeof readSync!=='function')return false;
+  let posBufIdx=-1,posAttr=null;
+  for(let i=0;i<pipe.buffers.length;i++){
+    const buf=pipe.buffers[i];
+    if(buf.stepMode==='instance')continue;
+    const a=buf.attributes.find(attr=>attr.shaderLocation===0);
+    if(a){posBufIdx=i;posAttr=a;break;}
+  }
+  if(posBufIdx<0||!posAttr)return false;
+  const comps=posAttr.format==='float32x4'?4:posAttr.format==='float32x3'?3:posAttr.format==='float32x2'?2:0;
+  if(!comps)return false;
+  const stride=pipe.buffers[posBufIdx].arrayStride;
+  if(posAttr.offset+comps*4>stride)return false;
+  const vbPair=render.vertex.get(pipe.bindings[posBufIdx]);
+  const ubPair=render.vertex.get(2);
+  if(!vbPair||!ubPair)return false;
+  const vb=readSync(vbPair[0],vbPair[1]+start*stride,count*stride);
+  if(!vb)return false;
+  const ub=readSync(ubPair[0],ubPair[1],64);
+  if(!ub)return false;
+  const mv=new DataView(ub.buffer,ub.byteOffset,64);
+  const m0=mv.getFloat32(0,true),m1=mv.getFloat32(4,true),m2=mv.getFloat32(8,true),m3=mv.getFloat32(12,true);
+  const m4=mv.getFloat32(16,true),m5=mv.getFloat32(20,true),m6=mv.getFloat32(24,true),m7=mv.getFloat32(28,true);
+  const m8=mv.getFloat32(32,true),m9=mv.getFloat32(36,true),m10=mv.getFloat32(40,true),m11=mv.getFloat32(44,true);
+  const m12=mv.getFloat32(48,true),m13=mv.getFloat32(52,true),m14=mv.getFloat32(56,true),m15=mv.getFloat32(60,true);
+  const vv=new DataView(vb.buffer,vb.byteOffset,vb.byteLength);
+  const clipVerts=new Array(count);
+  for(let i=0;i<count;i++){
+    const base=i*stride+posAttr.offset;
+    const x=vv.getFloat32(base,true);
+    const y=vv.getFloat32(base+4,true);
+    const z=comps>=3?vv.getFloat32(base+8,true):0;
+    const w=comps>=4?vv.getFloat32(base+12,true):1;
+    clipVerts[i]=[
+      m0*x+m4*y+m8*z+m12*w,
+      m1*x+m5*y+m9*z+m13*w,
+      m2*x+m6*y+m10*z+m14*w,
+      m3*x+m7*y+m11*z+m15*w,
+    ];
+  }
+  return quadCoversTarget(clipVerts,primitive);
+}
+
+function coversFullViewport(vp,width,height){
+  if(!vp)return true;
+  return vp[0]<=0&&vp[1]<=0&&vp[2]>0&&vp[3]>0&&vp[0]+vp[2]>=width&&vp[1]+vp[3]>=height;
+}
+
+function coversFullScissor(sc,width,height){
+  if(!sc)return true;
+  return sc[0]<=0&&sc[1]<=0&&sc[0]+sc[2]>=width&&sc[1]+sc[3]>=height;
+}
+
+function isPureColor0Draw(d){
+  return !d.snapshot&&!d.barrier&&!d.pipe?.writesMemory&&!d.pipe?.generic&&
+    d.offset===undefined&&!d.pipe?.slot&&!d.pipe?.readMask&&!d.pipe?.fetchColor&&
+    !d.pipe?.luma&&d.pipe?.siri!==70&&!d.pipe?.vector?.prior&&!d.genericFetches?.length;
+}
+
+function isProvenFullScreenCover(d,width,height){
+  if(!d?.pipe?.opaqueCover)return false;
+  if(!isPureColor0Draw(d)||d.indirect||d.index||d.instances!==1)return false;
+  if(d.cullMode&&d.cullMode!=='none')return false;
+  if(!coversFullViewport(d.viewport,width,height))return false;
+  if(!coversFullScissor(d.scissor,width,height))return false;
+  if(d.fullScreenCover===true)return true;
+  if(d.clipVerts&&(d.primitive===3||d.primitive===4)){
+    return quadCoversTarget(d.clipVerts,d.primitive);
+  }
+  return false;
+}
+
+// Walk draws backward: drop pure color-0 non-side-effect draws strictly behind
+// a provable full-target opaque cover, stopping at any barrier, snapshot,
+// occlusion query, auxiliary attachment, or memory-writing draw.
+export function cullOverdraw(draws,width,height){
+  if(!draws?.length||width<=0||height<=0)return {draws:draws??[],culled:0,coversAll:false};
+  const kept=[];
+  let covered=false,culled=0;
+  for(let i=draws.length-1;i>=0;i--){
+    const d=draws[i];
+    if(covered){
+      if(isPureColor0Draw(d)){
+        culled++;
+        continue;
+      }
+      kept.push(d);
+      covered=false;
+      continue;
+    }
+    kept.push(d);
+    if(isProvenFullScreenCover(d,width,height))covered=true;
+  }
+  kept.reverse();
+  return {draws:kept,culled,coversAll:covered};
+}
+
 // A Metal color input sees earlier rasterized primitives, including earlier
 // instances. Strip primitives share vertices. Advancing by their full width
 // would skip every other triangle of a four-vertex quad.
@@ -629,7 +800,10 @@ export class Render {
     if(indirect)check(!snapshot,'indirect framebuffer fetch');
     const coverage=pipe.fixed&&!index&&!indirect&&!pipe.sampled&&pipe.buffers[0]?.arrayStride===16;
     const plan=snapshot&&fetchPlan(primitive,count,instances,this.cullMode,coverage);
-    this.draws.push({pipe,pipeline,snapshot,plan,barrier:this.barrier,offset:this.visibilityOffset,stencilRef:this.stencilRef,blendColor:this.blendColor,bind,dynOffsets,vertices,scissor:this.scissor,viewport:this.viewport,count,start,instances,firstInstance,index,indirect});
+    const overdrawOn=!!(this.cmd?.overdrawCull||this.cmd?.memory?.device?.overdrawCull);
+    const fullScreenCover=overdrawOn&&!snapshot&&!this.barrier&&this.visibilityOffset===undefined&&
+      proveFullScreenDraw(this,pipe,primitive,start,count,instances,index,indirect);
+    this.draws.push({pipe,pipeline,snapshot,plan,barrier:this.barrier,offset:this.visibilityOffset,stencilRef:this.stencilRef,blendColor:this.blendColor,bind,dynOffsets,vertices,scissor:this.scissor,viewport:this.viewport,count,start,instances,firstInstance,index,indirect,primitive,cullMode:this.cullMode,fullScreenCover});
     this.barrier=false;
   }
   end(){
@@ -662,8 +836,23 @@ export class Render {
     }
     if(!this.color&&!this.depth)return;
     if(this.color?.storeOp==='discard')this.sync(this.target,null);
-    checkFetchBudget(this.draws,this.target.width,this.target.height);
     const queries=visibilityQueries(this);
+    const overdrawEnabled=!!(this.cmd?.overdrawCull||this.cmd?.memory?.device?.overdrawCull);
+    const singleColorOnly=!!(this.color&&!this.depth&&!queries&&this.colors.every((c,i)=>i===0||!c));
+    if(overdrawEnabled&&singleColorOnly&&this.draws.length>0){
+      const {draws:kept,culled,coversAll}=cullOverdraw(this.draws,this.target.width,this.target.height);
+      if(culled>0){
+        this.draws=kept;
+        if(this.cmd.stats)this.cmd.stats.overdrawCulled=(this.cmd.stats.overdrawCulled||0)+culled;
+        const prof=this.cmd.memory?.device?.profile;
+        if(prof)prof.overdrawCulled=(prof.overdrawCulled||0)+culled;
+      }
+      if(coversAll&&!this.extent&&this.color.loadOp==='load'){
+        this.color.loadOp='clear';
+        this.color.clearValue=[0,0,0,0];
+      }
+    }
+    checkFetchBudget(this.draws,this.target.width,this.target.height);
     // Explicit Metal barriers and framebuffer reads split the pass. Carry
     // all live attachments over the boundary, and resolve MSAA only once.
     let splits=0;

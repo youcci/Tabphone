@@ -142,8 +142,20 @@ function armInstantReentry(current,enabled,idle,report,ringDoorbell){
     },
   };
 }
+function ikernelV31Args(alternate=false){
+  if(alternate)return '';
+  const v31=typeof LAB_IKERNEL_V31!=='undefined'&&Number(LAB_IKERNEL_V31)===1;
+  const lean=typeof LAB_LEAN!=='undefined'?Number(LAB_LEAN):0;
+  const jetsam=typeof LAB_JETSAM!=='undefined'&&Number(LAB_JETSAM)===1;
+  if(!v31&&!lean&&!jetsam)return '';
+  let flags='';
+  if(lean===1)flags+=' --lean';
+  else if(lean===2)flags+=' --lean=minimal';
+  if(jetsam)flags+=' --jetsam';
+  return flags;
+}
 async function start({files,backend,binaries,rounds,system,trace,alternate,publicData,offscreen,resumeSaved,persistData,benchTimeline,enforceFullVm,frameTrace,
-  directPresentFast,instantReenter,metalTiming,batchFences,fastShadow,tfBeforeInstall,opfsJitProfile}){
+  directPresentFast,instantReenter,metalTiming,batchFences,fastShadow,tfBeforeInstall,opfsJitProfile,overdrawCull,seedMigrate}){
   const liveTimeline=!!(LAB_TIMELINE&&benchTimeline!==false);
   const traceFrame=system&&frameTrace?frameWriter(frameTrace):null;
   const online=system&&backend==='unkernel'&&publicData===true;
@@ -216,6 +228,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
   const reenter=Number(instantReenter??(typeof LAB_INSTANT_REENTER!=='undefined'&&LAB_INSTANT_REENTER))===1;
   gpu.batchFences=Number(batchFences??(typeof LAB_METAL_BATCH_FENCES!=='undefined'&&LAB_METAL_BATCH_FENCES))===1;
   gpu.link.fastShadow=Number(fastShadow??(typeof LAB_METAL_FAST_SHADOW!=='undefined'&&LAB_METAL_FAST_SHADOW))===1;
+  gpu.overdrawCull=Number(overdrawCull??(typeof LAB_METAL_OVERDRAW_CULL!=='undefined'&&LAB_METAL_OVERDRAW_CULL))===1;
   if(system&&Number(metalTiming??(typeof LAB_METAL_TIMING!=='undefined'&&LAB_METAL_TIMING))===1)gpu.metalTiming={};
   if(uk&&typeof LAB_DIRECT_RAM!=='undefined'&&LAB_DIRECT_RAM){
     gpu.link.enableDirectRam(true);
@@ -277,6 +290,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       jitWorkers:hostProfile.jitWorkers,
       opfsJit,
       opfsJitProfile:Number(opfsJitProfile??(typeof LAB_OPFS_JIT_PROFILE!=='undefined'&&LAB_OPFS_JIT_PROFILE))===1,
+      seedMigrate:seedMigrate!==undefined?Number(seedMigrate)!==0:(typeof LAB_JIT_SEED_MIGRATE==='undefined'||Number(LAB_JIT_SEED_MIGRATE)!==0),
       tfBeforeInstall:Number(tfBeforeInstall??(typeof LAB_TF_BEFORE_INSTALL!=='undefined'&&LAB_TF_BEFORE_INSTALL))===1,
       tfInstallCapMs:typeof LAB_TF_INSTALL_CAP_MS!=='undefined'?LAB_TF_INSTALL_CAP_MS:undefined,
       tfFreshCapMs:typeof LAB_TF_FRESH_CAP_MS!=='undefined'?LAB_TF_FRESH_CAP_MS:undefined,
@@ -1039,7 +1053,8 @@ cat /proc/meminfo | head; cat /sys/devices/system/cpu/online`);
     const paths=online?' --guest-env CA_DISABLE_GPU_PATH_FILLER=1':'';
     const useRenderBox=typeof LAB_RENDERBOX!=='undefined'&&LAB_RENDERBOX&&!(typeof LAB_RB_ICONS!=='undefined'&&LAB_RB_ICONS);
     const activeMetalFlags=effectiveMetalFlags(gpu,useRenderBox);
-    const cmd=(LAB_LATENCY&&!alternate?'taskset 2 ':'')+'ikernel --root /data/root '+activeMetalFlags+
+    const v31Flags=ikernelV31Args(alternate);
+    const cmd=(LAB_LATENCY&&!alternate?'taskset 2 ':'')+'ikernel --root /data/root '+activeMetalFlags+v31Flags+
       (liveTimeline||(typeof LAB_LOG_FRAMES!=='undefined'&&LAB_LOG_FRAMES)?' --log frames':'')+(LAB_REDUCED?' --phone-display 780x1688@2':'')+
       ' --refresh '+LAB_REFRESH+' --panel-port 27042'+layers+paths+
       ' --guest-env CA_DISABLE_COMPRESSED_CG_IMAGES=1 /sbin/launchd; echo BOOTEXIT=$?';

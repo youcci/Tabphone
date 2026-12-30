@@ -550,11 +550,21 @@ export async function pipeline(cmd,id,bytes,seq){
         if(!sharedVariants.has(4))sharedVariants.set(4,p);
       },()=>{});
     }
+    const hasDiscard=/\bdiscard\b/.test(code);
+    const writesMemory=/\bvar\s*<\s*storage\s*,\s*read_write\b|\btextureStore\b/.test(code);
+    const opaqueCover=!!(
+      !slot&&!readMask&&!fetchColor&&!luma&&!siri&&!vector&&!path&&!brim&&
+      !depthFormat&&samples===1&&!(flags&1)&&
+      !color.blend&&color.writeMask===0xf&&
+      !hasDiscard&&!writesMemory
+    );
+    const linearPos=!!(fixed||standard||vs==='downsample_blur_vert_lph');
     cmd.objects.set(id,{kind:'pipeline',size:0,pipeline:handle,bindings,buffers,format,path,slot,
       glassProgram:glass?fs:null,analytic:glass?.analytic,halfGlass:glass?.half,foreground:glass?.foreground,
       fixed,fixedBytes,colorBytes,gamma,readMask,uvMatrix,dualUV:!!(vert.resources&0x2000000),
       sampled,lodBias,fetchColor,noiseScale,noise,aux:auxFlag,
       secondSampler:!!(frag.resources&0x4000000),secondBias:!!(frag.resources&0x8000000),
+      opaqueCover,writesMemory,linearPos,
       luma,siri,maps,vector,spline,blur,brim,material,descriptor,depthFormat,samples,variants:new Map(),sharedVariants,dynLayout,deferred:handle?null:baked});
     cmd.log('Translated guest vertex and fragment pair '+vs+' + '+fs+(sampled?' (textured)':''));
   }catch(e){set(result,68,1);cmd.log('Pipeline rejected: '+label+' ('+e.message.slice(0,110)+')');}

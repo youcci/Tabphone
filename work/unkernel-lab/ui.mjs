@@ -367,8 +367,11 @@ function coalesceInput(post){
   const ms=typeof LAB_INPUT_COALESCE_MS!=='undefined'?Number(LAB_INPUT_COALESCE_MS):8;
   const interval=Number.isFinite(ms)&&ms>=0?ms:8;
   const reversal=typeof LAB_REVERSAL_FLUSH==='undefined'||Number(LAB_REVERSAL_FLUSH)===1;
+  const phaseSteer=typeof LAB_TOUCH_PHASE_STEER!=='undefined'&&Number(LAB_TOUCH_PHASE_STEER)===1;
+  const hz=typeof LAB_REFRESH_HZ!=='undefined'?Number(LAB_REFRESH_HZ):typeof LAB_REFRESH!=='undefined'?Number(LAB_REFRESH):60;
+  const period=1000/(Number.isFinite(hz)&&hz>0?hz:60);
   const contacts=new Map(),pending=new Map();
-  let timer,due,seq=0;
+  let timer,due,seq=0,lastBeatMs=-Infinity;
   const emit=ev=>post({...ev,inputSeq:++seq});
   function clear(){
     if(timer!==undefined)clearTimeout(timer);
@@ -387,7 +390,7 @@ function coalesceInput(post){
   }
   function push(ev){
     const {phase,finger=-1,x,y}=ev;
-    if(phase===1&&!window.labTimeline&&interval){
+    if(phase===1&&!window.labTimeline&&(interval||phaseSteer)){
       const contact=contacts.get(finger);
       if(contact){
         const dx=x-contact.x,dy=y-contact.y;
@@ -398,12 +401,17 @@ function coalesceInput(post){
         const now=performance.now(),next=contact.sent+interval;
         // Never overwrite the turning point, even when its timer ran late.
         if(!turn)pending.delete(contact);
-        if(!turn&&next>now){
+        let target=Math.max(now,next);
+        if(phaseSteer&&!turn&&now-lastBeatMs>=0&&now-lastBeatMs<=period*60){
+          const place=(target-lastBeatMs)%period;
+          if(place>=period*0.1&&place<period*0.6)target=target-place+period*0.6;
+        }
+        if(!turn&&target>now){
           pending.set(contact,ev);
-          if(timer===undefined||next<due){
+          if(timer===undefined||target<due){
             if(timer!==undefined)clearTimeout(timer);
-            due=next;
-            timer=setTimeout(flush,next-now);
+            due=target;
+            timer=setTimeout(flush,target-now);
           }
           return;
         }
@@ -419,7 +427,8 @@ function coalesceInput(post){
     emit(ev);
   }
   push.flush=flush;
-  push.reset=()=>{clear();contacts.clear();};
+  push.noteBeat=(tsMs=performance.now())=>{if(Number.isFinite(tsMs))lastBeatMs=tsMs;};
+  push.reset=()=>{clear();contacts.clear();lastBeatMs=-Infinity;};
   return push;
 }
 const orderedInput=coalesceInput(ev=>control?.(ev));
@@ -648,7 +657,8 @@ async function startSession({resumeSaved=false}={}){
         directPresentFast:window.LAB_DIRECT_PRESENT_FAST,instantReenter:window.LAB_INSTANT_REENTER,
         metalTiming:window.LAB_METAL_TIMING,batchFences:window.LAB_METAL_BATCH_FENCES,
         fastShadow:window.LAB_METAL_FAST_SHADOW,tfBeforeInstall:window.LAB_TF_BEFORE_INSTALL,
-        opfsJitProfile:window.LAB_OPFS_JIT_PROFILE},(d,input)=>{
+        opfsJitProfile:window.LAB_OPFS_JIT_PROFILE,overdrawCull:window.LAB_METAL_OVERDRAW_CULL,
+        seedMigrate:window.LAB_JIT_SEED_MIGRATE},(d,input)=>{
         const {type,value}=d;
         if(type==='start'&&system)cacheControl=input;
         if(type==='vm'){canvas.dataset.vm=JSON.stringify(value);return;}
@@ -771,6 +781,7 @@ async function startSession({resumeSaved=false}={}){
             status(value?'Display awake':'Display asleep · press Power');
         }
         if(type==='frame'){
+          orderedInput.noteBeat(performance.now());
           traceFrame?.('frame.receive',d.surface,d.swap,+!!d.directGpu);
           if(!displayVisible){
             displayVisible=true;

@@ -68,6 +68,8 @@ export class MetalCommands{
     this._shadows=new Map();this._shadowBytes=0;
     this._parked=new Set();this._parkedBytes=0;this._stale=new Map();
     this._deferredTransients=[];this._deferredFlushTimer=null;
+    this.overdrawCull=!!memory?.device?.overdrawCull;
+    this.stats={overdrawCulled:0};
   }
   _dropShadow(b){
     if(!b?._shadow)return;
@@ -792,6 +794,34 @@ export class MetalCommands{
       for(let p=p0;p<=p1;p++)if(!pages[p])return false;
       return true;
     };
+    const readSync=(id,offset,len)=>{
+      if(len<=0||offset<0)return null;
+      const b=this.objects.get(id);
+      if(!b||b.kind!=='buffer'||!b.at||b.gpuResident||offset+len>b.size)return null;
+      if(hasDirtyOverlap(b,offset,offset+len))return null;
+      if(resident.size){
+        for(const entry of resident.values()){
+          if(entry.dirty&&overlaps(b,offset,offset+len,entry.b,entry.lo,entry.hi))return null;
+        }
+      }
+      const lnk=this.memory?.link;
+      if(!lnk||!lnk.directActive||!lnk.directVerified||!lnk.ramBytes||lnk._inOwnZero>0)return null;
+      const at=b.at+offset;
+      if(at<0||at+len>(256<<20))return null;
+      const gen=lnk._checkEvict();
+      const table=lnk.pfnTables.get(this.memory.id);
+      if(!table)return null;
+      const p0=at>>>12,p1=(at+len-1)>>>12;
+      for(let p=p0;p<=p1;p++)if(!table[p])return null;
+      const out=new Uint8Array(len);
+      if(!lnk._copyFromRam(table,at,len,out,0))return null;
+      if(Atomics.load(lnk.evictGen,0)!==gen){
+        lnk._checkEvict();
+        return null;
+      }
+      return out;
+    };
+    this._readSync=readSync;
     // Textures are only reused between command buffers, so old pixels can be
     // cleared ahead of this one, even after a pass has written part of a level.
     let prologue;
@@ -1347,6 +1377,7 @@ export class MetalCommands{
       }
       throw error;
     }finally{
+      this._readSync=null;
       if(link)link.syncEpoch=0;
       // Without a submission, every reused texture is as stale as before.
       for(const [a,levels] of this._stale){
