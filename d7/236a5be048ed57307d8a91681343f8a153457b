@@ -1,0 +1,23 @@
+work/unkernel-lab/build-ikernel-v31.sh
+  s_75597d6df818e7::t_8b329c91020277 1-274
+work/unkernel-lab/test-v31-ikernel.cpp
+  s_75597d6df818e7::t_0a66c88f26c1d9 1-1173
+work/unkernel-lab/v31-ikernel.py
+  s_75597d6df818e7::t_976149929cb0a9 1-1332
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7236a5be048ed57307d8a91681343f8a153457b",
+  "prompts": {},
+  "sessions": {
+    "s_75597d6df818e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fd-0634-7e22-b177-444cc6b09930",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
