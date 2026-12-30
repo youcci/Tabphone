@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Production HTTP + Wisp v1 WebSocket relay server for Docker / Coolify deployments.
-// Serves the prebuilt Tabphone v29 browser assets with mandatory COOP/COEP headers
+// Serves the prebuilt Tabphone v30 browser assets with mandatory COOP/COEP headers
 // for SharedArrayBuffer + Wasm threads, plus optional dual-stack IPv4/IPv6 relay.
 import {createServer} from 'node:http';
 import {timingSafeEqual,createHash} from 'node:crypto';
@@ -86,7 +86,7 @@ const server=createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
     res.end(JSON.stringify({
       ok:true,
-      release:'Tabphone-v29',
+      release:'Tabphone-v30',
       relay:ENABLE_RELAY,
       clients:wss.clients.size,
       maxClients:MAX_CLIENTS,

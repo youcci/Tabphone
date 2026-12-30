@@ -19,12 +19,20 @@ function schema() {
     'jit.request': ['cpu', 'slot', 'gen', 'bytes'],
     'jit.ready': ['cpu', 'slot', 'gen', 'batchSize'],
     'jit.receive': ['cpu', 'slot', 'gen', 'batchSize'],
-    'jit.install': ['cpu', 'slot', 'gen', 'batchSize', 'installed'],
+    'jit.install': ['cpu', 'slot', 'gen', 'batchSize', 'installed', 'durationMs'],
     'input.coalesce': ['phase', 'inputSeq', 'replacedBy'],
     'input.dispatch': ['phase', 'inputSeq'],
     'input.guest': ['phase', 'inputSeq'],
     'jit.compile_start': ['cpu', 'slot', 'gen', 'batchSize'],
     'jit.tf_ready': ['cpu', 'slot', 'gen'],
+    // Append only. Existing readers and writers agree on the earlier IDs.
+    'jit.emit': ['cpu', 'slot', 'gen', 'durationMs', 'bytes'],
+    'jit.compile': ['cpu', 'slot', 'gen', 'durationMs', 'batchSize'],
+    'jit.firstExec': ['cpu', 'slot', 'gen', 'sinceInstallMs'],
+    'reenter.doorbell': ['durationMs'],
+    'reenter.park': ['durationMs'],
+    'swap.wait': ['durationMs', 'slot', 'surface', 'signaled'],
+    'pointer.reversal': [],
   };
 }
 
@@ -104,6 +112,7 @@ export function frameSnapshot({buffer, timeOrigin}) {
       const field = fields[kind][j];
       event[field] = field === 'requested' || field === 'actual' ? exact(wide[i+2+j]) : values[i+2+j];
     }
+    if (kind === 'swap.wait') event.longWait = event.durationMs >= 33;
     if (kind === 'displayWait.complete') event.outcome = event.outcome ? 'signal' : 'timeout';
     if (kind === 'scanout.stage') event.path = ['cpu', 'async', 'gpu'][event.path];
     // Skip records overwritten or still being published during the read.
@@ -170,8 +179,19 @@ export function traceMetal(device, write) {
   const p = device.profile;
   let submissions = p.submissions, encode = p.encodeMs, upload = p.uploadMs;
   let command = p.commandMs, wait = p.waitMs;
+  const waits = new Map();
   device.frameTrace = {
-    write,
+    write(kind, ...args) {
+      const seq = write(kind, ...args);
+      const [slot, surface, signaled] = args;
+      if (kind === 'displayWait.add') waits.set(slot, performance.now());
+      if (kind === 'displayWait.complete' && waits.has(slot)) {
+        const duration = performance.now() - waits.get(slot);
+        waits.delete(slot);
+        write('swap.wait', duration, slot, surface, signaled);
+      }
+      return seq;
+    },
     command(client, seq) {
       if (submissions === p.submissions) return;
       write('metal.command', client, seq, p.encodeMs - encode, p.uploadMs - upload, p.commandMs - command, p.waitMs - wait);
@@ -203,8 +223,10 @@ export function observeJitPorts(ports, cpu, state, write) {
       const size = data.items ? data.items.length : 1;
       const before = Atomics.load(installed, 0);
       write('jit.receive', cpu, first.slot, first.gen, size);
+      const start = performance.now();
       receive.call(this, event);
-      write('jit.install', cpu, first.slot, first.gen, size, (Atomics.load(installed, 0) - before) >>> 0);
+      write('jit.install', cpu, first.slot, first.gen, size, (Atomics.load(installed, 0) - before) >>> 0,
+        performance.now() - start);
     };
   }
 }
@@ -222,8 +244,8 @@ export function traceMainJit(setup, opts, getState, frameTrace, write) {
     globalThis.MessageChannel = Channel;
   }
   const state = getState();
-  if (state.asyncJit) {
-    state.frameTrace = frameTrace;
+  if (state) state.frameTrace = frameTrace;
+  if (state?.asyncJit) {
     for (const port of ports) port.postMessage({t: 'frame-trace', frameTrace});
     observeJitPorts(ports, 0, state, write);
   }
@@ -261,11 +283,34 @@ export function compilerTraceListener() {
     }
     startCompileJob = (...args) => during([args[0]], solo, args);
     startSuperBatch = (...args) => during(args[0], batch, args);
+    if (typeof toWasm === 'function' && typeof isRegion === 'function') {
+      const emit = toWasm;
+      toWasm = bytes => {
+        if (!write || !active || !isRegion(bytes)) return emit(bytes);
+        const j = active.find(job => job.bytes === bytes || job.bytes === bytes.buffer);
+        const start = performance.now();
+        const raw = emit(bytes);
+        if (j) write('jit.emit', j.cpuId, j.slot, j.gen, performance.now() - start, raw.length);
+        return raw;
+      };
+    }
+    const compiling = new WeakSet();
     // The compile promise has just been created. Per-key attribution
     // excludes cached jobs and includes same-batch waiters.
     rememberCompiled = (key, entry) => {
       if (active && write) for (const j of active) {
         if (j.key === key) write('jit.compile_start', j.cpuId, j.slot, j.gen, active.length);
+      }
+      // A super-module has one V8 promise, even with many regions and
+      // waiters. Measure to fulfillment, before prewarming or delivery.
+      if (active && write && entry.promise && !compiling.has(entry.promise)) {
+        const j = active.find(job => job.key === key);
+        if (j) {
+          compiling.add(entry.promise);
+          const start = performance.now(), size = active.length;
+          entry.promise.then(() => write('jit.compile', j.cpuId, j.slot, j.gen,
+            performance.now() - start, size), () => {});
+        }
       }
       return remember(key, entry);
     };
@@ -318,4 +363,130 @@ export function compilerTraceListener() {
     };
   });
 }`;
+}
+
+function jitTotals() {
+  return {jitRequests:0, jitEmits:0, jitCompiles:0, jitInstalls:0, jitFirstExecs:0,
+    jitEmitMs:0, jitCompileMs:0, jitInstallMs:0};
+}
+
+function countJit(totals, event) {
+  const ms = event.durationMs || 0;
+  switch (event.kind) {
+    case 'jit.request': totals.jitRequests++; break;
+    case 'jit.emit': totals.jitEmits++; totals.jitEmitMs += ms; break;
+    case 'jit.compile': totals.jitCompiles++; totals.jitCompileMs += ms; break;
+    case 'jit.install': totals.jitInstalls += event.installed ?? 1; totals.jitInstallMs += ms; break;
+    case 'jit.firstExec': totals.jitFirstExecs++; break;
+  }
+}
+
+// Cumulative totals strictly before each boundary. Adjacent phase
+// differences use exactly the same half-open intervals as gap attribution.
+export function jitSnapshots(events, boundaries) {
+  const totals = jitTotals(), snapshots = new Map();
+  const ordered = events.filter(e => e.kind.startsWith('jit.') && Number.isFinite(e.atMs))
+    .sort((a,b) => a.atMs - b.atMs);
+  let i = 0;
+  for (const ms of boundaries.filter(Number.isFinite).sort((a,b) => a-b)) {
+    while (i<ordered.length && ordered[i].atMs<ms) countJit(totals,ordered[i++]);
+    snapshots.set(ms,{...totals});
+  }
+  return snapshots;
+}
+
+// DOM swaps and trace events share one page clock. Include the two partial
+// intervals at window boundaries, even when the screen never updated.
+// Point events use [start,end). A wait is timestamped at completion and
+// contributes only the part of its duration that intersects this gap.
+export function summarizeGaps(swapsMs, events = [], {
+  minGapMs = 33, windowStartMs, windowEndMs, reversalsMs, originsMs = [],
+} = {}) {
+  if (!Number.isFinite(minGapMs) || minGapMs <= 0) throw RangeError('Invalid gap threshold');
+  const times = swapsMs.filter(Number.isFinite).sort((a,b) => a-b);
+  const start = windowStartMs ?? times[0], end = windowEndMs ?? times.at(-1);
+  if (start == null || end == null) return [];
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw RangeError('Invalid gap window');
+  const turns = reversalsMs ?? events.filter(e => e.kind === 'pointer.reversal').map(e => e.atMs);
+  const gaps = [];
+  let startMs = start;
+  for (const endMs of [...times.filter(t => t > start && t < end), end]) {
+    const durationMs = endMs - startMs;
+    const epsilon = Number.EPSILON * Math.max(Math.abs(startMs), Math.abs(endMs));
+    if (durationMs > 0 && durationMs + epsilon >= minGapMs) {
+      const nearest = points => points.reduce((d,t) =>
+        d == null || Math.abs(startMs-t) < Math.abs(d) ? startMs-t : d, null);
+      const msFromReversal = nearest(turns);
+      gaps.push({startMs, endMs, durationMs, msFromReversal, msFromOrigin:nearest(originsMs),
+        nearestReversalMs:msFromReversal == null ? null : Math.abs(msFromReversal),
+        inputWrites:0, guestSubmits:0, gpuSubmits:0, stagedImages:0, presents:0, hardwarePresents:0,
+        unstagedPresents:0, swapWaits:0, swapWaitMs:0, longSwapWaits:0,
+        ...jitTotals(), reenterDoorbells:0, reenterParks:0});
+    }
+    startMs = endMs;
+  }
+  // Binary search also handles unsorted snapshots and waits spanning
+  // several swaps without scanning the entire trace for each gap.
+  for (const e of events) {
+    if (!Number.isFinite(e.atMs)) continue;
+    const wait = e.kind === 'swap.wait';
+    const ms = e.durationMs || 0;
+    const at = wait ? e.atMs - ms : e.atMs;
+    let lo = 0, hi = gaps.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (gaps[mid].endMs <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    if (wait && ms > 0) {
+      for (let i=lo; i<gaps.length && gaps[i].startMs < e.atMs; i++) {
+        const g = gaps[i];
+        g.swapWaits++;
+        g.swapWaitMs += Math.min(g.endMs,e.atMs) - Math.max(g.startMs,at);
+        if (ms >= 33) g.longSwapWaits++;
+      }
+      continue;
+    }
+    const g = gaps[lo];
+    if (!g || at < g.startMs) continue;
+    switch (e.kind) {
+      case 'input.write': g.inputWrites++; break;
+      case 'guest.submit': g.guestSubmits++; break;
+      case 'gpu.submit': g.gpuSubmits++; break;
+      case 'scanout.stage': g.stagedImages++; break;
+      case 'scanout.present': g.presents++; break;
+      case 'scanout.hardware': g.hardwarePresents++; break;
+      case 'scanout.unstaged': g.unstagedPresents++; break;
+      case 'swap.wait': g.swapWaits++; break;
+      case 'reenter.doorbell': g.reenterDoorbells++; break;
+      case 'reenter.park': g.reenterParks++; break;
+      default: countJit(g,e);
+    }
+  }
+  return gaps;
+}
+
+// Only the v30 diagnostic bundle calls this at a successful JitHost
+// table.set. The temporary Wasm thunk has the same (4 x i64) -> i64 type.
+// cpu=0 is a warm/install probe. On the first real call, restore the original
+// function before tail-calling it, including for chains that return here.
+export function firstExecution(table, index, fn, cpu, gen, write) {
+  if (!write) return fn;
+  firstExecution.module ??= new WebAssembly.Module(Uint8Array.of(
+    0,97,115,109,1,0,0,0,
+    1,12,2, 96,0,0, 96,4,126,126,126,126,1,126,
+    2,11,2, 0,1,116,0,0, 0,1,102,0,1, // imports t (trace) and f (target)
+    3,2,1,1, 7,5,1,1,102,0,2,
+    10,23,1,21,0,
+    32,1,80,4,64,5,16,0,11, // unless i64.eqz(cpu), call t
+    32,0,32,1,32,2,32,3,18,1,11, // return_call f
+  ));
+  const installed = performance.now();
+  function trace() {
+    if (table.get(index) !== thunk) return;
+    table.set(index, fn);
+    write('jit.firstExec', cpu, Number(index), gen, performance.now() - installed);
+  }
+  const thunk = new WebAssembly.Instance(firstExecution.module, {'':{t:trace, f:fn}}).exports.f;
+  return thunk;
 }

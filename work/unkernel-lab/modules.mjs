@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {REGION,isRegion,stampOf} from './jit-emitter.mjs';
+import {colorWasmModule,dummiesFor} from './wasm-coloring.mjs';
 // One statistics row per CPU, plus a bounded fingerprint table shared by
 // the workers. Fingerprints measure opportunities, never identify code.
 const stride=20, base=16*stride*4, slots=1<<18;
@@ -15,9 +16,10 @@ const cache=new Map(),peers=new Map(),recorded=new Map(),prewarmOrder=[]; // rec
 // jit-worker hands out one id per exact byte string, because a fingerprint must never identify code.
 export const jitCounters=['livePacksBuilt','livePackRegions','livePackSwaps','livePackSkippedStale','livePackRepacks','turbofanPretiered','turbofanPretierMs','dedupHits','packProbeSoloNs','packProbePackedNs',
   'opfsLoadedUnique','opfsUniqueHits','opfsBytesWritten','tfBeforeInstall','tfHeld','tfHeldCapped','tfHeldMs',
+  'coloredModules','coloredDummiesTotal','colorSkipped','tfUiWaited','tfUiPromoted','tfUiCapped','tfUiWaitMs','bgBootDeferred',
   'tfActivePromoted','tfActiveMs','tfActivePreempted','fgPrioServed','bgDeferred','opfsWritesDeferred','opfsFlushCount'];
 export const liveHeader=128, liveSlots=8192, liveCpus=12;
-let slotView=null, lastEntry=null, asyncSwapper=null, asyncFailer=null;
+let slotView=null, liveCounters=null, lastEntry=null, asyncSwapper=null, asyncFailer=null;
 const slotKeys=new Map();
 
 export function setDirectRamTarget(link){
@@ -195,6 +197,22 @@ export function setTouchActive(active,holdMs=1500,sustainedDrag=false){
   }
 }
 
+// LAB_MODULE_COLOR_UI_ONLY leaves what only these CPUs ask for as it is: 12 to 15 run the daemons.
+export const firstBgCpu=12;
+// LAB_MODULE_COLORING: the bytes to compile for a region, with as many functions added as its key says. Every cache
+// keeps the bytes the region came with, and shares the module. colorSkipped: modules that could not be read.
+export function colorModule(bytes,key,mod,counters){
+  if(!mod)return bytes;
+  const count=(name,n)=>Atomics.add(counters,jitCounters.indexOf(name),n);
+  const n=dummiesFor(key,mod),out=colorWasmModule(bytes,n);
+  if(out===bytes)count('colorSkipped',1);
+  else{count('coloredModules',1);count('coloredDummiesTotal',n);}
+  return out;
+}
+// The same for a region that this CPU compiles itself.
+function colorHere(bytes,key){
+  return colorModule(bytes,key,shared.colorUiOnly&&cpu>=firstBgCpu?0:shared.colorMod,liveCounters);
+}
 function remember(key,entry){
   if(!limit||entry.bytes.length>limit)return;
   const maxEntries=limit>=(16<<20)?24576:limit>=(8<<20)?8192:limit>=(1<<20)?4096:256;
@@ -276,15 +294,18 @@ function listenAsync(port,shard=0){
         const old=cache.get(key);
         if(old&&old.id===id){old.module=module;old.exportName=exportName;}
       }
-      const live=new Int32Array(shared.jitLive,0,jitCounters.length);
-      Atomics.add(live,jitCounters.indexOf('livePackSwaps'),swapped);
-      Atomics.add(live,jitCounters.indexOf('livePackSkippedStale'),items.length-swapped);
+      Atomics.add(liveCounters,jitCounters.indexOf('livePackSwaps'),swapped);
+      Atomics.add(liveCounters,jitCounters.indexOf('livePackSkippedStale'),items.length-swapped);
       return;
     }
     if(data.t==='compiled-super'){
       const {module,items}=data;
-      if(!(module instanceof WebAssembly.Module)||!Array.isArray(items))return;
+      if(!Array.isArray(items))return;
       asyncInFlight=Math.max(0,asyncInFlight-items.length);
+      if(!(module instanceof WebAssembly.Module)){
+        for(const {slot,gen} of items)asyncFailer?.(slot,gen);
+        return;
+      }
       counts[16]++;
       counts[17]+=items.length;
       for(const item of items){
@@ -308,7 +329,10 @@ function listenAsync(port,shard=0){
     if(data.t==='compiled'){
       asyncInFlight=Math.max(0,asyncInFlight-1);
       const {slot,gen,key,bytes,module,exportName='f',other,hot,cached,id,opfs}=data;
-      if(!(module instanceof WebAssembly.Module))return;
+      if(!(module instanceof WebAssembly.Module)){
+        asyncFailer?.(slot,gen);
+        return;
+      }
       if(cached){
         counts[4]++;
         counts[9]++;
@@ -328,7 +352,8 @@ function listenAsync(port,shard=0){
       }
     }
   };
-  port.onmessageerror=()=>{asyncInFlight=0;counts[10]++;};
+  // An answer that cannot be read does not say which slot it was for, so none waits any longer.
+  port.onmessageerror=()=>{asyncInFlight=0;counts[10]++;asyncFailer?.();};
 }
 export function attachAsyncInstaller(fn,swap=null,fail=null){
   asyncInstaller=fn;
@@ -400,6 +425,7 @@ export function monitor(state,id,port,aPort){
   limit=state.limit;
   counts=new Uint32Array(state.buffer,stride*4*id,stride);
   table=new BigUint64Array(state.buffer,base);
+  liveCounters=state.jitLive?new Int32Array(state.jitLive,0,jitCounters.length):null;
   slotKeys.clear();
   slotView=state.jitLive?.byteLength>liveHeader&&id>=2&&id<liveCpus?new Int32Array(state.jitLive,liveHeader+id*liveSlots*12,liveSlots*3):null;
   if(port)listen(0,port);
@@ -443,12 +469,20 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
   const live=asyncJit&&opts.live?{...opts.live,tfBeforeInstall,tfInstallCapMs,tfFreshCapMs,
     tfActiveTierup:!!opts.tfActiveTierup,
     tfActiveBudgetMs:Number.isFinite(opts.tfActiveBudgetMs)?opts.tfActiveBudgetMs:3,
-    tfActivePaceMs:Number.isFinite(opts.tfActivePaceMs)?opts.tfActivePaceMs:8}:null;
+    tfActivePaceMs:Number.isFinite(opts.tfActivePaceMs)?opts.tfActivePaceMs:8,
+    tfUiWait:!!opts.tfUiWait,
+    tfUiCapMs:Number.isFinite(opts.tfUiCapMs)?opts.tfUiCapMs:20,
+    tfUiCalls:Number.isFinite(opts.tfUiCalls)?opts.tfUiCalls:3000,
+    tfUiSliceMs:Number.isFinite(opts.tfUiSliceMs)?opts.tfUiSliceMs:4}:null;
+  const bgBootSkip=asyncJit&&!!opts.bgBootSkipCompile;
+  const colorMod=opts.moduleColoring?Math.min(64,Math.max(1,Math.floor(opts.moduleColorMod)||64)):0;
+  const colorUiOnly=!!opts.moduleColorUiOnly;
+  const colorMaxMerge=Number.isFinite(opts.moduleColorMaxMerge)?opts.moduleColorMaxMerge:4;
   const fgPrio=asyncJit&&!!opts.fgPrio;
   const emitterStamps=offvcpuEmit?new Int32Array(new SharedArrayBuffer(4*numShards)):null;
   const state={
     buffer:new SharedArrayBuffer(base+8*slots),
-    jitLive:live||opfsJit?new SharedArrayBuffer(liveHeader+(!live||live.pack==='0'?0:liveCpus*liveSlots*12)):null,
+    jitLive:live||opfsJit||colorMod?new SharedArrayBuffer(liveHeader+(!live||live.pack==='0'?0:liveCpus*liveSlots*12)):null,
     limit,
     share:share&&!!limit,
     words,
@@ -462,6 +496,9 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
     offvcpuEmit,
     emitterStamps,
     fgPrio,
+    bgBootSkip,
+    colorMod,
+    colorUiOnly,
     jitWorkers:(asyncJit||opfsJit)?numShards:0,
   };
   const aPorts=[];
@@ -494,6 +531,10 @@ export function beginModules(limit,share=false,words=false,phased=false,opts={})
           offvcpuEmit,
           fgPrio,
           opfsFgDefer:opfsJit&&!!opts.opfsFgDefer,
+          bgBootSkip,
+          colorMod,
+          colorUiOnly,
+          colorMaxMerge,
           emitterStamps:emitterStamps?emitterStamps.buffer:null,
           touchActive:touchActive.buffer,
           engineDigest:opfsJit?(opts.engineDigest||''):'',
@@ -588,7 +629,7 @@ export function compile(bytes,owned=false){
   }
   const start=performance.now();
   counts[5]+=Math.round((start-t)*1000);
-  const module=new WebAssembly.Module(bytes);
+  const module=new WebAssembly.Module(colorHere(bytes,key));
   counts[6]+=Math.round((performance.now()-start)*1000);
   const keep=shared.words&&owned&&bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
   const keptBytes=keep?bytes:bytes.slice();
@@ -630,16 +671,24 @@ export function compileOrDefer(bytes,owned,slot,gen,flags=0){
   const rawMinBytes=isTouchActive()?shared.asyncTouchMinBytes:shared.asyncMinBytes;
   const minBytes=region?Math.max(64,Math.floor(rawMinBytes/5)):rawMinBytes;
   const emitterReady=!region||(shared.emitterStamps&&bytes.length>=8&&(Atomics.load(shared.emitterStamps,shard)>>>0)===stampOf(bytes));
-  if(shared.asyncJit&&targetPort&&asyncInstaller&&emitterReady&&bytes.length>=minBytes&&asyncInFlight<128){
+  // What a background CPU has waiting for the end of the boot must not send the rest to the compiler on its own thread.
+  const room=asyncInFlight<128||shared.bgBootSkip&&cpu>=firstBgCpu;
+  if(shared.asyncJit&&targetPort&&asyncInstaller&&emitterReady&&bytes.length>=minBytes&&room){
     const keep=shared.words&&owned&&bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
     const keptBytes=keep?bytes:bytes.slice();
-    counts[5]+=Math.round((performance.now()-t)*1000);
-    counts[13]++;
-    asyncInFlight++;
+    const lookupMs=performance.now()-t; // as in v29, without what postMessage takes
     const hot=duplicate||keptBytes.length>=(region?1200:6144);
-    targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other,keep:!!(flags&2),...shared.fgPrio&&{fg:foregroundCpu(cpu)}},[keptBytes.buffer]);
-    noteSlot(slot,0);
-    return null;
+    let sent=true;
+    try{
+      targetPort.postMessage({t:'compile',slot,gen,key,bytes:keptBytes,hot,other,keep:!!(flags&2),...shared.fgPrio&&{fg:foregroundCpu(cpu)}},[keptBytes.buffer]);
+    }catch{sent=false;} // Nothing was sent or transferred, and no answer will come: go on as without a jit-worker.
+    if(sent){
+      counts[5]+=Math.round(lookupMs*1000);
+      counts[13]++;
+      asyncInFlight++;
+      noteSlot(slot,0);
+      return null;
+    }
   }
   if(region){
     counts[0]--;counts[1]-=bytes.length;
@@ -650,7 +699,7 @@ export function compileOrDefer(bytes,owned,slot,gen,flags=0){
   const keptBytes=keep?bytes:bytes.slice();
   const start=performance.now();
   counts[5]+=Math.round((start-t)*1000);
-  const module=new WebAssembly.Module(keptBytes);
+  const module=new WebAssembly.Module(colorHere(keptBytes,key));
   counts[6]+=Math.round((performance.now()-start)*1000);
   if(limit&&keptBytes.length<=limit){
     const entry={key,bytes:keptBytes,module};

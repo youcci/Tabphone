@@ -434,13 +434,18 @@ export class JitHost {`);
           `\t\tthis.#buf = undefined;
 \t\tattachAsyncInstaller((slot: number, gen: number, module: WebAssembly.Module, exportName = "f") => this.#installAsync(slot, gen, module, exportName),
 \t\t\t(entries: PackedEntry[], module: WebAssembly.Module) => this.#swapPackedAsync(entries, module),
-\t\t\t(slot: number, gen: number) => this.#failAsync(slot, gen));
+\t\t\t(slot?: number, gen?: number) => this.#failAsync(slot, gen));
 \t}
 \t/**
 \t * The compile a slot waits for failed. Stop waiting: kwemu interprets the block through the stub, or keeps
 \t * running the code it was growing, until it compiles into the slot again or frees it. #saved stays for that.
+\t * Without a slot: every one that waits.
 \t */
-\t#failAsync(slot: number, gen: number): void {
+\t#failAsync(slot?: number, gen?: number): void {
+\t\tif (slot === undefined) {
+\t\t\tfor (const [waiting, pend] of [...this.#asyncPending]) this.#failAsync(waiting, pend.gen);
+\t\t\treturn;
+\t\t}
 \t\tif (this.#asyncPending.get(slot)?.gen !== gen) return;
 \t\tthis.#asyncPending.delete(slot);
 \t\tthis.stats.failed++;
@@ -469,24 +474,23 @@ export class JitHost {`);
 \t#installAsync(slot: number, gen: number, module: WebAssembly.Module, exportName = "f"): boolean {
 \t\tconst pend = this.#asyncPending.get(slot);
 \t\tif (!pend || pend.gen !== gen || !this.#table || !this.stats.enabled) return false;
-\t\tthis.#asyncPending.delete(slot);
 \t\tlet rec: { inst: WebAssembly.Instance; refs: number; mod: WebAssembly.Module } | undefined;
 \t\ttry {
 \t\t\tconst mem = this.#opts.memory();
 \t\t\trec = this.#acquireInst(module, mem, this.#table as unknown as WebAssembly.Table);
 \t\t\tconst f = rec.inst.exports[exportName];
-\t\t\tif (typeof f !== "function") {
-\t\t\t\tif (rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
-\t\t\t\treturn false;
-\t\t\t}
+\t\t\tif (typeof f !== "function") throw new Error("the module exports no function " + exportName);
 \t\t\tif ((pend.flags & WARM) && !(typeof LAB_SKIP_ASYNC_WARM !== "undefined" && LAB_SKIP_ASYNC_WARM)) (f as (x: bigint, cpu: bigint, irqp: bigint, jl: bigint) => bigint)(0n, 0n, 0n, 0n);
+\t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, f);
 \t\t\trec.refs++;
 \t\t\tthis.#releaseSlotRec(slot);
 \t\t\tthis.#slotRec.set(slot, rec);
-\t\t\tthis.#table.set(this.#big ? BigInt(slot) : slot, f);
+\t\t\tthis.#asyncPending.delete(slot);
 \t\t\treturn true;
 \t\t} catch {
+\t\t\t// The slot still has what it had before: the stub, or the code it was growing.
 \t\t\tif (rec && rec.refs === 0) { this.#liveInst.delete(module); this.#freed(); }
+\t\t\tthis.#failAsync(slot, gen);
 \t\t\treturn false;
 \t\t}
 \t}

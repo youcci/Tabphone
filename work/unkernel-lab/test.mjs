@@ -572,9 +572,9 @@ test('the dedicated website contains a single boot path and a single kernel',asy
   const {readFileSync}=await import('node:fs');
   const template=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const html=visitorPage(template);
-  assert.match(html,/<body data-visitor data-version="v29">/);
-  assert.match(html,/<span id="appVersion" class="ver">v29<\/span>/);
-  assert.match(visitorPage(template,true,'v29'),/<title>Tabphone v29 · Internet<\/title>/);
+  assert.match(html,/<body data-visitor data-version="v30">/);
+  assert.match(html,/<span id="appVersion" class="ver">v30<\/span>/);
+  assert.match(visitorPage(template,true,'v30'),/<title>Tabphone v30 · Internet<\/title>/);
   assert.doesNotMatch(html,/Vetro|value="compare"|value="workspace"|Image ·|three Carryseed files/);
   assert.match(html,/value="boot" selected/);
   assert.match(html,/value="0.3.1" selected/);
@@ -3017,10 +3017,10 @@ test('Tabphone v18 badge, keep_live adapter, UI OPFS JIT shard, and off-thread b
   const {readFileSync}=await import('node:fs');
   const {visitorPage}=await import('./visitor.mjs');
   const html=readFileSync('index.html','utf8');
-  assert.ok(html.includes('<span id="appVersion" class="ver">v29</span>'),'lab index.html shows v29 badge');
-  const standalone=visitorPage(html,true,'v29');
-  assert.ok(standalone.includes('<span id="appVersion" class="ver">v29</span>'),'visitor relay page shows v29 badge');
-  assert.ok(standalone.includes('<title>Tabphone v29 · Internet</title>'),'visitor relay title shows v29');
+  assert.ok(html.includes('<span id="appVersion" class="ver">v30</span>'),'lab index.html shows v30 badge');
+  const standalone=visitorPage(html,true,'v30');
+  assert.ok(standalone.includes('<span id="appVersion" class="ver">v30</span>'),'visitor relay page shows v30 badge');
+  assert.ok(standalone.includes('<title>Tabphone v30 · Internet</title>'),'visitor relay title shows v30');
   const adapterSrc=readFileSync('adapter.mjs','utf8');
   assert.ok(adapterSrc.includes('!(flags & 2)'),'adapter.mjs honors compile_keep_live flags bit 1');
   const jitWorkerSrc=readFileSync('jit-worker.mjs','utf8');
@@ -3084,7 +3084,7 @@ test('Tabphone v21 engine-v21.wasm maintains exact 80-import ABI parity, exports
   assert.ok(jwSrc.includes('touchActiveView'),'jit-worker.mjs defers OPFS writes while touchActive');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v21'")||buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v21'")||buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
     buildSrc.includes("LAB_MODULE_KIB:'16384'"),
     'relay/build.mjs locks release defaults',
   );
@@ -3186,11 +3186,11 @@ test('Tabphone v22 engine-v22.wasm maintains exact 80-import ABI parity, exports
   assert.ok(jwSrc.includes('const MAX_MEM_CACHE = 24576;'),'jit-worker.mjs uses 24576-entry cache');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'"))&&
-    (buildSrc.includes("LAB_VERSION:'v22'")||buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'")||buildSrc.includes("LAB_VERSION:'v25'")||buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v22'")||buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
+    (buildSrc.includes("LAB_VERSION:'v22'")||buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'")||buildSrc.includes("LAB_VERSION:'v25'")||buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'")||buildSrc.includes("LAB_VERSION:'v30'"))&&
     buildSrc.includes("LAB_RENDERBOX:'0'")&&
     buildSrc.includes("LAB_POST_SUPER_MS:'0'")&&
-    buildSrc.includes("LAB_ASYNC_JIT_MIN:'512'"),
+    (buildSrc.includes("LAB_ASYNC_JIT_MIN:'512'")||buildSrc.includes("LAB_ASYNC_JIT_MIN:'480'")),
     'relay/build.mjs locks verified release defaults',
   );
 });
@@ -3249,11 +3249,11 @@ test('Tabphone v23 engine-v23.wasm ABI/export parity, Metal drawPipeline fast-pa
   // Default triangle-list / no cull / no depth returns pipe.pipeline directly with zero allocations
   assert.equal(drawPipeline(rA,3),pipeA.pipeline);
 
-  // 4. v23/v24/v25/v26/v27 release defaults and version badge
+  // 4. v23..v30 release defaults and version badge
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'"))&&
-    (buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'")||buildSrc.includes("LAB_VERSION:'v25'")||buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v23'")||buildSrc.includes("LAB_ENGINE:'v24'")||buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
+    (buildSrc.includes("LAB_VERSION:'v23'")||buildSrc.includes("LAB_VERSION:'v24'")||buildSrc.includes("LAB_VERSION:'v25'")||buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'")||buildSrc.includes("LAB_VERSION:'v30'"))&&
     buildSrc.includes("LAB_JIT_WORKERS:'0'")&&
     buildSrc.includes("LAB_LO_TOUCH_PAUSE:'0'")&&
     buildSrc.includes("LAB_SUPER_BACKPRESSURE:'0'")&&
@@ -3261,8 +3261,8 @@ test('Tabphone v23 engine-v23.wasm ABI/export parity, Metal drawPipeline fast-pa
     (buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'")||buildSrc.includes("LAB_PAGE_HEAT_THRESH:'2048'")),
     'relay/build.mjs locks verified release defaults',
   );
-  assert.ok(readFileSync('index.html','utf8').includes('class="ver">v29<'),'index.html displays v29 badge');
-  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v29'"),'visitor.mjs defaults to v29 badge');
+  assert.ok(readFileSync('index.html','utf8').includes('class="ver">v30<'),'index.html displays v30 badge');
+  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v30'"),'visitor.mjs defaults to v30 badge');
 });
 
 test('Tabphone v24 engine-v24.wasm ABI/export parity, live-gated boot-settled, sticky wasm32 Liftoff warmup, and zero-alloc metal-render',async()=>{
@@ -3338,11 +3338,11 @@ test('Tabphone v25 engine-v25.wasm ABI/export parity, zero bloat, boot preload o
   assert.ok(mcSrc.includes('this._persistFb.size>=16||this._persistFbBytes+bytes>128*1024*1024'),'FB pool expanded to 16 entries / 128 MiB');
   assert.ok(mcSrc.includes('this._persistSample.size>=384||this._persistSampleBytes+bytes>160*1024*1024'),'sample pool expanded to 384 entries / 160 MiB');
 
-  // 5. v25/v26/v27 release defaults locked in relay/build.mjs + Docker/badge parity
+  // 5. v25..v30 release defaults locked in relay/build.mjs + Docker/badge parity
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'"))&&
-    (buildSrc.includes("LAB_VERSION:'v25'")||buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v25'")||buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
+    (buildSrc.includes("LAB_VERSION:'v25'")||buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'")||buildSrc.includes("LAB_VERSION:'v30'"))&&
     buildSrc.includes("LAB_BOOT_SUPER_MS:'4'")&&
     buildSrc.includes("LAB_POST_SUPER_MS:'0'")&&
     buildSrc.includes("LAB_PAGE_HEAT_THRESH:'1'")&&
@@ -3377,11 +3377,11 @@ test('Tabphone v26 engine-v26.wasm ABI/export parity, jit-emitter.wasm validity,
     assert.ok(em.stamp>0,'jit-emitter exposes non-zero source stamp');
   }
 
-  // 3. v26/v27 release defaults locked in relay/build.mjs
+  // 3. v26..v30 release defaults locked in relay/build.mjs
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'"))&&
-    (buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v26'")||buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
+    (buildSrc.includes("LAB_VERSION:'v26'")||buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'")||buildSrc.includes("LAB_VERSION:'v30'"))&&
     buildSrc.includes("LAB_LIVE_SUPERPACK:'0'")&&
     buildSrc.includes("LAB_TURBOFAN_PRETIER:'1'")&&
     buildSrc.includes("LAB_JIT_DEDUP:'1'")&&
@@ -3392,7 +3392,7 @@ test('Tabphone v26 engine-v26.wasm ABI/export parity, jit-emitter.wasm validity,
     buildSrc.includes("LAB_OFFVCPU_EMIT:'1'")&&
     buildSrc.includes("LAB_EVENT_YIELD:'0'")&&
     buildSrc.includes("LAB_RENDERBOX:'0'"),
-    'relay/build.mjs locks verified Tabphone v26/v27 defaults',
+    'relay/build.mjs locks verified Tabphone v26..v30 defaults',
   );
 });
 
@@ -3421,11 +3421,11 @@ test('Tabphone v27 engine-v27.wasm ABI/export parity, jit-emitter-v27.wasm valid
     assert.ok(em.stamp>0,'jit-emitter-v27 exposes non-zero source stamp');
   }
 
-  // 3. v27 engine/host defaults remain locked in relay/build.mjs (carried forward into v28/v29)
+  // 3. v27 engine/host defaults remain locked in relay/build.mjs (carried forward into v28/v29/v30)
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'"))&&
-    (buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
+    (buildSrc.includes("LAB_VERSION:'v27'")||buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'")||buildSrc.includes("LAB_VERSION:'v30'"))&&
     buildSrc.includes("LAB_REVERSAL_FLUSH:'1'")&&
     buildSrc.includes("LAB_INPUT_COALESCE_MS:'8'")&&
     buildSrc.includes("LAB_INSTANT_REENTER:'1'")&&
@@ -3435,7 +3435,7 @@ test('Tabphone v27 engine-v27.wasm ABI/export parity, jit-emitter-v27.wasm valid
     buildSrc.includes("LAB_METAL_FAST_SHADOW:'0'")&&
     buildSrc.includes("LAB_LIVE_SUPERPACK:'0'")&&
     buildSrc.includes("LAB_RENDERBOX:'0'"),
-    'relay/build.mjs locks verified Tabphone v27/v28 defaults',
+    'relay/build.mjs locks verified Tabphone v27..v30 defaults',
   );
 });
 
@@ -3478,11 +3478,11 @@ test('Tabphone v28 ikernel-0.3.1-v28 + device-v28.tar artifacts, server wiring, 
   assert.ok(serverSrc.includes("LAB_KIT_V28==='1'")&&serverSrc.includes("'device-v28.tar'"),'server.mjs wires LAB_KIT_V28');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    (buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'"))&&
-    (buildSrc.includes("LAB_IKERNEL_V28:'1'")||buildSrc.includes("LAB_IKERNEL_V29:'1'"))&&
+    (buildSrc.includes("LAB_ENGINE:'v27'")||buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
+    (buildSrc.includes("LAB_IKERNEL_V28:'1'")||buildSrc.includes("LAB_IKERNEL_V29:'1'")||buildSrc.includes("LAB_IKERNEL_V30:'1'"))&&
     buildSrc.includes("LAB_KIT_V28:'1'")&&
-    (buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'")),
-    'relay/build.mjs locks verified Tabphone v28/v29 defaults',
+    (buildSrc.includes("LAB_VERSION:'v28'")||buildSrc.includes("LAB_VERSION:'v29'")||buildSrc.includes("LAB_VERSION:'v30'")),
+    'relay/build.mjs locks verified Tabphone v28..v30 defaults',
   );
 });
 
@@ -3527,26 +3527,99 @@ test('Tabphone v29 engine-v29.wasm, jit-emitter-v29.wasm, ikernel-0.3.1-v29, ser
   const ikSha=createHash('sha256').update(ik).digest('hex');
   assert.ok(readFileSync('ikernel-0.3.1-v29.sha256','utf8').startsWith(ikSha),'ikernel-0.3.1-v29.sha256 matches binary');
 
-  // 4. v29 server wiring + release/Docker/badge/visitor defaults
+  // 4. v29 server wiring + release/Docker/badge/visitor defaults (carried forward into v30)
   const serverSrc=readFileSync('server.mjs','utf8');
   assert.ok(serverSrc.includes("LAB_IKERNEL_V29==='1'")&&serverSrc.includes("'ikernel-0.3.1-v29'"),'server.mjs wires LAB_IKERNEL_V29');
   assert.ok(serverSrc.includes("'v29'")&&serverSrc.includes("LAB_SNAPSHOT_ONECOPY"),'server.mjs wires v29 engine & one-copy snapshot');
   const buildSrc=readFileSync('relay/build.mjs','utf8');
   assert.ok(
-    buildSrc.includes("LAB_ENGINE:'v29'")&&
-    buildSrc.includes("LAB_IKERNEL_V29:'1'")&&
+    (buildSrc.includes("LAB_ENGINE:'v29'")||buildSrc.includes("LAB_ENGINE:'v30'"))&&
+    (buildSrc.includes("LAB_IKERNEL_V29:'1'")||buildSrc.includes("LAB_IKERNEL_V30:'1'"))&&
     buildSrc.includes("LAB_KIT_V28:'1'")&&
-    buildSrc.includes("LAB_VERSION:'v29'")&&
+    (buildSrc.includes("LAB_VERSION:'v29'")||buildSrc.includes("LAB_VERSION:'v30'"))&&
     buildSrc.includes("LAB_SNAPSHOT_ONECOPY:'1'")&&
     buildSrc.includes("LAB_TF_ACTIVE_TIERUP:'0'")&&
     buildSrc.includes("LAB_JIT_FG_PRIO:'0'")&&
     buildSrc.includes("LAB_OPFS_FG_DEFER:'0'")&&
     buildSrc.includes("LAB_IO_DEMAND_FIRST:'0'"),
-    'relay/build.mjs locks verified Tabphone v29 defaults',
+    'relay/build.mjs locks verified Tabphone v29/v30 defaults',
   );
-  assert.ok(readFileSync('index.html','utf8').includes('id="appVersion" class="ver">v29<'),'index.html badge says v29');
-  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v29'"),'visitor.mjs defaults to v29');
-  assert.ok(readFileSync('../../Dockerfile','utf8').includes('outputs/Tabphone-v29/browser'),'Dockerfile ships Tabphone-v29');
-  assert.ok(readFileSync('../../.dockerignore','utf8').includes('!outputs/Tabphone-v29/browser/**'),'.dockerignore targets Tabphone-v29');
-  assert.ok(readFileSync('../../docker/server.mjs','utf8').includes("release:'Tabphone-v29'"),'docker/server.mjs reports Tabphone-v29');
+  assert.ok(readFileSync('index.html','utf8').includes('id="appVersion" class="ver">v30<'),'index.html badge says v30');
+  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v30'"),'visitor.mjs defaults to v30');
+  assert.ok(readFileSync('../../Dockerfile','utf8').includes('outputs/Tabphone-v30/browser'),'Dockerfile ships Tabphone-v30');
+  assert.ok(readFileSync('../../.dockerignore','utf8').includes('!outputs/Tabphone-v30/browser/**'),'.dockerignore targets Tabphone-v30');
+  assert.ok(readFileSync('../../docker/server.mjs','utf8').includes("release:'Tabphone-v30'"),'docker/server.mjs reports Tabphone-v30');
+});
+
+test('Tabphone v30 engine-v30.wasm, jit-emitter-v30.wasm, ikernel-0.3.1-v30, server wiring, doorbell fix, and v30 release/Docker defaults',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs');
+  const {createHash}=await import('node:crypto');
+  const {createEmitter}=await import('./jit-emitter.mjs');
+
+  // 1. engine-v30.wasm exact 80-import ABI parity & 20-export parity vs engine-v29.wasm + sha256 sidecar
+  assert.ok(existsSync('engine-v30.wasm'),'engine-v30.wasm built');
+  const b30=readFileSync('engine-v30.wasm');
+  const e30Sha=createHash('sha256').update(b30).digest('hex');
+  assert.ok(readFileSync('engine-v30.wasm.sha256','utf8').startsWith(e30Sha),'engine-v30.wasm.sha256 matches binary');
+  const m30=await WebAssembly.compile(b30);
+  const i30=WebAssembly.Module.imports(m30).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+  const ex30=WebAssembly.Module.exports(m30).map(x=>`${x.name}:${x.kind}`).sort();
+  assert.equal(i30.length,80,'exact 80-import ABI count');
+  assert.equal(ex30.length,20,'exact 20-export count');
+  if(existsSync('engine-v29.wasm')){
+    const m29=await WebAssembly.compile(readFileSync('engine-v29.wasm'));
+    const i29=WebAssembly.Module.imports(m29).map(x=>`${x.module}.${x.name}:${x.kind}`).sort();
+    const ex29=WebAssembly.Module.exports(m29).map(x=>`${x.name}:${x.kind}`).sort();
+    assert.deepEqual(i30,i29,'exact 80-import ABI parity with engine-v29.wasm');
+    assert.deepEqual(ex30,ex29,'exact 20-export parity with engine-v29.wasm');
+  }
+
+  // 2. jit-emitter-v30.wasm validates, exposes non-zero source stamp, and matches sha256 sidecar + active jit-emitter.wasm
+  assert.ok(existsSync('jit-emitter-v30.wasm'),'jit-emitter-v30.wasm built');
+  const emBytes=readFileSync('jit-emitter-v30.wasm');
+  const emSha=createHash('sha256').update(emBytes).digest('hex');
+  assert.ok(readFileSync('jit-emitter-v30.wasm.sha256','utf8').startsWith(emSha),'jit-emitter-v30.wasm.sha256 matches binary');
+  const em=createEmitter(await WebAssembly.compile(emBytes));
+  assert.ok(em.stamp>0,'jit-emitter-v30 exposes non-zero source stamp');
+  if(existsSync('jit-emitter.wasm')){
+    assert.ok(readFileSync('jit-emitter.wasm').equals(emBytes),'active jit-emitter.wasm matches jit-emitter-v30.wasm');
+  }
+
+  // 3. ikernel-0.3.1-v30 is a valid AArch64 ELF and matches sha256 sidecar
+  assert.ok(existsSync('ikernel-0.3.1-v30'),'ikernel-0.3.1-v30 built');
+  const ik=readFileSync('ikernel-0.3.1-v30');
+  assert.equal(ik[0],0x7f);assert.equal(ik[1],0x45);assert.equal(ik[2],0x4c);assert.equal(ik[3],0x46);
+  assert.equal(ik.readUInt16LE(18),183,'AArch64 ELF machine type (EM_AARCH64=183)');
+  assert.ok(ik.includes(Buffer.from('AppleDiagnosticDataAccessReadOnly')),'v30 ikernel keeps AppleDiagnosticDataAccessReadOnly');
+  assert.ok(ik.includes(Buffer.from('64 monotonic clock comparisons passed')),'v30 ikernel keeps fast-build -mach clock check');
+  const ikSha=createHash('sha256').update(ik).digest('hex');
+  assert.ok(readFileSync('ikernel-0.3.1-v30.sha256','utf8').startsWith(ikSha),'ikernel-0.3.1-v30.sha256 matches binary');
+
+  // 4. v30 server, worker doorbell, release, Docker, badge, and visitor defaults
+  const serverSrc=readFileSync('server.mjs','utf8');
+  assert.ok(serverSrc.includes("LAB_IKERNEL_V30==='1'")&&serverSrc.includes("'ikernel-0.3.1-v30'"),'server.mjs wires LAB_IKERNEL_V30');
+  assert.ok(serverSrc.includes("'v30'")&&serverSrc.includes("LAB_MODULE_COLORING"),'server.mjs wires v30 engine & module coloring option');
+  const workerSrc=readFileSync('worker.mjs','utf8');
+  assert.ok(workerSrc.includes('engineHasDoorbell')||workerSrc.includes('>=27'),'worker.mjs enables Instant Boot doorbell for v27+ engines including v30');
+  const buildSrc=readFileSync('relay/build.mjs','utf8');
+  assert.ok(
+    buildSrc.includes("LAB_ENGINE:'v30'")&&
+    buildSrc.includes("LAB_IKERNEL_V29:'0'")&&
+    buildSrc.includes("LAB_IKERNEL_V30:'1'")&&
+    buildSrc.includes("LAB_KIT_V28:'1'")&&
+    buildSrc.includes("LAB_VERSION:'v30'")&&
+    buildSrc.includes("LAB_ASYNC_JIT_MIN:'480'")&&
+    buildSrc.includes("LAB_ASYNC_JIT_TOUCH_MIN:'480'")&&
+    buildSrc.includes("LAB_MODULE_COLORING:'0'")&&
+    buildSrc.includes("LAB_TF_UI_WAIT:'0'")&&
+    buildSrc.includes("LAB_BG_BOOT_SKIP_COMPILE:'0'")&&
+    buildSrc.includes("LAB_SNAPSHOT_ONECOPY:'1'")&&
+    buildSrc.includes("LAB_INSTANT_REENTER:'1'"),
+    'relay/build.mjs locks empirically verified Tabphone v30 defaults',
+  );
+  assert.ok(readFileSync('index.html','utf8').includes('id="appVersion" class="ver">v30<'),'index.html badge says v30');
+  assert.ok(readFileSync('visitor.mjs','utf8').includes("version='v30'"),'visitor.mjs defaults to v30');
+  assert.ok(readFileSync('../../Dockerfile','utf8').includes('outputs/Tabphone-v30/browser'),'Dockerfile ships Tabphone-v30');
+  assert.ok(readFileSync('../../.dockerignore','utf8').includes('!outputs/Tabphone-v30/browser/**'),'.dockerignore targets Tabphone-v30');
+  assert.ok(readFileSync('../../docker/server.mjs','utf8').includes("release:'Tabphone-v30'"),'docker/server.mjs reports Tabphone-v30');
 });

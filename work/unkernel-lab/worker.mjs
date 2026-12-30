@@ -94,7 +94,7 @@ function releaseSnapshot(snapshot){
   closeCheckpointPool();
 }
 
-// A JSPI yield resumes the same Wasm stack. On v27 kernels, prefer the zero-EINTR
+// A JSPI yield resumes the same Wasm stack. From v27 on, prefer the kernel's zero-EINTR
 // bit-16 doorbell (TP_BELL_REENTER) so every task re-enters TurboFan user_mode_loop()
 // on its next kernel exit; otherwise fall back to the pinned SDK's in-place park.
 function armInstantReentry(current,enabled,idle,report,ringDoorbell){
@@ -283,6 +283,15 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       tfActiveTierup:typeof LAB_TF_ACTIVE_TIERUP!=='undefined'&&LAB_TF_ACTIVE_TIERUP,
       tfActiveBudgetMs:typeof LAB_TF_ACTIVE_BUDGET_MS!=='undefined'?LAB_TF_ACTIVE_BUDGET_MS:undefined,
       tfActivePaceMs:typeof LAB_TF_ACTIVE_PACE_MS!=='undefined'?LAB_TF_ACTIVE_PACE_MS:undefined,
+      tfUiWait:typeof LAB_TF_UI_WAIT!=='undefined'&&LAB_TF_UI_WAIT,
+      tfUiCapMs:typeof LAB_TF_UI_CAP_MS!=='undefined'?LAB_TF_UI_CAP_MS:undefined,
+      tfUiCalls:typeof LAB_TF_UI_CALLS!=='undefined'?LAB_TF_UI_CALLS:undefined,
+      tfUiSliceMs:typeof LAB_TF_UI_SLICE_MS!=='undefined'?LAB_TF_UI_SLICE_MS:undefined,
+      moduleColoring:typeof LAB_MODULE_COLORING!=='undefined'&&LAB_MODULE_COLORING,
+      moduleColorMod:typeof LAB_MODULE_COLOR_MOD!=='undefined'?LAB_MODULE_COLOR_MOD:undefined,
+      moduleColorUiOnly:typeof LAB_MODULE_COLOR_UI_ONLY!=='undefined'&&LAB_MODULE_COLOR_UI_ONLY,
+      moduleColorMaxMerge:typeof LAB_MODULE_COLOR_MAX_MERGE!=='undefined'?LAB_MODULE_COLOR_MAX_MERGE:undefined,
+      bgBootSkipCompile:typeof LAB_BG_BOOT_SKIP_COMPILE!=='undefined'&&LAB_BG_BOOT_SKIP_COMPILE,
       fgPrio:typeof LAB_JIT_FG_PRIO!=='undefined'&&LAB_JIT_FG_PRIO,
       opfsFgDefer:typeof LAB_OPFS_FG_DEFER!=='undefined'&&LAB_OPFS_FG_DEFER,
       engineDigest:opfsJit&&binaries.kernel?hashBytes(binaries.kernel):'',
@@ -422,7 +431,7 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
     const cpus=vm.stats().cpus,ramMiB=vm.memoryMiB;
     const {requestedCpus,requestedRamMiB,hostCores,adaptive}=hostProfile;
     const ioWorkers=LAB_IO_POOL?hostProfile.ioWorkers:0,jitWorkers=moduleState?.jitWorkers??0;
-    guestVm={cpus,ramMiB,requestedCpus,requestedRamMiB,hostCores,adaptive,ioWorkers,jitWorkers,restored};
+    guestVm={cpus,ramMiB,requestedCpus,requestedRamMiB,hostCores,adaptive,ioWorkers,jitWorkers,restored,reenterPath:'none',reenterMs:0};
     if(system)emit('vm',guestVm);
     checkGuestVm(guestVm,system&&!adaptive);
     const fallback=system&&!restored&&hostProfile.memoryFallbackMiB.includes(ramMiB);
@@ -449,7 +458,8 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
       push=input;
       phase='running';
       if(instant){
-        const v27Bell=typeof LAB_ENGINE==='string'&&/^v27/.test(LAB_ENGINE)&&typeof jitModules.ringInstantReenter==='function'
+        // Every kernel since v27 answers the re-entry bell (TP_BELL_REENTER in kw-v27-linux.py).
+        const bell=typeof LAB_ENGINE==='string'&&Number(/^v(\d+)/.exec(LAB_ENGINE)?.[1])>=27&&typeof jitModules.ringInstantReenter==='function'
           ?()=>jitModules.ringInstantReenter():null;
         reentry=armInstantReentry(current,reenter,()=>{
           const activity=moduleState?.touchActive;
@@ -458,8 +468,10 @@ async function start({files,backend,binaries,rounds,system,trace,alternate,publi
             !gpu.link.active&&!gpu.link.answer&&!gpu.displayWaits.size;
         },(result,ms,reason)=>{
           reentry=null;
+          Object.assign(guestVm,{reenterPath:{doorbell:'doorbell',resumed:'park'}[result]??'none',reenterMs:ms});
+          emit('vm',guestVm);
           emit('tty','[Instant Boot] Re-entry '+result+' in '+ms.toFixed(1)+' ms'+(reason?' ('+reason+')':'')+'\n');
-        },v27Bell);
+        },bell);
       }
     },touchClock).catch(err=>{
       if(current===vm&&phase!=='saving'&&phase!=='saved')fail(err);

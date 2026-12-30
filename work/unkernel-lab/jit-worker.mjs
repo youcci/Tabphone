@@ -8,7 +8,7 @@
 
 import { initLz4Wasm, lz4Compress, lz4Decompress } from './lz4.mjs';
 import { PROBE_CHAIN, mergeSteps, mergeWasmModules } from './wasm-supermerge.mjs';
-import { foregroundCpu, jitCounters, liveCpus, liveHeader, liveSlots } from './modules.mjs';
+import { colorModule, firstBgCpu, foregroundCpu, jitCounters, liveCpus, liveHeader, liveSlots } from './modules.mjs';
 import { createEmitter, isRegion } from './jit-emitter.mjs';
 
 const DIR_NAME = 'tabphone-v10-jit-cache';
@@ -44,7 +44,8 @@ const DEFER_MAX_MS = 15000; // or nothing written for so long, a busy phone gets
 const DRIP_BYTES = 64 * 1024; // of this size
 const BG_WAIT_MS = 100; // LAB_JIT_FG_PRIO: how long running foreground compiles hold the background back
 const PREWARM_WAIT_MS = 8; // the same for each batch of stored regions, which the boot needs as well
-const COMPILE_TIMEOUT_MS = 5000; // compiles take milliseconds. One that takes this long will not end.
+const COMPILE_TIMEOUT_MS = 5000; // LAB_JIT_FG_PRIO: compiles take milliseconds. One that takes this long will not end.
+const COMPILE_GIVE_UP_MS = 15000; // the same without it: longer, because a host that is only busy must not lose any
 const PROFILE_MAX = 1024;
 const UI_MASK = 0xffc; // CPUs 2..11
 
@@ -115,6 +116,11 @@ let offvcpuEmit = false;
 let fgPrio = false;
 let heldAt = -1; // when a background request last had to wait for the foreground
 let opfsFgDefer = false;
+let bgBootSkip = false;
+const bootHeld = new Map(); // `cpu:slot` -> the last request of a background CPU for it, until boot has settled
+let colorMod = 0; // LAB_MODULE_COLORING: how many offsets there are, 0 = off
+let colorUiOnly = false;
+let colorMaxMerge = 0; // a larger super-module spreads its regions by itself
 let deferSince = 0; // when writes started to wait for the phone to be quiet
 let emitter = null;
 let emitterLoadPromise = null;
@@ -123,8 +129,9 @@ let jitRam = null;
 let superBatchTimer = null;
 let loResumeTimer = null;
 let live = null; // { pack: '0' | '1' | 'auto', packN, stableMs, pretier, calls, budgetMs, dedup }, and from
-// LAB_TF_BEFORE_INSTALL { tfBeforeInstall, tfInstallCapMs, tfFreshCapMs }, and from LAB_TF_ACTIVE_TIERUP
-// { tfActiveTierup, tfActiveBudgetMs, tfActivePaceMs }
+// LAB_TF_BEFORE_INSTALL { tfBeforeInstall, tfInstallCapMs, tfFreshCapMs }, from LAB_TF_ACTIVE_TIERUP
+// { tfActiveTierup, tfActiveBudgetMs, tfActivePaceMs }, and from LAB_TF_UI_WAIT
+// { tfUiWait, tfUiCapMs, tfUiCalls, tfUiSliceMs }
 let counters = null; // Int32Array indexed by jitCounters
 let slotView = null; // Int32Array [gen, slot, id] per table slot of each UI CPU, written by the vCPUs
 const queued = new Map(); // key -> queued job that later identical requests join
@@ -552,7 +559,7 @@ function sendCompiled(job, entry, cached) {
   try {
     port.postMessage({ t: 'compiled', slot, gen, key, bytes, module, exportName, other: !!other, hot: !!hot, cached, id, opfs: !!entry.rec, tfReady: tfReady(entry) }, xfer);
   } catch {
-    if (fgPrio) refuse([job]);
+    refuse([job]);
   }
   wakeUiCpu(cpuId, isHi);
   if (isHi && (proactiveCluster || other || cached)) broadcastToCluster(cpuId, key, entry);
@@ -573,12 +580,16 @@ function answerCached(job, entry) {
   );
 }
 
+/** What V8 gets to compile for a region that the CPUs in `mask` want. The caches and OPFS keep the bytes that it came with. */
+const colored = (bytes, key, mask) => colorModule(bytes, key, colorUiOnly && !(mask & (1 << firstBgCpu) - 1) ? 0 : colorMod, counters);
+const coloredMerge = (res, key, mask) => (res.merged.length <= colorMaxMerge ? colored(res.bytes, key, mask) : res.bytes);
+
 /** Compile one region alone. With `guard`, and if V8 takes that, `entry` learns how to promote it. */
-async function compileAlone(raw, entry, guard) {
+async function compileAlone(raw, key, mask, entry, guard) {
   const res = guard ? mergeWasmModules([raw], true) : null;
   if (res) {
     try {
-      const module = await WebAssembly.compile(res.bytes);
+      const module = await WebAssembly.compile(colored(res.bytes, key, mask));
       const { tiers, size } = res.merged[0];
       Object.assign(entry, { tiers, size });
       return module;
@@ -586,14 +597,14 @@ async function compileAlone(raw, entry, guard) {
       // Compile what kwemu emitted.
     }
   }
-  return WebAssembly.compile(raw);
+  return WebAssembly.compile(colored(raw, key, mask));
 }
 
-/** With LAB_JIT_FG_PRIO a compile that never ends fails after a while, so that it gives back its place and its slots. */
+/** A compile that never ends fails after a while, so that it gives back its place and its slots. */
 function inTime(compile) {
-  if (!fgPrio) return compile;
   let timer;
-  const late = new Promise((_, reject) => { timer = setTimeout(reject, COMPILE_TIMEOUT_MS, Error('Compile timed out')); });
+  const limit = fgPrio ? COMPILE_TIMEOUT_MS : COMPILE_GIVE_UP_MS;
+  const late = new Promise((_, reject) => { timer = setTimeout(reject, limit, Error('Compile timed out')); });
   return Promise.race([compile, late]).finally(() => clearTimeout(timer));
 }
 
@@ -618,7 +629,7 @@ function startCompileJob(job) {
     return;
   }
   const entry = { bytes: copy, exportName: 'f', bmask: 1 << cpuId };
-  entry.promise = inTime(compileAlone(raw, entry, pretierable(isHi)));
+  entry.promise = inTime(compileAlone(raw, key, entry.bmask, entry, pretierable(isHi)));
   rememberCompiled(key, entry);
   if (fg) activeHi++;
   else activeLo++;
@@ -635,7 +646,7 @@ function startCompileJob(job) {
       refuse([job]);
       pumpQueues();
     },
-  );
+  ).catch(() => refuse([job])); // whatever went wrong, the slot must hear of it
 }
 
 function startSuperBatch(jobs, fg) {
@@ -670,14 +681,12 @@ function startSuperBatch(jobs, fg) {
     return;
   }
 
-  let wasmList;
+  let res = null;
   try {
-    wasmList = unique.map((u) => toWasm(u.copy));
+    res = mergeWasmModules(unique.map((u) => toWasm(u.copy)), pretierable(jobs.some((job) => job.isHi)));
   } catch {
-    for (const u of unique) for (const job of u.jobs) startCompileJob(job);
-    return;
+    // Each region alone then, and only the damaged one is refused.
   }
-  const res = mergeWasmModules(wasmList, pretierable(jobs.some((job) => job.isHi)));
   if (!res) {
     for (const u of unique) for (const job of u.jobs) startCompileJob(job);
     return;
@@ -688,7 +697,8 @@ function startSuperBatch(jobs, fg) {
     for (const job of unique[idx].jobs) startCompileJob(job);
   }
 
-  const promise = inTime(WebAssembly.compile(res.bytes));
+  const mask = jobs.reduce((bits, job) => bits | 1 << job.cpuId, 0);
+  const promise = inTime(WebAssembly.compile(coloredMerge(res, unique[res.merged[0].index].key, mask)));
   const mergedMeta = [];
   for (const { index, exportName, tiers, size } of res.merged) {
     const u = unique[index];
@@ -724,7 +734,7 @@ function startSuperBatch(jobs, fg) {
           try {
             list[0].port.postMessage({ t: 'compiled-super', module, items });
           } catch {
-            if (fgPrio) refuse(list);
+            refuse(list);
           }
           wakeUiCpu(cpuId, list.some((job) => job.isHi));
         }
@@ -745,7 +755,7 @@ function startSuperBatch(jobs, fg) {
       }
       pumpQueues();
     },
-  );
+  ).catch(() => refuse(mergedMeta.flatMap(({ u }) => u.jobs)));
 }
 
 /**
@@ -942,7 +952,7 @@ function turn() {
 
 /** Whether new code gets the tail guard, which lets zero-cpu calls promote it. */
 function pretierable(isHi) {
-  return !!live && (live.tfBeforeInstall || ((live.pretier || live.tfActiveTierup) && bootSettled && isHi));
+  return !!live && (live.tfBeforeInstall || ((live.pretier || live.tfActiveTierup || live.tfUiWait) && bootSettled && isHi));
 }
 
 /** Milliseconds that n zero-cpu calls of a region take. They are spent on the promotion of `target`. */
@@ -961,14 +971,18 @@ function timeCalls(fn, n, target = fn) {
   return ms;
 }
 
+/** The yardstick's function, in a module of its own: V8 may inline calls within one. */
+function chain() {
+  return yardstick ??= new WebAssembly.Instance(new WebAssembly.Module(YARDSTICK), ensureWarmEnv(false)).exports.f;
+}
+
 /**
  * Whether TurboFan code runs behind every zero-cpu call. Liftoff code also runs the probe chain that the merger
  * left in the tail. How long that takes depends on the machine and its load, so each check times it anew, in the
  * yardstick. The rest of a call says little: 4 ns with 12 locals, 13 with 18, 60 with 82, against 2 in TurboFan.
  */
 async function promoted(fn, tiers) {
-  // In a module of its own: V8 may inline calls within one.
-  yardstick ??= new WebAssembly.Instance(new WebAssembly.Module(YARDSTICK), ensureWarmEnv(false)).exports.f;
+  chain();
   const n = Math.ceil(TIER_BURST / tiers);
   for (let i = 0; i < TIER_CHECKS; i++) {
     // Half a chain of room, and an eighth for the call into each further function.
@@ -1059,18 +1073,118 @@ function promoteNow(entry, inst) {
   })();
 }
 
+// ---- LAB_TF_UI_WAIT ----
+// A UI CPU that gets Liftoff code runs a region slower than its interpreter does, until V8 has optimized it. So after
+// boot such a CPU keeps interpreting for up to tfUiCapMs more, while zero-cpu calls here make V8 optimize the region.
+// Unlike LAB_TF_BEFORE_INSTALL this has a fixed price: tfUiCalls for a region, and tfUiSliceMs of them at a time.
+
+const UI_BURST = 128; // calls between two looks at the clock: 10 us or more in Liftoff code, below 1 in TurboFan code
+const UI_WARMUP = 32; // calls before a look that follows a pause: with cold caches even TurboFan code is slow at first
+const UI_DROP = 2.5;
+const uiWarming = []; // { entry, fn, start, calls, hits, burnt, next, resolve } of each region that is waited for
+let warming = false; // whether warmLoop runs
+let chainEach = Infinity; // the least time that a call can take in Liftoff code, which runs the probe chain
+
+/** Resolves once V8 has optimized the region, or it is no use to wait any longer. `entry.uiWarm` is null from then on. */
+function warmForUi(entry, inst) {
+  return entry.uiWarm ??= new Promise((resolve) => {
+    const start = performance.now();
+    uiWarming.push({ entry, fn: regionFn(inst, entry), start, calls: 0, hits: 0, burnt: 0, next: 0, resolve });
+    if (!warming) void warmLoop();
+  });
+}
+
+/** Time the yardstick, and return the milliseconds that took. */
+function timeChain() {
+  const ms = timeCalls(chain(), TIER_BURST);
+  chainEach = Math.min(chainEach, ms / TIER_BURST);
+  return ms;
+}
+
+/** One region's calls in one turn, for sliceMs at most. Returns why its wait is over, if it is. */
+function warmStep(region, sliceMs) {
+  const { entry, fn, start } = region;
+  const { tfUiCapMs, tfUiCalls } = live;
+  // V8 optimizes on another thread and tells nobody. The last quarter of the calls is there to find out.
+  const burn = tfUiCalls * 0.75;
+  let spent = 0;
+  do {
+    if (performance.now() - start >= tfUiCapMs) return 'capped';
+    const warmup = region.burnt && !region.hits ? UI_WARMUP : 0;
+    // A shorter burst would say nothing: the clock of a browser moves in steps of 5 us.
+    if (entry.tiered || region.calls + warmup + UI_BURST > tfUiCalls) return 'done';
+    if (warmup) spent += timeCalls(fn, warmup);
+    const ms = timeCalls(fn, UI_BURST);
+    region.calls += warmup + UI_BURST;
+    spent += ms;
+    if (ms / UI_BURST * UI_DROP > chainEach) {
+      region.hits = 0;
+    } else if (++region.hits === 1) {
+      spent += timeChain(); // on a core that was slow or shared the last time, any code looks fast now
+    } else {
+      entry.tiered = entry.turbofan = true;
+      count('tfUiPromoted');
+      return 'done';
+    }
+  } while ((region.hits || region.calls < burn) && spent < sliceMs);
+  if (region.calls >= burn) {
+    const now = performance.now();
+    region.burnt ||= now;
+    region.next = Math.min(now + Math.max(1, now - region.burnt), start + tfUiCapMs); // 1, 2, 4, 8 ms after the burst
+  }
+  return '';
+}
+
+/** Serve one region after the other, and let compiles and requests in between. */
+async function warmLoop() {
+  warming = true;
+  try {
+    await turn();
+    if (chainEach === Infinity) timeChain();
+    while (uiWarming.length) {
+      let sliceEnd = performance.now() + live.tfUiSliceMs;
+      for (const region of [...uiWarming]) {
+        if (performance.now() < region.next) continue;
+        let over = 'done';
+        try {
+          over = warmStep(region, sliceEnd - performance.now());
+        } catch {
+          region.entry.tiered = true; // It stays in Liftoff code.
+        }
+        if (over) {
+          uiWarming.splice(uiWarming.indexOf(region), 1);
+          region.entry.uiWarm = null;
+          region.resolve(over);
+        }
+        if (performance.now() < sliceEnd) {
+          await turn();
+        } else {
+          await sleep(0); // unlike turn(), this lets timers and every other port go first
+          sliceEnd = performance.now() + live.tfUiSliceMs;
+        }
+      }
+      if (uiWarming.length) await sleep(1);
+    }
+  } finally {
+    warming = false;
+  }
+}
+
+const HELD = ['tfHeld', 'tfHeldCapped', 'tfHeldMs'];
+const UI_HELD = ['tfUiWaited', 'tfUiCapped', 'tfUiWaitMs'];
+
 /** Deliver once `ready` resolves, or after capMs. */
-async function hold(ready, capMs, jobs, deliver) {
+async function hold(ready, capMs, jobs, deliver, [held, capped, heldMs] = HELD) {
   if (capMs > 0) {
     const start = performance.now();
     let timer;
     holding++;
     const cap = new Promise((resolve) => { timer = setTimeout(resolve, capMs, 'capped'); });
-    if (await Promise.race([ready, cap]) === 'capped') count('tfHeldCapped', jobs.length);
+    if (await Promise.race([ready, cap]) === 'capped') count(capped, jobs.length);
     clearTimeout(timer);
     holding--;
-    count('tfHeld', jobs.length);
-    count('tfHeldMs', Math.round((performance.now() - start) * 1000) * jobs.length);
+    count(held, jobs.length);
+    count(heldMs, Math.round((performance.now() - start) * 1000) * jobs.length);
   }
   deliver(jobs);
 }
@@ -1080,12 +1194,21 @@ async function hold(ready, capMs, jobs, deliver) {
  * once they run in TurboFan. When its cap is up first, it gets the Liftoff code, and V8 replaces that in place.
  * Waiting costs a CPU nothing while its slot keeps the code that the region had before (job.keep). A region that
  * is new to it is interpreted meanwhile, hence the separate cap.
+ * With LAB_TF_UI_WAIT only a UI CPU waits, and only for code that was compiled just now: `inst` runs it.
  */
 function install(entries, inst, jobs, deliver) {
   const cold = bootSettled && jobs.some((job) => job.isHi) ? entries.filter((e) => e.tiers && !e.tiered) : [];
   if (!live?.tfBeforeInstall || !cold.length) {
     if (live?.pretier && inst) for (const entry of cold) {
       if (tierQueue.length < MAX_TIER_QUEUE) tierQueue.push(regionFn(inst, entry));
+    }
+    const fresh = live?.tfUiWait ? cold.filter((e) => e.uiWarm || (inst && e.uiWarm === undefined)) : [];
+    if (fresh.length) {
+      const others = jobs.filter((job) => !job.isHi);
+      if (others.length) deliver(others);
+      const ready = Promise.all(fresh.map((entry) => warmForUi(entry, inst))).then((ends) => ends.find((why) => why === 'capped'), () => {});
+      void hold(ready, live.tfUiCapMs, jobs.filter((job) => job.isHi), deliver, UI_HELD);
+      return;
     }
     deliver(jobs);
     return;
@@ -1445,10 +1568,11 @@ async function compileStored(slice, guard) {
     made.push(entry);
   };
   const res = superMergeEnabled ? mergeWasmModules(raws, guard) : null;
+  const mask = slice.reduce((bits, { rec }) => bits | rec.mask, 0);
   let alone = [...raws.keys()];
   if (res) {
     try {
-      const module = await WebAssembly.compile(res.bytes);
+      const module = await WebAssembly.compile(coloredMerge(res, slice[res.merged[0].index].rec.key, mask));
       for (const { index, exportName, tiers, size } of res.merged) add(slice[index], module, { exportName, tiers, size });
       alone = res.skipped;
     } catch {
@@ -1458,7 +1582,7 @@ async function compileStored(slice, guard) {
   await Promise.all(alone.map(async (i) => {
     const info = { exportName: 'f' };
     try {
-      add(slice[i], await compileAlone(raws[i], info, guard), info);
+      add(slice[i], await compileAlone(raws[i], slice[i].rec.key, slice[i].rec.mask, info, guard), info);
     } catch {
       // No valid code any more: leave it out.
     }
@@ -1597,12 +1721,33 @@ function handlePortMessage(cpuId, port, data) {
   const { slot, gen, key, bytes, hot, other, keep } = data;
   const isHi = cpuId >= 2 && cpuId <= 11;
   const fg = fgPrio ? data.fg ?? foregroundCpu(cpuId) : isHi;
-  const job = { cpuId, port, slot, gen, key, bytes, hot, other, keep, isHi, fg, at: performance.now() };
+  submit({ cpuId, port, slot, gen, key, bytes, hot, other, keep, isHi, fg, at: performance.now() });
+}
+
+/**
+ * LAB_BG_BOOT_SKIP_COMPILE: a daemon that starts once is over before Liftoff code pays off, so until boot has settled
+ * the background CPUs go on interpreting. A refusal would tell kwemu never to compile the block again, so their
+ * requests wait here. Of those for one slot only the last still counts.
+ */
+function holdForBoot(job) {
+  const id = `${job.cpuId}:${job.slot}`;
+  const old = bootHeld.get(id);
+  if (old) refuse([old]);
+  bootHeld.set(id, job);
+  count('bgBootDeferred');
+}
+
+function submit(job) {
+  const { cpuId, key, bytes, fg } = job;
   // Fast cache hit: resolve immediately without queueing behind slow compiles!
   const existing = compiled.get(key);
   if (existing && bytesEqual(existing.bytes, bytes)) {
     if (live?.dedup && !existing.module) count('dedupHits');
     answerCached(job, existing);
+    return;
+  }
+  if (bgBootSkip && !bootSettled && cpuId >= firstBgCpu) {
+    holdForBoot(job);
     return;
   }
   if (live?.dedup) {
@@ -1631,6 +1776,8 @@ function settle() {
   settling = true;
   scheduleWrite(250);
   startIdleWork();
+  for (const job of bootHeld.values()) submit(Object.assign(job, { at: performance.now() }));
+  bootHeld.clear();
 }
 
 self.onmessage = ({ data }) => {
@@ -1656,6 +1803,10 @@ self.onmessage = ({ data }) => {
     if (typeof data.offvcpuEmit === 'boolean') offvcpuEmit = data.offvcpuEmit;
     fgPrio = !!data.fgPrio;
     opfsFgDefer = !!data.opfsFgDefer;
+    bgBootSkip = !!data.bgBootSkip;
+    colorMod = data.colorMod || 0;
+    colorUiOnly = !!data.colorUiOnly;
+    colorMaxMerge = data.colorMaxMerge || 0;
     if (data.emitterStamps instanceof SharedArrayBuffer) {
       emitterStamps = new Int32Array(data.emitterStamps);
     }
@@ -1682,8 +1833,8 @@ self.onmessage = ({ data }) => {
     }
     if (data.opfsJit && data.engineDigest) {
       void initOpfsPrewarm(data.engineDigest, data.maxBytes, data.opfsProfile);
-      settleTimer = setTimeout(settle, FALLBACK_SETTLE_MS);
     }
+    if (bgBootSkip || (data.opfsJit && data.engineDigest)) settleTimer = setTimeout(settle, FALLBACK_SETTLE_MS);
     return;
   }
   if (data.t === 'boot-settled') {
