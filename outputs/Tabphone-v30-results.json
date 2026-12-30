@@ -1,0 +1,3447 @@
+{
+  "release": "Tabphone-v30",
+  "generatedAt": "2026-12-30",
+  "artifacts": {
+    "engineV30Bytes": 12290353,
+    "engineV30Sha256": "787513329c0b7f09a8a3f28dd9de7280cefd343ab66dd02bae423156b918ce27",
+    "jitEmitterV30Bytes": 671083,
+    "jitEmitterV30Sha256": "1cb6b01e2db18ff172d1f74ea2fbce5bb2d8d8a12c8b8d1303f46571264e63fe",
+    "ikernelV30Bytes": 1387824,
+    "ikernelV30Sha256": "c7b6f6b263686c2c23a9287869671dba51a70ff4f97da58e15cad58352293dc9",
+    "ikernelV30ExportedSha256": "977dbe5d121eb8a545df9bab0d512dd4502bd3cc744da8df7f933a411254ad58",
+    "kitV28Bytes": 2590720,
+    "kitV28Sha256": "0711ac953494778f2be7302fa74f89b3e55761536f71c6e4e0326c0cdfe0bb9a",
+    "packageZipBytes": 8182456,
+    "packageZipSha256": "0e569007fc766aa999e6d60679a18b479c7b6d1e9283ed7d8464e15c845d8f39",
+    "sourceZipBytes": 18305781,
+    "sourceZipSha256": "a50267b9469f1add1eaec7db8578dc506a9c475db885d5c652d7237d60e16f44",
+    "screenshots": [
+      "v30-01-lock.png",
+      "v30-02-home.png",
+      "v30-03-clock.png",
+      "v30-04-stopwatch.png",
+      "v30-05-settings.png",
+      "v30-06-control-center.png",
+      "v30-07-notes.png",
+      "v30-08-calendar.png",
+      "v30-09-safari.png",
+      "v30-10-maps.png",
+      "v30-11-maps-zoom.png",
+      "v30-12-hello-ipa.png",
+      "v30-13-home-after-stress.png",
+      "v30-14-perf-hud.png",
+      "v30-15-landscape-bridges.png",
+      "v30-16-fallback-astc.png",
+      "v30-17-fallback-nof16.png",
+      "v30-18-fallback-nof32blend.png",
+      "v30-19-fallback-lowlimits.png",
+      "v30-20-resumed-opfs.png",
+      "v30-21-settings-scroll-offscreen.png",
+      "v30-22-cc-glass-offscreen.png",
+      "v30-23-stopwatch-analog-offscreen.png",
+      "v30-24-home-today-offscreen.png"
+    ]
+  },
+  "engineAndKernelVerification": {
+    "engineV30Pillars": {
+      "kwV30Opt": {
+        "KW_V30_SHARED_CHAIN": 0,
+        "KW_V30_OBJC_COMPACT": 1,
+        "KW_V30_XFER_HASH": 1,
+        "KW_V30_MEM_OPT": 1,
+        "KW_V30_BASE_DELTA_PC": 1,
+        "KW_V30_PROGRESS_KEEP": 0
+      },
+      "kwV30ObjcPreopt": {
+        "KW_V30_OBJC_PREOPT": 1,
+        "KW_V30_OBJC_RC_FAST": 1,
+        "KW_V30_FP_EXTRA": 1
+      },
+      "kwV30Linux": {
+        "KW_V30_LINUX_PARK_FIX": 1,
+        "upstreamPort": "pithings/unkernel #531 (4d41ba86)",
+        "binaryenVersion": "134.a"
+      }
+    },
+    "engineV30Abi": {
+      "imports": 80,
+      "exports": 20,
+      "kwCpuSizeMiB": 24,
+      "exactParityWithV29": true,
+      "fullSmpBarriers": 3022
+    },
+    "zigVerification": "57/57 zig build test steps (native + 6 wasm64 JIT configs + 99/99 = qemu + 11/11 lockstep) + 8 standalone Zig suites (incl. kw-v30-opt-test and kw-v30-objc-preopt-test)",
+    "smpKernelVerification": "15/15 test-v30-smp.mjs passed on shipped engine-v30.wasm + jit-emitter-v30.wasm (0 stubs across 7 chaos install modes incl. off-CPU emit, 3,022 full barriers, 0 atomic.fence, 1000 forks 42.8 ms / 300 spawns 81.7 ms, RT fair server 200.5/4000.9 ms, CPU 0 long syscall 382.3 ms / 21 ms max gap / 176 turns, 3 distinct boot_id UUIDv4s, 500 consecutive snapshot-restore park cycles with 38,611,573 affinity calls)",
+    "ikernelV30ShippedFlags": {
+      "V30_KQUEUE_DRAIN": 1,
+      "V30_WORKQUEUE_RETIRE": 1,
+      "V30_PTHREAD_MUTEX_FIX": 1,
+      "V30_GPU_FD_PRIVATE": 1,
+      "V30_GETATTRLIST_FAST": 1,
+      "V30_IPC_HDR_FAST": 1,
+      "V30_SWAP_DIAG": 0
+    },
+    "ikernelV30Tests": "12/12 v30 native ARM64 C++ tests (plain + ASan/UBSan + TSan on Mach header-only cache) + 5/5 v29 + 5/5 v28 C++ tests + zero-flag byte parity with v29 + disassembly checks",
+    "hostShippedFlags": {
+      "LAB_ENGINE": "v30",
+      "LAB_IKERNEL_V30": 1,
+      "LAB_ASYNC_JIT_MIN": 480,
+      "LAB_ASYNC_JIT_TOUCH_MIN": 480,
+      "LAB_INSTANT_REENTER": 1,
+      "LAB_SNAPSHOT_ONECOPY": 1,
+      "LAB_MODULE_COLORING": 0,
+      "LAB_TF_UI_WAIT": 0,
+      "LAB_BG_BOOT_SKIP_COMPILE": 0
+    },
+    "dockerSmokeTest": {
+      "passed": true,
+      "contextBytesApproxMB": 24.98,
+      "healthz": {
+        "ok": true,
+        "release": "Tabphone-v30",
+        "relay": true,
+        "clients": 0,
+        "maxClients": 8
+      },
+      "coopCoepVerified": true,
+      "badgeVerified": "v30"
+    }
+  },
+  "phase0DiagnosticsV30Stats": {
+    "keyFindings": [
+      "objcSendBail was 83.5-87.7% (3.0M-3.5M bails vs 0.4M-0.6M hits/drag) on iOS 26 preoptimized shared-cache classes (tbnz w11,#0,+0x84) and nil/tagged receivers (b.le +0xd4) -> fixed by KW_V30_OBJC_PREOPT=1 (-27.0% ObjC ns/iter vs v29 in Node 24)",
+      "objcRcBail was 50-73% (1.2M-1.9M bails/drag) on nil/tagged and immortal objects branching to ret -> fixed by KW_V30_OBJC_RC_FAST=1",
+      "tlbWriteHb was 17-32x larger than tlbReadHb (349K-842K store TLB handbacks/drag) -> fixed by Cpu.jitWriteFill with coalesced single-page store support",
+      "Found and fixed KW_V30_BASE_DELTA_PC emitting pc_base init before the zero-CPU guard (which had cut turbofanPretiered in half from 1,122 to 402-552); moving I.beginPcs(&e) after the guard restored 100% zeroCpuGuard compatibility and turbofanPretiered to 1,039-1,196 (3,117 Warm OPFS, 2,078 Instant Boot)",
+      "Fixed Instant Boot TP_BELL_REENTER doorbell engine regex (>= v27) so restored snapshots re-enter via the 0.02-0.06 ms doorbell path on real iOS 26"
+    ],
+    "profileWindows": {
+      "controlCenterDrag5s": {
+        "fps": 27.4,
+        "maxGapMs": 87.93,
+        "totalStallMs200": 0,
+        "stallShare": 0,
+        "v30stats": {
+          "xferWay0": 89185243,
+          "xferWay1": 2968169,
+          "xferBack": 2791702,
+          "xferMiss": 30923923,
+          "objcSendHit": 596589,
+          "objcWrapBail": 19904,
+          "objcSendBail": 3021779,
+          "objcRcHit": 845992,
+          "objcRcBail": 1668337,
+          "fpInfFast": 0,
+          "tlbReadHb": 63712,
+          "tlbWriteHb": 841537,
+          "tlbReadRefills": 2174913,
+          "tlbSpanNarrowed": 33,
+          "recompStraddle": 26,
+          "recompGrow": 114,
+          "recompStale": 0,
+          "recompEvict": 0,
+          "progSaved": 365511,
+          "progRestored": 81078,
+          "progInvalidated": 7826,
+          "progThrottled": 0,
+          "xferHitPct": 75.43,
+          "jitFp": 168774,
+          "opHist": [
+            {
+              "signature": "0x1e602800",
+              "count": 82059
+            },
+            {
+              "signature": "0x1e601800",
+              "count": 46482
+            },
+            {
+              "signature": "0x1ee12000",
+              "count": 23048
+            },
+            {
+              "signature": "0x4ee0cc00",
+              "count": 5280
+            },
+            {
+              "signature": "0x4fc21000",
+              "count": 4815
+            },
+            {
+              "signature": "0x4fc31000",
+              "count": 4054
+            },
+            {
+              "signature": "0x4e20cc00",
+              "count": 716
+            },
+            {
+              "signature": "0x4ea0cc00",
+              "count": 684
+            },
+            {
+              "signature": "0x6e20dc00",
+              "count": 367
+            },
+            {
+              "signature": "0x4fc71800",
+              "count": 314
+            }
+          ]
+        }
+      },
+      "settingsScrollCold5s": {
+        "fps": 9.4,
+        "maxGapMs": 472.03,
+        "totalStallMs200": 1789.170000076294,
+        "stallShare": 0.3578340000152588,
+        "v30stats": {
+          "xferWay0": 55642286,
+          "xferWay1": 1647006,
+          "xferBack": 1308595,
+          "xferMiss": 20286260,
+          "objcSendHit": 365094,
+          "objcWrapBail": 19863,
+          "objcSendBail": 1936566,
+          "objcRcHit": 629795,
+          "objcRcBail": 750699,
+          "fpInfFast": 36450003,
+          "tlbReadHb": 123536,
+          "tlbWriteHb": 573166,
+          "tlbReadRefills": 1372943,
+          "tlbSpanNarrowed": 37,
+          "recompStraddle": 27,
+          "recompGrow": 117,
+          "recompStale": 0,
+          "recompEvict": 0,
+          "progSaved": 432087,
+          "progRestored": 49834,
+          "progInvalidated": 142540,
+          "progThrottled": 0,
+          "xferHitPct": 74.28,
+          "jitFp": 1342665,
+          "opHist": [
+            {
+              "signature": "0x0f861000",
+              "count": 543094
+            },
+            {
+              "signature": "0x0ea0fc00",
+              "count": 257008
+            },
+            {
+              "signature": "0x1ee02000",
+              "count": 147341
+            },
+            {
+              "signature": "0x2ea1d800",
+              "count": 128618
+            },
+            {
+              "signature": "0x0f001000",
+              "count": 41817
+            },
+            {
+              "signature": "0x0f101000",
+              "count": 41817
+            },
+            {
+              "signature": "0x0f201000",
+              "count": 41817
+            },
+            {
+              "signature": "0x0f301000",
+              "count": 41817
+            },
+            {
+              "signature": "0x1ee12000",
+              "count": 40967
+            },
+            {
+              "signature": "0x4fa21000",
+              "count": 14248
+            }
+          ]
+        }
+      },
+      "settingsScrollWarm5s": {
+        "fps": 15,
+        "maxGapMs": 804.8,
+        "totalStallMs200": 2821.0299999713898,
+        "stallShare": 0.564205999994278,
+        "v30stats": {
+          "xferWay0": 65969641,
+          "xferWay1": 2551222,
+          "xferBack": 3175150,
+          "xferMiss": 21923883,
+          "objcSendHit": 423164,
+          "objcWrapBail": 17224,
+          "objcSendBail": 2939307,
+          "objcRcHit": 644117,
+          "objcRcBail": 815946,
+          "fpInfFast": 12952017,
+          "tlbReadHb": 209195,
+          "tlbWriteHb": 483036,
+          "tlbReadRefills": 977822,
+          "tlbSpanNarrowed": 31,
+          "recompStraddle": 22,
+          "recompGrow": 108,
+          "recompStale": 0,
+          "recompEvict": 0,
+          "progSaved": 605070,
+          "progRestored": 106392,
+          "progInvalidated": 13368,
+          "progThrottled": 0,
+          "xferHitPct": 76.58,
+          "jitFp": 566007,
+          "opHist": [
+            {
+              "signature": "0x0f861000",
+              "count": 197776
+            },
+            {
+              "signature": "0x0ea0fc00",
+              "count": 93484
+            },
+            {
+              "signature": "0x1ee02000",
+              "count": 75045
+            },
+            {
+              "signature": "0x2ea1d800",
+              "count": 46794
+            },
+            {
+              "signature": "0x1ee12000",
+              "count": 32252
+            },
+            {
+              "signature": "0x0f001000",
+              "count": 20909
+            },
+            {
+              "signature": "0x0f101000",
+              "count": 20909
+            },
+            {
+              "signature": "0x0f201000",
+              "count": 20909
+            },
+            {
+              "signature": "0x0f301000",
+              "count": 20909
+            },
+            {
+              "signature": "0x4fa21000",
+              "count": 14179
+            }
+          ]
+        }
+      },
+      "homeIntraPan5s": {
+        "fps": 13.6,
+        "maxGapMs": 1709.48,
+        "totalStallMs200": 2310.4749999046326,
+        "stallShare": 0.4620949999809265,
+        "v30stats": {
+          "xferWay0": 50107031,
+          "xferWay1": 2199834,
+          "xferBack": 3078175,
+          "xferMiss": 23432289,
+          "objcSendHit": 357481,
+          "objcWrapBail": 43974,
+          "objcSendBail": 2538248,
+          "objcRcHit": 1177334,
+          "objcRcBail": 1225456,
+          "fpInfFast": 0,
+          "tlbReadHb": 22478,
+          "tlbWriteHb": 542400,
+          "tlbReadRefills": 1348420,
+          "tlbSpanNarrowed": 17,
+          "recompStraddle": 14,
+          "recompGrow": 63,
+          "recompStale": 0,
+          "recompEvict": 0,
+          "progSaved": 1025652,
+          "progRestored": 161869,
+          "progInvalidated": 3583,
+          "progThrottled": 0,
+          "xferHitPct": 70.27,
+          "jitFp": 262113,
+          "opHist": [
+            {
+              "signature": "0x4ea0cc00",
+              "count": 185391
+            },
+            {
+              "signature": "0x1e602800",
+              "count": 32750
+            },
+            {
+              "signature": "0x1ee12000",
+              "count": 16533
+            },
+            {
+              "signature": "0x1e601800",
+              "count": 16364
+            },
+            {
+              "signature": "0x4ee0cc00",
+              "count": 5376
+            },
+            {
+              "signature": "0x4fc21000",
+              "count": 2509
+            },
+            {
+              "signature": "0x4fc31000",
+              "count": 2244
+            },
+            {
+              "signature": "0x4fc71800",
+              "count": 416
+            },
+            {
+              "signature": "0x0ea1d800",
+              "count": 168
+            },
+            {
+              "signature": "0x1ee3d400",
+              "count": 160
+            }
+          ]
+        }
+      },
+      "homePage1Drag8s": {
+        "fps": 7.38,
+        "maxGapMs": 2117.09,
+        "totalStallMs200": 5762.525000095367,
+        "stallShare": 0.7203156250119209,
+        "v30stats": {
+          "xferWay0": 59444617,
+          "xferWay1": 2565311,
+          "xferBack": 5152558,
+          "xferMiss": 29104503,
+          "objcSendHit": 612059,
+          "objcWrapBail": 81807,
+          "objcSendBail": 3483332,
+          "objcRcHit": 1679358,
+          "objcRcBail": 1768564,
+          "fpInfFast": 0,
+          "tlbReadHb": 27669,
+          "tlbWriteHb": 458051,
+          "tlbReadRefills": 1319033,
+          "tlbSpanNarrowed": 18,
+          "recompStraddle": 11,
+          "recompGrow": 88,
+          "recompStale": 0,
+          "recompEvict": 0,
+          "progSaved": 1070659,
+          "progRestored": 202545,
+          "progInvalidated": 13470,
+          "progThrottled": 0,
+          "xferHitPct": 69.77,
+          "jitFp": 51504,
+          "opHist": [
+            {
+              "signature": "0x1e602800",
+              "count": 18022
+            },
+            {
+              "signature": "0x1ee12000",
+              "count": 13890
+            },
+            {
+              "signature": "0x1e601800",
+              "count": 9020
+            },
+            {
+              "signature": "0x4ee0cc00",
+              "count": 8018
+            },
+            {
+              "signature": "0x4fc71800",
+              "count": 936
+            },
+            {
+              "signature": "0x4fc21000",
+              "count": 655
+            },
+            {
+              "signature": "0x4fc31000",
+              "count": 480
+            },
+            {
+              "signature": "0x1ee02000",
+              "count": 161
+            },
+            {
+              "signature": "0x1ee3d400",
+              "count": 134
+            },
+            {
+              "signature": "0x0ea1d800",
+              "count": 84
+            }
+          ]
+        }
+      },
+      "homeTodayDrag8s": {
+        "fps": 9.13,
+        "maxGapMs": 415.24,
+        "totalStallMs200": 2801.3849999904633,
+        "stallShare": 0.3501731249988079,
+        "v30stats": {
+          "xferWay0": 55296429,
+          "xferWay1": 2547134,
+          "xferBack": 4491388,
+          "xferMiss": 24776829,
+          "objcSendHit": 613526,
+          "objcWrapBail": 53601,
+          "objcSendBail": 3283930,
+          "objcRcHit": 1467923,
+          "objcRcBail": 1447660,
+          "fpInfFast": 0,
+          "tlbReadHb": 23255,
+          "tlbWriteHb": 564373,
+          "tlbReadRefills": 1318289,
+          "tlbSpanNarrowed": 9,
+          "recompStraddle": 6,
+          "recompGrow": 74,
+          "recompStale": 0,
+          "recompEvict": 0,
+          "progSaved": 417214,
+          "progRestored": 105097,
+          "progInvalidated": 14,
+          "progThrottled": 0,
+          "xferHitPct": 71.56,
+          "jitFp": 84743,
+          "opHist": [
+            {
+              "signature": "0x1e602800",
+              "count": 26847
+            },
+            {
+              "signature": "0x1ee12000",
+              "count": 19217
+            },
+            {
+              "signature": "0x1ee02000",
+              "count": 16288
+            },
+            {
+              "signature": "0x1e601800",
+              "count": 13423
+            },
+            {
+              "signature": "0x4ee0cc00",
+              "count": 3602
+            },
+            {
+              "signature": "0x4fc21000",
+              "count": 1752
+            },
+            {
+              "signature": "0x4fc31000",
+              "count": 1433
+            },
+            {
+              "signature": "0x4fc71800",
+              "count": 917
+            },
+            {
+              "signature": "0x4fc01800",
+              "count": 462
+            },
+            {
+              "signature": "0x4fd11800",
+              "count": 370
+            }
+          ]
+        }
+      }
+    }
+  },
+  "ablations": {
+    "w2-v29-check": {
+      "valid": true,
+      "firstGlassSec": 101.89,
+      "homeSec": 107.62,
+      "unlockFps": 30.67,
+      "ccFps": 43.4,
+      "ccP95Ms": 37,
+      "settingsColdFps": 18,
+      "settingsWarmFps": 37.6,
+      "settingsWarmMaxGapMs": 183.8,
+      "homeTodayFps": 24,
+      "homeTodayMaxGapMs": 217.21
+    },
+    "iso-ik30": {
+      "valid": true,
+      "firstGlassSec": 91.5,
+      "homeSec": 96.56,
+      "unlockFps": 51.33,
+      "ccFps": 48.8,
+      "ccP95Ms": 34.55,
+      "settingsColdFps": 21.6,
+      "settingsWarmFps": 42,
+      "settingsWarmMaxGapMs": 124.43,
+      "homeTodayFps": 23.88,
+      "homeTodayMaxGapMs": 176.18
+    },
+    "iso-eng30": {
+      "valid": true,
+      "firstGlassSec": 88.87,
+      "homeSec": 93.03,
+      "unlockFps": 33.33,
+      "ccFps": 46.2,
+      "ccP95Ms": 40.3,
+      "settingsColdFps": 19.6,
+      "settingsWarmFps": 42,
+      "settingsWarmMaxGapMs": 106.3,
+      "homeTodayFps": 24.13,
+      "homeTodayMaxGapMs": 173.94
+    },
+    "cand-eng30-ik30-noclr": {
+      "valid": true,
+      "firstGlassSec": 92.16,
+      "homeSec": 96.28,
+      "unlockFps": 41.33,
+      "ccFps": 49.8,
+      "ccP95Ms": 36.12,
+      "settingsColdFps": 16.4,
+      "settingsWarmFps": 43.4,
+      "settingsWarmMaxGapMs": 101.93,
+      "homeTodayFps": 24.75,
+      "homeTodayMaxGapMs": 191.63
+    }
+  },
+  "unitAndSubsystemTests": {
+    "jsMetalRelayRustSmpAndCppTotal": "430/430 (115 test.mjs + 34 test-v30-host + 16 test-v30-phase0 + 39 test-v29-host + 12 test-v29-phase0 + 26 test-v27-jit-host + 24 test-v27-input-display + 15 test-v26-jit-host + 3 test-v26-host-wiring + 22 test-v26-metal + 13 test-v26-phase0 + 75 metal-tests + 7 relay/check + 13 metal-bridge Rust + 1 astc Rust + 15 test-v30-smp + 12/12 v30 ikernel C++ + 57/57 Zig build/test steps)",
+    "browserSubsystems": "9/9 (check-completions [4/4], check-generic-render, check-webcodecs-browser, check-astc, check-rows [73/73], check-ycbcr [3/3], renderbox/check, check-ipa [5/5], relay/check-browser --boot --online against outputs/Tabphone-v30 [18/18 glass + HTTP 200 OK + UDP DNS])"
+  },
+  "abbaFinal": {
+    "order": [
+      "r1-v29",
+      "r2-v30",
+      "r3-v30",
+      "r4-v29",
+      "r5-v29",
+      "r6-v30"
+    ],
+    "cooldownSec": 60,
+    "validCount": {
+      "v30": 3,
+      "v29": 3
+    },
+    "summary": {
+      "firstGlassSec": {
+        "v30": {
+          "median": 91.41,
+          "mean": 89.29,
+          "runs": [
+            91.59,
+            91.41,
+            84.87
+          ]
+        },
+        "v29": {
+          "median": 87.05,
+          "mean": 87.063,
+          "runs": [
+            85.27,
+            88.87,
+            87.05
+          ]
+        },
+        "medianDeltaPct": 5.01,
+        "meanDeltaPct": 2.56
+      },
+      "homeSec": {
+        "v30": {
+          "median": 95.53,
+          "mean": 93.427,
+          "runs": [
+            95.73,
+            95.53,
+            89.02
+          ]
+        },
+        "v29": {
+          "median": 91.18,
+          "mean": 91.807,
+          "runs": [
+            90.37,
+            93.87,
+            91.18
+          ]
+        },
+        "medianDeltaPct": 4.77,
+        "meanDeltaPct": 1.76
+      },
+      "clockMs": {
+        "v30": {
+          "median": 5429,
+          "mean": 5398.667,
+          "runs": [
+            5336,
+            5431,
+            5429
+          ]
+        },
+        "v29": {
+          "median": 5343,
+          "mean": 5387.667,
+          "runs": [
+            5486,
+            5334,
+            5343
+          ]
+        },
+        "medianDeltaPct": 1.61,
+        "meanDeltaPct": 0.2
+      },
+      "controlCenterMs": {
+        "v30": {
+          "median": 3714,
+          "mean": 3660.333,
+          "runs": [
+            3714,
+            3778,
+            3489
+          ]
+        },
+        "v29": {
+          "median": 3514,
+          "mean": 3579.667,
+          "runs": [
+            3732,
+            3514,
+            3493
+          ]
+        },
+        "medianDeltaPct": 5.69,
+        "meanDeltaPct": 2.25
+      },
+      "settingsColdLaunchMs": {
+        "v30": {
+          "median": 7955,
+          "mean": 7954,
+          "runs": [
+            7889,
+            8018,
+            7955
+          ]
+        },
+        "v29": {
+          "median": 7892,
+          "mean": 7871,
+          "runs": [
+            7892,
+            7919,
+            7802
+          ]
+        },
+        "medianDeltaPct": 0.8,
+        "meanDeltaPct": 1.05
+      },
+      "jitAttempts": {
+        "v30": {
+          "median": 43310,
+          "mean": 42872.667,
+          "runs": [
+            43445,
+            43310,
+            41863
+          ]
+        },
+        "v29": {
+          "median": 38315,
+          "mean": 38334,
+          "runs": [
+            38017,
+            38315,
+            38670
+          ]
+        },
+        "medianDeltaPct": 13.04,
+        "meanDeltaPct": 11.84
+      },
+      "jitBytesMiB": {
+        "v30": {
+          "median": 108.06,
+          "mean": 107.397,
+          "runs": [
+            108.34,
+            108.06,
+            105.79
+          ]
+        },
+        "v29": {
+          "median": 97.71,
+          "mean": 97.567,
+          "runs": [
+            97.71,
+            97.1,
+            97.89
+          ]
+        },
+        "medianDeltaPct": 10.59,
+        "meanDeltaPct": 10.08
+      },
+      "opfsWrittenMiB": {
+        "v30": {
+          "median": 28.96,
+          "mean": 28.803,
+          "runs": [
+            28.96,
+            29.07,
+            28.38
+          ]
+        },
+        "v29": {
+          "median": 27.51,
+          "mean": 27.413,
+          "runs": [
+            27.57,
+            27.51,
+            27.16
+          ]
+        },
+        "medianDeltaPct": 5.27,
+        "meanDeltaPct": 5.07
+      },
+      "turbofanPretiered": {
+        "v30": {
+          "median": 1093,
+          "mean": 1109.333,
+          "runs": [
+            1196,
+            1093,
+            1039
+          ]
+        },
+        "v29": {
+          "median": 1122,
+          "mean": 1084.333,
+          "runs": [
+            1122,
+            983,
+            1148
+          ]
+        },
+        "medianDeltaPct": -2.58,
+        "meanDeltaPct": 2.31
+      },
+      "unlockAnimFps": {
+        "v30": {
+          "median": 44.67,
+          "mean": 43.557,
+          "runs": [
+            44.67,
+            40,
+            46
+          ]
+        },
+        "v29": {
+          "median": 41.33,
+          "mean": 37.777,
+          "runs": [
+            26,
+            46,
+            41.33
+          ]
+        },
+        "medianDeltaPct": 8.08,
+        "meanDeltaPct": 15.3
+      },
+      "unlockAnimP95Ms": {
+        "v30": {
+          "median": 43.29,
+          "mean": 47.88,
+          "runs": [
+            42.82,
+            57.53,
+            43.29
+          ]
+        },
+        "v29": {
+          "median": 46.93,
+          "mean": 70.637,
+          "runs": [
+            122.27,
+            42.71,
+            46.93
+          ]
+        },
+        "medianDeltaPct": -7.76,
+        "meanDeltaPct": -32.22
+      },
+      "unlockAnimMaxGapMs": {
+        "v30": {
+          "median": 71.59,
+          "mean": 96.447,
+          "runs": [
+            71.59,
+            153.98,
+            63.77
+          ]
+        },
+        "v29": {
+          "median": 188.25,
+          "mean": 191.293,
+          "runs": [
+            232.88,
+            152.75,
+            188.25
+          ]
+        },
+        "medianDeltaPct": -61.97,
+        "meanDeltaPct": -49.58
+      },
+      "stopwatchDigitalFps": {
+        "v30": {
+          "median": 29.98,
+          "mean": 29.98,
+          "runs": [
+            29.98,
+            30.22,
+            29.74
+          ]
+        },
+        "v29": {
+          "median": 30.22,
+          "mean": 30.06,
+          "runs": [
+            29.73,
+            30.23,
+            30.22
+          ]
+        },
+        "medianDeltaPct": -0.79,
+        "meanDeltaPct": -0.27
+      },
+      "stopwatchAnalog30HzFps": {
+        "v30": {
+          "median": 29.98,
+          "mean": 30.05,
+          "runs": [
+            29.98,
+            30.19,
+            29.98
+          ]
+        },
+        "v29": {
+          "median": 29.98,
+          "mean": 29.913,
+          "runs": [
+            29.98,
+            29.78,
+            29.98
+          ]
+        },
+        "medianDeltaPct": 0,
+        "meanDeltaPct": 0.46
+      },
+      "stopwatchAnalog30HzP95Ms": {
+        "v30": {
+          "median": 39.84,
+          "mean": 41.8,
+          "runs": [
+            39.42,
+            39.84,
+            46.14
+          ]
+        },
+        "v29": {
+          "median": 39.15,
+          "mean": 41.293,
+          "runs": [
+            38.53,
+            46.2,
+            39.15
+          ]
+        },
+        "medianDeltaPct": 1.76,
+        "meanDeltaPct": 1.23
+      },
+      "controlCenterDrag5sFps": {
+        "v30": {
+          "median": 49.6,
+          "mean": 49.133,
+          "runs": [
+            49.6,
+            47,
+            50.8
+          ]
+        },
+        "v29": {
+          "median": 49.6,
+          "mean": 48,
+          "runs": [
+            50.8,
+            49.6,
+            43.6
+          ]
+        },
+        "medianDeltaPct": 0,
+        "meanDeltaPct": 2.36
+      },
+      "controlCenterDrag5sP50Ms": {
+        "v30": {
+          "median": 18.23,
+          "mean": 18.177,
+          "runs": [
+            18.23,
+            18.8,
+            17.5
+          ]
+        },
+        "v29": {
+          "median": 18.1,
+          "mean": 18.433,
+          "runs": [
+            18.1,
+            17.96,
+            19.24
+          ]
+        },
+        "medianDeltaPct": 0.72,
+        "meanDeltaPct": -1.39
+      },
+      "controlCenterDrag5sP95Ms": {
+        "v30": {
+          "median": 35.04,
+          "mean": 35.033,
+          "runs": [
+            35.04,
+            36.89,
+            33.17
+          ]
+        },
+        "v29": {
+          "median": 35.73,
+          "mean": 37.43,
+          "runs": [
+            35.41,
+            35.73,
+            41.15
+          ]
+        },
+        "medianDeltaPct": -1.93,
+        "meanDeltaPct": -6.4
+      },
+      "controlCenterDrag5sMaxGapMs": {
+        "v30": {
+          "median": 53.25,
+          "mean": 55.743,
+          "runs": [
+            53.25,
+            52.62,
+            61.36
+          ]
+        },
+        "v29": {
+          "median": 60.38,
+          "mean": 67.117,
+          "runs": [
+            60.38,
+            51.23,
+            89.74
+          ]
+        },
+        "medianDeltaPct": -11.81,
+        "meanDeltaPct": -16.95
+      },
+      "controlCenterDrag5sStrictPct": {
+        "v30": {
+          "median": 42.1,
+          "mean": 39.733,
+          "runs": [
+            42.1,
+            26.5,
+            50.6
+          ]
+        },
+        "v29": {
+          "median": 42.7,
+          "mean": 39.133,
+          "runs": [
+            42.7,
+            42.9,
+            31.8
+          ]
+        },
+        "medianDeltaPct": -1.41,
+        "meanDeltaPct": 1.53
+      },
+      "settingsScrollCold5sFps": {
+        "v30": {
+          "median": 17.8,
+          "mean": 17.533,
+          "runs": [
+            17.8,
+            16.2,
+            18.6
+          ]
+        },
+        "v29": {
+          "median": 21.4,
+          "mean": 29,
+          "runs": [
+            21.4,
+            45.2,
+            20.4
+          ]
+        },
+        "medianDeltaPct": -16.82,
+        "meanDeltaPct": -39.54
+      },
+      "settingsScrollCold5sP95Ms": {
+        "v30": {
+          "median": 224.76,
+          "mean": 264.147,
+          "runs": [
+            224.76,
+            368.22,
+            199.46
+          ]
+        },
+        "v29": {
+          "median": 183.98,
+          "mean": 144.623,
+          "runs": [
+            183.98,
+            34.23,
+            215.66
+          ]
+        },
+        "medianDeltaPct": 22.17,
+        "meanDeltaPct": 82.65
+      },
+      "settingsScrollCold5sMaxGapMs": {
+        "v30": {
+          "median": 579.41,
+          "mean": 566.32,
+          "runs": [
+            499.63,
+            619.92,
+            579.41
+          ]
+        },
+        "v29": {
+          "median": 445.55,
+          "mean": 432.033,
+          "runs": [
+            445.55,
+            246.58,
+            603.97
+          ]
+        },
+        "medianDeltaPct": 30.04,
+        "meanDeltaPct": 31.08
+      },
+      "settingsScrollWarm5sFps": {
+        "v30": {
+          "median": 41.8,
+          "mean": 38.8,
+          "runs": [
+            32.6,
+            41.8,
+            42
+          ]
+        },
+        "v29": {
+          "median": 39.6,
+          "mean": 41.4,
+          "runs": [
+            39.6,
+            50,
+            34.6
+          ]
+        },
+        "medianDeltaPct": 5.56,
+        "meanDeltaPct": -6.28
+      },
+      "settingsScrollWarm5sP50Ms": {
+        "v30": {
+          "median": 17.58,
+          "mean": 17.667,
+          "runs": [
+            17.58,
+            18.36,
+            17.06
+          ]
+        },
+        "v29": {
+          "median": 17.51,
+          "mean": 17.407,
+          "runs": [
+            17.51,
+            16.97,
+            17.74
+          ]
+        },
+        "medianDeltaPct": 0.4,
+        "meanDeltaPct": 1.49
+      },
+      "settingsScrollWarm5sP95Ms": {
+        "v30": {
+          "median": 46.38,
+          "mean": 45.837,
+          "runs": [
+            50.2,
+            46.38,
+            40.93
+          ]
+        },
+        "v29": {
+          "median": 50,
+          "mean": 61.707,
+          "runs": [
+            50,
+            35.96,
+            99.16
+          ]
+        },
+        "medianDeltaPct": -7.24,
+        "meanDeltaPct": -25.72
+      },
+      "settingsScrollWarm5sMaxGapMs": {
+        "v30": {
+          "median": 220.52,
+          "mean": 188.007,
+          "runs": [
+            238.43,
+            105.07,
+            220.52
+          ]
+        },
+        "v29": {
+          "median": 146.11,
+          "mean": 156.493,
+          "runs": [
+            122.51,
+            146.11,
+            200.86
+          ]
+        },
+        "medianDeltaPct": 50.93,
+        "meanDeltaPct": 20.14
+      },
+      "settingsScrollWarm5sStrictPct": {
+        "v30": {
+          "median": 50,
+          "mean": 48.633,
+          "runs": [
+            50,
+            40.4,
+            55.5
+          ]
+        },
+        "v29": {
+          "median": 49.7,
+          "mean": 51.9,
+          "runs": [
+            49.7,
+            56.6,
+            49.4
+          ]
+        },
+        "medianDeltaPct": 0.6,
+        "meanDeltaPct": -6.29
+      },
+      "homeIntraPan5sFps": {
+        "v30": {
+          "median": 16.8,
+          "mean": 15.2,
+          "runs": [
+            21,
+            7.8,
+            16.8
+          ]
+        },
+        "v29": {
+          "median": 10,
+          "mean": 14.867,
+          "runs": [
+            9,
+            25.6,
+            10
+          ]
+        },
+        "medianDeltaPct": 68,
+        "meanDeltaPct": 2.24
+      },
+      "homeIntraPan5sP95Ms": {
+        "v30": {
+          "median": 126.27,
+          "mean": 488.223,
+          "runs": [
+            56.74,
+            1281.66,
+            126.27
+          ]
+        },
+        "v29": {
+          "median": 479.14,
+          "mean": 337.523,
+          "runs": [
+            488.19,
+            45.24,
+            479.14
+          ]
+        },
+        "medianDeltaPct": -73.65,
+        "meanDeltaPct": 44.65
+      },
+      "homeIntraPan5sMaxGapMs": {
+        "v30": {
+          "median": 1314.98,
+          "mean": 1295.817,
+          "runs": [
+            1314.98,
+            1407.16,
+            1165.31
+          ]
+        },
+        "v29": {
+          "median": 1241.73,
+          "mean": 1242.833,
+          "runs": [
+            1280.82,
+            1205.95,
+            1241.73
+          ]
+        },
+        "medianDeltaPct": 5.9,
+        "meanDeltaPct": 4.26
+      },
+      "homePage1Drag8sFps": {
+        "v30": {
+          "median": 9.63,
+          "mean": 9.13,
+          "runs": [
+            7.63,
+            10.13,
+            9.63
+          ]
+        },
+        "v29": {
+          "median": 8.63,
+          "mean": 9.293,
+          "runs": [
+            12.75,
+            6.5,
+            8.63
+          ]
+        },
+        "medianDeltaPct": 11.59,
+        "meanDeltaPct": -1.75
+      },
+      "homePage1Drag8sP95Ms": {
+        "v30": {
+          "median": 1055.1,
+          "mean": 1098.823,
+          "runs": [
+            1195.45,
+            1045.92,
+            1055.1
+          ]
+        },
+        "v29": {
+          "median": 1048.08,
+          "mean": 790.587,
+          "runs": [
+            193.18,
+            1130.5,
+            1048.08
+          ]
+        },
+        "medianDeltaPct": 0.67,
+        "meanDeltaPct": 38.99
+      },
+      "homePage1Drag8sMaxGapMs": {
+        "v30": {
+          "median": 1206.25,
+          "mean": 1195.057,
+          "runs": [
+            1232.66,
+            1206.25,
+            1146.26
+          ]
+        },
+        "v29": {
+          "median": 1181.64,
+          "mean": 1162.037,
+          "runs": [
+            1181.64,
+            1193.94,
+            1110.53
+          ]
+        },
+        "medianDeltaPct": 2.08,
+        "meanDeltaPct": 2.84
+      },
+      "homeTodayDrag8sFps": {
+        "v30": {
+          "median": 23.38,
+          "mean": 23.67,
+          "runs": [
+            23.25,
+            23.38,
+            24.38
+          ]
+        },
+        "v29": {
+          "median": 24.25,
+          "mean": 23.96,
+          "runs": [
+            23.25,
+            24.25,
+            24.38
+          ]
+        },
+        "medianDeltaPct": -3.59,
+        "meanDeltaPct": -1.21
+      },
+      "homeTodayDrag8sP50Ms": {
+        "v30": {
+          "median": 37.56,
+          "mean": 37.633,
+          "runs": [
+            37.56,
+            38.44,
+            36.9
+          ]
+        },
+        "v29": {
+          "median": 36.68,
+          "mean": 37.043,
+          "runs": [
+            37.79,
+            36.68,
+            36.66
+          ]
+        },
+        "medianDeltaPct": 2.4,
+        "meanDeltaPct": 1.59
+      },
+      "homeTodayDrag8sP95Ms": {
+        "v30": {
+          "median": 59.57,
+          "mean": 58.973,
+          "runs": [
+            61.25,
+            56.1,
+            59.57
+          ]
+        },
+        "v29": {
+          "median": 58.41,
+          "mean": 60.913,
+          "runs": [
+            55.64,
+            58.41,
+            68.69
+          ]
+        },
+        "medianDeltaPct": 1.99,
+        "meanDeltaPct": -3.18
+      },
+      "homeTodayDrag8sMaxGapMs": {
+        "v30": {
+          "median": 183.01,
+          "mean": 180.947,
+          "runs": [
+            187.57,
+            183.01,
+            172.26
+          ]
+        },
+        "v29": {
+          "median": 196.6,
+          "mean": 195.777,
+          "runs": [
+            205.76,
+            184.97,
+            196.6
+          ]
+        },
+        "medianDeltaPct": -6.91,
+        "meanDeltaPct": -7.57
+      },
+      "homeTodayDrag8sGapsOver200": {
+        "v30": {
+          "median": 0,
+          "mean": 0,
+          "runs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "v29": {
+          "median": 0,
+          "mean": 0.333,
+          "runs": [
+            1,
+            0,
+            0
+          ]
+        },
+        "medianDeltaPct": null,
+        "meanDeltaPct": -100
+      }
+    },
+    "runs": [
+      {
+        "id": "r1-v29",
+        "valid": true,
+        "mode": "cold",
+        "versionBadge": "v29",
+        "kernelSha256": "fb581c61f3064ab4e72bcaa5a23d545f00b706ee909ba72381859a34eba12415",
+        "vm": {
+          "cpus": 16,
+          "ramMiB": 3840,
+          "requestedCpus": 16,
+          "requestedRamMiB": 3840,
+          "hostCores": 16,
+          "adaptive": true,
+          "ioWorkers": 4,
+          "jitWorkers": 4,
+          "restored": false
+        },
+        "loadBefore": [
+          5.29,
+          4.86,
+          6
+        ],
+        "loadAfter": [
+          9,
+          8.6,
+          7.54
+        ],
+        "firstGlassSec": 85.27,
+        "homeSec": 90.37,
+        "clockMs": 5486,
+        "stopwatchMs": 1530,
+        "returnMs": 1577,
+        "controlCenterMs": 3732,
+        "settingsColdLaunchMs": 7892,
+        "memoryType": "memory32",
+        "tableType": "table32",
+        "missingWindows": [],
+        "invalidStrokes": [],
+        "opfs": {
+          "uniqueHits": 0,
+          "deliveries": 0,
+          "prewarmed": 0,
+          "bytesWritten": 28904776,
+          "atStart": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 0,
+            "payloadBytes": 0,
+            "files": 0
+          },
+          "atEnd": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 28900180,
+            "payloadBytes": 28899848,
+            "files": 12
+          }
+        },
+        "jit": {
+          "attempts": 38017,
+          "bytes": 102457034,
+          "hits": 9339,
+          "remoteHits": 9274,
+          "sameWorkerEstimate": 66,
+          "compileUs": 0,
+          "superBatches": 7040,
+          "superMerged": 10677,
+          "clusterShared": 1963,
+          "turbofanPretiered": 1122,
+          "turbofanPretierMs": 1020.45,
+          "dedupHits": 67,
+          "opfsBytesWritten": 28904776,
+          "opfsLoadedUnique": 0,
+          "opfsUniqueHits": 0,
+          "opfsDeliveries": 0
+        },
+        "windows": {
+          "unlockAnim": {
+            "fps": 26,
+            "frames": 39,
+            "medianDtMs": 29.77,
+            "p95DtMs": 122.27,
+            "p99DtMs": 232.88,
+            "maxGapMs": 232.88,
+            "gapsOver50ms": 7,
+            "gapsOver100ms": 2,
+            "gapsOver200ms": 1,
+            "pct60HzStrict": 28.9,
+            "pct60HzIdeal": 28.9,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchDigital": {
+            "fps": 29.73,
+            "frames": 119,
+            "medianDtMs": 33.64,
+            "p95DtMs": 47.54,
+            "p99DtMs": 52.45,
+            "maxGapMs": 65.58,
+            "gapsOver50ms": 4,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 3.4,
+            "pct60HzIdeal": 3.4,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchAnalog30Hz": {
+            "fps": 29.98,
+            "frames": 150,
+            "medianDtMs": 33.33,
+            "p95DtMs": 38.53,
+            "p99DtMs": 60.72,
+            "maxGapMs": 61.1,
+            "gapsOver50ms": 2,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 1.3,
+            "pct60HzIdeal": 1.3,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "controlCenterDrag5s": {
+            "fps": 50.8,
+            "frames": 254,
+            "medianDtMs": 18.1,
+            "p95DtMs": 35.41,
+            "p99DtMs": 41.22,
+            "maxGapMs": 60.38,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 42.7,
+            "pct60HzIdeal": 35.2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollCold5s": {
+            "fps": 21.4,
+            "frames": 107,
+            "medianDtMs": 22.99,
+            "p95DtMs": 183.98,
+            "p99DtMs": 326.46,
+            "maxGapMs": 445.55,
+            "gapsOver50ms": 20,
+            "gapsOver100ms": 11,
+            "gapsOver200ms": 5,
+            "pct60HzStrict": 27.4,
+            "pct60HzIdeal": 21.7,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollWarm5s": {
+            "fps": 39.6,
+            "frames": 198,
+            "medianDtMs": 17.51,
+            "p95DtMs": 50,
+            "p99DtMs": 114.56,
+            "maxGapMs": 122.51,
+            "gapsOver50ms": 9,
+            "gapsOver100ms": 4,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 49.7,
+            "pct60HzIdeal": 41.6,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeIntraPan5s": {
+            "fps": 9,
+            "frames": 45,
+            "medianDtMs": 22.1,
+            "p95DtMs": 488.19,
+            "p99DtMs": 1280.82,
+            "maxGapMs": 1280.82,
+            "gapsOver50ms": 10,
+            "gapsOver100ms": 7,
+            "gapsOver200ms": 5,
+            "pct60HzStrict": 0,
+            "pct60HzIdeal": 0,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homePage1Drag8s": {
+            "fps": 12.75,
+            "frames": 102,
+            "medianDtMs": 22.88,
+            "p95DtMs": 193.18,
+            "p99DtMs": 1146.92,
+            "maxGapMs": 1181.64,
+            "gapsOver50ms": 17,
+            "gapsOver100ms": 15,
+            "gapsOver200ms": 5,
+            "pct60HzStrict": 3,
+            "pct60HzIdeal": 2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeTodayDrag8s": {
+            "fps": 23.25,
+            "frames": 186,
+            "medianDtMs": 37.79,
+            "p95DtMs": 55.64,
+            "p99DtMs": 197.48,
+            "maxGapMs": 205.76,
+            "gapsOver50ms": 13,
+            "gapsOver100ms": 8,
+            "gapsOver200ms": 1,
+            "pct60HzStrict": 0.5,
+            "pct60HzIdeal": 0,
+            "visualVerified": true,
+            "verifiedFps": null
+          }
+        }
+      },
+      {
+        "id": "r2-v30",
+        "valid": true,
+        "mode": "cold",
+        "versionBadge": "v30",
+        "kernelSha256": "787513329c0b7f09a8a3f28dd9de7280cefd343ab66dd02bae423156b918ce27",
+        "vm": {
+          "cpus": 16,
+          "ramMiB": 3840,
+          "requestedCpus": 16,
+          "requestedRamMiB": 3840,
+          "hostCores": 16,
+          "adaptive": true,
+          "ioWorkers": 4,
+          "jitWorkers": 4,
+          "restored": false,
+          "reenterPath": "none",
+          "reenterMs": 0
+        },
+        "loadBefore": [
+          4.6,
+          7.43,
+          7.18
+        ],
+        "loadAfter": [
+          8.76,
+          11,
+          9.06
+        ],
+        "firstGlassSec": 91.59,
+        "homeSec": 95.73,
+        "clockMs": 5336,
+        "stopwatchMs": 1603,
+        "returnMs": 1513,
+        "controlCenterMs": 3714,
+        "settingsColdLaunchMs": 7889,
+        "memoryType": "memory32",
+        "tableType": "table32",
+        "missingWindows": [],
+        "invalidStrokes": [],
+        "opfs": {
+          "uniqueHits": 0,
+          "deliveries": 0,
+          "prewarmed": 0,
+          "bytesWritten": 30371111,
+          "atStart": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 0,
+            "payloadBytes": 0,
+            "files": 0
+          },
+          "atEnd": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 30364931,
+            "payloadBytes": 30364599,
+            "files": 12
+          }
+        },
+        "jit": {
+          "attempts": 43445,
+          "bytes": 113599248,
+          "hits": 10903,
+          "remoteHits": 10733,
+          "sameWorkerEstimate": 177,
+          "compileUs": 0,
+          "superBatches": 7455,
+          "superMerged": 11639,
+          "clusterShared": 2582,
+          "turbofanPretiered": 1196,
+          "turbofanPretierMs": 1031.97,
+          "dedupHits": 88,
+          "opfsBytesWritten": 30371111,
+          "opfsLoadedUnique": 0,
+          "opfsUniqueHits": 0,
+          "opfsDeliveries": 0
+        },
+        "windows": {
+          "unlockAnim": {
+            "fps": 44.67,
+            "frames": 67,
+            "medianDtMs": 19.78,
+            "p95DtMs": 42.82,
+            "p99DtMs": 71.59,
+            "maxGapMs": 71.59,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 22.7,
+            "pct60HzIdeal": 15.2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchDigital": {
+            "fps": 29.98,
+            "frames": 120,
+            "medianDtMs": 33.63,
+            "p95DtMs": 39.51,
+            "p99DtMs": 48.77,
+            "maxGapMs": 53.08,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 4.2,
+            "pct60HzIdeal": 4.2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchAnalog30Hz": {
+            "fps": 29.98,
+            "frames": 150,
+            "medianDtMs": 33.26,
+            "p95DtMs": 39.42,
+            "p99DtMs": 53.43,
+            "maxGapMs": 64.19,
+            "gapsOver50ms": 3,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 2.7,
+            "pct60HzIdeal": 2.7,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "controlCenterDrag5s": {
+            "fps": 49.6,
+            "frames": 248,
+            "medianDtMs": 18.23,
+            "p95DtMs": 35.04,
+            "p99DtMs": 45.3,
+            "maxGapMs": 53.25,
+            "gapsOver50ms": 2,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 42.1,
+            "pct60HzIdeal": 32.4,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollCold5s": {
+            "fps": 17.8,
+            "frames": 89,
+            "medianDtMs": 24.16,
+            "p95DtMs": 224.76,
+            "p99DtMs": 499.63,
+            "maxGapMs": 499.63,
+            "gapsOver50ms": 18,
+            "gapsOver100ms": 10,
+            "gapsOver200ms": 6,
+            "pct60HzStrict": 17,
+            "pct60HzIdeal": 13.6,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollWarm5s": {
+            "fps": 32.6,
+            "frames": 163,
+            "medianDtMs": 17.58,
+            "p95DtMs": 50.2,
+            "p99DtMs": 236.74,
+            "maxGapMs": 238.43,
+            "gapsOver50ms": 10,
+            "gapsOver100ms": 6,
+            "gapsOver200ms": 4,
+            "pct60HzStrict": 50,
+            "pct60HzIdeal": 40.1,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeIntraPan5s": {
+            "fps": 21,
+            "frames": 105,
+            "medianDtMs": 24.13,
+            "p95DtMs": 56.74,
+            "p99DtMs": 484.31,
+            "maxGapMs": 1314.98,
+            "gapsOver50ms": 6,
+            "gapsOver100ms": 4,
+            "gapsOver200ms": 3,
+            "pct60HzStrict": 4.8,
+            "pct60HzIdeal": 3.8,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homePage1Drag8s": {
+            "fps": 7.63,
+            "frames": 61,
+            "medianDtMs": 26.83,
+            "p95DtMs": 1195.45,
+            "p99DtMs": 1232.66,
+            "maxGapMs": 1232.66,
+            "gapsOver50ms": 11,
+            "gapsOver100ms": 10,
+            "gapsOver200ms": 6,
+            "pct60HzStrict": 5,
+            "pct60HzIdeal": 5,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeTodayDrag8s": {
+            "fps": 23.25,
+            "frames": 186,
+            "medianDtMs": 37.56,
+            "p95DtMs": 61.25,
+            "p99DtMs": 183.41,
+            "maxGapMs": 187.57,
+            "gapsOver50ms": 19,
+            "gapsOver100ms": 8,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 0,
+            "pct60HzIdeal": 0,
+            "visualVerified": true,
+            "verifiedFps": null
+          }
+        }
+      },
+      {
+        "id": "r3-v30",
+        "valid": true,
+        "mode": "cold",
+        "versionBadge": "v30",
+        "kernelSha256": "787513329c0b7f09a8a3f28dd9de7280cefd343ab66dd02bae423156b918ce27",
+        "vm": {
+          "cpus": 16,
+          "ramMiB": 3840,
+          "requestedCpus": 16,
+          "requestedRamMiB": 3840,
+          "hostCores": 16,
+          "adaptive": true,
+          "ioWorkers": 4,
+          "jitWorkers": 4,
+          "restored": false,
+          "reenterPath": "none",
+          "reenterMs": 0
+        },
+        "loadBefore": [
+          4.22,
+          9.3,
+          8.55
+        ],
+        "loadAfter": [
+          8.7,
+          11.05,
+          9.68
+        ],
+        "firstGlassSec": 91.41,
+        "homeSec": 95.53,
+        "clockMs": 5431,
+        "stopwatchMs": 1516,
+        "returnMs": 1865,
+        "controlCenterMs": 3778,
+        "settingsColdLaunchMs": 8018,
+        "memoryType": "memory32",
+        "tableType": "table32",
+        "missingWindows": [],
+        "invalidStrokes": [],
+        "opfs": {
+          "uniqueHits": 0,
+          "deliveries": 0,
+          "prewarmed": 0,
+          "bytesWritten": 30480078,
+          "atStart": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 0,
+            "payloadBytes": 0,
+            "files": 0
+          },
+          "atEnd": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 30482189,
+            "payloadBytes": 30481857,
+            "files": 12
+          }
+        },
+        "jit": {
+          "attempts": 43310,
+          "bytes": 113308288,
+          "hits": 10715,
+          "remoteHits": 10554,
+          "sameWorkerEstimate": 157,
+          "compileUs": 0,
+          "superBatches": 7322,
+          "superMerged": 11615,
+          "clusterShared": 2638,
+          "turbofanPretiered": 1093,
+          "turbofanPretierMs": 988.43,
+          "dedupHits": 97,
+          "opfsBytesWritten": 30480078,
+          "opfsLoadedUnique": 0,
+          "opfsUniqueHits": 0,
+          "opfsDeliveries": 0
+        },
+        "windows": {
+          "unlockAnim": {
+            "fps": 40,
+            "frames": 60,
+            "medianDtMs": 19.77,
+            "p95DtMs": 57.53,
+            "p99DtMs": 153.98,
+            "maxGapMs": 153.98,
+            "gapsOver50ms": 4,
+            "gapsOver100ms": 1,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 27.1,
+            "pct60HzIdeal": 22,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchDigital": {
+            "fps": 30.22,
+            "frames": 121,
+            "medianDtMs": 33.56,
+            "p95DtMs": 39.94,
+            "p99DtMs": 50.4,
+            "maxGapMs": 51.28,
+            "gapsOver50ms": 2,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 1.7,
+            "pct60HzIdeal": 1.7,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchAnalog30Hz": {
+            "fps": 30.19,
+            "frames": 151,
+            "medianDtMs": 33.59,
+            "p95DtMs": 39.84,
+            "p99DtMs": 44.58,
+            "maxGapMs": 52.26,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 2,
+            "pct60HzIdeal": 1.3,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "controlCenterDrag5s": {
+            "fps": 47,
+            "frames": 235,
+            "medianDtMs": 18.8,
+            "p95DtMs": 36.89,
+            "p99DtMs": 48.21,
+            "maxGapMs": 52.62,
+            "gapsOver50ms": 2,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 26.5,
+            "pct60HzIdeal": 19.2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollCold5s": {
+            "fps": 16.2,
+            "frames": 81,
+            "medianDtMs": 22.02,
+            "p95DtMs": 368.22,
+            "p99DtMs": 619.92,
+            "maxGapMs": 619.92,
+            "gapsOver50ms": 17,
+            "gapsOver100ms": 11,
+            "gapsOver200ms": 7,
+            "pct60HzStrict": 18.8,
+            "pct60HzIdeal": 15,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollWarm5s": {
+            "fps": 41.8,
+            "frames": 209,
+            "medianDtMs": 18.36,
+            "p95DtMs": 46.38,
+            "p99DtMs": 97.12,
+            "maxGapMs": 105.07,
+            "gapsOver50ms": 3,
+            "gapsOver100ms": 2,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 40.4,
+            "pct60HzIdeal": 33.2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeIntraPan5s": {
+            "fps": 7.8,
+            "frames": 39,
+            "medianDtMs": 25.62,
+            "p95DtMs": 1281.66,
+            "p99DtMs": 1407.16,
+            "maxGapMs": 1407.16,
+            "gapsOver50ms": 6,
+            "gapsOver100ms": 6,
+            "gapsOver200ms": 5,
+            "pct60HzStrict": 2.6,
+            "pct60HzIdeal": 2.6,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homePage1Drag8s": {
+            "fps": 10.13,
+            "frames": 81,
+            "medianDtMs": 24.61,
+            "p95DtMs": 1045.92,
+            "p99DtMs": 1206.25,
+            "maxGapMs": 1206.25,
+            "gapsOver50ms": 14,
+            "gapsOver100ms": 9,
+            "gapsOver200ms": 6,
+            "pct60HzStrict": 5,
+            "pct60HzIdeal": 5,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeTodayDrag8s": {
+            "fps": 23.38,
+            "frames": 187,
+            "medianDtMs": 38.44,
+            "p95DtMs": 56.1,
+            "p99DtMs": 178.63,
+            "maxGapMs": 183.01,
+            "gapsOver50ms": 13,
+            "gapsOver100ms": 8,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 0,
+            "pct60HzIdeal": 0,
+            "visualVerified": true,
+            "verifiedFps": null
+          }
+        }
+      },
+      {
+        "id": "r4-v29",
+        "valid": true,
+        "mode": "cold",
+        "versionBadge": "v29",
+        "kernelSha256": "fb581c61f3064ab4e72bcaa5a23d545f00b706ee909ba72381859a34eba12415",
+        "vm": {
+          "cpus": 16,
+          "ramMiB": 3840,
+          "requestedCpus": 16,
+          "requestedRamMiB": 3840,
+          "hostCores": 16,
+          "adaptive": true,
+          "ioWorkers": 4,
+          "jitWorkers": 4,
+          "restored": false
+        },
+        "loadBefore": [
+          6.28,
+          9.84,
+          9.32
+        ],
+        "loadAfter": [
+          7.6,
+          11,
+          10.19
+        ],
+        "firstGlassSec": 88.87,
+        "homeSec": 93.87,
+        "clockMs": 5334,
+        "stopwatchMs": 1401,
+        "returnMs": 1497,
+        "controlCenterMs": 3514,
+        "settingsColdLaunchMs": 7919,
+        "memoryType": "memory32",
+        "tableType": "table32",
+        "missingWindows": [],
+        "invalidStrokes": [],
+        "opfs": {
+          "uniqueHits": 0,
+          "deliveries": 0,
+          "prewarmed": 0,
+          "bytesWritten": 28842093,
+          "atStart": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 0,
+            "payloadBytes": 0,
+            "files": 0
+          },
+          "atEnd": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 28861253,
+            "payloadBytes": 28860921,
+            "files": 12
+          }
+        },
+        "jit": {
+          "attempts": 38315,
+          "bytes": 101813619,
+          "hits": 9411,
+          "remoteHits": 9338,
+          "sameWorkerEstimate": 72,
+          "compileUs": 0,
+          "superBatches": 6528,
+          "superMerged": 10079,
+          "clusterShared": 1932,
+          "turbofanPretiered": 983,
+          "turbofanPretierMs": 908.465,
+          "dedupHits": 80,
+          "opfsBytesWritten": 28842093,
+          "opfsLoadedUnique": 0,
+          "opfsUniqueHits": 0,
+          "opfsDeliveries": 0
+        },
+        "windows": {
+          "unlockAnim": {
+            "fps": 46,
+            "frames": 69,
+            "medianDtMs": 18.11,
+            "p95DtMs": 42.71,
+            "p99DtMs": 152.75,
+            "maxGapMs": 152.75,
+            "gapsOver50ms": 3,
+            "gapsOver100ms": 1,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 42.6,
+            "pct60HzIdeal": 38.2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchDigital": {
+            "fps": 30.23,
+            "frames": 121,
+            "medianDtMs": 33.15,
+            "p95DtMs": 40.69,
+            "p99DtMs": 52.45,
+            "maxGapMs": 59.57,
+            "gapsOver50ms": 4,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 3.3,
+            "pct60HzIdeal": 3.3,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchAnalog30Hz": {
+            "fps": 29.78,
+            "frames": 149,
+            "medianDtMs": 33.36,
+            "p95DtMs": 46.2,
+            "p99DtMs": 53.55,
+            "maxGapMs": 61.78,
+            "gapsOver50ms": 5,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 4.1,
+            "pct60HzIdeal": 4.1,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "controlCenterDrag5s": {
+            "fps": 49.6,
+            "frames": 248,
+            "medianDtMs": 17.96,
+            "p95DtMs": 35.73,
+            "p99DtMs": 43.07,
+            "maxGapMs": 51.23,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 42.9,
+            "pct60HzIdeal": 33.6,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollCold5s": {
+            "fps": 45.2,
+            "frames": 226,
+            "medianDtMs": 18.32,
+            "p95DtMs": 34.23,
+            "p99DtMs": 136.68,
+            "maxGapMs": 246.58,
+            "gapsOver50ms": 7,
+            "gapsOver100ms": 3,
+            "gapsOver200ms": 1,
+            "pct60HzStrict": 38.7,
+            "pct60HzIdeal": 32.9,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollWarm5s": {
+            "fps": 50,
+            "frames": 250,
+            "medianDtMs": 16.97,
+            "p95DtMs": 35.96,
+            "p99DtMs": 64.8,
+            "maxGapMs": 146.11,
+            "gapsOver50ms": 3,
+            "gapsOver100ms": 2,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 56.6,
+            "pct60HzIdeal": 47.8,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeIntraPan5s": {
+            "fps": 25.6,
+            "frames": 128,
+            "medianDtMs": 21.59,
+            "p95DtMs": 45.24,
+            "p99DtMs": 435.11,
+            "maxGapMs": 1205.95,
+            "gapsOver50ms": 5,
+            "gapsOver100ms": 3,
+            "gapsOver200ms": 3,
+            "pct60HzStrict": 1.6,
+            "pct60HzIdeal": 0.8,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homePage1Drag8s": {
+            "fps": 6.5,
+            "frames": 52,
+            "medianDtMs": 24.21,
+            "p95DtMs": 1130.5,
+            "p99DtMs": 1193.94,
+            "maxGapMs": 1193.94,
+            "gapsOver50ms": 17,
+            "gapsOver100ms": 11,
+            "gapsOver200ms": 7,
+            "pct60HzStrict": 5.9,
+            "pct60HzIdeal": 3.9,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeTodayDrag8s": {
+            "fps": 24.25,
+            "frames": 194,
+            "medianDtMs": 36.68,
+            "p95DtMs": 58.41,
+            "p99DtMs": 155.51,
+            "maxGapMs": 184.97,
+            "gapsOver50ms": 14,
+            "gapsOver100ms": 8,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 0,
+            "pct60HzIdeal": 0,
+            "visualVerified": true,
+            "verifiedFps": null
+          }
+        }
+      },
+      {
+        "id": "r5-v29",
+        "valid": true,
+        "mode": "cold",
+        "versionBadge": "v29",
+        "kernelSha256": "fb581c61f3064ab4e72bcaa5a23d545f00b706ee909ba72381859a34eba12415",
+        "vm": {
+          "cpus": 16,
+          "ramMiB": 3840,
+          "requestedCpus": 16,
+          "requestedRamMiB": 3840,
+          "hostCores": 16,
+          "adaptive": true,
+          "ioWorkers": 4,
+          "jitWorkers": 4,
+          "restored": false
+        },
+        "loadBefore": [
+          4.79,
+          9.67,
+          9.75
+        ],
+        "loadAfter": [
+          9.12,
+          10.88,
+          10.38
+        ],
+        "firstGlassSec": 87.05,
+        "homeSec": 91.18,
+        "clockMs": 5343,
+        "stopwatchMs": 1322,
+        "returnMs": 1524,
+        "controlCenterMs": 3493,
+        "settingsColdLaunchMs": 7802,
+        "memoryType": "memory32",
+        "tableType": "table32",
+        "missingWindows": [],
+        "invalidStrokes": [],
+        "opfs": {
+          "uniqueHits": 0,
+          "deliveries": 0,
+          "prewarmed": 0,
+          "bytesWritten": 28481522,
+          "atStart": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 0,
+            "payloadBytes": 0,
+            "files": 0
+          },
+          "atEnd": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 28476710,
+            "payloadBytes": 28476378,
+            "files": 12
+          }
+        },
+        "jit": {
+          "attempts": 38670,
+          "bytes": 102649025,
+          "hits": 9432,
+          "remoteHits": 9343,
+          "sameWorkerEstimate": 82,
+          "compileUs": 0,
+          "superBatches": 7091,
+          "superMerged": 10818,
+          "clusterShared": 1907,
+          "turbofanPretiered": 1148,
+          "turbofanPretierMs": 1006.965,
+          "dedupHits": 58,
+          "opfsBytesWritten": 28481522,
+          "opfsLoadedUnique": 0,
+          "opfsUniqueHits": 0,
+          "opfsDeliveries": 0
+        },
+        "windows": {
+          "unlockAnim": {
+            "fps": 41.33,
+            "frames": 62,
+            "medianDtMs": 18.64,
+            "p95DtMs": 46.93,
+            "p99DtMs": 188.25,
+            "maxGapMs": 188.25,
+            "gapsOver50ms": 3,
+            "gapsOver100ms": 1,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 45.9,
+            "pct60HzIdeal": 45.9,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchDigital": {
+            "fps": 30.22,
+            "frames": 121,
+            "medianDtMs": 33.46,
+            "p95DtMs": 39.81,
+            "p99DtMs": 49.46,
+            "maxGapMs": 51.67,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 3.3,
+            "pct60HzIdeal": 3.3,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchAnalog30Hz": {
+            "fps": 29.98,
+            "frames": 150,
+            "medianDtMs": 33.5,
+            "p95DtMs": 39.15,
+            "p99DtMs": 45.96,
+            "maxGapMs": 50.77,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 1.3,
+            "pct60HzIdeal": 1.3,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "controlCenterDrag5s": {
+            "fps": 43.6,
+            "frames": 218,
+            "medianDtMs": 19.24,
+            "p95DtMs": 41.15,
+            "p99DtMs": 60.24,
+            "maxGapMs": 89.74,
+            "gapsOver50ms": 5,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 31.8,
+            "pct60HzIdeal": 23.5,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollCold5s": {
+            "fps": 20.4,
+            "frames": 102,
+            "medianDtMs": 21.46,
+            "p95DtMs": 215.66,
+            "p99DtMs": 486.86,
+            "maxGapMs": 603.97,
+            "gapsOver50ms": 15,
+            "gapsOver100ms": 10,
+            "gapsOver200ms": 6,
+            "pct60HzStrict": 29.7,
+            "pct60HzIdeal": 27.7,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollWarm5s": {
+            "fps": 34.6,
+            "frames": 173,
+            "medianDtMs": 17.74,
+            "p95DtMs": 99.16,
+            "p99DtMs": 180.9,
+            "maxGapMs": 200.86,
+            "gapsOver50ms": 13,
+            "gapsOver100ms": 8,
+            "gapsOver200ms": 1,
+            "pct60HzStrict": 49.4,
+            "pct60HzIdeal": 42.4,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeIntraPan5s": {
+            "fps": 10,
+            "frames": 50,
+            "medianDtMs": 22.53,
+            "p95DtMs": 479.14,
+            "p99DtMs": 1241.73,
+            "maxGapMs": 1241.73,
+            "gapsOver50ms": 10,
+            "gapsOver100ms": 5,
+            "gapsOver200ms": 5,
+            "pct60HzStrict": 2,
+            "pct60HzIdeal": 2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homePage1Drag8s": {
+            "fps": 8.63,
+            "frames": 69,
+            "medianDtMs": 21.61,
+            "p95DtMs": 1048.08,
+            "p99DtMs": 1110.53,
+            "maxGapMs": 1110.53,
+            "gapsOver50ms": 14,
+            "gapsOver100ms": 10,
+            "gapsOver200ms": 8,
+            "pct60HzStrict": 10.3,
+            "pct60HzIdeal": 5.9,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeTodayDrag8s": {
+            "fps": 24.38,
+            "frames": 195,
+            "medianDtMs": 36.66,
+            "p95DtMs": 68.69,
+            "p99DtMs": 168.02,
+            "maxGapMs": 196.6,
+            "gapsOver50ms": 15,
+            "gapsOver100ms": 8,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 0,
+            "pct60HzIdeal": 0,
+            "visualVerified": true,
+            "verifiedFps": null
+          }
+        }
+      },
+      {
+        "id": "r6-v30",
+        "valid": true,
+        "mode": "cold",
+        "versionBadge": "v30",
+        "kernelSha256": "787513329c0b7f09a8a3f28dd9de7280cefd343ab66dd02bae423156b918ce27",
+        "vm": {
+          "cpus": 16,
+          "ramMiB": 3840,
+          "requestedCpus": 16,
+          "requestedRamMiB": 3840,
+          "hostCores": 16,
+          "adaptive": true,
+          "ioWorkers": 4,
+          "jitWorkers": 4,
+          "restored": false,
+          "reenterPath": "none",
+          "reenterMs": 0
+        },
+        "loadBefore": [
+          4.86,
+          9.35,
+          9.84
+        ],
+        "loadAfter": [
+          7.3,
+          10.08,
+          10.22
+        ],
+        "firstGlassSec": 84.87,
+        "homeSec": 89.02,
+        "clockMs": 5429,
+        "stopwatchMs": 1414,
+        "returnMs": 1592,
+        "controlCenterMs": 3489,
+        "settingsColdLaunchMs": 7955,
+        "memoryType": "memory32",
+        "tableType": "table32",
+        "missingWindows": [],
+        "invalidStrokes": [],
+        "opfs": {
+          "uniqueHits": 0,
+          "deliveries": 0,
+          "prewarmed": 0,
+          "bytesWritten": 29754135,
+          "atStart": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 0,
+            "payloadBytes": 0,
+            "files": 0
+          },
+          "atEnd": {
+            "directory": "tabphone-v10-jit-cache",
+            "bytes": 29773933,
+            "payloadBytes": 29773601,
+            "files": 12
+          }
+        },
+        "jit": {
+          "attempts": 41863,
+          "bytes": 110928576,
+          "hits": 10473,
+          "remoteHits": 10329,
+          "sameWorkerEstimate": 141,
+          "compileUs": 0,
+          "superBatches": 7675,
+          "superMerged": 11998,
+          "clusterShared": 2176,
+          "turbofanPretiered": 1039,
+          "turbofanPretierMs": 947.175,
+          "dedupHits": 86,
+          "opfsBytesWritten": 29754135,
+          "opfsLoadedUnique": 0,
+          "opfsUniqueHits": 0,
+          "opfsDeliveries": 0
+        },
+        "windows": {
+          "unlockAnim": {
+            "fps": 46,
+            "frames": 69,
+            "medianDtMs": 18.95,
+            "p95DtMs": 43.29,
+            "p99DtMs": 63.77,
+            "maxGapMs": 63.77,
+            "gapsOver50ms": 1,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 29.4,
+            "pct60HzIdeal": 23.5,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchDigital": {
+            "fps": 29.74,
+            "frames": 119,
+            "medianDtMs": 33.68,
+            "p95DtMs": 38.8,
+            "p99DtMs": 66.28,
+            "maxGapMs": 73.8,
+            "gapsOver50ms": 3,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 2.5,
+            "pct60HzIdeal": 2.5,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "stopwatchAnalog30Hz": {
+            "fps": 29.98,
+            "frames": 150,
+            "medianDtMs": 33.58,
+            "p95DtMs": 46.14,
+            "p99DtMs": 52.87,
+            "maxGapMs": 54.25,
+            "gapsOver50ms": 4,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 4,
+            "pct60HzIdeal": 4,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "controlCenterDrag5s": {
+            "fps": 50.8,
+            "frames": 254,
+            "medianDtMs": 17.5,
+            "p95DtMs": 33.17,
+            "p99DtMs": 50.34,
+            "maxGapMs": 61.36,
+            "gapsOver50ms": 3,
+            "gapsOver100ms": 0,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 50.6,
+            "pct60HzIdeal": 36,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollCold5s": {
+            "fps": 18.6,
+            "frames": 93,
+            "medianDtMs": 20.13,
+            "p95DtMs": 199.46,
+            "p99DtMs": 579.41,
+            "maxGapMs": 579.41,
+            "gapsOver50ms": 17,
+            "gapsOver100ms": 10,
+            "gapsOver200ms": 4,
+            "pct60HzStrict": 32.6,
+            "pct60HzIdeal": 26.1,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "settingsScrollWarm5s": {
+            "fps": 42,
+            "frames": 210,
+            "medianDtMs": 17.06,
+            "p95DtMs": 40.93,
+            "p99DtMs": 97.55,
+            "maxGapMs": 220.52,
+            "gapsOver50ms": 8,
+            "gapsOver100ms": 2,
+            "gapsOver200ms": 1,
+            "pct60HzStrict": 55.5,
+            "pct60HzIdeal": 47.4,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeIntraPan5s": {
+            "fps": 16.8,
+            "frames": 84,
+            "medianDtMs": 21.93,
+            "p95DtMs": 126.27,
+            "p99DtMs": 1165.31,
+            "maxGapMs": 1165.31,
+            "gapsOver50ms": 10,
+            "gapsOver100ms": 7,
+            "gapsOver200ms": 4,
+            "pct60HzStrict": 1.2,
+            "pct60HzIdeal": 1.2,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homePage1Drag8s": {
+            "fps": 9.63,
+            "frames": 77,
+            "medianDtMs": 22.64,
+            "p95DtMs": 1055.1,
+            "p99DtMs": 1146.26,
+            "maxGapMs": 1146.26,
+            "gapsOver50ms": 14,
+            "gapsOver100ms": 9,
+            "gapsOver200ms": 7,
+            "pct60HzStrict": 1.3,
+            "pct60HzIdeal": 1.3,
+            "visualVerified": true,
+            "verifiedFps": null
+          },
+          "homeTodayDrag8s": {
+            "fps": 24.38,
+            "frames": 195,
+            "medianDtMs": 36.9,
+            "p95DtMs": 59.57,
+            "p99DtMs": 161.98,
+            "maxGapMs": 172.26,
+            "gapsOver50ms": 13,
+            "gapsOver100ms": 8,
+            "gapsOver200ms": 0,
+            "pct60HzStrict": 0,
+            "pct60HzIdeal": 0,
+            "visualVerified": true,
+            "verifiedFps": null
+          }
+        }
+      }
+    ]
+  },
+  "repeatModes": {
+    "warmOpfs": {
+      "id": "v30-warm-opfs",
+      "valid": true,
+      "mode": "warm-opfs",
+      "versionBadge": "v30",
+      "kernelSha256": "787513329c0b7f09a8a3f28dd9de7280cefd343ab66dd02bae423156b918ce27",
+      "vm": {
+        "cpus": 16,
+        "ramMiB": 3840,
+        "requestedCpus": 16,
+        "requestedRamMiB": 3840,
+        "hostCores": 16,
+        "adaptive": true,
+        "ioWorkers": 4,
+        "jitWorkers": 4,
+        "restored": false,
+        "reenterPath": "none",
+        "reenterMs": 0
+      },
+      "loadBefore": [
+        4.51,
+        8.78,
+        9.72
+      ],
+      "loadAfter": [
+        11.45,
+        12.6,
+        11.5
+      ],
+      "firstGlassSec": 97.14,
+      "homeSec": 103.57,
+      "clockMs": 6415,
+      "stopwatchMs": 1331,
+      "returnMs": 1636,
+      "controlCenterMs": 3365,
+      "settingsColdLaunchMs": 8818,
+      "memoryType": "memory32",
+      "tableType": "table32",
+      "missingWindows": [],
+      "invalidStrokes": [],
+      "opfs": {
+        "uniqueHits": 4935,
+        "deliveries": 31487,
+        "prewarmed": 31487,
+        "bytesWritten": 1324434,
+        "atStart": {
+          "directory": "tabphone-v10-jit-cache",
+          "bytes": 30603118,
+          "payloadBytes": 30602786,
+          "files": 12
+        },
+        "atEnd": {
+          "directory": "tabphone-v10-jit-cache",
+          "bytes": 31905588,
+          "payloadBytes": 31905256,
+          "files": 12
+        },
+        "hitsVerified": true,
+        "deliveriesVerified": true,
+        "warmReuseVerified": true
+      },
+      "jit": {
+        "attempts": 42943,
+        "bytes": 111930752,
+        "hits": 15498,
+        "remoteHits": 15382,
+        "sameWorkerEstimate": 167,
+        "compileUs": 0,
+        "superBatches": 5410,
+        "superMerged": 8386,
+        "clusterShared": 2579,
+        "turbofanPretiered": 3117,
+        "turbofanPretierMs": 3353.435,
+        "dedupHits": 63,
+        "opfsBytesWritten": 1324434,
+        "opfsLoadedUnique": 23478,
+        "opfsUniqueHits": 4935,
+        "opfsDeliveries": 31487
+      },
+      "windows": {
+        "unlockAnim": {
+          "fps": 23.33,
+          "frames": 35,
+          "medianDtMs": 35.8,
+          "p95DtMs": 86.67,
+          "p99DtMs": 269.78,
+          "maxGapMs": 269.78,
+          "gapsOver50ms": 3,
+          "gapsOver100ms": 1,
+          "gapsOver200ms": 1,
+          "pct60HzStrict": 0,
+          "pct60HzIdeal": 0,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "stopwatchDigital": {
+          "fps": 30.23,
+          "frames": 121,
+          "medianDtMs": 33.32,
+          "p95DtMs": 39.84,
+          "p99DtMs": 54.93,
+          "maxGapMs": 59.97,
+          "gapsOver50ms": 4,
+          "gapsOver100ms": 0,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 3.3,
+          "pct60HzIdeal": 3.3,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "stopwatchAnalog30Hz": {
+          "fps": 30.15,
+          "frames": 151,
+          "medianDtMs": 33.46,
+          "p95DtMs": 39.96,
+          "p99DtMs": 45.57,
+          "maxGapMs": 58.91,
+          "gapsOver50ms": 1,
+          "gapsOver100ms": 0,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 0.7,
+          "pct60HzIdeal": 0.7,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "controlCenterDrag5s": {
+          "fps": 35.2,
+          "frames": 176,
+          "medianDtMs": 23.38,
+          "p95DtMs": 42.08,
+          "p99DtMs": 86.83,
+          "maxGapMs": 327.54,
+          "gapsOver50ms": 7,
+          "gapsOver100ms": 2,
+          "gapsOver200ms": 1,
+          "pct60HzStrict": 2.9,
+          "pct60HzIdeal": 2.3,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "settingsScrollCold5s": {
+          "fps": 17.8,
+          "frames": 89,
+          "medianDtMs": 23.77,
+          "p95DtMs": 354.09,
+          "p99DtMs": 639.45,
+          "maxGapMs": 639.45,
+          "gapsOver50ms": 17,
+          "gapsOver100ms": 8,
+          "gapsOver200ms": 5,
+          "pct60HzStrict": 14.8,
+          "pct60HzIdeal": 11.4,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "settingsScrollWarm5s": {
+          "fps": 36.6,
+          "frames": 183,
+          "medianDtMs": 19.32,
+          "p95DtMs": 51.88,
+          "p99DtMs": 115.14,
+          "maxGapMs": 118.33,
+          "gapsOver50ms": 17,
+          "gapsOver100ms": 4,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 30.2,
+          "pct60HzIdeal": 20.3,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "homeIntraPan5s": {
+          "fps": 9.6,
+          "frames": 48,
+          "medianDtMs": 27.41,
+          "p95DtMs": 413.38,
+          "p99DtMs": 1367.53,
+          "maxGapMs": 1367.53,
+          "gapsOver50ms": 8,
+          "gapsOver100ms": 6,
+          "gapsOver200ms": 4,
+          "pct60HzStrict": 2.1,
+          "pct60HzIdeal": 2.1,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "homePage1Drag8s": {
+          "fps": 9.38,
+          "frames": 75,
+          "medianDtMs": 24.93,
+          "p95DtMs": 709.79,
+          "p99DtMs": 1282.28,
+          "maxGapMs": 1282.28,
+          "gapsOver50ms": 15,
+          "gapsOver100ms": 11,
+          "gapsOver200ms": 8,
+          "pct60HzStrict": 2.7,
+          "pct60HzIdeal": 2.7,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "homeTodayDrag8s": {
+          "fps": 21.25,
+          "frames": 170,
+          "medianDtMs": 41.39,
+          "p95DtMs": 78.34,
+          "p99DtMs": 196.48,
+          "maxGapMs": 200,
+          "gapsOver50ms": 26,
+          "gapsOver100ms": 8,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 0,
+          "pct60HzIdeal": 0,
+          "visualVerified": true,
+          "verifiedFps": null
+        }
+      }
+    },
+    "instantBoot": {
+      "id": "v30-instant-boot",
+      "valid": true,
+      "mode": "instant-boot",
+      "versionBadge": "v30",
+      "kernelSha256": "787513329c0b7f09a8a3f28dd9de7280cefd343ab66dd02bae423156b918ce27",
+      "vm": {
+        "cpus": 16,
+        "ramMiB": 3840,
+        "requestedCpus": 16,
+        "requestedRamMiB": 3840,
+        "hostCores": 16,
+        "adaptive": true,
+        "ioWorkers": 4,
+        "jitWorkers": 4,
+        "restored": true,
+        "reenterPath": "doorbell",
+        "reenterMs": 0.019999980926513672
+      },
+      "loadBefore": [
+        5.92,
+        10.8,
+        10.9
+      ],
+      "loadAfter": [
+        8.98,
+        11.08,
+        11.14
+      ],
+      "firstGlassSec": null,
+      "homeSec": 2.42,
+      "clockMs": 6216,
+      "stopwatchMs": 1432,
+      "returnMs": 1663,
+      "controlCenterMs": 3603,
+      "settingsColdLaunchMs": 7907,
+      "memoryType": "memory32",
+      "tableType": "table32",
+      "missingWindows": [],
+      "invalidStrokes": [],
+      "opfs": {
+        "uniqueHits": 1487,
+        "deliveries": 24309,
+        "prewarmed": 24309,
+        "bytesWritten": 10706371,
+        "atStart": {
+          "directory": "tabphone-v10-jit-cache",
+          "bytes": 23167979,
+          "payloadBytes": 23167647,
+          "files": 12
+        },
+        "atEnd": {
+          "directory": "tabphone-v10-jit-cache",
+          "bytes": 33862922,
+          "payloadBytes": 33862590,
+          "files": 12
+        }
+      },
+      "jit": {
+        "attempts": 17128,
+        "bytes": 54994640,
+        "hits": 5406,
+        "remoteHits": 5391,
+        "sameWorkerEstimate": 26,
+        "compileUs": 0,
+        "superBatches": 472,
+        "superMerged": 981,
+        "clusterShared": 3586,
+        "turbofanPretiered": 2078,
+        "turbofanPretierMs": 1800,
+        "dedupHits": 10,
+        "opfsBytesWritten": 10706371,
+        "opfsLoadedUnique": 17706,
+        "opfsUniqueHits": 1487,
+        "opfsDeliveries": 24309
+      },
+      "windows": {
+        "unlockAnim": null,
+        "stopwatchDigital": {
+          "fps": 29.98,
+          "frames": 120,
+          "medianDtMs": 33.37,
+          "p95DtMs": 49.99,
+          "p99DtMs": 52.77,
+          "maxGapMs": 53.07,
+          "gapsOver50ms": 5,
+          "gapsOver100ms": 0,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 4.2,
+          "pct60HzIdeal": 3.4,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "stopwatchAnalog30Hz": {
+          "fps": 29.98,
+          "frames": 150,
+          "medianDtMs": 33.73,
+          "p95DtMs": 37.71,
+          "p99DtMs": 50.49,
+          "maxGapMs": 51.23,
+          "gapsOver50ms": 2,
+          "gapsOver100ms": 0,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 0.7,
+          "pct60HzIdeal": 0.7,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "controlCenterDrag5s": {
+          "fps": 52.6,
+          "frames": 263,
+          "medianDtMs": 17.52,
+          "p95DtMs": 30.4,
+          "p99DtMs": 41.73,
+          "maxGapMs": 53.63,
+          "gapsOver50ms": 2,
+          "gapsOver100ms": 0,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 48.9,
+          "pct60HzIdeal": 40.5,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "settingsScrollCold5s": {
+          "fps": 20,
+          "frames": 100,
+          "medianDtMs": 21.87,
+          "p95DtMs": 220.28,
+          "p99DtMs": 385.22,
+          "maxGapMs": 385.22,
+          "gapsOver50ms": 24,
+          "gapsOver100ms": 13,
+          "gapsOver200ms": 6,
+          "pct60HzStrict": 25.3,
+          "pct60HzIdeal": 22.2,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "settingsScrollWarm5s": {
+          "fps": 30.6,
+          "frames": 153,
+          "medianDtMs": 18.62,
+          "p95DtMs": 99.25,
+          "p99DtMs": 206.98,
+          "maxGapMs": 340.17,
+          "gapsOver50ms": 16,
+          "gapsOver100ms": 8,
+          "gapsOver200ms": 2,
+          "pct60HzStrict": 44.7,
+          "pct60HzIdeal": 37.5,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "homeIntraPan5s": {
+          "fps": 9.2,
+          "frames": 46,
+          "medianDtMs": 28.44,
+          "p95DtMs": 479.63,
+          "p99DtMs": 1356.78,
+          "maxGapMs": 1356.78,
+          "gapsOver50ms": 9,
+          "gapsOver100ms": 7,
+          "gapsOver200ms": 4,
+          "pct60HzStrict": 2.2,
+          "pct60HzIdeal": 2.2,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "homePage1Drag8s": {
+          "fps": 8,
+          "frames": 64,
+          "medianDtMs": 30.33,
+          "p95DtMs": 615.36,
+          "p99DtMs": 1176.92,
+          "maxGapMs": 1176.92,
+          "gapsOver50ms": 22,
+          "gapsOver100ms": 16,
+          "gapsOver200ms": 8,
+          "pct60HzStrict": 6.3,
+          "pct60HzIdeal": 4.8,
+          "visualVerified": true,
+          "verifiedFps": null
+        },
+        "homeTodayDrag8s": {
+          "fps": 25,
+          "frames": 200,
+          "medianDtMs": 35.37,
+          "p95DtMs": 59.28,
+          "p99DtMs": 169.4,
+          "maxGapMs": 181.38,
+          "gapsOver50ms": 12,
+          "gapsOver100ms": 8,
+          "gapsOver200ms": 0,
+          "pct60HzStrict": 0,
+          "pct60HzIdeal": 0,
+          "visualVerified": true,
+          "verifiedFps": null
+        }
+      }
+    }
+  },
+  "opfsLauncherRestartAndCheckpoints": {
+    "origin": "http://127.0.0.1:41926",
+    "cold": {
+      "firstGlassSec": 83.7,
+      "homeSec": 87.84,
+      "vm": {
+        "cpus": 16,
+        "ramMiB": 3840,
+        "requestedCpus": 16,
+        "requestedRamMiB": 3840,
+        "hostCores": 16,
+        "adaptive": true,
+        "ioWorkers": 4,
+        "jitWorkers": 4,
+        "restored": false,
+        "reenterPath": "none",
+        "reenterMs": 0
+      }
+    },
+    "warm": {
+      "firstGlassSec": 79.31,
+      "homeSec": 83.49,
+      "vm": {
+        "cpus": 16,
+        "ramMiB": 3840,
+        "requestedCpus": 16,
+        "requestedRamMiB": 3840,
+        "hostCores": 16,
+        "adaptive": true,
+        "ioWorkers": 4,
+        "jitWorkers": 4,
+        "restored": false,
+        "reenterPath": "none",
+        "reenterMs": 0
+      }
+    },
+    "bootSpeedupPct": 5.2,
+    "bootBlob": {
+      "files": 0,
+      "bytes": 0
+    },
+    "jitCacheBeforeWarm": {
+      "files": 12,
+      "bytes": 23409890
+    },
+    "hudCaches": "",
+    "warmV27": null,
+    "warmLogMatches": [
+      "[VM] 16s · 16 CPUs · JIT 8512 compiled, 6399 live, 0 failed · 1878 MiB read · 279 MiB overlay",
+      "[VM] 31s · 16 CPUs · JIT 15858 compiled, 10550 live, 0 failed · 2539 MiB read · 283 MiB overlay",
+      "[VM] 46s · 16 CPUs · JIT 21211 compiled, 13439 live, 0 failed · 2940 MiB read · 320 MiB overlay",
+      "[VM] 61s · 16 CPUs · JIT 22886 compiled, 14379 live, 0 failed · 3100 MiB read · 326 MiB overlay",
+      "[VM] 76s · 16 CPUs · JIT 27399 compiled, 17308 live, 0 failed · 3310 MiB read · 355 MiB overlay"
+    ],
+    "checkpoint": {
+      "baseSaveMs": 3855,
+      "baseStatus": "Paused · saved in browser (1373 MiB)",
+      "inMemResumeMs": 801,
+      "deltaSaveMs": 2911,
+      "deltaStatus": "Paused · saved in browser (1556 MiB)",
+      "instantBootMs": 1917,
+      "instantVm": {
+        "cpus": 16,
+        "ramMiB": 3840,
+        "requestedCpus": 16,
+        "requestedRamMiB": 3840,
+        "hostCores": 16,
+        "adaptive": true,
+        "ioWorkers": 4,
+        "jitWorkers": 4,
+        "restored": true,
+        "reenterPath": "doorbell",
+        "reenterMs": 0.060000061988830566
+      }
+    },
+    "inputsUnchanged": true
+  },
+  "checkUiPairs": [
+    {
+      "id": "c1-v30",
+      "totalMs": 129397,
+      "firstGlass": 87.786,
+      "fullAt": 91.84,
+      "clockMs": 5420,
+      "stopwatchMs": 1376,
+      "returnMs": 1492,
+      "motionMoves": 518,
+      "inputsUnchanged": true,
+      "ver": "v30"
+    },
+    {
+      "id": "c1-v29",
+      "totalMs": 135679,
+      "firstGlass": 93.02,
+      "fullAt": 98.259,
+      "clockMs": 5337,
+      "stopwatchMs": 1376,
+      "returnMs": 1475,
+      "motionMoves": 514,
+      "inputsUnchanged": true,
+      "ver": "v29"
+    },
+    {
+      "id": "c2-v29",
+      "totalMs": 138496,
+      "firstGlass": 95.45,
+      "fullAt": 100.749,
+      "clockMs": 5440,
+      "stopwatchMs": 1599,
+      "returnMs": 1521,
+      "motionMoves": 518,
+      "inputsUnchanged": true,
+      "ver": "v29"
+    },
+    {
+      "id": "c2-v30",
+      "totalMs": 133782,
+      "firstGlass": 92.116,
+      "fullAt": 96.106,
+      "clockMs": 5265,
+      "stopwatchMs": 1524,
+      "returnMs": 1583,
+      "motionMoves": 518,
+      "inputsUnchanged": true,
+      "ver": "v30"
+    },
+    {
+      "id": "c3-v30",
+      "totalMs": 133783,
+      "firstGlass": 91.973,
+      "fullAt": 96.141,
+      "clockMs": 5451,
+      "stopwatchMs": 1364,
+      "returnMs": 1525,
+      "motionMoves": 525,
+      "inputsUnchanged": true,
+      "ver": "v30"
+    },
+    {
+      "id": "c3-v29",
+      "totalMs": 132964,
+      "firstGlass": 90.103,
+      "fullAt": 95.42,
+      "clockMs": 5414,
+      "stopwatchMs": 1538,
+      "returnMs": 1430,
+      "motionMoves": 526,
+      "inputsUnchanged": true,
+      "ver": "v29"
+    }
+  ],
+  "singleStartBootReliability": {
+    "passed": 5,
+    "total": 5,
+    "wallMsRuns": [
+      15693,
+      15661,
+      15543,
+      15698,
+      15689
+    ],
+    "inputsUnchanged": true
+  },
+  "continuousOnlineMultiApp": {
+    "versionBadge": "v30",
+    "docTitle": "Tabphone v30 · Internet",
+    "firstGlassS": 87.93,
+    "homeS": 94.18,
+    "clockMs": 6157,
+    "stopwatchMs": 1519,
+    "settingsMs": 8335,
+    "controlCenterMs": 3872,
+    "ipaStatusInstall": "Hello installed for this session.",
+    "ipaStatusOpen": "Asked iOS to open Hello.",
+    "hudValues": {
+      "hudFps": "18 fps (3059 frames)",
+      "hudGpu": "1.6 ms / 0.4 ms",
+      "hudJit": "60054 (32911 live)",
+      "hudJitCache": "0 ms · 0 cached",
+      "hudDirect": "84% (7411.7 MiB)",
+      "hudOverlay": "824.6 MiB · 6080 dedup",
+      "hudCaches": "175/512 · 0/305",
+      "hudHealth": "10 sbuf · 10 feat",
+      "hudZram": "zram 1.5G · 0 blks"
+    },
+    "bridges": {
+      "landscapeClass": "landscape-l",
+      "gpsStatus": "GPS: Tokyo (35.6762,139.6503 (refreshed))",
+      "clipSendStatus": "Synced 30 UTF-8 bytes to guest",
+      "clipReadStatus": "Read 23 chars from guest",
+      "clipReadBack": "Tabphone v30 🚀 Café 東京"
+    },
+    "netAfterSafari": "Relay connected · 131 TCP · 1 UDP · 14632 KiB received · 1 failed",
+    "netAfterMaps": "Relay connected · 127 TCP · 1 UDP · 21560 KiB received · 0 failed",
+    "netAfterMapsZoom": "Relay connected · 156 TCP · 1 UDP · 39287 KiB received · 0 failed",
+    "pageErrors": [],
+    "consoleErrors": [],
+    "gpuRejects": [],
+    "inputsUnchanged": true,
+    "recaptureAppsOk": true,
+    "helloOpenedVisible": true,
+    "recapture3Ok": true
+  },
+  "crossVendorWebGpuFallbacks": {
+    "passed": 4,
+    "total": 4,
+    "inputsUnchanged": true,
+    "results": [
+      {
+        "id": "astc",
+        "ok": true,
+        "firstGlassS": 94.86,
+        "homeS": 101,
+        "hudHealth": "",
+        "hudGpu": "",
+        "astc": false,
+        "shot": "v30-16-fallback-astc.png"
+      },
+      {
+        "id": "nof16",
+        "ok": true,
+        "firstGlassS": 99.61,
+        "homeS": 105.84,
+        "hudHealth": "",
+        "hudGpu": "",
+        "astc": true,
+        "shot": "v30-17-fallback-nof16.png"
+      },
+      {
+        "id": "nof32blend",
+        "ok": true,
+        "firstGlassS": 103.84,
+        "homeS": 110.33,
+        "hudHealth": "",
+        "hudGpu": "",
+        "astc": true,
+        "shot": "v30-18-fallback-nof32blend.png"
+      },
+      {
+        "id": "lowlimits",
+        "ok": true,
+        "firstGlassS": 102.34,
+        "homeS": 108.09,
+        "hudHealth": "",
+        "hudGpu": "",
+        "astc": true,
+        "shot": "v30-19-fallback-lowlimits.png"
+      }
+    ]
+  }
+}
