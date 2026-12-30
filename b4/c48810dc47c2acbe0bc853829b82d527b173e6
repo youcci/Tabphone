@@ -1,0 +1,39 @@
+work/app/metal-commands.mjs
+  s_75597d6df818e7::t_484c6f4485f203 71-72,797-824,1380
+work/app/metal-pipeline.mjs
+  s_75597d6df818e7::t_862f60ca2cf563 553-561,567
+work/app/metal-render.mjs
+  s_75597d6df818e7::t_5662013e74024f 15-185,803-806,840-855
+work/unkernel-lab/jit-worker.mjs
+  s_75597d6df818e7::t_35e9e62a73f288 116,1584,1614-1647,1654,1660-1661,1668-1669,1674-1702,1731,1868
+work/unkernel-lab/modules.mjs
+  s_75597d6df818e7::t_69ca25b98e3909 19,21,464,497,521
+work/unkernel-lab/relay/build.mjs
+  s_75597d6df818e7::t_c2402f9a56225c 20,36-37,42
+work/unkernel-lab/server.mjs
+  s_75597d6df818e7::t_b2650caa2387fe 64-68,88,91,128,154,261,264,268,270-272
+work/unkernel-lab/test-v30-host.mjs
+  s_75597d6df818e7::t_925c72302ea5bf 846
+work/unkernel-lab/test-v31-host.mjs
+  s_75597d6df818e7::t_72968edf2275f9 1-1039
+work/unkernel-lab/ui.mjs
+  s_75597d6df818e7::t_13f21bcb920ae1 370-372,374,393,404-409,411,413-414,430-431,660-661,784
+work/unkernel-lab/worker.mjs
+  s_75597d6df818e7::t_51f659d722777d 145-156,158,231,293,1056-1057
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4c48810dc47c2acbe0bc853829b82d527b173e6",
+  "prompts": {},
+  "sessions": {
+    "s_75597d6df818e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fd-0634-7e22-b177-444cc6b09930",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
