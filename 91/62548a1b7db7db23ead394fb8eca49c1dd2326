@@ -1,0 +1,21 @@
+work/unkernel-lab/kw-rebuild.sh
+  s_75597d6df818e7::t_1a681bdb2077a7 149,153,163,170,177,184-189,243,320,365-378,425,431,698-709,714,735,741,754,757,762,768,804-805
+work/unkernel-lab/kw-v31-opt.py
+  s_75597d6df818e7::t_0a42e074d22728 1-844
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9162548a1b7db7db23ead394fb8eca49c1dd2326",
+  "prompts": {},
+  "sessions": {
+    "s_75597d6df818e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fd-0634-7e22-b177-444cc6b09930",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
