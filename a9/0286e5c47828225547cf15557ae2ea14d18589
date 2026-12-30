@@ -1,0 +1,20 @@
+README.md
+  h_f0c464c471478b 1-6,8-11,13-20,22-164,167,170,172-175,177,179-259,263-329,331,333,335-339
+assets/icon.svg
+  h_f0c464c471478b 1-60
+assets/logo-dark.svg
+  h_f0c464c471478b 1-61
+assets/logo-light.svg
+  h_f0c464c471478b 1-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a90286e5c47828225547cf15557ae2ea14d18589",
+  "prompts": {},
+  "humans": {
+    "h_f0c464c471478b": {
+      "author": "Youcef <tools@youcef.de>"
+    }
+  }
+}
